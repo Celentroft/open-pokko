@@ -12,8 +12,8 @@ La voix est un service à part, **Pokko Chirp** (`open-pokko/chirp`) : il lit le
 
 ## Brancher
 
-1. Lance Chirp (`docker compose up -d` dans son dépôt, port 8880).
-2. Dans Open-Pokko : Réglages → **Voix**, colle l'adresse (ex. `http://chirp:8880`) et, si tu en as mis un, le jeton. Open-Pokko vérifie que ça répond.
+1. Lance Chirp (`docker compose up -d` dans son dépôt, port 8000).
+2. Dans Open-Pokko : Réglages → **Voix**, colle l'adresse (ex. `http://127.0.0.1:8000/v1`) et, si tu en as mis un, le jeton. Open-Pokko vérifie que ça répond.
 
 ## Utiliser
 
