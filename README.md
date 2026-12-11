@@ -89,6 +89,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | ✋ **Ask first** | Sending a message or setting up a daily routine waits for your yes |
 | 🎮 **Leave the browser** | Each Pok can be its own Discord or Telegram bot |
 | 👥 **Be shared** | Invite friends to talk to your crew |
+| 📦 **Pack up and travel** | A whole Pok in one `.pok` file: move it to another server, or share its personality with a friend |
 
 ## Your data stays yours
 

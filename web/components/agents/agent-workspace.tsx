@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, Brain, Check, ChevronDown, Copy, Hourglass, Ellipsis, Eraser, History, PanelRight, Pause, Play, Settings2, Sparkles, TriangleAlert, Lightbulb, Globe, MessagesSquare } from "lucide-react";
+import { ArrowDown, ArrowLeft, Brain, Check, ChevronDown, Copy, Hourglass, Ellipsis, Eraser, History, PanelRight, Pause, Play, Settings2, Sparkles, TriangleAlert, Lightbulb, Globe, MessagesSquare, Package } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
 import { useToast } from "@/components/ui/feedback";
+import { ExportPok } from "@/components/agents/pok-file";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Notebook } from "@/components/agents/notebook";
 import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
@@ -349,6 +350,7 @@ export function AgentWorkspace({
   const abort = useRef(null);
   const [files, setFiles] = useState<Upload[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const toast = useToast();
 
   async function attach(added: File[]) {
@@ -482,6 +484,7 @@ export function AgentWorkspace({
         { label: "Configurer", icon: Settings2, onSelect: onConfigure },
         ...(AGENT_TYPES[agent.type]?.tools === "none" ? [] : [{ label: agent.browser ? "Retirer le navigateur" : "Donner un navigateur", icon: Globe, onSelect: onBrowser }]),
         { label: panelOpen ? "Fermer son écran" : "Voir son écran", icon: PanelRight, onSelect: onTogglePanel },
+        { label: "Exporter en .pok", icon: Package, onSelect: () => setExporting(true) },
         { label: agent.paused ? "Relancer" : "Mettre en pause", icon: agent.paused ? Play : Pause, onSelect: onPause },
         "separator",
         clear,
@@ -600,6 +603,7 @@ export function AgentWorkspace({
         </div>
       </div>
 
+      {exporting && <ExportPok agent={agent} onClose={() => setExporting(false)} />}
       {!panelOpen && <Notebook agent={agent} memories={memories} reminders={reminders} onAgenda={onAgenda} menu={menu} onBrowser={agent.shared ? undefined : onBrowser} />}
     </div>
   );

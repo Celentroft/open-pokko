@@ -192,3 +192,14 @@ Envoie un fichier à un Pok avec le trombone, en le glissant sur la conversation
 - Les images demandent un modèle qui sait les lire. Sinon le Pok te le dit.
 - Un PDF scanné (des images sans texte) ne se lit pas.
 - Effacer la conversation efface aussi ses fichiers.
+
+## Le fichier .pok
+
+Un Pok entier tient dans un fichier. Menu du Pok → **Exporter en .pok** :
+
+- **Pour le partager** : son nom, son look et son caractère. Rien sur toi.
+- **Pour le déménager** : en plus, ses souvenirs, ses rappels, ses routines, votre conversation et tes fichiers. Ce fichier n'est pas chiffré : garde-le pour toi.
+
+Les clés, les bots Discord et Telegram et les connecteurs ne sont jamais dans le fichier : rebranche-les après le déménagement.
+
+Pour l'accueillir : crée un nouveau Pok (l'œuf), puis **J'ai déjà un fichier .pok**. Tu vois qui c'est avant de l'accepter. Son navigateur est désactivé à l'arrivée. Un .pok reçu de quelqu'un contient ses consignes : lis-les avant de l'accueillir.

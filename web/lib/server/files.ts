@@ -11,7 +11,7 @@ const MAX_TEXT = 400_000;
 const INLINE = 6000;
 const PART = 6000;
 
-function imageType(b: Buffer) {
+export function imageType(b: Buffer) {
   if (b.subarray(0, 4).toString("hex") === "89504e47") return "image/png";
   if (b.subarray(0, 3).toString("hex") === "ffd8ff") return "image/jpeg";
   if (b.subarray(0, 4).toString() === "GIF8") return "image/gif";

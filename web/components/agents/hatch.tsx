@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { ImportPok } from "@/components/agents/pok-file";
 import { useToast } from "@/components/ui/feedback";
 import { DEFAULT_CONFIG, soulPrompt } from "@/lib/agents";
 import { api } from "@/lib/client";
@@ -91,6 +92,7 @@ export function Hatch({ agents, onClose, onCreated }: { agents: any[]; onClose: 
           >
             Faire éclore
           </button>
+          <ImportPok onImported={onCreated} />
         </div>
       ) : (
         <form onSubmit={create} className="flex flex-col items-center gap-[18px] pt-4 text-center sm:pt-10">
