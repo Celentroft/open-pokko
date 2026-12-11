@@ -1,0 +1,251 @@
+import { randomUUID } from "node:crypto";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { CATALOG } from "@/lib/connectors";
+import { db } from "./db";
+import { decrypt, encrypt } from "./secret";
+
+// Connecteurs MCP : des services extérieurs dont les outils sont proposés aux Poks.
+// Chaque outil a un mode : « auto » (utilisé directement), « ask » (validation) ou « off ».
+
+const CONNECT_MS = 90_000; // « npx » télécharge le serveur la première fois.
+const MAX_TOOLS = 100;
+const MAX_RESULT = 12_000;
+export const MODES = ["auto", "ask", "off"];
+
+const clients = (): Map<string, Promise<Client>> => ((globalThis as any).__pokkoMcp ??= new Map());
+
+async function open(config: any): Promise<Client> {
+  const client = new Client({ name: "open-pokko", version: "0.1.0" });
+  let errors = "";
+  let transport;
+  if (config.transport === "stdio") {
+    // Le programme ne reçoit que l'environnement minimal du SDK et ses propres variables :
+    // jamais les secrets d'Open-Pokko.
+    transport = new StdioClientTransport({ command: config.command, args: config.args, env: config.env, stderr: "pipe" });
+    transport.stderr?.on("data", (chunk) => (errors = (errors + chunk).slice(-600)));
+  } else {
+    transport = new StreamableHTTPClientTransport(new URL(config.url), { requestInit: { headers: config.headers } });
+  }
+  try {
+    await client.connect(transport, { timeout: CONNECT_MS });
+  } catch (error) {
+    await client.close().catch(() => {});
+    const message = String(error.message ?? error);
+    if (/401|403|unauthorized|forbidden|invalid_token|authorization header/i.test(message)) throw new Error("Le service refuse la connexion : vérifie la clé.");
+    if (/ENOENT/.test(message)) throw new Error(`Commande « ${config.command} » introuvable sur le serveur.`);
+    throw new Error(`Connexion impossible : ${(errors.trim().split("\n").at(-1) || message).slice(0, 300)}`);
+  }
+  return client;
+}
+
+// Une connexion par connecteur, gardée ouverte entre deux appels.
+function connected(row: any): Promise<Client> {
+  let client = clients().get(row.id);
+  if (!client) {
+    client = open(JSON.parse(decrypt(row.config))).then((c) => {
+      c.onclose = () => clients().delete(row.id);
+      return c;
+    });
+    clients().set(row.id, client);
+    client.catch(() => clients().delete(row.id));
+  }
+  return client;
+}
+
+async function disconnect(id: string) {
+  const client = clients().get(id);
+  clients().delete(id);
+  await client?.then((c) => c.close()).catch(() => {});
+}
+
+async function listTools(client: Client) {
+  const tools = [];
+  let cursor: string | undefined;
+  do {
+    const page = await client.listTools(cursor ? { cursor } : {});
+    tools.push(...page.tools);
+    cursor = page.nextCursor;
+  } while (cursor && tools.length < MAX_TOOLS);
+  return tools.slice(0, MAX_TOOLS).map((t) => {
+    const { $schema, ...schema } = (t.inputSchema ?? { type: "object", properties: {} }) as any;
+    return {
+      name: t.name,
+      title: String(t.title ?? t.annotations?.title ?? t.name.replace(/[_-]+/g, " ")).slice(0, 80),
+      description: String(t.description ?? "").slice(0, 600),
+      schema,
+      readOnly: t.annotations?.readOnlyHint === true,
+    };
+  });
+}
+
+async function call(row: any, name: string, args: any) {
+  const client = await connected(row);
+  let result: any;
+  try {
+    result = await client.callTool({ name, arguments: args });
+  } catch (error) {
+    // Pas de nouvel essai : l'action a peut-être déjà eu lieu.
+    await disconnect(row.id);
+    throw new Error(`${row.name} : ${String(error.message).slice(0, 300)}`);
+  }
+  const text = (result.content ?? [])
+    .map((part) => (part.type === "text" ? part.text : part.type === "resource" ? (part.resource?.text ?? part.resource?.uri) : `[${part.type}]`))
+    .join("\n")
+    .trim() || (result.structuredContent ? JSON.stringify(result.structuredContent) : "(réponse vide)");
+  if (result.isError) throw new Error(`${row.name} : ${text.slice(0, 300)}`);
+  return text.slice(0, MAX_RESULT);
+}
+
+const rowsOf = (userId: number): any[] => db().prepare("SELECT * FROM connectors WHERE user_id = ? ORDER BY created_at").all(userId);
+
+// Nom d'outil accepté par les fournisseurs IA : lettres, chiffres, _ et -, 64 caractères au plus.
+const clean = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^a-zA-Z0-9_-]+/g, "_");
+export const toolId = (row: any, name: string) => `${clean(row.name).slice(0, 14).toLowerCase()}_${row.id.slice(0, 4)}__${clean(name)}`.slice(0, 64);
+
+// Les outils des connecteurs d'un Pok, sous la même forme que les outils intégrés (voir tools.ts).
+export function connectorTools(userId: number, agentId: string): Record<string, any> {
+  const tools: Record<string, any> = {};
+  for (const row of rowsOf(userId)) {
+    const agents = row.agents ? JSON.parse(row.agents) : null; // null : tous les Poks
+    if (agents && !agents.includes(agentId)) continue;
+    const modes = JSON.parse(row.modes);
+    for (const t of JSON.parse(row.tools)) {
+      const mode = modes[t.name] ?? "ask";
+      if (mode === "off") continue;
+      tools[toolId(row, t.name)] = {
+        label: `${row.name} · ${t.title}`,
+        icon: mode === "auto" ? "read" : "run",
+        approval: mode === "ask",
+        description: `[${row.name}] ${t.description}`,
+        parameters: t.schema,
+        chip: (args) => String(Object.values(args ?? {}).find((v) => typeof v === "string") ?? "").slice(0, 60),
+        async run(args) {
+          const text = await call(row, t.name, args);
+          const excerpt = text.replace(/\s+/g, " ");
+          return { data: { result: text }, lines: [excerpt.length > 220 ? `${excerpt.slice(0, 220)}…` : excerpt] };
+        },
+        prepare: (args) => ({
+          args,
+          title: `${row.name} : ${t.title}`,
+          action: "Autoriser",
+          details: Object.entries(args ?? {}).slice(0, 8).map(([k, v]) => [k, (typeof v === "string" ? v : JSON.stringify(v)).slice(0, 600)]),
+        }),
+        execute: async (args) => (await call(row, t.name, args)).slice(0, 1500),
+      };
+    }
+  }
+  return tools;
+}
+
+// Ce que le navigateur voit d'un connecteur : jamais ses clés.
+function publicConnector(row: any) {
+  const config = JSON.parse(decrypt(row.config));
+  const modes = JSON.parse(row.modes);
+  return {
+    id: row.id,
+    catalog: row.catalog,
+    name: row.name,
+    // L'adresse sans ses paramètres (ils peuvent contenir une clé), ou le seul nom du programme.
+    source: config.transport === "stdio" ? config.command : new URL(config.url).origin,
+    agents: row.agents ? JSON.parse(row.agents) : null,
+    tools: JSON.parse(row.tools).map((t) => ({ name: t.name, title: t.title, description: t.description, mode: modes[t.name] ?? "ask" })),
+  };
+}
+
+export const listConnectors = (userId: number) => rowsOf(userId).map(publicConnector);
+
+const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
+const fillAll = (object: Record<string, string> = {}, values: Record<string, string>) =>
+  Object.fromEntries(Object.entries(object).map(([k, v]) => [k, fill(v, values)]));
+
+// Découpe « npx -y paquet "un dossier" » en arguments, sans passer par un shell.
+const words = (line: string) => (line.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((w) => w.replace(/^(["'])(.*)\1$/, "$2"));
+// Lignes « Nom=valeur » ou « Nom: valeur ».
+function pairs(text: string, separator: RegExp) {
+  const result: Record<string, string> = {};
+  for (const line of String(text ?? "").split("\n").map((l) => l.trim()).filter(Boolean)) {
+    const match = line.match(separator);
+    if (!match) throw new Error(`Ligne illisible : « ${line.slice(0, 40)} ».`);
+    result[match[1].trim()] = match[2].trim();
+  }
+  return result;
+}
+
+// La configuration demandée : une fiche de la marketplace, ou un connecteur personnalisé.
+function configFrom(input: any) {
+  if (input.catalog) {
+    const entry = CATALOG.find((c) => c.id === input.catalog);
+    if (!entry) throw new Error("Connecteur inconnu.");
+    const values: Record<string, string> = {};
+    for (const field of entry.fields ?? []) {
+      values[field.key] = String(input.values?.[field.key] ?? "").trim();
+      if (!values[field.key]) throw new Error(`Il manque : ${field.label}.`);
+    }
+    const config =
+      entry.transport === "http"
+        ? { transport: "http", url: entry.url, headers: fillAll(entry.headers, values) }
+        : { transport: "stdio", command: entry.command, args: entry.args.map((a) => fill(a, values)), env: fillAll(entry.env, values) };
+    return { name: entry.name, catalog: entry.id, readOnly: !!entry.readOnly, config };
+  }
+  const name = String(input.name ?? "").trim().slice(0, 40);
+  if (!name) throw new Error("Donne un nom au connecteur.");
+  if (input.transport === "stdio") {
+    const [command, ...args] = words(String(input.command ?? ""));
+    if (!command) throw new Error("Indique la commande à lancer.");
+    return { name, catalog: null, readOnly: false, config: { transport: "stdio", command, args, env: pairs(input.env, /^([^=]+)=(.*)$/) } };
+  }
+  let url: URL;
+  try {
+    url = new URL(String(input.url ?? "").trim());
+  } catch {
+    throw new Error("Adresse invalide (ex. https://exemple.com/mcp).");
+  }
+  if (!["http:", "https:"].includes(url.protocol)) throw new Error("L’adresse doit commencer par http:// ou https://.");
+  return { name, catalog: null, readOnly: false, config: { transport: "http", url: url.href, headers: pairs(input.headers, /^([^:]+):(.*)$/) } };
+}
+
+// Se connecte, lit la liste des outils, et n'enregistre que si tout marche.
+export async function addConnector(userId: number, input: any) {
+  const { name, catalog, readOnly, config } = configFrom(input);
+  const client = await open(config);
+  let tools;
+  try {
+    tools = await listTools(client);
+  } finally {
+    await client.close().catch(() => {});
+  }
+  if (!tools.length) throw new Error("Ce serveur ne propose aucun outil.");
+  // Par prudence, seul ce qui est annoncé comme une simple lecture s'utilise sans demander.
+  const modes = Object.fromEntries(tools.map((t) => [t.name, readOnly || t.readOnly ? "auto" : "ask"]));
+  const id = randomUUID();
+  db()
+    .prepare("INSERT INTO connectors (id, user_id, catalog, name, config, tools, modes, agents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)")
+    .run(id, userId, catalog, name, encrypt(JSON.stringify(config)), JSON.stringify(tools), JSON.stringify(modes), Date.now());
+  return id;
+}
+
+const find = (userId: number, id: string): any => db().prepare("SELECT * FROM connectors WHERE id = ? AND user_id = ?").get(id, userId);
+
+// Change qui peut s'en servir, ou le mode de certains outils.
+export function updateConnector(userId: number, id: string, { agents, modes }: { agents?: any; modes?: any }) {
+  const row = find(userId, id);
+  if (!row) return false;
+  if (agents !== undefined) {
+    db().prepare("UPDATE connectors SET agents = ? WHERE id = ?").run(Array.isArray(agents) ? JSON.stringify(agents.map(String)) : null, id);
+  }
+  if (modes) {
+    const next = JSON.parse(row.modes);
+    for (const [tool, mode] of Object.entries(modes)) if (tool in next && MODES.includes(mode as string)) next[tool] = mode;
+    db().prepare("UPDATE connectors SET modes = ? WHERE id = ?").run(JSON.stringify(next), id);
+  }
+  return true;
+}
+
+export async function removeConnector(userId: number, id: string) {
+  if (!find(userId, id)) return false;
+  await disconnect(id);
+  db().prepare("DELETE FROM connectors WHERE id = ?").run(id);
+  return true;
+}

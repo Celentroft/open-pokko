@@ -1,12 +1,13 @@
 "use client";
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, Home, LogOut, Plus, Settings, UserRound, UsersRound, WifiOff } from "lucide-react";
+import { CalendarClock, Home, LogOut, Plus, Settings, UserRound, UsersRound, WifiOff, Plug } from "lucide-react";
 import { AgentScreen } from "@/components/agents/agent-screen";
 import { AgentWorkspace } from "@/components/agents/agent-workspace";
 import { Hatch } from "@/components/agents/hatch";
 import { CommandPalette } from "@/components/app/command-palette";
 import { Agenda } from "@/components/app/agenda";
+import { Connectors } from "@/components/app/connectors";
 import { Place, pickPok } from "@/components/app/place";
 import { THEME_MODES, TopBar } from "@/components/app/top-bar";
 import { AuthScreen } from "@/components/auth/auth-screen";
@@ -25,6 +26,7 @@ const SettingsDialog = lazy(() => import("@/components/settings/settings-dialog"
 const NAV = [
   { id: "overview", label: "La place", icon: Home },
   { id: "agenda", label: "Agenda", icon: CalendarClock },
+  { id: "connectors", label: "Connecteurs", icon: Plug },
   { id: "team", label: "Équipe", icon: UsersRound },
 ];
 const PAGES = new Set(NAV.map((n) => n.id));
@@ -340,7 +342,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   const openSettings = useCallback((tab, agentId?) => setSettings({ tab, agentId }), []);
   const commands = useMemo(
     () => [
-      ...NAV.map((n) => ({ group: "Aller à", label: n.label, icon: n.icon, run: () => go(n.id) })),
+      ...NAV.filter((n) => n.id !== "connectors" || isAdmin).map((n) => ({ group: "Aller à", label: n.label, icon: n.icon, run: () => go(n.id) })),
       ...[...data.agents, ...data.shared].map((a) => ({ group: "Poks", label: a.name, hint: "Discuter", avatar: a, run: () => go(a.id) })),
       { group: "Actions", label: "Nouveau Pok", icon: Plus, run: () => setCreating(true) },
       { group: "Actions", label: "Réglages", icon: Settings, run: () => openSettings("agents") },
@@ -438,6 +440,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               />
             ) : view === "team" ? (
               <TeamView data={data} joinToken={joinToken} onJoinDone={joinDone} onChange={reload} />
+            ) : view === "connectors" && isAdmin ? (
+              <Connectors agents={data.agents} />
             ) : view === "agenda" ? (
               <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} onOpen={go} onAdd={addToAgenda} />
             ) : (

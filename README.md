@@ -81,6 +81,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 💬 **Team up** | Consult each other, hold debates, vote, meet every day |
 | 🧠 **Remember** | Notes and reminders that carry across conversations |
 | 🌐 **Read the web** | Search, open pages and cite sources |
+| 🔌 **Plug into your tools** | A built-in marketplace of [MCP](https://modelcontextprotocol.io) connectors (GitHub, Notion, Linear and more), or bring your own |
 | ✋ **Ask first** | Sending a message or setting up a daily routine waits for your yes |
 | 🎮 **Leave the browser** | Each Pok can be its own Discord or Telegram bot |
 | 👥 **Be shared** | Invite friends to talk to your crew |
@@ -91,7 +92,7 @@ Everything lives in one SQLite file on your machine. API keys and bot tokens are
 
 ## Documentation
 
-In French for now: [installation](docs/installation.md) · [configuration](docs/configuration.md) · [agents](docs/agents.md) · [Discord](docs/discord.md) · [Telegram](docs/telegram.md) · [team](docs/team.md) · [architecture](docs/architecture.md)
+In French for now: [installation](docs/installation.md) · [configuration](docs/configuration.md) · [agents](docs/agents.md) · [connectors](docs/connectors.md) · [Discord](docs/discord.md) · [Telegram](docs/telegram.md) · [team](docs/team.md) · [architecture](docs/architecture.md)
 
 ## Stack
 
@@ -99,7 +100,7 @@ Next.js 16, React 19, TypeScript, Tailwind CSS 4 and the SQLite built into Node.
 
 ## Roadmap
 
-- [ ] Plugins: community connectors such as Gmail
+- [ ] More connectors, including OAuth sign-in for services like Gmail
 - [ ] A computer for each Pok: an isolated container with a shell and files
 - [ ] English interface
 

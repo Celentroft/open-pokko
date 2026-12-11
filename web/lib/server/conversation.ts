@@ -3,6 +3,7 @@ import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
 import { activeProvider, isBadToolCall, modelFor, openStream, readStream } from "./ai";
 import { isTooLarge, shrinkBudget } from "./budget";
 import { db, logActivity } from "./db";
+import { connectorTools } from "./mcp";
 import { memoryPrompt } from "./pok-tools";
 import { isGuest, runTool, toolDefinitions } from "./tools";
 
@@ -106,7 +107,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   // La mémoire parle du propriétaire : ni les invités ni les membres de l'équipe n'y ont accès.
   if (!guest) messages[0].content += memoryPrompt(row.id);
   const tagged = from === "user" && mentionsColleague(row, text);
-  const available = toolDefinitions(via, guest);
+  const available = toolDefinitions(via, guest, guest ? {} : connectorTools(user.id, row.id));
   const tools = !noTools ? available : tagged ? available.filter((t) => ["ask_agent", "group_discussion"].includes(t.function.name)) : undefined;
   if (tagged) {
     messages[0].content += "\nL'utilisateur a tagué un ou plusieurs collègues avec @ : consulte chacun d'eux avec l'outil ask_agent avant de répondre, puis rapporte ce qu'ils ont dit. S'il demande que vous discutiez ensemble, utilise plutôt group_discussion.";

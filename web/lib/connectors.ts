@@ -1,0 +1,125 @@
+// La marketplace : des serveurs MCP prêts à brancher. Ajouter un connecteur = ajouter une fiche ici.
+// `{token}` dans une adresse, un en-tête ou une variable est remplacé par ce que l'utilisateur saisit.
+
+export type Connector = {
+  id: string;
+  name: string;
+  tagline: string;
+  category: string;
+  color: string;
+  transport: "http" | "stdio";
+  url?: string;
+  headers?: Record<string, string>;
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  fields?: { key: string; label: string; placeholder?: string; secret?: boolean }[];
+  help?: { text: string; url: string };
+  // Ne fait que lire des données publiques : ses outils s'utilisent sans validation.
+  readOnly?: boolean;
+};
+
+const token = (label: string, placeholder: string) => [{ key: "token", label, placeholder, secret: true }];
+
+export const CATALOG: Connector[] = [
+  {
+    id: "deepwiki",
+    name: "DeepWiki",
+    tagline: "Pose des questions sur n’importe quel dépôt GitHub public.",
+    category: "Sans clé",
+    color: "#8AA4FF",
+    transport: "http",
+    url: "https://mcp.deepwiki.com/mcp",
+    readOnly: true,
+  },
+  {
+    id: "context7",
+    name: "Context7",
+    tagline: "La documentation à jour des bibliothèques de code.",
+    category: "Sans clé",
+    color: "#5FD6A0",
+    transport: "http",
+    url: "https://mcp.context7.com/mcp",
+    readOnly: true,
+  },
+  {
+    id: "microsoft-learn",
+    name: "Microsoft Learn",
+    tagline: "Cherche dans la documentation officielle de Microsoft.",
+    category: "Sans clé",
+    color: "#2A93C9",
+    transport: "http",
+    url: "https://learn.microsoft.com/api/mcp",
+    readOnly: true,
+  },
+  {
+    id: "huggingface",
+    name: "Hugging Face",
+    tagline: "Trouve des modèles, des jeux de données et des articles d’IA.",
+    category: "Sans clé",
+    color: "#FFC05C",
+    transport: "http",
+    url: "https://huggingface.co/mcp",
+  },
+  {
+    id: "github",
+    name: "GitHub",
+    tagline: "Tes dépôts, tickets et pull requests.",
+    category: "Avec une clé",
+    color: "#9775E8",
+    transport: "http",
+    url: "https://api.githubcopilot.com/mcp/",
+    headers: { Authorization: "Bearer {token}" },
+    fields: token("Token d’accès personnel", "github_pat_…"),
+    help: { text: "Créer un token sur GitHub", url: "https://github.com/settings/personal-access-tokens/new" },
+  },
+  {
+    id: "notion",
+    name: "Notion",
+    tagline: "Lis et écris dans tes pages Notion.",
+    category: "Avec une clé",
+    color: "#D9C7B8",
+    transport: "stdio",
+    command: "npx",
+    args: ["-y", "@notionhq/notion-mcp-server@2"],
+    env: { NOTION_TOKEN: "{token}" },
+    fields: token("Secret de l’intégration", "ntn_…"),
+    help: { text: "Créer une intégration Notion", url: "https://www.notion.so/profile/integrations" },
+  },
+  {
+    id: "linear",
+    name: "Linear",
+    tagline: "Tes tickets et projets Linear.",
+    category: "Avec une clé",
+    color: "#6466E0",
+    transport: "http",
+    url: "https://mcp.linear.app/mcp",
+    headers: { Authorization: "Bearer {token}" },
+    fields: token("Clé d’API", "lin_api_…"),
+    help: { text: "Créer une clé Linear", url: "https://linear.app/settings/account/security" },
+  },
+  {
+    id: "brave-search",
+    name: "Brave Search",
+    tagline: "Une recherche web, d’actualités et d’images.",
+    category: "Avec une clé",
+    color: "#FF7A59",
+    transport: "stdio",
+    command: "npx",
+    args: ["-y", "@brave/brave-search-mcp-server@2"],
+    env: { BRAVE_API_KEY: "{token}" },
+    fields: token("Clé d’API", "BSA…"),
+    help: { text: "Obtenir une clé Brave", url: "https://api-dashboard.search.brave.com" },
+  },
+  {
+    id: "files",
+    name: "Fichiers",
+    tagline: "Laisse un Pok lire et ranger les fichiers d’un dossier de ton serveur.",
+    category: "Sur ton serveur",
+    color: "#2BA3A3",
+    transport: "stdio",
+    command: "npx",
+    args: ["-y", "@modelcontextprotocol/server-filesystem@2", "{folder}"],
+    fields: [{ key: "folder", label: "Dossier autorisé (chemin complet)", placeholder: "/home/moi/Documents/notes" }],
+  },
+];

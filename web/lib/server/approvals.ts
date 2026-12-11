@@ -1,5 +1,6 @@
 import { findAgent } from "./agents";
 import { db } from "./db";
+import { connectorTools } from "./mcp";
 import { TOOLS } from "./tools";
 
 export class ApprovalError extends Error {
@@ -18,7 +19,8 @@ export async function decideApproval(user, id, approve, edits?) {
   if (!approval) throw new ApprovalError("Demande introuvable.", 404);
   if (approval.status !== "pending") throw new ApprovalError("Cette demande a déjà été traitée.", 409);
   const row = findAgent(user.id, approval.agent_id);
-  const tool = TOOLS[approval.tool];
+  const tool = TOOLS[approval.tool] ?? connectorTools(user.id, approval.agent_id)[approval.tool];
+  if (approve && !tool) throw new ApprovalError("Le connecteur de cette action n’est plus branché sur ce Pok.", 409);
 
   // Arguments modifiés : on les revalide comme ceux du modèle.
   let prepared = JSON.parse(approval.args);

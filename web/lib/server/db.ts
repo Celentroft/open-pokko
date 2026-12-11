@@ -72,6 +72,17 @@ function open() {
       text TEXT NOT NULL,
       created_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS connectors (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      catalog TEXT,
+      name TEXT NOT NULL,
+      config TEXT NOT NULL,
+      tools TEXT NOT NULL,
+      modes TEXT NOT NULL,
+      agents TEXT,
+      created_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS reminders (
       id INTEGER PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
