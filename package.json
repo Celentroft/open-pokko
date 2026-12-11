@@ -1,0 +1,10 @@
+{
+  "name": "open-pokko",
+  "version": "0.1.0",
+  "description": "Self-hosted AI agents with personalities. Meet your Poks.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=24" },
+  "bin": { "pokko": "src/cli.js" },
+  "scripts": { "start": "node src/cli.js", "test": "node --test" }
+}
