@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { AudioLines, BellRing, Bot, ChartColumn, ChevronLeft, ChevronRight, Database, LogOut, Palette, RefreshCw, Server, Sparkles, UserRound, Users } from "lucide-react";
+import { AudioLines, BellRing, Bot, ChartColumn, ChevronLeft, ChevronRight, Database, LogOut, Palette, RefreshCw, Server, Sparkles, UserRound, Users, Languages } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { AccountPanel } from "@/components/settings/account-panel";
 import { AgentsPanel } from "@/components/settings/agents-panel";
 import { AppearancePanel } from "@/components/settings/appearance-panel";
+import { LanguagePanel } from "@/components/settings/language-panel";
 import { ApplicationsPanel } from "@/components/settings/applications-panel";
 import { InstancePanel } from "@/components/settings/instance-panel";
 import { ProvidersPanel } from "@/components/settings/providers-panel";
@@ -29,6 +30,7 @@ const GROUPS = [
     tabs: [
       { id: "agents", label: t("Poks"), icon: Bot, Panel: AgentsPanel },
       { id: "appearance", label: t("Apparence"), icon: Palette, Panel: AppearancePanel },
+      { id: "language", label: t("Langue"), icon: Languages, Panel: LanguagePanel },
       { id: "applications", label: t("Services"), short: "Services", icon: BellRing, Panel: ApplicationsPanel },
       { id: "usage", label: t("Consommation"), icon: ChartColumn, Panel: UsagePanel },
       { id: "storage", label: t("Données"), icon: Database, Panel: StoragePanel },
