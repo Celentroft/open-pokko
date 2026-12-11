@@ -49,7 +49,7 @@ export function Notebook({ agent, memories, reminders, onAgenda, menu, onBrowser
           <select className="field" value={agent.computerId ?? ""} onChange={(e) => onPickComputer(e.target.value)}>
             <option value="">Tous</option>
             {computers.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}{c.desktop ? " (terrier)" : ""}</option>
+              <option key={c.id} value={c.id}>{c.name}{c.burrow ? " (terrier)" : ""}</option>
             ))}
           </select>
         </label>

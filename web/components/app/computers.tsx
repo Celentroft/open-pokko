@@ -57,7 +57,7 @@ function Computer({ computer: c, onChange }: { computer: any; onChange: () => Pr
   }
 
   async function remove() {
-    if (!(await confirm({ title: `Retirer ${c.name} ?`, body: c.desktop ? "Tes Poks n’y auront plus accès. Le terrier continue de tourner : supprime-le sur le serveur avec « burrow rm »." : "Tes Poks n’y auront plus accès. Tu pourras le reconnecter depuis Pokko Nest.", action: "Retirer", danger: true }))) return;
+    if (!(await confirm({ title: `Retirer ${c.name} ?`, body: c.burrow ? "Tes Poks n’y auront plus accès. Le terrier continue de tourner : supprime-le sur le serveur avec « burrow rm »." : "Tes Poks n’y auront plus accès. Tu pourras le reconnecter depuis Pokko Nest.", action: "Retirer", danger: true }))) return;
     try {
       await api(`computers/${c.id}`, "DELETE");
       await onChange();
@@ -74,10 +74,10 @@ function Computer({ computer: c, onChange }: { computer: any; onChange: () => Pr
           <h2 className="truncate text-[20px] font-semibold leading-6">{c.name}</h2>
           <p className="flex items-center gap-1.5 text-ui text-muted-foreground">
             <span className={cn("size-2.5 rounded-full", usable ? "bg-[#5FD6A0]" : "bg-border-strong")} />
-            {c.desktop && "Terrier · "}{!c.online ? "Éteint" : c.paused ? "En pause" : `Connecté · mode ${MODES[c.mode] ?? c.mode}`}
+            {c.burrow && "Terrier · "}{!c.online ? "Éteint" : c.paused ? "En pause" : `Connecté · mode ${MODES[c.mode] ?? c.mode}`}
           </p>
         </div>
-        {c.desktop ? (
+        {c.burrow ? (
           <Button variant={live ? "secondary" : "primary"} disabled={!usable} onClick={() => setLive(!live)}>
             {live ? <><X size={16} /> Fermer le bureau</> : <><MonitorPlay size={16} /> Ouvrir le bureau</>}
           </Button>

@@ -9,7 +9,7 @@ export const POST = authed(async ({ user, body, params }) => {
   const computer = listComputers(user.id).find((c) => c.id === params.id);
   if (!computer) return fail("Ordinateur introuvable.", 404);
   const kind = KINDS.includes(body.kind) ? body.kind : "screen";
-  if (!computer.desktop && kind !== "screen" && kind !== "run") return fail("La souris et le clavier sont réservés aux terriers.");
+  if (!computer.burrow && kind !== "screen" && kind !== "run") return fail("La souris et le clavier sont réservés aux terriers.");
   const args = {
     command: String(body.command ?? "").slice(0, 4000),
     x: Number(body.x),

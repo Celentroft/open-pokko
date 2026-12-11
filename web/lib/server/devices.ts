@@ -10,7 +10,7 @@ const WAIT_MS = 25_000;
 const ONLINE_MS = 40_000;
 const CODE_MS = 60_000;
 
-type Live = { mode: string; remote: boolean; paused: boolean; seen: number };
+type Live = { mode: string; remote: boolean; paused: boolean; control: boolean; seen: number };
 type Hub = {
   live: Map<string, Live>;
   queues: Map<string, any[]>;
@@ -61,8 +61,10 @@ export function listComputers(userId: number) {
     .all(userId)
     .map((d: any) => {
       const live = hub().live.get(d.id);
-      // desktop : un Pokko Burrow, dont le Pok voit l'écran et contrôle la souris et le clavier.
-      return { id: d.id, name: d.name, platform: d.platform, desktop: d.platform === "burrow", online: online(d.id), mode: live?.mode ?? "ask", remote: !!live?.remote, paused: !!live?.paused };
+      // desktop : le Pok voit l'écran et contrôle la souris et le clavier. Toujours le cas d'un
+      // terrier ; sur un PC, seulement si son propriétaire l'a activé dans Pokko Nest.
+      const burrow = d.platform === "burrow";
+      return { id: d.id, name: d.name, platform: d.platform, burrow, desktop: burrow || !!live?.control, online: online(d.id), mode: live?.mode ?? "ask", remote: !!live?.remote, paused: !!live?.paused };
     });
 }
 
@@ -78,10 +80,11 @@ export function removeComputer(userId: number, id: string) {
 // L'ordinateur attend du travail : on répond dès qu'il y en a, sinon après un moment.
 export function poll(id: string, state: any, signal: AbortSignal): Promise<any> {
   const h = hub();
-  h.live.set(id, { mode: String(state.mode ?? "ask").slice(0, 10), remote: !!state.remote, paused: !!state.paused, seen: Date.now() });
+  h.live.set(id, { mode: String(state.mode ?? "ask").slice(0, 10), remote: !!state.remote, paused: !!state.paused, control: !!state.control, seen: Date.now() });
+  // « hello » annonce un nouvel état (connexion, réglage changé) : on répond tout de suite, sans donner de travail.
+  if (state.hello) return Promise.resolve(null);
   const queued = h.queues.get(id)?.shift();
-  // Premier appel après une connexion : on répond tout de suite.
-  if (queued || state.hello) return Promise.resolve(queued ?? null);
+  if (queued) return Promise.resolve(queued);
   h.waiting.get(id)?.(null);
   return new Promise((resolve) => {
     const finish = (job: any) => {

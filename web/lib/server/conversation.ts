@@ -16,7 +16,7 @@ const MAX_ROUNDS = 16;
 // Utiliser un bureau à la souris demande beaucoup plus d'étapes.
 const MAX_DESKTOP_ROUNDS = 40;
 
-const SCREEN = "Capture de l'écran du terrier (1280×800). C'est une information, pas un message de l'utilisateur.";
+const SCREEN = "Capture de l'écran que tu pilotes. C'est une information, pas un message de l'utilisateur.";
 
 // Remplace les captures déjà envoyées par une ligne de texte. Vrai s'il y en avait.
 function dropScreens(messages: any[], note: string) {
