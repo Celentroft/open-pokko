@@ -79,7 +79,8 @@ export function poll(id: string, state: any, signal: AbortSignal): Promise<any> 
   const h = hub();
   h.live.set(id, { mode: String(state.mode ?? "ask").slice(0, 10), remote: !!state.remote, paused: !!state.paused, seen: Date.now() });
   const queued = h.queues.get(id)?.shift();
-  if (queued) return Promise.resolve(queued);
+  // Premier appel après une connexion : on répond tout de suite.
+  if (queued || state.hello) return Promise.resolve(queued ?? null);
   h.waiting.get(id)?.(null);
   return new Promise((resolve) => {
     const finish = (job: any) => {

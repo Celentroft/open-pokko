@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Laptop, LogOut, Monitor, Moon, Search, Settings, SlidersHorizontal, Sun, UserRound, UsersRound } from "lucide-react";
 import { Wordmark } from "@/components/brand/pok";
 import { Menu } from "@/components/ui/menu";
@@ -19,6 +20,9 @@ const TABS = [
 
 // En-tête des pages : les onglets au centre, tout le reste derrière le bouton des réglages.
 export function TopBar({ hasComputers, view, user, invitations, onGo, onSearch, onSettings, onTheme, onLogout }: { hasComputers?: boolean; view: string; user: any; invitations: number; onGo: (id: string) => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void }) {
+  // Vrai dans l'application de bureau.
+  const [inNest, setInNest] = useState(false);
+  useEffect(() => setInNest(!!(window as any).__POKKO_NEST__), []);
   return (
     <header className="relative z-10 grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-5 sm:px-8">
       <button onClick={() => onGo("overview")} aria-label="Open-Pokko, la place" className="justify-self-start rounded-control">
@@ -32,7 +36,13 @@ export function TopBar({ hasComputers, view, user, invitations, onGo, onSearch, 
           </button>
         ))}
       </nav>
-      <div className="justify-self-end">
+      <div className="flex items-center gap-2 justify-self-end">
+        {inNest && (
+          // Pokko Nest intercepte cette adresse et montre les réglages de l'ordinateur.
+          <a href="https://nest.pokko.invalid/settings" aria-label="Réglages de cet ordinateur" title="Réglages de cet ordinateur (Ctrl + ,)" className="grid size-[46px] place-items-center rounded-full border-2 border-border bg-surface text-muted-foreground hover:border-border-strong hover:text-foreground">
+            <Laptop size={20} />
+          </a>
+        )}
         <Menu
           label="Menu"
           width={232}
