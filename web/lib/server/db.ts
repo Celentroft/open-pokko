@@ -167,6 +167,7 @@ function migrate(db) {
   const columns = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
   if (!columns.includes("role")) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
   if (!columns.includes("theme")) db.exec("ALTER TABLE users ADD COLUMN theme TEXT");
+  if (!columns.includes("lang")) db.exec("ALTER TABLE users ADD COLUMN lang TEXT");
   // Badges décernés par un admin (les autres se gagnent tout seuls, voir lib/server/badges.js).
   if (!columns.includes("badges")) db.exec("ALTER TABLE users ADD COLUMN badges TEXT NOT NULL DEFAULT '[]'");
   // Les fonctions de marché ont été retirées : on efface leurs données.

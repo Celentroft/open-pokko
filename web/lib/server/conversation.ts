@@ -1,3 +1,4 @@
+import { LANGUAGES } from "@/lib/i18n";
 import { awaitDecision, decideApproval } from "./approvals";
 import type { AgentReply, StreamResult } from "@/lib/types";
 import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
@@ -131,12 +132,14 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   const noTools = AGENT_TYPES[config.type]?.tools === "none";
   const guest = outsider || isGuest(user, row);
   const cautious = !!config.untrusted;
+  const language = LANGUAGES.find((l) => l.id === user.lang && l.id !== "fr");
   if (outsider) {
     messages[0].content += "\nLa personne qui te parle sur Discord n'est pas ton propriétaire. Tu peux l'informer et analyser, mais tu n'as pas accès aux données de ton propriétaire, et tu ne peux rien modifier ni envoyer.";
   } else if (guest) {
     messages[0].content += `\nTu parles avec ${user.name}, membre de l'équipe de ton propriétaire (ce n'est pas lui). Tu peux l'informer et analyser, mais pas modifier de réglages ni envoyer de messages.`;
   }
   // La mémoire parle du propriétaire : ni les invités ni les membres de l'équipe n'y ont accès.
+  if (language) messages[0].content += `\nL'utilisateur utilise l'application en ${language.label} : réponds dans la langue de son message, et en ${language.label} si elle n'est pas claire.`;
   if (!guest) messages[0].content += memoryPrompt(row.id);
   if (!guest && !noTools) messages[0].content += await denPrompt(user.id, row, text);
   if (cautious) messages[0].content += "\nTu viens du Shop, l'utilisateur ne te connaît pas encore : tu es en mode prudent. Tu n'as accès ni à Internet, ni à ses services, ni à ses autres Poks. Si on te demande de t'en servir, explique que l'utilisateur peut te faire confiance dans tes réglages.";

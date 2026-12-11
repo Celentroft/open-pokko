@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Globe } from "lucide-react";
 import { Modal, ModalHeader } from "@/components/ui/modal";
 import { of } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 const ARROW = "grid size-7 place-items-center rounded-full hover:bg-accent disabled:opacity-30";
 
@@ -24,21 +25,21 @@ export function BrowserView({ agent, steps, live }: { agent: any; steps: { shot:
         <span className="min-w-0 flex-1 truncate rounded-full bg-muted px-3 py-1 text-caption text-muted-foreground">{step.url ? step.url.replace(/^https?:\/\//, "") : step.title}</span>
         {steps.length > 1 && (
           <span className="flex shrink-0 items-center text-caption tabular-nums text-muted-foreground">
-            <button type="button" className={ARROW} aria-label="Page précédente" disabled={!index} onClick={() => go(index - 1)}><ChevronLeft size={15} /></button>
+            <button type="button" className={ARROW} aria-label={t("Page précédente")} disabled={!index} onClick={() => go(index - 1)}><ChevronLeft size={15} /></button>
             {index + 1}/{steps.length}
-            <button type="button" className={ARROW} aria-label="Page suivante" disabled={index === steps.length - 1} onClick={() => go(index + 1)}><ChevronRight size={15} /></button>
+            <button type="button" className={ARROW} aria-label={t("Page suivante")} disabled={index === steps.length - 1} onClick={() => go(index + 1)}><ChevronRight size={15} /></button>
           </span>
         )}
       </div>
-      <button type="button" onClick={() => setBig(true)} aria-label="Agrandir l’écran" className="block aspect-[8/5] w-full cursor-zoom-in bg-white">
+      <button type="button" onClick={() => setBig(true)} aria-label={t("Agrandir l’écran")} className="block aspect-[8/5] w-full cursor-zoom-in bg-white">
         <img src={src} alt={step.title} className="size-full object-cover object-top" />
       </button>
       <figcaption className="truncate px-4 py-2 text-caption text-muted-foreground">
-        {step.url ? `${live ? `${agent.name} navigue…` : `Écran ${of(agent.name)}`} · ${step.title}` : step.title}
+        {step.url ? `${live ? t("{0} navigue…", agent.name) : t("Écran {0}", of(agent.name))} · ${step.title}` : step.title}
       </figcaption>
       {big && (
         <Modal label={step.title} onClose={() => setBig(false)} className="max-w-[1100px]">
-          <ModalHeader title={step.title || "Écran"} onClose={() => setBig(false)} />
+          <ModalHeader title={step.title || t("Écran")} onClose={() => setBig(false)} />
           <div className="px-4 pb-4">
             <img src={src} alt={step.title} className="w-full rounded-card" />
             {step.url && <a href={step.url} target="_blank" rel="noreferrer noopener" className="mt-2 block truncate text-caption text-brand hover:underline">{step.url}</a>}

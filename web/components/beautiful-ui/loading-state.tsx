@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { num } from "@/lib/format";
 import { Shimmer } from "./shimmer";
+import { t } from "@/lib/i18n";
 
 // Chargeur en grille de pixels, avec libellé scintillant et chronomètre.
 const DELAYS = Array.from({ length: 9 }, (_, i) => ((i % 3) + Math.abs(Math.floor(i / 3) - 1)) * 90);
 
-export function LoadingState({ label = "Réflexion" }: { label?: any }) {
+export function LoadingState({ label = t("Réflexion") }: { label?: any }) {
   const [ds, setDs] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setDs((d) => d + 1), 100);

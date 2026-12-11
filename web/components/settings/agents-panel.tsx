@@ -11,6 +11,7 @@ import { useConfirm, useToast } from "@/components/ui/feedback";
 import { SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Champs de configuration qu'on compare pour savoir s'il reste des changements non enregistrés.
 const FIELDS = ["name", "color", "shape", "eyes", "mouth", "pattern", "banner", "accessory", "type", "prompt", "model"];
@@ -19,10 +20,10 @@ const pick = (a) => JSON.stringify(FIELDS.map((k) => a[k]));
 // État du bot Discord (connexion au Gateway) ; Telegram n'en a pas : « ok ».
 const LIVE = {
   ok: { dot: "bg-success", text: (c) => `Envoie vers ${c.target}` },
-  online: { dot: "bg-success", text: (c) => `En ligne · salon ${c.target}` },
-  connecting: { dot: "animate-pulse bg-warning", text: () => "Connexion à Discord…" },
-  reconnecting: { dot: "animate-pulse bg-warning", text: () => "Reconnexion à Discord…" },
-  refused: { dot: "bg-destructive", text: (c) => `${c.live.error ?? "Connexion refusée"} : modifie le token.` },
+  online: { dot: "bg-success", text: (c) => t("En ligne · salon {0}", c.target) },
+  connecting: { dot: "animate-pulse bg-warning", text: () => t("Connexion à Discord…") },
+  reconnecting: { dot: "animate-pulse bg-warning", text: () => t("Reconnexion à Discord…") },
+  refused: { dot: "bg-destructive", text: (c) => `${c.live.error ?? t("Connexion refusée")} : modifie le token.` },
 };
 
 export function Channel({ agent, platform, onChange }: { agent?: any; platform?: any; onChange?: (...args: any[]) => any }) {
@@ -51,7 +52,7 @@ export function Channel({ agent, platform, onChange }: { agent?: any; platform?:
       setEditing(false);
       toast(success);
     } catch (e) {
-      toast(kind === "test" ? "Message non envoyé" : "Action impossible", { tone: "error", detail: e.message });
+      toast(kind === "test" ? t("Message non envoyé") : t("Action impossible"), { tone: "error", detail: e.message });
     }
     setBusy(null);
   }
@@ -61,14 +62,14 @@ export function Channel({ agent, platform, onChange }: { agent?: any; platform?:
       <div className="flex flex-col gap-2">
         <ChannelFields platform={platform} keepToken value={draft} onChange={(v) => (v ? setDraft(v) : (setEditing(false), setDraft(null)))} />
         <div className="flex justify-end gap-2">
-          <Button onClick={() => (setEditing(false), setDraft(null))}>Annuler</Button>
+          <Button onClick={() => (setEditing(false), setDraft(null))}>{t("Annuler")}</Button>
           <Button
             variant="primary"
             busy={busy === "connect"}
             disabled={!draft?.target}
-            onClick={() => run("connect", () => api(`agents/${agent.id}`, "PATCH", { [platform]: draft }), `Bot ${name} mis à jour`)}
+            onClick={() => run("connect", () => api(`agents/${agent.id}`, "PATCH", { [platform]: draft }), t("Bot {0} mis à jour", name))}
           >
-            Enregistrer
+            {t("Enregistrer")}
           </Button>
         </div>
       </div>
@@ -85,9 +86,9 @@ export function Channel({ agent, platform, onChange }: { agent?: any; platform?:
             className="self-end"
             busy={busy === "connect"}
             disabled={!draft.token || !draft.target}
-            onClick={() => run("connect", () => api(`agents/${agent.id}`, "PATCH", { [platform]: draft }), `Bot ${name} connecté`)}
+            onClick={() => run("connect", () => api(`agents/${agent.id}`, "PATCH", { [platform]: draft }), t("Bot {0} connecté", name))}
           >
-            Connecter le bot
+            {t("Connecter le bot")}
           </Button>
         )}
       </div>
@@ -109,23 +110,23 @@ export function Channel({ agent, platform, onChange }: { agent?: any; platform?:
         </div>
       </div>
       <div className="flex gap-2">
-        <Button size="sm" busy={busy === "test"} onClick={() => run("test", () => api(`agents/${agent.id}/test`, "POST", { platform }), `Message de test envoyé sur ${name}`)}>
-          <Send size={14} /> Tester
+        <Button size="sm" busy={busy === "test"} onClick={() => run("test", () => api(`agents/${agent.id}/test`, "POST", { platform }), t("Message de test envoyé sur {0}", name))}>
+          <Send size={14} /> {t("Tester")}
         </Button>
         <Button size="sm" variant={live === "refused" ? "primary" : "secondary"} onClick={() => (setDraft({ token: "", target: current.target }), setEditing(true))}>
-          <Pencil size={14} /> Modifier
+          <Pencil size={14} /> {t("Modifier")}
         </Button>
         <Button
           size="sm"
           variant="ghost"
           busy={busy === "remove"}
           onClick={async () => {
-            if (await confirm({ title: `Retirer le bot ${name} ?`, body: `${agent.name} n’écrira plus sur ${name}. Il faudra ressaisir le token pour le reconnecter.`, action: "Retirer", danger: true })) {
-              run("remove", () => api(`agents/${agent.id}`, "PATCH", { [platform]: null }), `Bot ${name} retiré`);
+            if (await confirm({ title: t("Retirer le bot {0} ?", name), body: t("{0} n’écrira plus sur {1}. Il faudra ressaisir le token pour le reconnecter.", agent.name, name), action: "Retirer", danger: true })) {
+              run("remove", () => api(`agents/${agent.id}`, "PATCH", { [platform]: null }), t("Bot {0} retiré", name));
             }
           }}
         >
-          <Unplug size={14} /> Retirer
+          <Unplug size={14} /> {t("Retirer")}
         </Button>
       </div>
     </div>
@@ -144,15 +145,15 @@ function Editor({ agent, ai, onChange, onDirty }: { agent?: any; ai?: any; onCha
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
   async function save() {
-    if (!config.name.trim()) return setNameError("Donne un nom à ton Pok.");
+    if (!config.name.trim()) return setNameError(t("Donne un nom à ton Pok."));
     setNameError("");
     setBusy(true);
     try {
       await api(`agents/${agent.id}`, "PATCH", { config: Object.fromEntries(FIELDS.map((k) => [k, config[k]])) });
       await onChange();
-      toast("Modifications enregistrées");
+      toast(t("Modifications enregistrées"));
     } catch (e) {
-      toast("Enregistrement impossible", { tone: "error", detail: e.message });
+      toast(t("Enregistrement impossible"), { tone: "error", detail: e.message });
     }
     setBusy(false);
   }
@@ -163,17 +164,17 @@ function Editor({ agent, ai, onChange, onDirty }: { agent?: any; ai?: any; onCha
     try {
       await api(`agents/${agent.id}`, "PATCH", { config: { paused: !agent.paused } });
       await onChange();
-      toast(agent.paused ? `${agent.name} est relancé` : `${agent.name} est en pause`);
+      toast(agent.paused ? t("{0} est relancé", agent.name) : t("{0} est en pause", agent.name));
     } catch (e) {
-      toast("Action impossible", { tone: "error", detail: e.message });
+      toast(t("Action impossible"), { tone: "error", detail: e.message });
     }
     setPausing(false);
   }
 
   async function remove() {
     const ok = await confirm({
-      title: `Supprimer ${agent.name} ?`,
-      body: "Sa configuration, ses bots et sa conversation seront supprimés. Cette action est définitive.",
+      title: t("Supprimer {0} ?", agent.name),
+      body: t("Sa configuration, ses bots et sa conversation seront supprimés. Cette action est définitive."),
       action: "Supprimer",
       danger: true,
     });
@@ -182,44 +183,44 @@ function Editor({ agent, ai, onChange, onDirty }: { agent?: any; ai?: any; onCha
       await api(`agents/${agent.id}`, "DELETE");
       onDirty(false);
       await onChange();
-      toast(`${agent.name} a été supprimé`);
+      toast(t("{0} a été supprimé", agent.name));
     } catch (e) {
-      toast("Suppression impossible", { tone: "error", detail: e.message });
+      toast(t("Suppression impossible"), { tone: "error", detail: e.message });
     }
   }
 
   return (
     <div className="flex flex-col gap-8 pb-4">
       <section>
-        <SectionTitle>Identité</SectionTitle>
+        <SectionTitle>{t("Identité")}</SectionTitle>
         <IdentityFields config={config} onChange={setConfig} error={nameError} />
       </section>
       <section>
-        <SectionTitle>Comportement</SectionTitle>
+        <SectionTitle>{t("Comportement")}</SectionTitle>
         <BehaviourFields config={config} onChange={setConfig} ai={ai} />
       </section>
       <section>
-        <SectionTitle>Bots</SectionTitle>
+        <SectionTitle>{t("Bots")}</SectionTitle>
         <div className="flex flex-col gap-3">
           {Object.keys(PLATFORM).map((p) => <Channel key={p} agent={agent} platform={p} onChange={onChange} />)}
         </div>
       </section>
       <section>
-        <SectionTitle>État</SectionTitle>
+        <SectionTitle>{t("État")}</SectionTitle>
         <div className="flex flex-col divide-y divide-border rounded-card border border-border">
           <div className="flex items-center gap-3 p-4">
             <div className="flex-1">
-              <div className="font-medium">{agent.paused ? "En pause" : "Actif"}</div>
-              <div className="text-caption text-muted-foreground">{agent.paused ? "Le Pok ne répond plus tant qu’il est en pause." : "Le Pok répond et prend ses initiatives."}</div>
+              <div className="font-medium">{agent.paused ? t("En pause") : t("Actif")}</div>
+              <div className="text-caption text-muted-foreground">{agent.paused ? t("Le Pok ne répond plus tant qu’il est en pause.") : t("Le Pok répond et prend ses initiatives.")}</div>
             </div>
-            <Button size="sm" busy={pausing} onClick={togglePause}>{agent.paused ? <><Play size={14} /> Relancer</> : <><Pause size={14} /> Mettre en pause</>}</Button>
+            <Button size="sm" busy={pausing} onClick={togglePause}>{agent.paused ? <><Play size={14} /> {t("Relancer")}</> : <><Pause size={14} /> {t("Mettre en pause")}</>}</Button>
           </div>
           <div className="flex items-center gap-3 p-4">
             <div className="flex-1">
-              <div className="font-medium text-destructive">Supprimer le Pok</div>
-              <div className="text-caption text-muted-foreground">Définitif.</div>
+              <div className="font-medium text-destructive">{t("Supprimer le Pok")}</div>
+              <div className="text-caption text-muted-foreground">{t("Définitif.")}</div>
             </div>
-            <Button size="sm" variant="danger" onClick={remove}><Trash2 size={14} /> Supprimer</Button>
+            <Button size="sm" variant="danger" onClick={remove}><Trash2 size={14} /> {t("Supprimer")}</Button>
           </div>
         </div>
       </section>
@@ -232,9 +233,9 @@ function Editor({ agent, ai, onChange, onDirty }: { agent?: any; ai?: any; onCha
         )}
         aria-hidden={!dirty}
       >
-        <span className="flex-1 text-ui font-medium">Modifications non enregistrées</span>
-        <Button size="sm" variant="ghost" onClick={() => setConfig(agent)} tabIndex={dirty ? 0 : -1}>Annuler</Button>
-        <Button size="sm" variant="primary" busy={busy} onClick={save} tabIndex={dirty ? 0 : -1}>Enregistrer</Button>
+        <span className="flex-1 text-ui font-medium">{t("Modifications non enregistrées")}</span>
+        <Button size="sm" variant="ghost" onClick={() => setConfig(agent)} tabIndex={dirty ? 0 : -1}>{t("Annuler")}</Button>
+        <Button size="sm" variant="primary" busy={busy} onClick={save} tabIndex={dirty ? 0 : -1}>{t("Enregistrer")}</Button>
       </div>
     </div>
   );
@@ -250,22 +251,22 @@ export function AgentsPanel({ data, onChange, initialId, onNewAgent, onDirty = (
 
   async function choose(id) {
     if (id === agent?.id) return;
-    if (dirty && !(await confirm({ title: "Abandonner les modifications ?", body: `Les changements apportés à ${agent.name} ne sont pas enregistrés.`, action: "Abandonner", danger: true }))) return;
+    if (dirty && !(await confirm({ title: t("Abandonner les modifications ?"), body: t("Les changements apportés à {0} ne sont pas enregistrés.", agent.name), action: "Abandonner", danger: true }))) return;
     setDirty(false);
     setSelected(id);
   }
 
   if (!agent) {
     return (
-      <EmptyState icon={Bot} title="Aucun Pok" action={<Button variant="primary" onClick={onNewAgent}><Plus size={16} /> Créer un Pok</Button>}>
-        Crée ton premier Pok pour le configurer ici.
+      <EmptyState icon={Bot} title={t("Aucun Pok")} action={<Button variant="primary" onClick={onNewAgent}><Plus size={16} /> {t("Créer un Pok")}</Button>}>
+        {t("Crée ton premier Pok pour le configurer ici.")}
       </EmptyState>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <div role="tablist" aria-label="Poks" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+      <div role="tablist" aria-label={t("Poks")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
         {data.agents.map((a) => (
           <button
             key={a.id}
@@ -277,7 +278,7 @@ export function AgentsPanel({ data, onChange, initialId, onNewAgent, onDirty = (
             <AgentAvatar agent={a} size={20} /> {a.name}
           </button>
         ))}
-        <button className="btn btn-ghost shrink-0" onClick={onNewAgent}><Plus size={14} /> Nouveau Pok</button>
+        <button className="btn btn-ghost shrink-0" onClick={onNewAgent}><Plus size={14} /> {t("Nouveau Pok")}</button>
       </div>
       <Editor key={agent.id} agent={agent} ai={data.ai} onChange={onChange} onDirty={setDirty} />
     </div>

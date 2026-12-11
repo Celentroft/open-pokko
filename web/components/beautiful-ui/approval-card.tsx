@@ -5,16 +5,17 @@ import { Check, Hand, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { clock } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 const RESULT = {
-  approved: { tone: "bg-green-tint text-green", dot: "bg-green text-white", label: "Approuvé", icon: Check },
-  rejected: { tone: "bg-accent text-ink-2", dot: "bg-ink-3 text-background", label: "Refusé", icon: X },
-  failed: { tone: "bg-red-tint text-red", dot: "bg-red text-white", label: "Échec", icon: X },
+  approved: { tone: "bg-green-tint text-green", dot: "bg-green text-white", label: t("Approuvé"), icon: Check },
+  rejected: { tone: "bg-accent text-ink-2", dot: "bg-ink-3 text-background", label: t("Refusé"), icon: X },
+  failed: { tone: "bg-red-tint text-red", dot: "bg-red text-white", label: t("Échec"), icon: X },
 };
 
 // Champs modifiables avant validation, selon l'outil.
 const EDITABLE = {
-  send_notification: [{ key: "message", label: "Message", type: "textarea" }],
+  send_notification: [{ key: "message", label: t("Message"), type: "textarea" }],
 };
 
 // Demande de validation : ce que le Pok veut faire, avec quoi, et ce qui se passera.
@@ -47,7 +48,7 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
           <span className={cn("grid size-4 place-items-center rounded-full", done.dot)}>
             <Icon size={11} strokeWidth={3} aria-hidden />
           </span>
-          {help ? { approved: "C’est fait", rejected: "Passé", failed: "Échec" }[approval.status] : done.label}
+          {help ? { approved: t("C’est fait"), rejected: t("Passé"), failed: t("Échec") }[approval.status] : done.label}
         </span>
         <span className="text-caption text-ink-2">{approval.result || approval.title}</span>
       </div>
@@ -56,7 +57,7 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
 
   return (
     <section
-      aria-label={help ? approval.title : `Validation demandée : ${approval.title}`}
+      aria-label={help ? approval.title : t("Validation demandée : {0}", approval.title)}
       className="bui w-full max-w-md overflow-hidden rounded-card border-l-2 border-warning bg-surface shadow-card"
       style={{ animation: "fade-up 320ms var(--ease-out) both" }}
     >
@@ -91,7 +92,7 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
                 ))}
               </dl>
             )}
-            <p className="mt-3 text-caption text-ink-2">{help ? "J’attends que tu aies fini." : "Rien ne sera fait sans ton accord."}</p>
+            <p className="mt-3 text-caption text-ink-2">{help ? t("J’attends que tu aies fini.") : t("Rien ne sera fait sans ton accord.")}</p>
             {error && <p role="alert" className="mt-1.5 text-caption text-red">{error}</p>}
           </div>
         </div>
@@ -99,14 +100,14 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
       <div className="flex flex-wrap items-center gap-2 border-t border-border bg-inset/60 px-4 py-2.5">
         {fields &&
           (draft ? (
-            <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={!!busy}>Annuler la modification</Button>
+            <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={!!busy}>{t("Annuler la modification")}</Button>
           ) : (
-            <Button variant="ghost" size="sm" onClick={() => setDraft({ ...approval.input })} disabled={!!busy}>Modifier</Button>
+            <Button variant="ghost" size="sm" onClick={() => setDraft({ ...approval.input })} disabled={!!busy}>{t("Modifier")}</Button>
           ))}
         <span className="flex-1" />
-        <Button onClick={() => decide(false)} busy={busy === "reject"} disabled={!!busy}>{help ? "Laisse tomber" : "Refuser"}</Button>
+        <Button onClick={() => decide(false)} busy={busy === "reject"} disabled={!!busy}>{help ? t("Laisse tomber") : t("Refuser")}</Button>
         <Button variant="primary" onClick={() => decide(true)} busy={busy === "approve"} disabled={!!busy}>
-          {approval.action ?? "Approuver"}
+          {approval.action ?? t("Approuver")}
         </Button>
       </div>
     </section>

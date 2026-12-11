@@ -1,11 +1,17 @@
+import { language, t } from "./i18n";
+
 // Formats d'affichage, utilisés partout (navigateur et serveur).
 // Règles : virgule décimale, espace insécable avant les unités, vrai signe moins « − ».
 
 const NBSP = " ";
 const cache = new Map();
+// Les formats suivent la langue de l'interface (le français sur le serveur, où elle n'est pas choisie).
+const LOCALES = { fr: "fr-FR", en: "en-GB" };
+const loc = () => LOCALES[language()] ?? "fr-FR";
+const decimal = () => (language() === "fr" ? "," : ".");
 const nf = (options = {}) => {
-  const key = JSON.stringify(options);
-  if (!cache.has(key)) cache.set(key, new Intl.NumberFormat("fr-FR", options));
+  const key = loc() + JSON.stringify(options);
+  if (!cache.has(key)) cache.set(key, new Intl.NumberFormat(loc(), options));
   return cache.get(key);
 };
 const minus = (text) => text.replace(/^-/, "−");
@@ -16,10 +22,12 @@ export const integer = (n) => num(Math.round(Number(n) || 0));
 // Sous 10 000, le nombre complet ; au-delà, la notation compacte (« 12,4 k »).
 export const compact = (n) => (Math.abs(n) < 10_000 ? integer(n) : minus(nf({ notation: "compact", maximumFractionDigits: 1 }).format(n)));
 
-export const seconds = (ms) => (ms < 100 ? `<${NBSP}0,1${NBSP}s` : `${num(ms / 1000, { maximumFractionDigits: 1 })}${NBSP}s`);
+export const seconds = (ms) => (ms < 100 ? `<${NBSP}0${decimal()}1${NBSP}s` : `${num(ms / 1000, { maximumFractionDigits: 1 })}${NBSP}s`);
 
-export const plural = (n, one, many = `${one}s`) => `${integer(n)} ${Math.abs(n) > 1 ? many : one}`;
-export const list = (items) => new Intl.ListFormat("fr", { type: "conjunction" }).format(items);
+// Le français met « 0 » et « 1 » au singulier, l'anglais seulement « 1 ».
+const isMany = (n) => (language() === "fr" ? Math.abs(n) > 1 : Math.abs(n) !== 1);
+export const plural = (n, one, many = `${one}s`) => `${integer(n)} ${isMany(n) ? t(many) : t(one)}`;
+export const list = (items) => new Intl.ListFormat(language(), { type: "conjunction" }).format(items);
 
 // Dates et heures.
 const startOfDay = (t) => {
@@ -27,30 +35,30 @@ const startOfDay = (t) => {
   d.setHours(0, 0, 0, 0);
   return d.getTime();
 };
-export const clock = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-export const shortDate = (t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-export const longDate = (t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+export const clock = (t) => new Date(t).toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" });
+export const shortDate = (t) => new Date(t).toLocaleDateString(loc(), { day: "numeric", month: "short" });
+export const longDate = (t) => new Date(t).toLocaleDateString(loc(), { day: "numeric", month: "long", year: "numeric" });
 
-export function dayLabel(t, now = Date.now()) {
-  const days = Math.round((startOfDay(now) - startOfDay(t)) / 864e5);
-  if (days === 0) return "Aujourd’hui";
-  if (days === 1) return "Hier";
-  const label = new Date(t).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", ...(days > 300 ? { year: "numeric" } : {}) });
+export function dayLabel(ts, now = Date.now()) {
+  const days = Math.round((startOfDay(now) - startOfDay(ts)) / 864e5);
+  if (days === 0) return t("Aujourd’hui");
+  if (days === 1) return t("Hier");
+  const label = new Date(ts).toLocaleDateString(loc(), { weekday: "long", day: "numeric", month: "long", ...(days > 300 ? { year: "numeric" } : {}) });
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-export function ago(t, now = Date.now()) {
-  const s = Math.max(0, (now - t) / 1000);
-  if (s < 45) return "à l’instant";
-  if (s < 3600) return `il y a ${Math.round(s / 60)}${NBSP}min`;
-  if (s < 86400 && startOfDay(t) === startOfDay(now)) return `il y a ${Math.round(s / 3600)}${NBSP}h`;
-  const days = Math.round((startOfDay(now) - startOfDay(t)) / 864e5);
-  if (days === 1) return `hier à ${clock(t)}`;
-  return `le ${shortDate(t)}`;
+export function ago(ts, now = Date.now()) {
+  const s = Math.max(0, (now - ts) / 1000);
+  if (s < 45) return t("à l’instant");
+  if (s < 3600) return t("il y a {0}{1}min", Math.round(s / 60), NBSP);
+  if (s < 86400 && startOfDay(ts) === startOfDay(now)) return t("il y a {0}{1}h", Math.round(s / 3600), NBSP);
+  const days = Math.round((startOfDay(now) - startOfDay(ts)) / 864e5);
+  if (days === 1) return t("hier à {0}", clock(ts));
+  return t("le {0}", shortDate(ts));
 }
 
 // « d’Akali », « de Pip ».
-export const of = (name: string) => (/^[aeiouyàâéèêëîïôûùh]/i.test(name) ? `d’${name}` : `de ${name}`);
+export const of = (name: string) => (language() !== "fr" ? `of ${name}` : /^[aeiouyàâéèêëîïôûùh]/i.test(name) ? `d’${name}` : `de ${name}`);
 
 // Un aperçu en texte simple d'une réponse en Markdown, coupé proprement.
 export function excerpt(markdown: string, max = 70) {

@@ -7,6 +7,7 @@ import { Check, Copy, RotateCcw } from "lucide-react";
 import { copyText } from "@/components/ui/feedback";
 import { Tip } from "@/components/ui/tip";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 const text = (node) =>
   Children.toArray(node)
@@ -27,7 +28,7 @@ function CodeBlock({ node, children, ...props }: { node?: any; children?: React.
       <pre {...props}>{children}</pre>
       <button
         type="button"
-        aria-label={copied ? "Copié" : "Copier le code"}
+        aria-label={copied ? t("Copié") : t("Copier le code")}
         onClick={async () => {
           if (await copyText(text(children))) {
             setCopied(true);
@@ -89,11 +90,11 @@ export function StreamingText({ text: source, streaming, meta, metaDetail, onRet
       {children}
       {!streaming && (
         <div className="mt-1 flex flex-wrap items-center gap-0.5 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
-          <Action label={copied ? "Copié" : "Copier la réponse"} onClick={copy}>
+          <Action label={copied ? t("Copié") : t("Copier la réponse")} onClick={copy}>
             {copied ? <Check size={15} /> : <Copy size={15} />}
           </Action>
           {onRetry && (
-            <Action label="Réessayer" onClick={onRetry}>
+            <Action label={t("Réessayer")} onClick={onRetry}>
               <RotateCcw size={15} />
             </Action>
           )}

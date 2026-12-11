@@ -16,15 +16,16 @@ import { DEFAULT_CONFIG, randomLook } from "@/lib/agents";
 import { api } from "@/lib/client";
 import { randomName } from "@/lib/names";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Chaque étape a son Pok : il change de couleur et de tête.
 const STEPS: { id: string; label: string; title: string; text: string; color: string; mood: PokMood }[] = [
-  { id: "instance", label: "Identité", title: "Salut, moi c’est Pip !", text: "Tu es l’admin de cette instance. On fait les présentations ?", color: POK_COLORS.coral, mood: "smile" },
-  { id: "theme", label: "Apparence", title: "Mets-toi à l’aise", text: "Choisis tes couleurs. Tout change en direct.", color: POK_COLORS.amber, mood: "happy" },
-  { id: "ai", label: "Cerveau", title: "Il nous faut un cerveau", text: "N’importe quel service compatible OpenAI. Tu pourras en ajouter d’autres.", color: POK_COLORS.mint, mood: "wow" },
-  { id: "agent", label: "Pok", title: "Fais éclore ton premier Pok", text: "Un nom, une tête, un rôle. Il vivra sur ce serveur.", color: POK_COLORS.sky, mood: "happy" },
-  { id: "bots", label: "Bots", title: "On papote où ?", text: "Telegram, Discord, ou simplement dans l’app. Facultatif.", color: POK_COLORS.amber, mood: "smile" },
-  { id: "access", label: "C’est parti", title: "Tout le monde est prêt !", text: "Un dernier réglage, et tu entres chez toi.", color: POK_COLORS.coral, mood: "happy" },
+  { id: "instance", label: t("Identité"), title: t("Salut, moi c’est Pip !"), text: t("Tu es l’admin de cette instance. On fait les présentations ?"), color: POK_COLORS.coral, mood: "smile" },
+  { id: "theme", label: t("Apparence"), title: t("Mets-toi à l’aise"), text: t("Choisis tes couleurs. Tout change en direct."), color: POK_COLORS.amber, mood: "happy" },
+  { id: "ai", label: t("Cerveau"), title: t("Il nous faut un cerveau"), text: t("N’importe quel service compatible OpenAI. Tu pourras en ajouter d’autres."), color: POK_COLORS.mint, mood: "wow" },
+  { id: "agent", label: t("Pok"), title: t("Fais éclore ton premier Pok"), text: t("Un nom, une tête, un rôle. Il vivra sur ce serveur."), color: POK_COLORS.sky, mood: "happy" },
+  { id: "bots", label: t("Bots"), title: t("On papote où ?"), text: t("Telegram, Discord, ou simplement dans l’app. Facultatif."), color: POK_COLORS.amber, mood: "smile" },
+  { id: "access", label: t("C’est parti"), title: t("Tout le monde est prêt !"), text: t("Un dernier réglage, et tu entres chez toi."), color: POK_COLORS.coral, mood: "happy" },
 ];
 const KEY = "pokko-onboarding-step";
 // Apparition échelonnée : chaque bloc arrive un peu après le précédent.
@@ -72,12 +73,12 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
     setError("");
     try {
       if (step.id === "instance") {
-        if (!name.trim() || !userName.trim()) throw new Error("Les deux noms sont nécessaires.");
+        if (!name.trim() || !userName.trim()) throw new Error(t("Les deux noms sont nécessaires."));
         await api("instance", "PATCH", { name });
         await api("account", "PATCH", { name: userName });
       }
       if (step.id === "agent") {
-        if (!agent.name.trim()) throw new Error("Donne un nom à ton Pok.");
+        if (!agent.name.trim()) throw new Error(t("Donne un nom à ton Pok."));
         if (first) await api(`agents/${first.id}`, "PATCH", { config: agent });
         else await api("agents", "POST", { config: agent });
       }
@@ -108,7 +109,7 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
           <Pok size={30} />
           <Wordmark className="text-[22px] max-sm:hidden" />
         </div>
-        <ol className="flex items-center gap-1.5" aria-label={`Étape ${index + 1} sur ${STEPS.length}`}>
+        <ol className="flex items-center gap-1.5" aria-label={t("Étape {0} sur {1}", index + 1, STEPS.length)}>
           {STEPS.map((s, i) => (
             <li key={s.id}>
               <button
@@ -142,10 +143,10 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
             <div className="cozy-panel rounded-panel p-5 sm:p-8">
               {step.id === "instance" && (
                 <form onSubmit={next} className="flex flex-col gap-6">
-                  <Field label="Ton prénom ou pseudo">
+                  <Field label={t("Ton prénom ou pseudo")}>
                     {(p) => <input {...p} className="field h-11 text-body" value={userName} maxLength={40} autoFocus onChange={(e) => setUserName(e.target.value)} />}
                   </Field>
-                  <Field label="Nom de l’instance" hint="Affiché sous le logo, pour toi et les autres membres.">
+                  <Field label={t("Nom de l’instance")} hint={t("Affiché sous le logo, pour toi et les autres membres.")}>
                     {(p) => <input {...p} className="field h-11 text-body" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />}
                   </Field>
                   <button type="submit" hidden />
@@ -164,7 +165,7 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
                     {["telegram", "discord"].map((p) => <Channel key={p} agent={first} platform={p} onChange={reload} />)}
                   </div>
                 ) : (
-                  <p className="text-muted-foreground">Crée d’abord un Pok.</p>
+                  <p className="text-muted-foreground">{t("Crée d’abord un Pok.")}</p>
                 ))}
               {step.id === "access" && (
                 <div className="flex flex-col gap-6">
@@ -176,14 +177,14 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
                         </span>
                       ))}
                     </div>
-                    <p className="text-ui text-muted-foreground">Tes Poks sont en place.</p>
+                    <p className="text-ui text-muted-foreground">{t("Tes Poks sont en place.")}</p>
                   </div>
                   <Summary
                     items={[
-                      { label: "Instance", value: data.instance.name, done: true },
-                      { label: "Fournisseur IA", value: data.ai.ready ? `${data.ai.name} · ${data.ai.defaultModel}` : "Plus tard", done: data.ai.ready },
-                      { label: "Premier Pok", value: agent?.name ?? "—", done: !!agent },
-                      { label: "Bots", value: [first?.telegram && "Telegram", first?.discord && "Discord"].filter(Boolean).join(", ") || "Aucun", done: !!(first?.telegram || first?.discord) },
+                      { label: t("Instance"), value: data.instance.name, done: true },
+                      { label: t("Fournisseur IA"), value: data.ai.ready ? `${data.ai.name} · ${data.ai.defaultModel}` : t("Plus tard"), done: data.ai.ready },
+                      { label: t("Premier Pok"), value: agent?.name ?? "—", done: !!agent },
+                      { label: t("Bots"), value: [first?.telegram && "Telegram", first?.discord && "Discord"].filter(Boolean).join(", ") || "Aucun", done: !!(first?.telegram || first?.discord) },
                     ]}
                   />
                   <RegistrationToggle
@@ -206,14 +207,14 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
         <div className="flex items-center gap-3">
           {index > 0 && (
             <Button variant="ghost" onClick={() => goTo(index - 1)} className="btn-big">
-              <ArrowLeft size={18} /> Retour
+              <ArrowLeft size={18} /> {t("Retour")}
             </Button>
           )}
           {optional ? (
-            <Button onClick={() => goTo(index + 1)} className="btn-big bg-surface">Passer cette étape</Button>
+            <Button onClick={() => goTo(index + 1)} className="btn-big bg-surface">{t("Passer cette étape")}</Button>
           ) : (
             <Button variant="primary" busy={busy} onClick={next} className="btn-big group min-w-44">
-              {last ? "Lancer Open-Pokko" : "Continuer"}
+              {last ? t("Lancer Open-Pokko") : t("Continuer")}
               <ArrowRight size={18} className="transition-transform duration-200 group-hover:translate-x-0.5" />
             </Button>
           )}

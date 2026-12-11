@@ -10,11 +10,12 @@ import { api } from "@/lib/client";
 import { plural } from "@/lib/format";
 import { PRESETS } from "@/lib/providers";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Ajout d'un fournisseur : les modèles sont récupérés dès que l'URL (et la clé) sont saisies.
 type ModelProbe = { key?: string; models?: string[]; error?: string };
 
-export function ProviderForm({ onSaved, onCancel, submitLabel = "Enregistrer et utiliser" }: { onSaved?: (...args: any[]) => any; onCancel?: (...args: any[]) => any; submitLabel?: any }) {
+export function ProviderForm({ onSaved, onCancel, submitLabel = t("Enregistrer et utiliser") }: { onSaved?: (...args: any[]) => any; onCancel?: (...args: any[]) => any; submitLabel?: any }) {
   const [preset, setPreset] = useState(null);
   const [name, setName] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
@@ -61,7 +62,7 @@ export function ProviderForm({ onSaved, onCancel, submitLabel = "Enregistrer et 
 
   async function save(event) {
     event.preventDefault();
-    if (!name.trim()) return setError("Donne un nom à ce fournisseur.");
+    if (!name.trim()) return setError(t("Donne un nom à ce fournisseur."));
     setSaving(true);
     setError("");
     try {
@@ -77,7 +78,7 @@ export function ProviderForm({ onSaved, onCancel, submitLabel = "Enregistrer et 
   return (
     <form onSubmit={save} className="flex flex-col gap-5">
       <fieldset>
-        <legend className="mb-2 text-ui font-medium">Service</legend>
+        <legend className="mb-2 text-ui font-medium">{t("Service")}</legend>
         <div role="radiogroup" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {PRESETS.map((p) => (
             <button
@@ -100,47 +101,47 @@ export function ProviderForm({ onSaved, onCancel, submitLabel = "Enregistrer et 
       {preset && (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Nom">{(p) => <input {...p} className="field" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Mon fournisseur" />}</Field>
-            <Field label="URL de base">
+            <Field label={t("Nom")}>{(p) => <input {...p} className="field" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={t("Mon fournisseur")} />}</Field>
+            <Field label={t("URL de base")}>
               {(p) => <input {...p} className="field font-mono text-caption" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://exemple.com/v1" spellCheck={false} />}
             </Field>
           </div>
           <Field
-            label="Clé API"
-            aside={!preset.needsKey && <span className="text-caption text-ink-3">Facultative</span>}
-            hint={preset.needsKey ? "Chiffrée et stockée sur ton serveur uniquement." : "Utile seulement si ton serveur local en demande une."}
+            label={t("Clé API")}
+            aside={!preset.needsKey && <span className="text-caption text-ink-3">{t("Facultative")}</span>}
+            hint={preset.needsKey ? t("Chiffrée et stockée sur ton serveur uniquement.") : t("Utile seulement si ton serveur local en demande une.")}
           >
             {(p) => <SecretInput {...p} autoComplete="off" spellCheck={false} value={apiKey} onChange={(e) => setApiKey(e.target.value)} />}
           </Field>
           <div className="flex min-h-9 flex-wrap items-center gap-3 text-caption" role="status">
             {loading ? (
-              <span className="flex items-center gap-2 text-muted-foreground"><Spinner size={14} /> Connexion à {name || "ce service"}…</span>
+              <span className="flex items-center gap-2 text-muted-foreground"><Spinner size={14} /> {t("Connexion à")} {name || t("ce service")}…</span>
             ) : current.error ? (
               <>
                 <span className="text-destructive">{current.error}</span>
-                <Button size="sm" onClick={() => setAttempt((n) => n + 1)}><RefreshCw size={13} /> Réessayer</Button>
+                <Button size="sm" onClick={() => setAttempt((n) => n + 1)}><RefreshCw size={13} /> {t("Réessayer")}</Button>
               </>
             ) : models.length > 0 ? (
-              <span className="flex items-center gap-1.5 text-success"><Check size={14} /> Connecté · {plural(models.length, "modèle disponible", "modèles disponibles")}</span>
+              <span className="flex items-center gap-1.5 text-success"><Check size={14} /> {t("Connecté ·")} {plural(models.length, t("modèle disponible"), t("modèles disponibles"))}</span>
             ) : (
-              <span className="text-muted-foreground">{preset.needsKey ? "Saisis ta clé : les modèles seront chargés automatiquement." : "Saisis l’URL : les modèles seront chargés automatiquement."}</span>
+              <span className="text-muted-foreground">{preset.needsKey ? t("Saisis ta clé : les modèles seront chargés automatiquement.") : t("Saisis l’URL : les modèles seront chargés automatiquement.")}</span>
             )}
           </div>
           {models.length > 0 && (
-            <Field label="Modèle par défaut" hint="Chaque Pok peut en choisir un autre.">
-              {(p) => <Combobox id={p.id} value={chosen} onChange={setModel} options={models.map((m) => ({ value: m, label: m }))} searchLabel="Chercher un modèle…" />}
+            <Field label={t("Modèle par défaut")} hint={t("Chaque Pok peut en choisir un autre.")}>
+              {(p) => <Combobox id={p.id} value={chosen} onChange={setModel} options={models.map((m) => ({ value: m, label: m }))} searchLabel={t("Chercher un modèle…")} />}
             </Field>
           )}
           {error && <p role="alert" className="text-caption text-destructive">{error}</p>}
           <div className="flex justify-end gap-2">
-            {onCancel && <Button onClick={onCancel}>Annuler</Button>}
+            {onCancel && <Button onClick={onCancel}>{t("Annuler")}</Button>}
             <Button type="submit" variant="primary" disabled={!models.length} busy={saving}>{submitLabel}</Button>
           </div>
         </>
       )}
       {!preset && onCancel && (
         <div className="flex justify-end">
-          <Button onClick={onCancel}>Annuler</Button>
+          <Button onClick={onCancel}>{t("Annuler")}</Button>
         </div>
       )}
     </form>

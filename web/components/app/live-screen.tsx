@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
+import { t } from "@/lib/i18n";
 
 // Noms des touches pour le terrier (ceux de xdotool).
 const KEYS: Record<string, string> = {
@@ -86,7 +87,7 @@ export function LiveScreen({ id, name }: { id: string; name: string }) {
         ref={box}
         tabIndex={0}
         role="application"
-        aria-label={`Bureau de ${name}`}
+        aria-label={t("Bureau de {0}", name)}
         className="relative aspect-[8/5] w-full cursor-default overflow-hidden rounded-card border-2 border-border bg-muted outline-none focus:border-brand"
         onClick={(e) => {
           box.current!.focus();
@@ -111,12 +112,12 @@ export function LiveScreen({ id, name }: { id: string; name: string }) {
         }}
       >
         {image ? (
-          <img src={image} alt={`Écran de ${name}`} draggable={false} className="size-full select-none" />
+          <img src={image} alt={t("Écran de {0}", name)} draggable={false} className="size-full select-none" />
         ) : (
-          <span className="grid size-full place-items-center text-ui text-muted-foreground">Ouverture du bureau…</span>
+          <span className="grid size-full place-items-center text-ui text-muted-foreground">{t("Ouverture du bureau…")}</span>
         )}
       </div>
-      <p className="text-caption text-muted-foreground" role="status">{error || "Clique dans l’écran pour prendre la main : souris, clavier et coller fonctionnent."}</p>
+      <p className="text-caption text-muted-foreground" role="status">{error || t("Clique dans l’écran pour prendre la main : souris, clavier et coller fonctionnent.")}</p>
     </div>
   );
 }

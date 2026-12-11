@@ -5,6 +5,7 @@ import { CornerDownLeft, Search } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 const normalize = (s) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
@@ -41,7 +42,7 @@ export function CommandPalette({ commands, onClose }: { commands?: any; onClose?
 
   let lastGroup = null;
   return (
-    <Modal label="Palette de commandes" onClose={onClose} className="mb-auto mt-[12vh] h-fit max-w-lg max-sm:mt-0">
+    <Modal label={t("Palette de commandes")} onClose={onClose} className="mb-auto mt-[12vh] h-fit max-w-lg max-sm:mt-0">
       <div className="flex items-center gap-3 border-b border-border px-4">
         <Search size={18} className="shrink-0 text-ink-3" />
         <input
@@ -52,15 +53,15 @@ export function CommandPalette({ commands, onClose }: { commands?: any; onClose?
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Aller à une page, un Pok, une action…"
-          aria-label="Rechercher une commande"
+          placeholder={t("Aller à une page, un Pok, une action…")}
+          aria-label={t("Rechercher une commande")}
           role="combobox"
           aria-expanded
           aria-controls={id}
           aria-activedescendant={found[active] ? `${id}-${active}` : undefined}
           className="h-14 w-full bg-transparent text-body outline-none max-sm:text-[16px]"
         />
-        <kbd className="kbd max-sm:hidden">Échap</kbd>
+        <kbd className="kbd max-sm:hidden">{t("Échap")}</kbd>
       </div>
       <div ref={list} id={id} role="listbox" className="max-h-[min(420px,60dvh)] overflow-y-auto p-2">
         {found.map((c, i) => {
@@ -87,7 +88,7 @@ export function CommandPalette({ commands, onClose }: { commands?: any; onClose?
             </div>
           );
         })}
-        {!found.length && <p className="px-3 py-8 text-center text-ui text-muted-foreground">Aucun résultat pour « {query} »</p>}
+        {!found.length && <p className="px-3 py-8 text-center text-ui text-muted-foreground">{t("Aucun résultat pour «")} {query} »</p>}
       </div>
     </Modal>
   );

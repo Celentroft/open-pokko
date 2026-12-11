@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { SectionTitle } from "@/components/ui/page";
 import { list } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 const STATE = {
   on: "bg-success",
@@ -23,7 +24,7 @@ function Source({ service, name, detail, state, label, action }: { service?: any
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 font-medium">
           {name}
-          {state === "soon" && <span className="badge">Bientôt</span>}
+          {state === "soon" && <span className="badge">{t("Bientôt")}</span>}
         </span>
         <span className="block truncate text-caption text-muted-foreground">{detail}</span>
       </span>
@@ -44,28 +45,28 @@ export function ApplicationsPanel({ data, onTab }: { data?: any; onTab?: (...arg
   const bot = (platform) => {
     const names = using(platform);
     return names.length
-      ? { detail: `Utilisé par ${list(names)}`, state: "on", label: "Connecté" }
+      ? { detail: t("Utilisé par {0}", list(names)), state: "on", label: t("Connecté") }
       : {
-          detail: "Aucun Pok ne l’utilise.",
+          detail: t("Aucun Pok ne l’utilise."),
           state: "off",
-          action: <Button size="sm" onClick={() => onTab?.("agents")}>Connecter</Button>,
+          action: <Button size="sm" onClick={() => onTab?.("agents")}>{t("Connecter")}</Button>,
         };
   };
 
   return (
     <div className="flex flex-col gap-8">
       <section>
-        <SectionTitle>Services</SectionTitle>
+        <SectionTitle>{t("Services")}</SectionTitle>
         <ul className="divide-y divide-border border-y border-border">
           <Source service="telegram" name="Telegram" {...bot("telegram")} />
           <Source service="discord" name="Discord" {...bot("discord")} />
           <Source
             service={PROVIDER_SERVICE[data.ai.name] ?? "ai"}
             name={data.ai.ready ? data.ai.name : "Fournisseur IA"}
-            detail={data.ai.ready ? `Modèle par défaut : ${data.ai.defaultModel}` : "Tout service compatible OpenAI"}
+            detail={data.ai.ready ? t("Modèle par défaut : {0}", data.ai.defaultModel) : t("Tout service compatible OpenAI")}
             state={data.ai.ready ? "on" : "off"}
-            label={data.ai.ready ? "Actif" : "Aucun"}
-            action={!data.ai.ready && data.user.role === "admin" ? <Button size="sm" onClick={() => onTab?.("providers")}>Configurer</Button> : undefined}
+            label={data.ai.ready ? t("Actif") : t("Aucun")}
+            action={!data.ai.ready && data.user.role === "admin" ? <Button size="sm" onClick={() => onTab?.("providers")}>{t("Configurer")}</Button> : undefined}
           />
         </ul>
       </section>

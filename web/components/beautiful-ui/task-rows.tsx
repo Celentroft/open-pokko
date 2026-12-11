@@ -3,15 +3,16 @@
 import { useState } from "react";
 import { Check, ChevronDown, Clock, LoaderCircle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Lignes de tâches : en cours, à valider, terminée, refusée ou échouée ; détails dépliables.
 export const TASK_STATES = {
-  running: { label: "En cours", badge: "bg-accent text-muted-foreground", icon: null },
-  pending: { label: "À valider", badge: "bg-warning-tint text-warning", dot: "bg-warning", icon: Clock },
-  done: { label: "Terminé", badge: "bg-green-tint text-green", dot: "bg-green", icon: Check },
-  approved: { label: "Approuvé", badge: "bg-green-tint text-green", dot: "bg-green", icon: Check },
-  rejected: { label: "Refusé", badge: "bg-accent text-muted-foreground", dot: "bg-ink-3", icon: X },
-  failed: { label: "Échec", badge: "bg-red-tint text-red", dot: "bg-red", icon: X },
+  running: { label: t("En cours"), badge: "bg-accent text-muted-foreground", icon: null },
+  pending: { label: t("À valider"), badge: "bg-warning-tint text-warning", dot: "bg-warning", icon: Clock },
+  done: { label: t("Terminé"), badge: "bg-green-tint text-green", dot: "bg-green", icon: Check },
+  approved: { label: t("Approuvé"), badge: "bg-green-tint text-green", dot: "bg-green", icon: Check },
+  rejected: { label: t("Refusé"), badge: "bg-accent text-muted-foreground", dot: "bg-ink-3", icon: X },
+  failed: { label: t("Échec"), badge: "bg-red-tint text-red", dot: "bg-red", icon: X },
 };
 
 function Badge({ status }: { status?: any }) {

@@ -22,16 +22,17 @@ import { IconDefaults } from "@/components/ui/icon-provider";
 import { api } from "@/lib/client";
 import { applyTheme, isDark } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { language, t } from "@/lib/i18n";
 
 const SettingsDialog = lazy(() => import("@/components/settings/settings-dialog").then((m) => ({ default: m.SettingsDialog })));
 
 const NAV = [
-  { id: "overview", label: "La place", icon: Home },
-  { id: "agenda", label: "Agenda", icon: CalendarClock },
-  { id: "shop", label: "Shop", icon: Store },
-  { id: "connectors", label: "Connecteurs", icon: Plug },
-  { id: "computers", label: "Mes ordinateurs", icon: Laptop },
-  { id: "team", label: "Équipe", icon: UsersRound },
+  { id: "overview", label: t("La place"), icon: Home },
+  { id: "agenda", label: t("Agenda"), icon: CalendarClock },
+  { id: "shop", label: t("Shop"), icon: Store },
+  { id: "connectors", label: t("Connecteurs"), icon: Plug },
+  { id: "computers", label: t("Mes ordinateurs"), icon: Laptop },
+  { id: "team", label: t("Équipe"), icon: UsersRound },
 ];
 const PAGES = new Set(NAV.map((n) => n.id));
 const store = {
@@ -98,8 +99,8 @@ function Boot({ error, onRetry }: { error?: any; onRetry?: (...args: any[]) => a
       <main className="grid h-dvh place-items-center bg-background p-6 text-foreground">
         <div className="flex max-w-sm flex-col items-center text-center" style={{ animation: "fade-up 300ms var(--ease-out) both" }}>
           <span className="grid size-12 place-items-center rounded-full bg-muted text-muted-foreground ring-1 ring-border"><WifiOff size={20} /></span>
-          <h1 className="mt-5 text-heading font-semibold">Impossible de joindre ton serveur</h1>
-          <p className="mt-1.5 text-muted-foreground">Vérifie que Open-Pokko tourne toujours, puis réessaie.</p>
+          <h1 className="mt-5 text-heading font-semibold">{t("Impossible de joindre ton serveur")}</h1>
+          <p className="mt-1.5 text-muted-foreground">{t("Vérifie que Open-Pokko tourne toujours, puis réessaie.")}</p>
           <p className="mt-3 rounded-chip bg-muted px-2 py-1 font-mono text-micro text-ink-2">{error}</p>
           <Button
             variant="primary"
@@ -111,7 +112,7 @@ function Boot({ error, onRetry }: { error?: any; onRetry?: (...args: any[]) => a
               setBusy(false);
             }}
           >
-            Réessayer
+            {t("Réessayer")}
           </Button>
         </div>
       </main>
@@ -122,7 +123,7 @@ function Boot({ error, onRetry }: { error?: any; onRetry?: (...args: any[]) => a
       <div className="flex flex-col items-center gap-5">
         <LogoMark size={48} className="motion-safe:animate-[pulse-soft_1.6s_ease-in-out_300ms_infinite]" />
         <p className={cn("text-ui text-muted-foreground transition-opacity duration-500", slow ? "opacity-100" : "opacity-0")} role="status">
-          {slow ? "Le serveur met du temps à répondre…" : "Chargement"}
+          {slow ? t("Le serveur met du temps à répondre…") : t("Chargement")}
         </p>
       </div>
     </main>
@@ -208,7 +209,7 @@ function App() {
       try {
         await api("account", "PATCH", { theme: next });
       } catch (e) {
-        toast("Thème non enregistré", { tone: "error", detail: e.message });
+        toast(t("Thème non enregistré"), { tone: "error", detail: e.message });
       }
     },
     [toast],
@@ -248,10 +249,10 @@ function useMissionAlerts(data: any) {
     // Au premier chargement, rien n'est nouveau.
     if (seen.current !== null) {
       for (const m of done.filter((m) => m.id > seen.current)) {
-        const name = data.agents.find((a) => a.id === m.agentId)?.name ?? "Un Pok";
+        const name = data.agents.find((a) => a.id === m.agentId)?.name ?? t("Un Pok");
         const detail = String(m.error ?? m.text).replace(/[*#`_]/g, "").slice(0, 140);
-        toast(`${name} a fini sa mission`, { detail });
-        if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) new Notification(`${name} a fini sa mission`, { body: detail, icon: "/icon-192.png" });
+        toast(t("{0} a fini sa mission", name), { detail });
+        if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) new Notification(t("{0} a fini sa mission", name), { body: detail, icon: "/icon-192.png" });
       }
     }
     seen.current = latest;
@@ -259,6 +260,10 @@ function useMissionAlerts(data: any) {
 }
 
 function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLogout }: { data?: any; setData?: any; lost?: any; reload?: any; onTheme?: (...args: any[]) => any; onRestartSetup?: (...args: any[]) => any; onLogout?: (...args: any[]) => any }) {
+  // Les Poks répondent dans la langue de l'interface : le serveur doit la connaître.
+  useEffect(() => {
+    if (data.user.lang !== language()) api("account", "PATCH", { lang: language() }).catch(() => {});
+  }, [data.user.lang]);
   const [view, go] = useRoute();
   const [panelOpen, setPanelState] = useState(() => store.get("pokko-panel", false));
   const [settings, setSettings] = useState(null); // { tab, agentId }
@@ -324,9 +329,9 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   async function switchProvider(id) {
     try {
       const result = await api(`providers/${id}`, "PATCH", { activate: true });
-      if (result.warning) toast("Fournisseur activé", { tone: "info", detail: result.warning });
+      if (result.warning) toast(t("Fournisseur activé"), { tone: "info", detail: result.warning });
     } catch (e) {
-      toast("Changement de fournisseur impossible", { tone: "error", detail: e.message });
+      toast(t("Changement de fournisseur impossible"), { tone: "error", detail: e.message });
     }
     await reload();
   }
@@ -339,26 +344,26 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         await api(`agents/${target.id}`, "PATCH", { config });
         if (message) toast(message);
       } catch (e) {
-        toast("Modification impossible", { tone: "error", detail: e.message });
+        toast(t("Modification impossible"), { tone: "error", detail: e.message });
       }
       await reload();
     },
     [setData, toast, reload],
   );
 
-  const togglePause = useCallback((a) => patchAgent(a, { paused: !a.paused }, a.paused ? `${a.name} est relancé` : `${a.name} est en pause`), [patchAgent]);
+  const togglePause = useCallback((a) => patchAgent(a, { paused: !a.paused }, a.paused ? t("{0} est relancé", a.name) : t("{0} est en pause", a.name)), [patchAgent]);
 
   async function logout() {
-    if (await confirm({ title: "Se déconnecter ?", body: "Tes Poks continuent de tourner sur ton serveur.", action: "Se déconnecter" })) onLogout();
+    if (await confirm({ title: t("Se déconnecter ?"), body: t("Tes Poks continuent de tourner sur ton serveur."), action: t("Se déconnecter") })) onLogout();
   }
 
   async function clearConversation(a) {
-    if (!(await confirm({ title: `Effacer la conversation avec ${a.name} ?`, body: "Les messages et réponses de ce Pok seront supprimés. Ses souvenirs et ses rappels sont gardés.", action: "Effacer", danger: true }))) return;
+    if (!(await confirm({ title: t("Effacer la conversation avec {0} ?", a.name), body: t("Les messages et réponses de ce Pok seront supprimés. Ses souvenirs et ses rappels sont gardés."), action: "Effacer", danger: true }))) return;
     try {
       await api(`agents/${a.id}`, "PATCH", { clearMessages: true });
-      toast("Conversation effacée");
+      toast(t("Conversation effacée"));
     } catch (e) {
-      toast("Impossible d’effacer", { tone: "error", detail: e.message });
+      toast(t("Impossible d’effacer"), { tone: "error", detail: e.message });
     }
     await reload();
   }
@@ -366,13 +371,13 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   const openSettings = useCallback((tab, agentId?) => setSettings({ tab, agentId }), []);
   const commands = useMemo(
     () => [
-      ...NAV.filter((n) => n.id !== "connectors" || isAdmin).map((n) => ({ group: "Aller à", label: n.label, icon: n.icon, run: () => go(n.id) })),
-      ...[...data.agents, ...data.shared].map((a) => ({ group: "Poks", label: a.name, hint: "Discuter", avatar: a, run: () => go(a.id) })),
-      { group: "Actions", label: "Nouveau Pok", icon: Plus, run: () => setCreating(true) },
-      { group: "Actions", label: "Réglages", icon: Settings, run: () => openSettings("agents") },
-      { group: "Actions", label: "Mon compte", icon: UserRound, run: () => openSettings("account") },
-      ...THEME_MODES.map((m) => ({ group: "Thème", label: `Thème ${m.label.toLowerCase()}`, icon: m.icon, run: () => onTheme({ ...data.user.theme, mode: m.id }) })),
-      { group: "Actions", label: "Se déconnecter", icon: LogOut, run: logout },
+      ...NAV.filter((n) => n.id !== "connectors" || isAdmin).map((n) => ({ group: t("Aller à"), label: n.label, icon: n.icon, run: () => go(n.id) })),
+      ...[...data.agents, ...data.shared].map((a) => ({ group: t("Poks"), label: a.name, hint: t("Discuter"), avatar: a, run: () => go(a.id) })),
+      { group: t("Actions"), label: t("Nouveau Pok"), icon: Plus, run: () => setCreating(true) },
+      { group: t("Actions"), label: t("Réglages"), icon: Settings, run: () => openSettings("agents") },
+      { group: t("Actions"), label: t("Mon compte"), icon: UserRound, run: () => openSettings("account") },
+      ...THEME_MODES.map((m) => ({ group: t("Thème"), label: t("Thème {0}", m.label.toLowerCase()), icon: m.icon, run: () => onTheme({ ...data.user.theme, mode: m.id }) })),
+      { group: t("Actions"), label: t("Se déconnecter"), icon: LogOut, run: logout },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data.agents, data.shared, data.user.theme, go, openSettings, onTheme],
@@ -386,16 +391,16 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   };
   // Depuis l'agenda : ouvre le bon Pok avec le début de la phrase.
   const addToAgenda = () => {
-    const target = pickPok("Rappelle-moi", everyone);
+    const target = pickPok(t("Rappelle-moi"), everyone);
     if (!target) return setCreating(true);
-    setDrafts((d) => ({ ...d, [target.id]: "Rappelle-moi de " }));
+    setDrafts((d) => ({ ...d, [target.id]: t("Rappelle-moi de ") }));
     go(target.id);
   };
 
   const addMission = () => {
-    const target = pickPok("Tous les matins", everyone);
+    const target = pickPok(t("Tous les matins"), everyone);
     if (!target) return setCreating(true);
-    setDrafts((d) => ({ ...d, [target.id]: "Tous les matins à 8 h, " }));
+    setDrafts((d) => ({ ...d, [target.id]: t("Tous les matins à 8 h, ") }));
     go(target.id);
   };
   useMissionAlerts(data);
@@ -403,13 +408,13 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   return (
     <div className="relative flex h-dvh overflow-hidden bg-background text-foreground">
       <a href="#contenu" className="sr-only z-50 rounded-control bg-surface px-3 py-2 text-ui font-medium shadow-raised focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
-        Aller au contenu
+        {t("Aller au contenu")}
       </a>
 
       <div className="dots relative flex min-w-0 flex-1 flex-col">
         {lost && (
           <div role="status" className="flex shrink-0 items-center justify-center gap-2 bg-warning-tint px-4 py-2 text-caption font-medium text-warning">
-            <WifiOff size={14} /> Connexion au serveur perdue, nouvelle tentative…
+            <WifiOff size={14} /> {t("Connexion au serveur perdue, nouvelle tentative…")}
           </div>
         )}
         {view !== "team" &&
@@ -459,7 +464,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                   try {
                     await api(`approvals/${id}`, "POST", { approve, args });
                   } catch (e) {
-                    toast(approve ? "Action non exécutée" : "Refus non enregistré", { tone: "error", detail: e.message });
+                    toast(approve ? t("Action non exécutée") : t("Refus non enregistré"), { tone: "error", detail: e.message });
                   }
                   await reload();
                 }}
@@ -470,9 +475,9 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onPause={agent.shared ? null : () => togglePause(agent)}
                 onClear={() => clearConversation(agent)}
                 computers={data.computers}
-                onPickComputer={(computerId) => patchAgent(agent, { computerId }, computerId ? `${agent.name} n’utilise plus que cet ordinateur` : `${agent.name} peut utiliser tous tes ordinateurs`)}
-                onComputer={data.computers.length ? () => patchAgent(agent, { computer: !agent.computer }, agent.computer ? `${agent.name} n’a plus accès à tes ordinateurs` : `${agent.name} peut travailler sur tes ordinateurs`) : undefined}
-                onBrowser={() => patchAgent(agent, { browser: !agent.browser }, agent.browser ? `${agent.name} n’a plus de navigateur` : `${agent.name} a un navigateur`)}
+                onPickComputer={(computerId) => patchAgent(agent, { computerId }, computerId ? t("{0} n’utilise plus que cet ordinateur", agent.name) : t("{0} peut utiliser tous tes ordinateurs", agent.name))}
+                onComputer={data.computers.length ? () => patchAgent(agent, { computer: !agent.computer }, agent.computer ? t("{0} n’a plus accès à tes ordinateurs", agent.name) : t("{0} peut travailler sur tes ordinateurs", agent.name)) : undefined}
+                onBrowser={() => patchAgent(agent, { browser: !agent.browser }, agent.browser ? t("{0} n’a plus de navigateur", agent.name) : t("{0} a un navigateur", agent.name))}
                 onProviders={isAdmin ? () => openSettings("providers") : null}
               />
             ) : view === "team" ? (

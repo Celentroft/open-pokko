@@ -1,10 +1,11 @@
 import { integer, plural, shortDate } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 // Statistiques calculées à partir des actions réellement enregistrées.
 export const KINDS = {
-  message: { label: "Messages envoyés", color: "var(--chart-1)" },
-  notification: { label: "Notifications bots", color: "var(--chart-2)" },
-  agent: { label: "Poks créés", color: "var(--chart-4)" },
+  message: { label: t("Messages envoyés"), color: "var(--chart-1)" },
+  notification: { label: t("Notifications bots"), color: "var(--chart-2)" },
+  agent: { label: t("Poks créés"), color: "var(--chart-4)" },
 };
 
 export const dayKey = (time) => {
@@ -59,5 +60,5 @@ export function tokenStats(log, createdAt) {
   return { total, input, output, byDay, byModel, byAgent, calls: events.length, peak: Math.max(0, ...(days as number[])), activeDays: days.length, average: total / age };
 }
 
-export const tokenLabel = (n, date) => `${n ? plural(n, "token") : "Aucun token"} le ${shortDate(date)}`;
+export const tokenLabel = (n, date) => t("{0} le {1}", n ? plural(n, "token") : "Aucun token", shortDate(date));
 export { integer };

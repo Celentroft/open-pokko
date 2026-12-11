@@ -20,28 +20,29 @@ import { copyText, useConfirm, useToast } from "@/components/ui/feedback";
 import { Modal, ModalHeader } from "@/components/ui/modal";
 import { Tip } from "@/components/ui/tip";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 const GROUPS = [
-  { title: "Compte", tabs: [{ id: "account", label: "Mon compte", icon: UserRound, Panel: AccountPanel }] },
+  { title: t("Compte"), tabs: [{ id: "account", label: t("Mon compte"), icon: UserRound, Panel: AccountPanel }] },
   {
-    title: "Application",
+    title: t("Application"),
     tabs: [
-      { id: "agents", label: "Poks", icon: Bot, Panel: AgentsPanel },
-      { id: "appearance", label: "Apparence", icon: Palette, Panel: AppearancePanel },
-      { id: "applications", label: "Services", short: "Services", icon: BellRing, Panel: ApplicationsPanel },
-      { id: "usage", label: "Consommation", icon: ChartColumn, Panel: UsagePanel },
-      { id: "storage", label: "Données", icon: Database, Panel: StoragePanel },
+      { id: "agents", label: t("Poks"), icon: Bot, Panel: AgentsPanel },
+      { id: "appearance", label: t("Apparence"), icon: Palette, Panel: AppearancePanel },
+      { id: "applications", label: t("Services"), short: "Services", icon: BellRing, Panel: ApplicationsPanel },
+      { id: "usage", label: t("Consommation"), icon: ChartColumn, Panel: UsagePanel },
+      { id: "storage", label: t("Données"), icon: Database, Panel: StoragePanel },
     ],
   },
   {
-    title: "Administration",
+    title: t("Administration"),
     adminOnly: true,
     tabs: [
-      { id: "users", label: "Utilisateurs", icon: Users, Panel: UsersPanel },
-      { id: "providers", label: "Fournisseurs IA", icon: Sparkles, Panel: ProvidersPanel },
-      { id: "voice", label: "Voix", icon: AudioLines, Panel: VoicePanel },
-      { id: "instance", label: "Instance", icon: Server, Panel: InstancePanel },
-      { id: "updates", label: "Mises à jour", icon: RefreshCw, Panel: UpdatePanel },
+      { id: "users", label: t("Utilisateurs"), icon: Users, Panel: UsersPanel },
+      { id: "providers", label: t("Fournisseurs IA"), icon: Sparkles, Panel: ProvidersPanel },
+      { id: "voice", label: t("Voix"), icon: AudioLines, Panel: VoicePanel },
+      { id: "instance", label: t("Instance"), icon: Server, Panel: InstancePanel },
+      { id: "updates", label: t("Mises à jour"), icon: RefreshCw, Panel: UpdatePanel },
     ],
   },
 ];
@@ -58,7 +59,7 @@ export function SettingsDialog({ tab, onTab, onClose, onLogout, data, ...panelPr
   const active = tabs.find((t) => t.id === tab) ?? tabs.find((t) => t.id === "agents");
 
   async function guard(action) {
-    if (dirty && !(await confirm({ title: "Abandonner les modifications ?", body: "Certains changements ne sont pas enregistrés.", action: "Abandonner", danger: true }))) return;
+    if (dirty && !(await confirm({ title: t("Abandonner les modifications ?"), body: t("Certains changements ne sont pas enregistrés."), action: "Abandonner", danger: true }))) return;
     setDirty(false);
     action();
   }
@@ -98,8 +99,8 @@ export function SettingsDialog({ tab, onTab, onClose, onLogout, data, ...panelPr
         </div>
         <div className="truncate text-micro text-ink-3">{data.user.email}</div>
       </div>
-      <Tip label="Se déconnecter">
-        <button onClick={onLogout} aria-label="Se déconnecter" className="btn btn-ghost btn-icon text-muted-foreground hover:text-destructive">
+      <Tip label={t("Se déconnecter")}>
+        <button onClick={onLogout} aria-label={t("Se déconnecter")} className="btn btn-ghost btn-icon text-muted-foreground hover:text-destructive">
           <LogOut size={16} />
         </button>
       </Tip>
@@ -107,18 +108,18 @@ export function SettingsDialog({ tab, onTab, onClose, onLogout, data, ...panelPr
   );
 
   return (
-    <Modal label="Réglages" onClose={() => guard(onClose)} className="h-[min(760px,92dvh)] max-w-5xl">
+    <Modal label={t("Réglages")} onClose={() => guard(onClose)} className="h-[min(760px,92dvh)] max-w-5xl">
       <div className="flex h-full">
-        <nav aria-label="Sections des réglages" className="hidden w-60 shrink-0 flex-col border-r-2 border-border bg-surface p-3 sm:flex">
+        <nav aria-label={t("Sections des réglages")} className="hidden w-60 shrink-0 flex-col border-r-2 border-border bg-surface p-3 sm:flex">
           <div className="px-2 pb-1 pt-1.5"><Logo size={24} /></div>
           <div className="min-h-0 flex-1 overflow-y-auto">{nav}</div>
           <div className="border-t border-border pt-3">
             {account}
             <button
-              onClick={async () => (await copyText(`Open-Pokko ${version}`)) && toast("Version copiée", { detail: version })}
+              onClick={async () => (await copyText(`Open-Pokko ${version}`)) && toast(t("Version copiée"), { detail: version })}
               className="mt-2 rounded-[4px] px-1 font-mono text-micro text-ink-3 hover:text-foreground"
             >
-              Version {version}
+              {t("Version")} {version}
             </button>
           </div>
         </nav>
@@ -126,18 +127,18 @@ export function SettingsDialog({ tab, onTab, onClose, onLogout, data, ...panelPr
         {/* Mobile : liste des sections. */}
         {menu && (
           <div className="flex min-w-0 flex-1 flex-col sm:hidden">
-            <ModalHeader title="Réglages" onClose={() => guard(onClose)} className="border-b border-border pb-4" />
+            <ModalHeader title={t("Réglages")} onClose={() => guard(onClose)} className="border-b border-border pb-4" />
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(24px+var(--safe-bottom))]">
-              <nav aria-label="Sections des réglages">{nav}</nav>
+              <nav aria-label={t("Sections des réglages")}>{nav}</nav>
               <div className="mt-6 border-t border-border pt-4">{account}</div>
-              <p className="mt-4 px-1 font-mono text-micro text-ink-3">Version {version}</p>
+              <p className="mt-4 px-1 font-mono text-micro text-ink-3">{t("Version")} {version}</p>
             </div>
           </div>
         )}
 
         <div className={cn("min-h-0 min-w-0 flex-1 flex-col", menu ? "hidden sm:flex" : "flex")}>
           <header className="flex items-center gap-2 border-b border-border px-6 py-4 max-sm:px-3">
-            <button onClick={() => guard(() => onTab("menu"))} aria-label="Retour aux réglages" className="btn btn-ghost btn-icon sm:hidden">
+            <button onClick={() => guard(() => onTab("menu"))} aria-label={t("Retour aux réglages")} className="btn btn-ghost btn-icon sm:hidden">
               <ChevronLeft size={20} />
             </button>
             <ModalHeader title={active.label} onClose={() => guard(onClose)} className="flex-1 p-0 max-sm:p-0" />

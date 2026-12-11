@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BookOpen, Globe, Blocks, MessagesSquare, ChevronDown, Clock, Send, Terminal, X } from "lucide-react";
 import { Shimmer } from "./shimmer";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Une icône par outil.
 export const TOOL_ICONS = {
@@ -25,7 +26,7 @@ export function toolState(tool, approvals = []) {
   return "done";
 }
 
-const STATE_NOTE = { pending: "À valider", approved: "Approuvé", rejected: "Refusé", failed: "Échec" };
+const STATE_NOTE = { pending: t("À valider"), approved: t("Approuvé"), rejected: t("Refusé"), failed: t("Échec") };
 const STATE_TONE = { pending: "text-warning", approved: "text-success", rejected: "text-ink-3", failed: "text-red" };
 
 function Row({ tool, approvals }: { tool?: any; approvals?: any }) {
@@ -92,7 +93,7 @@ export function ToolChips({ tools, approvals }: { tools?: any; approvals?: any }
     <div className="bui w-full">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-mx-1.5 flex min-h-7 w-fit items-center gap-1.5 rounded-control px-1.5 text-ui text-ink-2 transition-colors duration-100 hover:bg-hover-2">
         <ChevronDown size={12} className={cn("transition-transform duration-200", !open && "-rotate-90")} />
-        <span className="tabular-nums">{tools.length} appels d’outils</span>
+        <span className="tabular-nums">{tools.length} {t("appels d’outils")}</span>
       </button>
       <div className="grid transition-[grid-template-rows,opacity] duration-300" style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0 }}>
         <div className="-mx-1 overflow-hidden px-1.5 pb-1">

@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Champ avec libellé, aide et message d'erreur sous le champ concerné.
 export function Field({ label, hint, error, children, className, id: given, aside }: { label?: any; hint?: any; error?: any; children?: React.ReactNode | ((props: Record<string, any>) => React.ReactNode); className?: string; id?: string; aside?: any }) {
@@ -36,7 +37,7 @@ export function SecretInput({ className, ...props }: { className?: string; [key:
       <button
         type="button"
         onClick={() => setShown(!shown)}
-        aria-label={shown ? "Masquer" : "Afficher"}
+        aria-label={shown ? t("Masquer") : t("Afficher")}
         aria-pressed={shown}
         className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-control text-ink-3 hover:text-foreground"
       >

@@ -2,6 +2,7 @@
 
 import { FileText, X } from "lucide-react";
 import { MAX_FILE_BYTES, type Upload } from "@/lib/files";
+import { t } from "@/lib/i18n";
 
 const base64 = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -29,7 +30,7 @@ async function shrink(file: File): Promise<Blob> {
 
 export async function toUpload(file: File): Promise<Upload> {
   const blob = await shrink(file).catch(() => file);
-  if (blob.size > MAX_FILE_BYTES) throw new Error(`« ${file.name} » dépasse 8 Mo.`);
+  if (blob.size > MAX_FILE_BYTES) throw new Error(t("« {0} » dépasse 8 Mo.", file.name));
   return { name: file.name || "image.jpg", type: blob.type, data: await base64(blob) };
 }
 
@@ -45,7 +46,7 @@ export function Attachments({ files, onRemove }: { files: { id?: string; name: s
             {image ? <img src={src} alt="" className="size-9 shrink-0 rounded-[10px] object-cover" /> : <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-muted"><FileText size={18} /></span>}
             <span className="max-w-[200px] truncate font-medium">{f.name}</span>
             {onRemove && (
-              <button type="button" aria-label={`Retirer ${f.name}`} onClick={() => onRemove(i)} className="grid size-6 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-accent hover:text-foreground">
+              <button type="button" aria-label={t("Retirer {0}", f.name)} onClick={() => onRemove(i)} className="grid size-6 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-accent hover:text-foreground">
                 <X size={14} />
               </button>
             )}

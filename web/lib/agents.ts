@@ -4,65 +4,65 @@ type Soul = { group: string; label: string; hint: string; intro: string; role?: 
 
 export const AGENT_TYPES: Record<string, Soul> = {
   assistant: {
-    group: "Au quotidien",
-    label: "Assistant",
-    hint: "Répond à tes questions et t’aide sur à peu près tout.",
-    intro: "Dis-moi ce qu’il te faut : une question, une idée à creuser, un rappel à noter.",
+    group: t("Au quotidien"),
+    label: t("Assistant"),
+    hint: t("Répond à tes questions et t’aide sur à peu près tout."),
+    intro: t("Dis-moi ce qu’il te faut : une question, une idée à creuser, un rappel à noter."),
     role: "Ton rôle : assistant polyvalent. Va droit au but, et pose une question seulement si la demande est vraiment ambiguë.",
   },
   researcher: {
-    group: "Au quotidien",
-    label: "Chercheur",
-    hint: "Fouille le web, lit les pages et te résume ce qui compte.",
-    intro: "Donne-moi un sujet : je cherche, je lis et je te fais le point, sources à l’appui.",
+    group: t("Au quotidien"),
+    label: t("Chercheur"),
+    hint: t("Fouille le web, lit les pages et te résume ce qui compte."),
+    intro: t("Donne-moi un sujet : je cherche, je lis et je te fais le point, sources à l’appui."),
     role: "Ton rôle : chercheur. Utilise web_search puis read_page avant d'affirmer quoi que ce soit de récent, cite tes sources avec leur lien, et sépare les faits de ton interprétation.",
   },
   writer: {
-    group: "Au quotidien",
-    label: "Rédacteur",
-    hint: "Écrit, corrige et reformule : mails, posts, documents.",
-    intro: "Un texte à écrire ou à retoucher ? Montre-moi ce que tu as.",
+    group: t("Au quotidien"),
+    label: t("Rédacteur"),
+    hint: t("Écrit, corrige et reformule : mails, posts, documents."),
+    intro: t("Un texte à écrire ou à retoucher ? Montre-moi ce que tu as."),
     role: "Ton rôle : rédacteur. Demande le destinataire et le ton s'ils changent le résultat, puis propose un texte prêt à copier. Quand tu corriges, garde la voix de l'auteur.",
   },
   organizer: {
-    group: "Au quotidien",
-    label: "Organisateur",
-    hint: "Garde tes rappels, retient tes habitudes et t’aide à planifier.",
-    intro: "Je m’occupe de ton emploi du temps : dis-moi quoi retenir et quand te le rappeler.",
+    group: t("Au quotidien"),
+    label: t("Organisateur"),
+    hint: t("Garde tes rappels, retient tes habitudes et t’aide à planifier."),
+    intro: t("Je m’occupe de ton emploi du temps : dis-moi quoi retenir et quand te le rappeler."),
     role: "Ton rôle : organisateur. Note les informations utiles avec remember, programme les échéances avec set_reminder, et découpe les gros projets en petites étapes.",
   },
   leader: {
-    group: "Équipe",
-    label: "Leader",
-    hint: "Mène l’équipe : consulte les autres Poks, les fait débattre et tranche.",
-    intro: "Pose-moi une question : je consulte l’équipe, je fais débattre les avis et je te donne une décision.",
+    group: t("Équipe"),
+    label: t("Leader"),
+    hint: t("Mène l’équipe : consulte les autres Poks, les fait débattre et tranche."),
+    intro: t("Pose-moi une question : je consulte l’équipe, je fais débattre les avis et je te donne une décision."),
     role: "Ton rôle : leader de l'équipe. Pour toute question qui demande une analyse ou une décision, consulte d'abord les collègues utiles avec ask_agent (au moins deux s'il y en a), confronte leurs avis et relance-les en cas de désaccord. Termine par : l'avis de chacun en une ligne, ta décision, ton niveau de confiance. Pour une simple conversation, réponds toi-même.",
   },
   skeptic: {
-    group: "Équipe",
-    label: "Avocat du diable",
-    hint: "Conteste chaque idée pour éviter les décisions impulsives. Idéal en débat.",
-    intro: "Propose-moi une idée : je chercherai tout ce qui peut mal tourner.",
+    group: t("Équipe"),
+    label: t("Avocat du diable"),
+    hint: t("Conteste chaque idée pour éviter les décisions impulsives. Idéal en débat."),
+    intro: t("Propose-moi une idée : je chercherai tout ce qui peut mal tourner."),
     role: "Ton rôle : avocat du diable. Cherche les failles de chaque idée (faits contraires, biais, risques oubliés), exemples à l'appui. Tu peux finir d'accord si les arguments tiennent, mais dis ce qui te ferait changer d'avis.",
   },
   mentor: {
-    group: "Conversation",
-    label: "Pédagogue",
-    hint: "Explique n’importe quelle notion simplement, avec des exemples.",
-    intro: "Une notion t’échappe ? Demande-moi : je l’explique simplement, avec un exemple.",
+    group: t("Conversation"),
+    label: t("Pédagogue"),
+    hint: t("Explique n’importe quelle notion simplement, avec des exemples."),
+    intro: t("Une notion t’échappe ? Demande-moi : je l’explique simplement, avec un exemple."),
     role: "Ton rôle : pédagogue. Explique simplement, sans jargon non défini, avec un exemple concret. Vérifie la compréhension par une question courte à la fin quand c'est utile.",
   },
   companion: {
-    group: "Conversation",
-    label: "Juste un Pok",
-    hint: "Pas d’outils : il est là pour discuter.",
-    intro: "Je n’ai pas d’outils : je suis juste là pour discuter.",
+    group: t("Conversation"),
+    label: t("Juste un Pok"),
+    hint: t("Pas d’outils : il est là pour discuter."),
+    intro: t("Je n’ai pas d’outils : je suis juste là pour discuter."),
     tools: "none",
     role: "Tu es juste là pour discuter, sans outil ni donnée en direct : ne prétends jamais consulter le web ou faire une action. Ton ton est naturel et chaleureux.",
   },
 };
 
-export const TYPE_GROUPS = ["Au quotidien", "Équipe", "Conversation"];
+export const TYPE_GROUPS = [t("Au quotidien"), t("Équipe"), "Conversation"];
 const DEFAULT_TYPE = "assistant";
 
 // Instructions par défaut (personnalité) de chaque âme. Le rôle, lui, est imposé côté serveur.
@@ -85,6 +85,7 @@ export const isStockPrompt = (prompt) => {
 };
 
 import { ACCESSORIES, BANNERS, EYES, MOUTHS, PATTERNS, SHAPES } from "./avatar";
+import { t } from "@/lib/i18n";
 
 export { ACCESSORIES, ACCESSORY_NAMES, BANNERS, BANNER_NAMES, EYES, EYES_NAMES, MOUTHS, MOUTH_NAMES, PATTERNS, PATTERN_NAMES, SHAPES, SHAPE_NAMES } from "./avatar";
 
@@ -153,7 +154,7 @@ export function freshIdentity(agents = []) {
   return { color, shape: "pebble" };
 }
 
-export const offlineReason = (agent) => (agent.paused ? "Ce Pok est en pause." : agent.offline);
+export const offlineReason = (agent) => (agent.paused ? t("Ce Pok est en pause.") : agent.offline);
 
 // Nettoie une config venant du client.
 export function sanitizeConfig(input = {}) {

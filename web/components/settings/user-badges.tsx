@@ -1,6 +1,7 @@
 import { Tip } from "@/components/ui/tip";
 import { BADGES } from "@/lib/badges";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Un badge : l'image Staff ou un glyphe SVG coloré.
 export function BadgeIcon({ id, size = 16, className, locked }: { id?: any; size?: any; className?: string; locked?: any }) {
@@ -18,7 +19,7 @@ export function UserBadges({ ids = [], size = 16, max = 8, className }: { ids?: 
   if (!ids.length) return null;
   const shown = ids.slice(0, max);
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1", className)} role="list" aria-label="Badges">
+    <span className={cn("inline-flex shrink-0 items-center gap-1", className)} role="list" aria-label={t("Badges")}>
       {shown.map((id) => (
         <Tip key={id} label={BADGES[id]?.label ?? id}>
           <span role="listitem" tabIndex={-1} aria-label={BADGES[id]?.label} className="inline-flex">

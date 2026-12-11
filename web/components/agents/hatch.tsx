@@ -6,13 +6,14 @@ import { ImportPok } from "@/components/agents/pok-file";
 import { useToast } from "@/components/ui/feedback";
 import { DEFAULT_CONFIG, soulPrompt } from "@/lib/agents";
 import { api } from "@/lib/client";
+import { t } from "@/lib/i18n";
 
 // Les quatre œufs. `names` : le premier nom encore libre est proposé.
 const ROLES = [
-  { type: "researcher", label: "Un chercheur", hint: "Il fouille le web et te fait le point.", color: "#8AA4FF", names: ["Mochi", "Sora", "Nori"] },
-  { type: "organizer", label: "Un organisateur", hint: "Il retient tout et te le rappelle.", color: "#5FD6A0", names: ["Kumo", "Mugi", "Fuji"] },
-  { type: "skeptic", label: "Un contradicteur", hint: "Il cherche la faille dans tes idées.", color: "#FFC05C", names: ["Tora", "Kiri", "Yuzu"] },
-  { type: "companion", label: "Un copain", hint: "Il est là pour discuter, c’est tout.", color: "#FF7A59", names: ["Hana", "Momo", "Riku"] },
+  { type: "researcher", label: t("Un chercheur"), hint: t("Il fouille le web et te fait le point."), color: "#8AA4FF", names: ["Mochi", "Sora", "Nori"] },
+  { type: "organizer", label: t("Un organisateur"), hint: t("Il retient tout et te le rappelle."), color: "#5FD6A0", names: ["Kumo", "Mugi", "Fuji"] },
+  { type: "skeptic", label: t("Un contradicteur"), hint: t("Il cherche la faille dans tes idées."), color: "#FFC05C", names: ["Tora", "Kiri", "Yuzu"] },
+  { type: "companion", label: t("Un copain"), hint: t("Il est là pour discuter, c’est tout."), color: "#FF7A59", names: ["Hana", "Momo", "Riku"] },
 ];
 
 const BIG = "flex h-14 items-center rounded-full bg-brand px-10 text-[19px] font-semibold text-brand-foreground shadow-[0_5px_0_color-mix(in_oklab,var(--brand),black_32%)] transition-transform active:translate-y-0.5 disabled:opacity-60";
@@ -45,15 +46,15 @@ export function Hatch({ agents, onClose, onCreated }: { agents: any[]; onClose: 
       const { id } = await api("agents", "POST", { config });
       await onCreated(id);
     } catch (error) {
-      toast("Il n’a pas pu naître", { tone: "error", detail: error.message });
+      toast(t("Il n’a pas pu naître"), { tone: "error", detail: error.message });
       setBusy(false);
     }
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Nouveau Pok" className="dots fixed inset-0 z-40 flex flex-col items-center overflow-y-auto bg-background p-6">
+    <div role="dialog" aria-modal="true" aria-label={t("Nouveau Pok")} className="dots fixed inset-0 z-40 flex flex-col items-center overflow-y-auto bg-background p-6">
       <div className="flex shrink-0 justify-end self-stretch">
-        <button onClick={onClose} aria-label="Fermer" className="grid size-[46px] place-items-center rounded-full border-2 border-border bg-surface hover:border-border-strong">
+        <button onClick={onClose} aria-label={t("Fermer")} className="grid size-[46px] place-items-center rounded-full border-2 border-border bg-surface hover:border-border-strong">
           <X size={20} strokeWidth={2.5} />
         </button>
       </div>
@@ -61,10 +62,10 @@ export function Hatch({ agents, onClose, onCreated }: { agents: any[]; onClose: 
       {!born ? (
         <div className="flex w-full max-w-[940px] flex-col items-center gap-7 pt-4 sm:pt-10">
           <div className="text-center">
-            <h1 className="text-[32px] font-bold leading-tight sm:text-[40px]">Tu as besoin de quoi ?</h1>
-            <p className="mt-2 text-[18px] text-muted-foreground">Un seul choix. Le reste, c’est la surprise de l’œuf.</p>
+            <h1 className="text-[32px] font-bold leading-tight sm:text-[40px]">{t("Tu as besoin de quoi ?")}</h1>
+            <p className="mt-2 text-[18px] text-muted-foreground">{t("Un seul choix. Le reste, c’est la surprise de l’œuf.")}</p>
           </div>
-          <div className="grid w-full grid-cols-2 gap-[18px] md:grid-cols-4" role="radiogroup" aria-label="Rôle">
+          <div className="grid w-full grid-cols-2 gap-[18px] md:grid-cols-4" role="radiogroup" aria-label={t("Rôle")}>
             {ROLES.map((r) => (
               <button
                 key={r.type}
@@ -90,7 +91,7 @@ export function Hatch({ agents, onClose, onCreated }: { agents: any[]; onClose: 
             }}
             className={BIG}
           >
-            Faire éclore
+            {t("Faire éclore")}
           </button>
           <ImportPok onImported={onCreated} />
         </div>
@@ -102,12 +103,12 @@ export function Hatch({ agents, onClose, onCreated }: { agents: any[]; onClose: 
             <path d="M28 51q7-8 14 0M58 51q7-8 14 0" fill="none" stroke="#2B1D16" strokeWidth="5" strokeLinecap="round" />
             <path d="M42 66q8 8 16 0" fill="none" stroke="#2B1D16" strokeWidth="4.5" strokeLinecap="round" />
           </svg>
-          <h1 className="text-[40px] font-bold leading-tight">Il est né !</h1>
-          <label htmlFor="pok-name" className="text-[17px] text-muted-foreground">Tu l’appelles comment ?</label>
+          <h1 className="text-[40px] font-bold leading-tight">{t("Il est né !")}</h1>
+          <label htmlFor="pok-name" className="text-[17px] text-muted-foreground">{t("Tu l’appelles comment ?")}</label>
           <input id="pok-name" autoFocus value={name} maxLength={32} onChange={(e) => setName(e.target.value)} className="h-14 w-[280px] rounded-full border-[3px] border-border bg-muted text-center text-[22px] font-semibold outline-none focus:border-brand" />
-          <button type="submit" disabled={busy || !name.trim()} className={`${BIG} mt-2`}>Dire bonjour</button>
-          <button type="button" onClick={() => setBorn(false)} className="h-11 text-[16px] text-muted-foreground hover:text-foreground">Changer de rôle</button>
-          <p className="text-body text-ink-3">Son look se change plus tard, quand tu veux.</p>
+          <button type="submit" disabled={busy || !name.trim()} className={`${BIG} mt-2`}>{t("Dire bonjour")}</button>
+          <button type="button" onClick={() => setBorn(false)} className="h-11 text-[16px] text-muted-foreground hover:text-foreground">{t("Changer de rôle")}</button>
+          <p className="text-body text-ink-3">{t("Son look se change plus tard, quand tu veux.")}</p>
         </form>
       )}
     </div>

@@ -39,6 +39,7 @@ export const GET = authed(({ user }) => {
       name: user.name,
       avatar: user.avatar,
       role: user.role,
+      lang: user.lang ?? null,
       theme: sanitizeTheme(user.theme ? JSON.parse(user.theme) : getSetting("theme", null)),
       createdAt: user.created_at,
     },

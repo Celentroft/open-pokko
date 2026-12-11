@@ -5,6 +5,7 @@ import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Retours à l'utilisateur : toasts (bas droite, 4 s) et confirmations en dialogue.
 export type ToastOptions = { tone?: "success" | "error" | "info"; detail?: React.ReactNode; duration?: number };
@@ -53,20 +54,20 @@ export function FeedbackProvider({ children }: { children?: React.ReactNode }) {
         aria-live="polite"
         className="pointer-events-none fixed inset-x-3 bottom-[calc(76px+var(--safe-bottom))] z-40 flex flex-col items-center gap-2 md:inset-x-auto md:bottom-5 md:right-5 md:items-end"
       >
-        {toasts.map((t) => {
-          const { icon: Icon, className } = TONES[t.tone] ?? TONES.info;
+        {toasts.map((item) => {
+          const { icon: Icon, className } = TONES[item.tone] ?? TONES.info;
           return (
             <div
-              key={t.id}
+              key={item.id}
               className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-card bg-surface py-3 pl-3.5 pr-2 shadow-raised"
               style={{ animation: "slide-up 220ms var(--ease-out) both" }}
             >
               <Icon size={18} className={cn("mt-px shrink-0", className)} />
               <div className="min-w-0 flex-1">
-                <p className="text-ui font-medium">{t.text}</p>
-                {t.detail && <p className="mt-0.5 text-caption text-muted-foreground">{t.detail}</p>}
+                <p className="text-ui font-medium">{item.text}</p>
+                {item.detail && <p className="mt-0.5 text-caption text-muted-foreground">{item.detail}</p>}
               </div>
-              <button type="button" onClick={() => dismiss(t.id)} aria-label="Fermer" className="grid size-6 shrink-0 place-items-center rounded-chip text-ink-3 hover:bg-accent hover:text-foreground">
+              <button type="button" onClick={() => dismiss(item.id)} aria-label={t("Fermer")} className="grid size-6 shrink-0 place-items-center rounded-chip text-ink-3 hover:bg-accent hover:text-foreground">
                 <X size={14} />
               </button>
             </div>
@@ -79,8 +80,8 @@ export function FeedbackProvider({ children }: { children?: React.ReactNode }) {
             <h2 className="text-title font-semibold">{ask.title}</h2>
             {ask.body && <div className="mt-2 text-ui text-muted-foreground">{ask.body}</div>}
             <div className="mt-6 flex justify-end gap-2">
-              <Button autoFocus onClick={() => answer(false)}>{ask.cancel ?? "Annuler"}</Button>
-              <Button variant={ask.danger ? "danger-solid" : "primary"} onClick={() => answer(true)}>{ask.action ?? "Confirmer"}</Button>
+              <Button autoFocus onClick={() => answer(false)}>{ask.cancel ?? t("Annuler")}</Button>
+              <Button variant={ask.danger ? "danger-solid" : "primary"} onClick={() => answer(true)}>{ask.action ?? t("Confirmer")}</Button>
             </div>
           </div>
         </Modal>

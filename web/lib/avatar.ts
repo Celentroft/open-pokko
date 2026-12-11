@@ -1,20 +1,21 @@
+import { t } from "@/lib/i18n";
 // Banque d'apparence des agents, dessinée en SVG (viewBox 40×40).
 // Partagée par l'app (components/agents/agent-avatar.jsx) et l'avatar Discord (lib/server/discord.js) :
 // chaque fonction renvoie du balisage SVG sous forme de texte.
 
 export const SHAPES = ["pebble", "squircle", "square", "circle", "hexagon", "leaf"];
-export const SHAPE_NAMES = { pebble: "Galet", squircle: "Arrondi", square: "Carré", circle: "Rond", hexagon: "Hexagone", leaf: "Feuille" };
+export const SHAPE_NAMES = { pebble: "Galet", squircle: "Arrondi", square: t("Carré"), circle: "Rond", hexagon: "Hexagone", leaf: "Feuille" };
 
 export const EYES = ["capsules", "dots", "round", "sleepy", "visor", "pixel", "cyclops", "wink"];
 export const EYES_NAMES = {
-  capsules: "Gélules",
+  capsules: t("Gélules"),
   dots: "Points",
   round: "Grands yeux",
   sleepy: "Paisibles",
-  visor: "Visière",
+  visor: t("Visière"),
   pixel: "Pixels",
   cyclops: "Cyclope",
-  wink: "Clin d’œil",
+  wink: t("Clin d’œil"),
 };
 
 export const MOUTHS = ["none", "smile", "grin", "flat", "o", "cat", "smirk"];
@@ -28,18 +29,18 @@ export const ACCESSORY_NAMES = {
   cap: "Casquette",
   headphones: "Casque audio",
   crown: "Couronne",
-  halo: "Auréole",
+  halo: t("Auréole"),
   horns: "Cornes",
-  bow: "Nœud",
+  bow: t("Nœud"),
   monocle: "Monocle",
   mustache: "Moustache",
   headband: "Bandeau",
   beanie: "Bonnet",
-  scarf: "Écharpe",
+  scarf: t("Écharpe"),
 };
 
 export const PATTERNS = ["plain", "gradient", "duo", "stripes", "dots", "glow"];
-export const PATTERN_NAMES = { plain: "Uni", gradient: "Dégradé", duo: "Bicolore", stripes: "Rayures", dots: "Pois", glow: "Halo" };
+export const PATTERN_NAMES = { plain: "Uni", gradient: t("Dégradé"), duo: "Bicolore", stripes: "Rayures", dots: "Pois", glow: "Halo" };
 
 const RADIUS = { squircle: 13, square: 7, circle: 20 };
 const GOLD = "#F2C94C";

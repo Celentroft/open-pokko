@@ -4,11 +4,12 @@ import { Check, Monitor, Moon, RotateCcw, Sun, TriangleAlert } from "lucide-reac
 import { Segmented } from "@/components/ui/segmented";
 import { ACCENTS, ACCENT_NAMES, DEFAULT_THEME, SURFACES, contrast, isDark, readableOn } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 const MODES = [
-  { id: "light", label: "Clair", icon: Sun },
-  { id: "dark", label: "Sombre", icon: Moon },
-  { id: "system", label: "Système", icon: Monitor },
+  { id: "light", label: t("Clair"), icon: Sun },
+  { id: "dark", label: t("Sombre"), icon: Moon },
+  { id: "system", label: t("Système"), icon: Monitor },
 ];
 
 function Group({ title, hint, children }: { title?: any; hint?: any; children?: React.ReactNode }) {
@@ -49,10 +50,10 @@ export function ThemePicker({ theme, onChange, compact }: { theme?: any; onChang
 
   return (
     <div className="flex flex-col gap-6">
-      <Group title="Mode">
-        <Segmented label="Mode" value={theme.mode} onChange={(mode) => set({ mode })} options={MODES} />
+      <Group title={t("Mode")}>
+        <Segmented label={t("Mode")} value={theme.mode} onChange={(mode) => set({ mode })} options={MODES} />
       </Group>
-      <Group title="Fond du mode sombre" hint={dark ? undefined : "S’applique quand le mode sombre est actif."}>
+      <Group title={t("Fond du mode sombre")} hint={dark ? undefined : t("S’applique quand le mode sombre est actif.")}>
         {Object.entries(SURFACES).map(([id, s]) => (
           <button
             type="button"
@@ -73,7 +74,7 @@ export function ThemePicker({ theme, onChange, compact }: { theme?: any; onChang
           </button>
         ))}
       </Group>
-      <Group title="Couleur d’accent">
+      <Group title={t("Couleur d’accent")}>
         {ACCENTS.map((color) => (
           <button
             type="button"
@@ -92,14 +93,14 @@ export function ThemePicker({ theme, onChange, compact }: { theme?: any; onChang
           className={cn("relative ml-1 flex h-8 cursor-pointer items-center gap-2 rounded-full border border-border-strong pl-1 pr-3 text-caption font-medium hover:bg-accent/50", custom && "border-brand bg-accent-tint")}
         >
           <span className="size-6 rounded-full" style={{ background: custom ? theme.accent : "conic-gradient(#CB7D5E, #D69A42, #319B71, #2F6BC4, #9775E8, #D95484, #CB7D5E)" }} />
-          Personnalisée
-          <input type="color" value={theme.accent} onChange={(e) => set({ accent: e.target.value.toUpperCase() })} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Couleur d’accent personnalisée" />
+          {t("Personnalisée")}
+          <input type="color" value={theme.accent} onChange={(e) => set({ accent: e.target.value.toUpperCase() })} className="absolute inset-0 cursor-pointer opacity-0" aria-label={t("Couleur d’accent personnalisée")} />
         </label>
       </Group>
       {weak && (
         <p className="flex items-start gap-2 rounded-card border border-warning/40 bg-warning-tint px-3 py-2.5 text-caption">
           <TriangleAlert size={14} className="mt-0.5 shrink-0 text-warning" />
-          Cette couleur ressort peu sur ce fond : les repères et boutons d’accent seront moins lisibles.
+          {t("Cette couleur ressort peu sur ce fond : les repères et boutons d’accent seront moins lisibles.")}
         </p>
       )}
       {!compact && (
@@ -110,7 +111,7 @@ export function ThemePicker({ theme, onChange, compact }: { theme?: any; onChang
             onClick={() => onChange(DEFAULT_THEME)}
             className="flex items-center gap-1.5 text-caption font-medium text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
           >
-            <RotateCcw size={13} /> Rétablir le thème par défaut
+            <RotateCcw size={13} /> {t("Rétablir le thème par défaut")}
           </button>
         </div>
       )}

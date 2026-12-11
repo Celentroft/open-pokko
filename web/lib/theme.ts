@@ -1,13 +1,14 @@
+import { t } from "@/lib/i18n";
 export const ACCENTS = ["#FF7A59", "#CB7D5E", "#2F6BC4", "#319B71", "#9775E8", "#D69A42", "#D95484"];
 export const ACCENT_NAMES = { "#FF7A59": "Corail", "#CB7D5E": "Terracotta", "#2F6BC4": "Bleu", "#319B71": "Vert", "#9775E8": "Violet", "#D69A42": "Ambre", "#D95484": "Rose" };
 
 // Fonds du mode sombre.
 export const SURFACES = {
-  galet: { label: "Galet de nuit", background: "#17110F", surface: "#221A17", muted: "#2E231F", border: "#3A2D28", accent: "#33261F" },
-  studio: { label: "Studio", background: "#18191B", surface: "#222327", muted: "#292A2E", border: "#303236", accent: "#2B2D31" },
-  charcoal: { label: "Charbon", background: "#2B2B29", surface: "#31312F", muted: "#383835", border: "#42423E", accent: "#3D3D39" },
-  black: { label: "Noir", background: "#0E0E0F", surface: "#161618", muted: "#1E1E21", border: "#2A2A2E", accent: "#232327" },
-  slate: { label: "Ardoise", background: "#1A202B", surface: "#212936", muted: "#293241", border: "#354052", accent: "#2D3748" },
+  galet: { label: t("Galet de nuit"), background: "#17110F", surface: "#221A17", muted: "#2E231F", border: "#3A2D28", accent: "#33261F" },
+  studio: { label: t("Studio"), background: "#18191B", surface: "#222327", muted: "#292A2E", border: "#303236", accent: "#2B2D31" },
+  charcoal: { label: t("Charbon"), background: "#2B2B29", surface: "#31312F", muted: "#383835", border: "#42423E", accent: "#3D3D39" },
+  black: { label: t("Noir"), background: "#0E0E0F", surface: "#161618", muted: "#1E1E21", border: "#2A2A2E", accent: "#232327" },
+  slate: { label: t("Ardoise"), background: "#1A202B", surface: "#212936", muted: "#293241", border: "#354052", accent: "#2D3748" },
 };
 
 export const DEFAULT_THEME = { mode: "dark", surface: "galet", accent: ACCENTS[0] };

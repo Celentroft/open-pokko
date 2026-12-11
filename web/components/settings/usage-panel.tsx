@@ -8,6 +8,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { useTooltip } from "@/components/ui/tooltip";
 import { compact, integer, shortDate } from "@/lib/format";
 import { KINDS, computeStats, dayKey, tokenLabel, tokenStats } from "@/lib/stats";
+import { t } from "@/lib/i18n";
 
 function Cards({ items }: { items?: any }) {
   return (
@@ -64,12 +65,12 @@ export function UsagePanel({ data }: { data?: any }) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4">
-        <Segmented label="Période" size="sm" value={days} onChange={setDays} options={[{ id: 7, label: "7 jours" }, { id: 30, label: "30 jours" }]} className="self-start" />
-        <Cards items={[["Tokens", tokens.total], ["Entrée", tokens.input], ["Sortie", tokens.output], ["Appels à l’IA", tokens.calls]]} />
+        <Segmented label={t("Période")} size="sm" value={days} onChange={setDays} options={[{ id: 7, label: "7 jours" }, { id: 30, label: "30 jours" }]} className="self-start" />
+        <Cards items={[["Tokens", tokens.total], [t("Entrée"), tokens.input], ["Sortie", tokens.output], [t("Appels à l’IA"), tokens.calls]]} />
       </div>
 
       <section>
-        <SectionTitle>Tokens par jour</SectionTitle>
+        <SectionTitle>{t("Tokens par jour")}</SectionTitle>
         <div ref={tooltip.box} className="relative flex gap-2">
           <div className="flex h-36 flex-col justify-between text-right text-[10px] tabular-nums text-ink-3" aria-hidden>
             <span className="-translate-y-1/2">{compact(max)}</span>
@@ -99,27 +100,27 @@ export function UsagePanel({ data }: { data?: any }) {
         </div>
         <div className="ml-8 mt-1.5 flex justify-between text-[11px] text-ink-3">
           <span>{shortDate(dates[0])}</span>
-          <span>Aujourd’hui</span>
+          <span>{t("Aujourd’hui")}</span>
         </div>
       </section>
 
       <div className="grid gap-8 sm:grid-cols-2">
         <section>
-          <SectionTitle>Par modèle</SectionTitle>
-          <Shares total={tokens.total} empty="Rien sur cette période." rows={models.map(([model, n]) => ({ key: model, label: model, value: n }))} />
+          <SectionTitle>{t("Par modèle")}</SectionTitle>
+          <Shares total={tokens.total} empty={t("Rien sur cette période.")} rows={models.map(([model, n]) => ({ key: model, label: model, value: n }))} />
         </section>
         <section>
-          <SectionTitle>Par Pok</SectionTitle>
+          <SectionTitle>{t("Par Pok")}</SectionTitle>
           <Shares
             total={tokens.total}
-            empty="Aucun Pok n’a consommé de tokens sur cette période."
+            empty={t("Aucun Pok n’a consommé de tokens sur cette période.")}
             rows={agents.map(([a, n]) => ({ key: a.id, label: a.name, value: n, lead: <AgentAvatar agent={a} size={20} /> }))}
           />
         </section>
       </div>
 
       <section>
-        <SectionTitle>Activité</SectionTitle>
+        <SectionTitle>{t("Activité")}</SectionTitle>
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border sm:grid-cols-4">
           {Object.entries(KINDS).map(([kind, k]) => (
             <div key={kind} className="flex flex-col-reverse bg-background px-4 py-3">
@@ -131,7 +132,7 @@ export function UsagePanel({ data }: { data?: any }) {
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-caption text-muted-foreground">Les tokens sont ceux que renvoie ton fournisseur IA. S’il n’en envoie pas, rien n’est compté.</p>
+        <p className="mt-4 text-caption text-muted-foreground">{t("Les tokens sont ceux que renvoie ton fournisseur IA. S’il n’en envoie pas, rien n’est compté.")}</p>
       </section>
     </div>
   );

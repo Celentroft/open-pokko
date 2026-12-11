@@ -1,3 +1,4 @@
+import { LANGUAGES } from "@/lib/i18n";
 import { sanitizeTheme } from "@/lib/theme";
 import { authed, checkPassword, fail, hashPassword } from "@/lib/server/api";
 import { db, setSetting } from "@/lib/server/db";
@@ -24,6 +25,11 @@ export const PATCH = authed(async ({ user, body }) => {
     set("theme", JSON.stringify(theme));
     // Le thème de l'admin sert de thème par défaut à l'instance.
     if (user.role === "admin") setSetting("theme", theme);
+  }
+  // Langue de l'interface : les Poks répondent dans la même.
+  if (body.lang !== undefined) {
+    if (!LANGUAGES.some((l) => l.id === body.lang)) return fail("Langue inconnue.");
+    set("lang", body.lang);
   }
   if (body.password !== undefined) {
     const password = String(body.password);

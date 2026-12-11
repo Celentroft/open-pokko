@@ -17,14 +17,15 @@ import { api } from "@/lib/client";
 import { randomName } from "@/lib/names";
 import { readableOn } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Banque d'âmes, rangée par groupe.
 function Mission({ value, onChange }: { value?: any; onChange?: (...args: any[]) => any }) {
   return (
     <fieldset>
-      <legend className="mb-1 text-ui font-medium">Âme</legend>
-      <p className="mb-3 text-caption text-muted-foreground">Le rôle du Pok. Ses instructions, plus bas, restent sa personnalité.</p>
-      <div role="radiogroup" aria-label="Âme du Pok" className="flex flex-col gap-4">
+      <legend className="mb-1 text-ui font-medium">{t("Âme")}</legend>
+      <p className="mb-3 text-caption text-muted-foreground">{t("Le rôle du Pok. Ses instructions, plus bas, restent sa personnalité.")}</p>
+      <div role="radiogroup" aria-label={t("Âme du Pok")} className="flex flex-col gap-4">
         {TYPE_GROUPS.map((group) => (
           <div key={group}>
             <div className="mb-1.5 text-micro font-medium uppercase tracking-wide text-ink-3">{group}</div>
@@ -108,11 +109,11 @@ function BannerPicker({ config, set }: { config?: any; set?: any }) {
   return (
     <fieldset>
       <legend className="mb-1.5 flex items-baseline gap-2 text-ui font-medium">
-        Bannière
-        <span className="text-caption font-normal text-muted-foreground">{BANNER_NAMES[current]} · profil du bot Discord</span>
+        {t("Bannière")}
+        <span className="text-caption font-normal text-muted-foreground">{BANNER_NAMES[current]} {t("· profil du bot Discord")}</span>
       </legend>
       <div aria-hidden className="mb-2 aspect-[5/2] w-full overflow-hidden rounded-card shadow-hairline [&>svg]:size-full" {...art(current, "bnow")} />
-      <div role="radiogroup" aria-label="Bannière" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <div role="radiogroup" aria-label={t("Bannière")} className="grid grid-cols-3 gap-2 sm:grid-cols-6">
         {BANNERS.map((banner) => {
           const on = current === banner;
           return (
@@ -144,17 +145,17 @@ export function IdentityFields({ config, onChange, error, nameRef, taken = [] }:
         <div className="flex shrink-0 flex-col items-center gap-2">
           <AgentAvatar agent={{ ...config, offline: null, paused: false }} size={72} />
           <Button size="sm" variant="ghost" onClick={() => set(randomLook())}>
-            <Shuffle size={13} /> Au hasard
+            <Shuffle size={13} /> {t("Au hasard")}
           </Button>
         </div>
-        <Field label="Nom" error={error} className="flex-1">
+        <Field label={t("Nom")} error={error} className="flex-1">
           {(p) => (
             <div className="relative">
-              <input {...p} ref={nameRef} data-autofocus className="field pr-11" value={config.name} maxLength={32} onChange={(e) => set({ name: e.target.value })} placeholder="Ex. Kaze-kun" autoComplete="off" />
-              <Tip label="Nom au hasard">
+              <input {...p} ref={nameRef} data-autofocus className="field pr-11" value={config.name} maxLength={32} onChange={(e) => set({ name: e.target.value })} placeholder={t("Ex. Kaze-kun")} autoComplete="off" />
+              <Tip label={t("Nom au hasard")}>
                 <button
                   type="button"
-                  aria-label="Nom au hasard"
+                  aria-label={t("Nom au hasard")}
                   onClick={() => set({ name: randomName([...taken, config.name]) })}
                   className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-control text-ink-3 transition-[color,transform] hover:bg-hover-2 hover:text-ink active:rotate-90"
                 >
@@ -167,7 +168,7 @@ export function IdentityFields({ config, onChange, error, nameRef, taken = [] }:
       </div>
       <fieldset>
         <legend className="mb-1.5 flex items-baseline gap-2 text-ui font-medium">
-          Couleur
+          {t("Couleur")}
           <span className="text-caption font-normal text-muted-foreground">{COLOR_NAMES[config.color] ?? config.color}</span>
         </legend>
         <div className="flex flex-wrap items-center gap-2">
@@ -187,7 +188,7 @@ export function IdentityFields({ config, onChange, error, nameRef, taken = [] }:
           ))}
           {/* Couleur libre : le sélecteur natif, habillé comme une pastille. */}
           <label
-            title="Couleur personnalisée"
+            title={t("Couleur personnalisée")}
             className={cn(
               "relative grid size-8 cursor-pointer place-items-center rounded-full border border-dashed border-border-strong text-muted-foreground ring-offset-2 ring-offset-background hover:text-foreground",
               custom && "border-solid ring-2 ring-foreground/70",
@@ -195,16 +196,16 @@ export function IdentityFields({ config, onChange, error, nameRef, taken = [] }:
             style={custom ? { background: config.color, color: readableOn(config.color), borderColor: "transparent" } : undefined}
           >
             <Pipette size={14} />
-            <span className="sr-only">Couleur personnalisée</span>
+            <span className="sr-only">{t("Couleur personnalisée")}</span>
             <input type="color" className="absolute inset-0 cursor-pointer opacity-0" value={config.color.toLowerCase()} onChange={(e) => set({ color: e.target.value.toUpperCase() })} />
           </label>
         </div>
       </fieldset>
-      <LookOptions label="Forme" field="shape" options={SHAPES} names={SHAPE_NAMES} config={config} set={set} />
-      <LookOptions label="Yeux" field="eyes" options={EYES} names={EYES_NAMES} config={config} set={set} />
-      <LookOptions label="Bouche" field="mouth" options={MOUTHS} names={MOUTH_NAMES} config={config} set={set} />
-      <LookOptions label="Motif" field="pattern" options={PATTERNS} names={PATTERN_NAMES} config={config} set={set} />
-      <LookOptions label="Accessoire" field="accessory" options={ACCESSORIES} names={ACCESSORY_NAMES} config={config} set={set} />
+      <LookOptions label={t("Forme")} field="shape" options={SHAPES} names={SHAPE_NAMES} config={config} set={set} />
+      <LookOptions label={t("Yeux")} field="eyes" options={EYES} names={EYES_NAMES} config={config} set={set} />
+      <LookOptions label={t("Bouche")} field="mouth" options={MOUTHS} names={MOUTH_NAMES} config={config} set={set} />
+      <LookOptions label={t("Motif")} field="pattern" options={PATTERNS} names={PATTERN_NAMES} config={config} set={set} />
+      <LookOptions label={t("Accessoire")} field="accessory" options={ACCESSORIES} names={ACCESSORY_NAMES} config={config} set={set} />
       <BannerPicker config={config} set={set} />
       {/* Changer d'âme remplace aussi les instructions tant qu'elles n'ont pas été personnalisées. */}
       <Mission value={config.type} onChange={(type) => set({ type, ...(isStockPrompt(config.prompt) ? { prompt: soulPrompt(type) } : {}) })} />
@@ -216,21 +217,21 @@ export function IdentityFields({ config, onChange, error, nameRef, taken = [] }:
 export function BehaviourFields({ config, onChange, ai, compact }: { config?: any; onChange?: (...args: any[]) => any; ai?: any; compact?: any }) {
   const set = (patch) => onChange({ ...config, ...patch });
   const [advanced, setAdvanced] = useState(!compact);
-  const models = [{ value: "", label: "Par défaut", hint: ai.defaultModel }, ...ai.models.map((m) => ({ value: m, label: m }))];
+  const models = [{ value: "", label: t("Par défaut"), hint: ai.defaultModel }, ...ai.models.map((m) => ({ value: m, label: m }))];
 
   const advancedFields = (
     <>
-      <Field label="Instructions" hint="Données au modèle avant chaque réponse : ton, rôle, limites.">
+      <Field label={t("Instructions")} hint={t("Données au modèle avant chaque réponse : ton, rôle, limites.")}>
         {(p) => <textarea {...p} className="field resize-y" rows={4} maxLength={2000} value={config.prompt} onChange={(e) => set({ prompt: e.target.value })} />}
       </Field>
       <SwitchRow
-        title="Mode prudent"
-        description="Sans accès à tes connecteurs, à Internet ni à tes autres Poks. Les Poks du Shop commencent ainsi : désactive quand tu lui fais confiance."
+        title={t("Mode prudent")}
+        description={t("Sans accès à tes connecteurs, à Internet ni à tes autres Poks. Les Poks du Shop commencent ainsi : désactive quand tu lui fais confiance.")}
         checked={!!config.untrusted}
         onChange={(untrusted) => set({ untrusted })}
       />
       <VoiceField config={config} set={set} />
-      <Field label="Modèle" hint={ai.ready ? `Fournisseur actif : ${ai.name}` : "Configure un fournisseur IA pour choisir un modèle."}>
+      <Field label={t("Modèle")} hint={ai.ready ? t("Fournisseur actif : {0}", ai.name) : t("Configure un fournisseur IA pour choisir un modèle.")}>
         {(p) => (
           <Combobox
             id={p.id}
@@ -238,7 +239,7 @@ export function BehaviourFields({ config, onChange, ai, compact }: { config?: an
             value={ai.models.includes(config.model) ? config.model : ""}
             onChange={(model) => set({ model })}
             options={models}
-            searchLabel="Chercher un modèle…"
+            searchLabel={t("Chercher un modèle…")}
           />
         )}
       </Field>
@@ -251,7 +252,7 @@ export function BehaviourFields({ config, onChange, ai, compact }: { config?: an
         <div>
           <button type="button" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)} className="flex items-center gap-1.5 text-ui font-medium text-muted-foreground hover:text-foreground">
             <ChevronDown size={14} className={cn("transition-transform duration-200", !advanced && "-rotate-90")} />
-            Options avancées
+            {t("Options avancées")}
           </button>
           {advanced && <div className="mt-4 flex flex-col gap-5">{advancedFields}</div>}
         </div>
@@ -267,14 +268,14 @@ export const PLATFORM = {
     name: "Telegram",
     target: "Chat ID",
     example: "-1001234567890",
-    guide: ["Ouvre @BotFather dans Telegram et envoie /newbot.", "Copie le token qu’il te donne.", "Ajoute le bot à ta conversation, puis récupère son ID (via @userinfobot par exemple)."],
+    guide: [t("Ouvre @BotFather dans Telegram et envoie /newbot."), t("Copie le token qu’il te donne."), t("Ajoute le bot à ta conversation, puis récupère son ID (via @userinfobot par exemple).")],
     link: "https://core.telegram.org/bots/tutorial#obtain-your-bot-token",
   },
   discord: {
     name: "Discord",
-    target: "ID du salon",
+    target: t("ID du salon"),
     example: "123456789012345678",
-    guide: ["Crée une application sur le Developer Portal, onglet Bot.", "Copie le token du bot et invite-le sur ton serveur.", "Active le mode développeur, puis clic droit sur le salon → Copier l’identifiant.", "Invite-le avec les permissions « Gérer les rôles » et « Changer le pseudo » : il prend le nom, l’avatar et un rôle à la couleur du Pok.", "Pour lui parler, mentionne-le (@Nom) : dans un salon partagé, seul le Pok mentionné répond. Il peut ajouter des boutons, menus, formulaires et images à ses réponses.", "Pour faire débattre plusieurs Poks, mentionne d’abord celui qui mène : « @Prime, demande à @Nova et @Pixel ce qu’ils en pensent »."],
+    guide: [t("Crée une application sur le Developer Portal, onglet Bot."), t("Copie le token du bot et invite-le sur ton serveur."), t("Active le mode développeur, puis clic droit sur le salon → Copier l’identifiant."), t("Invite-le avec les permissions « Gérer les rôles » et « Changer le pseudo » : il prend le nom, l’avatar et un rôle à la couleur du Pok."), t("Pour lui parler, mentionne-le (@Nom) : dans un salon partagé, seul le Pok mentionné répond. Il peut ajouter des boutons, menus, formulaires et images à ses réponses."), t("Pour faire débattre plusieurs Poks, mentionne d’abord celui qui mène : « @Prime, demande à @Nova et @Pixel ce qu’ils en pensent ».")],
     link: "https://discord.com/developers/applications",
   },
 };
@@ -290,7 +291,7 @@ export function ChannelFields({ platform, value, onChange, keepToken = false }: 
     setCheck({ busy: true });
     try {
       const { botName } = await api("bots/verify", "POST", { platform, token: value.token });
-      setCheck({ ok: true, text: `Bot trouvé : ${botName}` });
+      setCheck({ ok: true, text: t("Bot trouvé : {0}", botName) });
     } catch (e) {
       setCheck({ ok: false, text: e.message });
     }
@@ -303,35 +304,35 @@ export function ChannelFields({ platform, value, onChange, keepToken = false }: 
           <ServiceIcon service={platform} size={18} />
         </span>
         <span className="flex-1">
-          <span className="block font-medium">Bot {info.name}</span>
-          <span className="block text-caption text-muted-foreground">{value ? "Les messages de ce Pok arriveront ici." : "Désactivé"}</span>
+          <span className="block font-medium">{t("Bot")} {info.name}</span>
+          <span className="block text-caption text-muted-foreground">{value ? t("Les messages de ce Pok arriveront ici.") : t("Désactivé")}</span>
         </span>
-        <Switch checked={!!value} onChange={(on) => onChange(on ? { token: "", target: "" } : null)} aria-label={`Bot ${info.name}`} />
+        <Switch checked={!!value} onChange={(on) => onChange(on ? { token: "", target: "" } : null)} aria-label={t("Bot {0}", info.name)} />
       </label>
       {value && (
         <div className="flex flex-col gap-4 border-t border-border p-4">
           <div>
             <button type="button" aria-expanded={guide} onClick={() => setGuide(!guide)} className="flex items-center gap-1.5 text-caption font-medium text-brand-text hover:underline">
               <ChevronDown size={12} className={cn("transition-transform", !guide && "-rotate-90")} />
-              Comment obtenir un token ?
+              {t("Comment obtenir un token ?")}
             </button>
             {guide && (
               <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-caption text-muted-foreground">
                 {info.guide.map((step) => <li key={step}>{step}</li>)}
                 <li className="list-none">
                   <a href={info.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-brand-text hover:underline">
-                    Documentation {info.name} <ExternalLink size={12} />
+                    {t("Documentation")} {info.name} <ExternalLink size={12} />
                   </a>
                 </li>
               </ol>
             )}
           </div>
-          <Field label="Token du bot" hint={keepToken ? "Laisse vide pour garder le token actuel." : undefined}>
+          <Field label={t("Token du bot")} hint={keepToken ? t("Laisse vide pour garder le token actuel.") : undefined}>
             {(p) => (
               <SecretInput
                 {...p}
                 autoComplete="off"
-                placeholder={keepToken ? "Inchangé" : undefined}
+                placeholder={keepToken ? t("Inchangé") : undefined}
                 value={value.token}
                 onChange={(e) => {
                   setCheck(null);
@@ -344,7 +345,7 @@ export function ChannelFields({ platform, value, onChange, keepToken = false }: 
             {(p) => <input {...p} className="field" value={value.target} placeholder={info.example} inputMode="numeric" onChange={(e) => onChange({ ...value, target: e.target.value })} />}
           </Field>
           <div className="flex flex-wrap items-center gap-3">
-            <Button size="sm" onClick={verify} disabled={!value.token} busy={check?.busy}>Vérifier le token</Button>
+            <Button size="sm" onClick={verify} disabled={!value.token} busy={check?.busy}>{t("Vérifier le token")}</Button>
             {check?.text && <span role="status" className={cn("text-caption", check.ok ? "text-success" : "text-destructive")}>{check.text}</span>}
           </div>
         </div>
@@ -358,7 +359,7 @@ function VoiceField({ config, set }: { config: any; set: (patch: any) => void })
   const status = useVoiceStatus();
   if (!status.enabled || !status.voices.length) return null;
   return (
-    <Field label="Voix" hint="Celle qu’il a quand il te parle à voix haute.">
+    <Field label={t("Voix")} hint={t("Celle qu’il a quand il te parle à voix haute.")}>
       {(p) => (
         <div className="flex gap-2">
           <Combobox
@@ -366,11 +367,11 @@ function VoiceField({ config, set }: { config: any; set: (patch: any) => void })
             className="flex-1"
             value={config.voice ?? ""}
             onChange={(voice) => set({ voice })}
-            options={[{ value: "", label: "Choisie d’après son nom" }, ...status.voices.map((v) => ({ value: v.id, label: v.label }))]}
-            searchLabel="Chercher une voix…"
+            options={[{ value: "", label: t("Choisie d’après son nom") }, ...status.voices.map((v) => ({ value: v.id, label: v.label }))]}
+            searchLabel={t("Chercher une voix…")}
           />
-          <Button onClick={() => fetch("/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: `Bonjour, je suis ${config.name || "ton Pok"}.`, voice: config.voice || status.default }) }).then((r) => r.blob()).then((b) => new Audio(URL.createObjectURL(b)).play())}>
-            Écouter
+          <Button onClick={() => fetch("/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: `Bonjour, je suis ${config.name || t("ton Pok")}.`, voice: config.voice || status.default }) }).then((r) => r.blob()).then((b) => new Audio(URL.createObjectURL(b)).play())}>
+            {t("Écouter")}
           </Button>
         </div>
       )}

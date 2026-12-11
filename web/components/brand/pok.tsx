@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // La mascotte de la D.A. « Galet de nuit » : un galet, une pousse, une humeur.
 export const POK_COLORS = { coral: "#FF7A59", amber: "#FFC05C", mint: "#5FD6A0", sky: "#8AA4FF" };
@@ -36,7 +37,7 @@ export function Pok({ color = POK_COLORS.coral, mood = "smile", size = 64, class
 export function Wordmark({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return (
     <span style={style} className={cn("font-display font-bold leading-none tracking-[-0.01em]", className)}>
-      open<span className="text-brand">pokko</span>
+      {t("open")}<span className="text-brand">{t("pokko")}</span>
     </span>
   );
 }

@@ -1,5 +1,6 @@
 import type { HttpError } from "@/lib/types";
-const UNREACHABLE = "Serveur injoignable. Vérifie qu’il tourne, puis réessaie.";
+import { t } from "@/lib/i18n";
+const UNREACHABLE = t("Serveur injoignable. Vérifie qu’il tourne, puis réessaie.");
 
 async function request(path, options) {
   try {
@@ -20,7 +21,7 @@ export async function api(path, method = "GET", body?) {
   });
   const json = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const error: HttpError = new Error(json.error || "Action impossible. Vérifie que le serveur tourne, puis réessaie.");
+    const error: HttpError = new Error(t(json.error || "Action impossible. Vérifie que le serveur tourne, puis réessaie."));
     error.status = response.status;
     throw error;
   }
@@ -37,7 +38,7 @@ export async function streamChat(agentId, text, onEvent, signal, files = []) {
   });
   if (!response.ok) {
     const json = await response.json().catch(() => ({}));
-    throw new Error(json.error || "Action impossible. Vérifie que le serveur tourne, puis réessaie.");
+    throw new Error(t(json.error || "Action impossible. Vérifie que le serveur tourne, puis réessaie."));
   }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";

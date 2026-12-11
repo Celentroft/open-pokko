@@ -25,7 +25,9 @@ import { AGENT_TYPES, offlineReason } from "@/lib/agents";
 import { streamChat } from "@/lib/client";
 import { clock, integer, of, plural, seconds } from "@/lib/format";
 import { agentStatus } from "@/lib/status";
+import { GuestStage, Mentioned, splitMentions, type Guest } from "@/components/agents/mention";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Les autres Poks disponibles, qu'on peut taguer avec « @ » pour que celui-ci les consulte.
 const peerSources = (agents, self) =>
@@ -33,12 +35,12 @@ const peerSources = (agents, self) =>
     .filter((a) => a.id !== self.id && !offlineReason(a))
     .map((a) => ({ name: a.name, desc: AGENT_TYPES[a.type]?.label ?? "Pok", peer: a }));
 const COMMANDS = [
-  { name: "/idees", desc: "Trouver des idées", prompt: "Aide-moi à trouver des idées. Pose-moi d’abord une question sur ce que je veux faire.", icon: Lightbulb, short: "Trouver des idées" },
-  { name: "/recherche", desc: "Chercher sur le web", prompt: "Cherche sur le web et fais-moi le point sur : ", icon: Globe },
-  { name: "/memoire", desc: "Ce que tu sais de moi", prompt: "Qu’est-ce que tu as retenu sur moi ?", icon: History, short: "Ce que tu sais de moi" },
-  { name: "/rappels", desc: "Mes rappels en attente", prompt: "Quels sont mes rappels en attente ?", icon: Hourglass, short: "Mes rappels" },
-  { name: "/capacites", desc: "Ce que tu sais faire", prompt: "Qu’est-ce que tu sais faire ? Réponds en quelques points.", icon: Sparkles, short: "Que sais-tu faire ?" },
-  { name: "/debat", desc: "Faire discuter les Poks entre eux", prompt: "Faites une discussion de groupe entre vous sur : ", icon: MessagesSquare },
+  { name: "/idees", desc: t("Trouver des idées"), prompt: t("Aide-moi à trouver des idées. Pose-moi d’abord une question sur ce que je veux faire."), icon: Lightbulb, short: t("Trouver des idées") },
+  { name: "/recherche", desc: t("Chercher sur le web"), prompt: t("Cherche sur le web et fais-moi le point sur : "), icon: Globe },
+  { name: "/memoire", desc: t("Ce que tu sais de moi"), prompt: t("Qu’est-ce que tu as retenu sur moi ?"), icon: History, short: t("Ce que tu sais de moi") },
+  { name: "/rappels", desc: t("Mes rappels en attente"), prompt: t("Quels sont mes rappels en attente ?"), icon: Hourglass, short: t("Mes rappels") },
+  { name: "/capacites", desc: t("Ce que tu sais faire"), prompt: t("Qu’est-ce que tu sais faire ? Réponds en quelques points."), icon: Sparkles, short: t("Que sais-tu faire ?") },
+  { name: "/debat", desc: t("Faire discuter les Poks entre eux"), prompt: t("Faites une discussion de groupe entre vous sur : "), icon: MessagesSquare },
 ];
 const SUGGESTIONS = COMMANDS.filter((c) => c.short);
 // Pok d'une équipe : pas de commandes qui touchent aux données du propriétaire.
@@ -46,49 +48,49 @@ const SHARED_COMMANDS = COMMANDS.filter((c) => ["/idees", "/recherche", "/capaci
 const TOOL_LABELS = {
   create_mission: "Nouvelle mission",
   list_missions: "Missions",
-  stop_mission: "Arrêter une mission",
+  stop_mission: t("Arrêter une mission"),
   computer_run: "Commande",
-  computer_list: "Parcourir un dossier",
-  computer_read: "Lire sur l'ordi",
-  computer_write: "Écrire sur l'ordi",
-  computer_open: "Ouvrir sur l'ordi",
-  computer_screenshot: "Capture d'écran",
+  computer_list: t("Parcourir un dossier"),
+  computer_read: t("Lire sur l'ordi"),
+  computer_write: t("Écrire sur l'ordi"),
+  computer_open: t("Ouvrir sur l'ordi"),
+  computer_screenshot: t("Capture d'écran"),
   computer_click: "Clic",
   computer_type: "Saisie",
   computer_key: "Touche",
-  computer_scroll: "Défilement",
-  computer_web_open: "Ouvrir une page",
-  computer_web_read: "Lire la page",
+  computer_scroll: t("Défilement"),
+  computer_web_open: t("Ouvrir une page"),
+  computer_web_read: t("Lire la page"),
   computer_web_click: "Cliquer",
-  computer_web_type: "Écrire",
-  computer_web_back: "Page précédente",
-  computer_web_help: "Demander ton aide",
-  computer_tool_save: "Fabriquer un outil",
-  connector_list: "Voir les connecteurs",
-  connector_add: "Brancher un connecteur",
-  connector_connect: "Connecter un service",
-  read_file: "Lire un fichier",
-  browser_open: "Ouvrir une page",
-  browser_read: "Lire l'écran",
+  computer_web_type: t("Écrire"),
+  computer_web_back: t("Page précédente"),
+  computer_web_help: t("Demander ton aide"),
+  computer_tool_save: t("Fabriquer un outil"),
+  connector_list: t("Voir les connecteurs"),
+  connector_add: t("Brancher un connecteur"),
+  connector_connect: t("Connecter un service"),
+  read_file: t("Lire un fichier"),
+  browser_open: t("Ouvrir une page"),
+  browser_read: t("Lire l'écran"),
   browser_click: "Cliquer",
-  browser_type: "Écrire",
-  browser_back: "Page précédente",
+  browser_type: t("Écrire"),
+  browser_back: t("Page précédente"),
   web_search: "Recherche web",
-  read_page: "Lecture d’une page",
-  discord_components: "Mise en forme Discord",
-  ask_agent: "Consultation d’un Pok",
+  read_page: t("Lecture d’une page"),
+  discord_components: t("Mise en forme Discord"),
+  ask_agent: t("Consultation d’un Pok"),
   group_discussion: "Discussion entre Poks",
-  set_daily_meeting: "Réunion quotidienne",
+  set_daily_meeting: t("Réunion quotidienne"),
   set_random_chat: "Vie entre Poks",
-  send_notification: "Envoyer une notification",
-  remember: "Mémoriser",
-  list_memories: "Mémoire",
+  send_notification: t("Envoyer une notification"),
+  remember: t("Mémoriser"),
+  list_memories: t("Mémoire"),
   forget: "Oublier",
   set_reminder: "Rappel",
-  list_reminders: "Rappels en attente",
-  cancel_reminder: "Annuler un rappel",
-  team_vote: "Vote des Poks",
-  get_pok_card: "Fiche d’un Pok",
+  list_reminders: t("Rappels en attente"),
+  cancel_reminder: t("Annuler un rappel"),
+  team_vote: t("Vote des Poks"),
+  get_pok_card: t("Fiche d’un Pok"),
 };
 const EMPTY = { text: "", reasoning: "", tools: [], approvals: [] };
 const FOLLOW_PX = 80;
@@ -121,22 +123,22 @@ function apply(reply, event) {
 
 const meta = (m) => (m.ms ? seconds(m.ms) : "");
 const metaDetail = (m) =>
-  [m.model, m.tokens && `${plural(m.tokens.total, "token")} (${integer(m.tokens.input)} en entrée, ${integer(m.tokens.output)} en sortie)`].filter(Boolean).join(" · ") || undefined;
+  [m.model, m.tokens && t("{0} ({1} en entrée, {2} en sortie)", plural(m.tokens.total, "token"), integer(m.tokens.input), integer(m.tokens.output))].filter(Boolean).join(" · ") || undefined;
 
 const mission = (agent) => AGENT_TYPES[agent.type]?.intro ?? AGENT_TYPES[agent.type]?.hint ?? "";
 
-const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: "une mission" };
+const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: t("une mission") };
 
-function UserMessage({ text, time, via, files }: { files?: any[]; text?: any; time?: any; via?: any }) {
+function UserMessage({ text, time, via, files, agents = [] }: { agents?: any[]; files?: any[]; text?: any; time?: any; via?: any }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col items-end gap-1 self-end" style={{ maxWidth: "80%" }}>
     {files?.length > 0 && <Attachments files={files} />}
     <div className="group flex items-center justify-end gap-1">
-      <Tip label={copied ? "Copié" : "Copier le message"}>
+      <Tip label={copied ? t("Copié") : t("Copier le message")}>
         <button
           type="button"
-          aria-label="Copier le message"
+          aria-label={t("Copier le message")}
           onClick={async () => {
             if (await copyText(text)) {
               setCopied(true);
@@ -149,12 +151,12 @@ function UserMessage({ text, time, via, files }: { files?: any[]; text?: any; ti
         </button>
       </Tip>
       <Tip label={time ? clock(time) : undefined} side="left">
-        <p className="bubble-user min-w-0 whitespace-pre-wrap break-words">{text}</p>
+        <p className="bubble-user min-w-0 whitespace-pre-wrap break-words"><Mentioned text={text} agents={agents} /></p>
       </Tip>
     </div>
     {VIA_LABEL[via] && (
       <span className="flex items-center gap-1 pr-1 text-micro text-ink-3">
-        {via === "mission" ? <CalendarClock size={11} aria-hidden /> : <ServiceIcon service={via} size={11} />} Depuis {VIA_LABEL[via]}
+        {via === "mission" ? <CalendarClock size={11} aria-hidden /> : <ServiceIcon service={via} size={11} />} {t("Depuis")} {VIA_LABEL[via]}
       </span>
     )}
     </div>
@@ -174,7 +176,7 @@ function PeerMessage({ message, agent, agents }: { message?: any; agent?: any; a
       <div className="min-w-0">
         <div className="mb-1 flex flex-wrap items-center gap-x-1.5 text-caption text-ink-3">
           <span className="font-medium text-ink">{peer.name}</span>
-          <span>consulte {agent.name}</span>
+          <span>{t("consulte")} {agent.name}</span>
           {VIA_LABEL[message.via] && <><span aria-hidden>·</span><ServiceIcon service={message.via} size={11} /> {VIA_LABEL[message.via]}</>}
           {message.time && <><span aria-hidden>·</span>{clock(message.time)}</>}
         </div>
@@ -201,7 +203,7 @@ function ConsultCard({ consult, agents }: { consult?: any; agents?: any }) {
         </div>
       </div>
       <div className={cn("relative px-3.5 pb-3 pt-2 text-ui", !open && "max-h-40 overflow-hidden")}>
-        <Markdown text={consult.reply || "(pas de réponse)"} />
+        <Markdown text={consult.reply || t("(pas de réponse)")} />
         {!open && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-surface to-transparent" />}
       </div>
       {long && (
@@ -212,7 +214,7 @@ function ConsultCard({ consult, agents }: { consult?: any; agents?: any }) {
           className="flex w-full items-center justify-center gap-1 border-t border-border py-1.5 text-caption font-medium text-ink-2 hover:bg-hover-2 hover:text-ink"
         >
           <ChevronDown size={13} className={cn("transition-transform", open && "rotate-180")} />
-          {open ? "Réduire" : `Lire toute la réponse de ${peer.name}`}
+          {open ? t("Réduire") : t("Lire toute la réponse de {0}", peer.name)}
         </button>
       )}
     </div>
@@ -223,7 +225,7 @@ function ConsultCard({ consult, agents }: { consult?: any; agents?: any }) {
 function DiscussionCard({ discussion, agents }: { discussion?: any; agents?: any }) {
   return (
     <div className="flex w-full flex-col gap-3 rounded-[26px] border-2 border-border bg-surface p-[18px] text-body">
-      <p className="font-semibold">La bande en discute <span className="font-normal text-muted-foreground">· {discussion.topic}</span></p>
+      <p className="font-semibold">{t("La bande en discute")} <span className="font-normal text-muted-foreground">· {discussion.topic}</span></p>
       {discussion.messages.map((m, i) => {
         const peer = peerOf(agents, m.agentId, m.name);
         return (
@@ -247,10 +249,10 @@ function ErrorBox({ message, onRetry }: { message?: any; onRetry?: (...args: any
     <div role="alert" className="flex w-full max-w-md items-start gap-3 rounded-card border border-destructive/30 bg-red-tint px-4 py-3">
       <TriangleAlert size={18} className="mt-0.5 shrink-0 text-destructive" />
       <div className="min-w-0 flex-1">
-        <p className="text-ui font-medium text-foreground">La réponse n’a pas abouti</p>
+        <p className="text-ui font-medium text-foreground">{t("La réponse n’a pas abouti")}</p>
         <p className="mt-0.5 text-ui text-muted-foreground">{message}</p>
       </div>
-      {onRetry && <Button size="sm" onClick={onRetry}>Réessayer</Button>}
+      {onRetry && <Button size="sm" onClick={onRetry}>{t("Réessayer")}</Button>}
     </div>
   );
 }
@@ -267,7 +269,7 @@ function WaitNotice({ wait }: { wait?: any }) {
   return (
     <p role="status" className="flex min-h-8 items-center gap-2 text-ui text-ink-2">
       <Hourglass size={15} className="text-warning" />
-      {wait.reason === "gap" ? "Délai entre deux requêtes" : "Limite du fournisseur atteinte"} : reprise dans {left} s
+      {wait.reason === "gap" ? t("Délai entre deux requêtes") : t("Limite du fournisseur atteinte")} {t(": reprise dans")} {left} s
     </p>
   );
 }
@@ -296,7 +298,7 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
       {message.reasoning && <Thinking text={message.reasoning} working={thinking} ms={message.thinkMs} />}
       {waited > 0 && (
         <p className="flex min-h-8 items-center gap-2 text-ui font-medium text-ink-3">
-          <Brain size={16} /> A réfléchi pendant {waited} s
+          <Brain size={16} /> {t("A réfléchi pendant")} {waited} s
         </p>
       )}
       {message.tools?.length > 0 && <ToolChips tools={message.tools} approvals={approvals} />}
@@ -312,9 +314,9 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
       ) : (
         cards
       )}
-      {streaming && (asking || (!message.text && !thinking)) && <LoadingState label={asking ? "J’attends ton accord" : running ? "Consultation des données" : "Réflexion"} />}
+      {streaming && (asking || (!message.text && !thinking)) && <LoadingState label={asking ? t("J’attends ton accord") : running ? t("Consultation des données") : t("Réflexion")} />}
       {message.notice && <p className="text-caption text-ink-2">{message.notice}</p>}
-      {message.error && (stopped ? <p className="text-caption text-ink-2">Réponse arrêtée.</p> : <ErrorBox message={message.error} onRetry={onRetry} />)}
+      {message.error && (stopped ? <p className="text-caption text-ink-2">{t("Réponse arrêtée.")}</p> : <ErrorBox message={message.error} onRetry={onRetry} />)}
     </div>
   );
 }
@@ -327,7 +329,7 @@ function EmptyChat({ agent, onSend, disabled }: { agent?: any; onSend?: (...args
   return (
     <>
       <div className="bubble-pok self-start" style={{ animation: "fade-up 300ms var(--ease-out) both" }}>
-        Salut, moi c’est {agent.name} ! {mission(agent)}
+        {t("Salut, moi c’est")} {agent.name} ! {mission(agent)}
       </div>
       {!disabled && AGENT_TYPES[agent.type]?.tools !== "none" && (
         <div className="flex flex-wrap gap-2.5">
@@ -347,12 +349,12 @@ function OfflineBanner({ agent, reason, onResume, onProviders }: { agent?: any; 
     <div className="flex flex-wrap items-center gap-3 rounded-composer border border-border bg-muted px-4 py-3.5">
       <AgentAvatar agent={agent} size={28} mood="offline" />
       <p className="min-w-0 flex-1 text-ui text-muted-foreground">
-        <span className="font-medium text-foreground">{agent.name} n’est pas disponible</span> : {reason.charAt(0).toLowerCase() + reason.slice(1)}
+        <span className="font-medium text-foreground">{agent.name} {t("n’est pas disponible")}</span> : {reason.charAt(0).toLowerCase() + reason.slice(1)}
       </p>
       {agent.paused && onResume ? (
-        <Button size="sm" variant="primary" onClick={onResume}><Play size={14} /> Relancer</Button>
+        <Button size="sm" variant="primary" onClick={onResume}><Play size={14} /> {t("Relancer")}</Button>
       ) : agent.offline && onProviders ? (
-        <Button size="sm" variant="primary" onClick={onProviders}><Sparkles size={14} /> Configurer un fournisseur</Button>
+        <Button size="sm" variant="primary" onClick={onProviders}><Sparkles size={14} /> {t("Configurer un fournisseur")}</Button>
       ) : null}
     </div>
   );
@@ -364,6 +366,9 @@ export function AgentWorkspace({
   memories = [], reminders = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, panelOpen, onTogglePanel, onConfigure, onPause, onClear, onProviders, onBrowser, onComputer,
 }: { onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; panelOpen?: any; onTogglePanel?: (...args: any[]) => any; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
+  // Les Poks cités dans la question : ils arrivent, puis repartent quand la réponse est finie.
+  const [guests, setGuests] = useState<Guest[]>([]);
+  const guestTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // La voix : lire les réponses à voix haute (un choix par Pok), et toujours répondre à voix haute quand on a parlé.
   const voice = useVoiceStatus();
   const [reading, setReading] = useState(false);
@@ -384,11 +389,11 @@ export function AgentWorkspace({
     try {
       const ready = await Promise.all(added.slice(0, MAX_FILES).map(toUpload));
       setFiles((current) => {
-        if (current.length + ready.length > MAX_FILES) toast(`${MAX_FILES} fichiers au maximum`, { tone: "info" });
+        if (current.length + ready.length > MAX_FILES) toast(t("{0} fichiers au maximum", MAX_FILES), { tone: "info" });
         return [...current, ...ready].slice(0, MAX_FILES);
       });
     } catch (e) {
-      toast("Fichier non ajouté", { tone: "error", detail: e.message });
+      toast(t("Fichier non ajouté"), { tone: "error", detail: e.message });
     }
   }
   const scroller = useRef(null);
@@ -434,6 +439,9 @@ export function AgentWorkspace({
     follow.current = true;
     setPending(base);
     latest.current = base;
+    clearTimeout(guestTimer.current);
+    const cited = [...new Map(splitMentions(question, agents.filter((a) => a.id !== agent.id)).filter((p) => p.agent).map((p) => [p.agent.id, p.agent])).values()];
+    setGuests(cited.map((a) => ({ agent: a })));
     setError(null);
     stopSpeaking();
     onDraft("");
@@ -475,8 +483,10 @@ export function AgentWorkspace({
     if (!failed && answer && (reading || spokenTo.current)) speakAloud(answer, { agentId: agent.id, server: voice.enabled });
     spokenTo.current = false;
     setPending(null);
+    setGuests((g) => g.map((x) => ({ ...x, leaving: true })));
+    guestTimer.current = setTimeout(() => setGuests([]), 1100);
     onActivity(failed ? null : "done");
-    if (!failed) setAnnounce(`${agent.name} a répondu.`);
+    if (!failed) setAnnounce(t("{0} a répondu.", agent.name));
   }
 
   // Message tapé sur la place : il part dès l'ouverture, une seule fois.
@@ -494,7 +504,7 @@ export function AgentWorkspace({
       m.from === "user" && m.agent ? (
         <PeerMessage key={m.id} message={m} agent={agent} agents={agents} />
       ) : m.from === "user" ? (
-        <UserMessage key={m.id} text={m.text} time={m.time} via={m.via} files={m.files} />
+        <UserMessage key={m.id} text={m.text} time={m.time} via={m.via} files={m.files} agents={agents} />
       ) : (
         <AgentMessage
           key={m.id}
@@ -509,28 +519,28 @@ export function AgentWorkspace({
     );
   });
   const empty = !shown.length && !pending && !agent.busy;
-  const state = agent.paused || agent.offline ? "endormi" : pendingCount ? "attend ton OK" : pending || agent.busy ? "réfléchit…" : "réveillé";
+  const state = agent.paused || agent.offline ? t("endormi") : pendingCount ? t("attend ton OK") : pending || agent.busy ? t("réfléchit…") : t("réveillé");
 
-  const clear = { label: "Effacer la conversation", icon: Eraser, danger: true, onSelect: onClear };
+  const clear = { label: t("Effacer la conversation"), icon: Eraser, danger: true, onSelect: onClear };
   const menuItems = agent.shared
     ? [clear]
     : [
-        { label: "Configurer", icon: Settings2, onSelect: onConfigure },
-        ...(AGENT_TYPES[agent.type]?.tools === "none" ? [] : [{ label: agent.browser ? "Retirer le navigateur" : "Donner un navigateur", icon: Globe, onSelect: onBrowser }]),
-        { label: panelOpen ? "Fermer son écran" : "Voir son écran", icon: PanelRight, onSelect: onTogglePanel },
-        ...(onComputer && AGENT_TYPES[agent.type]?.tools !== "none" ? [{ label: agent.computer ? "Retirer l’ordinateur" : "Donner l’ordinateur", icon: Laptop, onSelect: onComputer }] : []),
-        { label: "Exporter en .pok", icon: Package, onSelect: () => setExporting(true) },
-        { label: agent.paused ? "Relancer" : "Mettre en pause", icon: agent.paused ? Play : Pause, onSelect: onPause },
+        { label: t("Configurer"), icon: Settings2, onSelect: onConfigure },
+        ...(AGENT_TYPES[agent.type]?.tools === "none" ? [] : [{ label: agent.browser ? t("Retirer le navigateur") : t("Donner un navigateur"), icon: Globe, onSelect: onBrowser }]),
+        { label: panelOpen ? t("Fermer son écran") : t("Voir son écran"), icon: PanelRight, onSelect: onTogglePanel },
+        ...(onComputer && AGENT_TYPES[agent.type]?.tools !== "none" ? [{ label: agent.computer ? t("Retirer l’ordinateur") : t("Donner l’ordinateur"), icon: Laptop, onSelect: onComputer }] : []),
+        { label: t("Exporter en .pok"), icon: Package, onSelect: () => setExporting(true) },
+        { label: agent.paused ? "Relancer" : t("Mettre en pause"), icon: agent.paused ? Play : Pause, onSelect: onPause },
         "separator",
         clear,
       ];
 
   const menu = (
     <Menu
-      label={`Actions pour ${agent.name}`}
+      label={t("Actions pour {0}", agent.name)}
       items={menuItems}
       trigger={(props) => (
-        <button {...props} aria-label={`Actions pour ${agent.name}`} className="btn btn-ghost btn-icon">
+        <button {...props} aria-label={t("Actions pour {0}", agent.name)} className="btn btn-ghost btn-icon">
           <Ellipsis size={20} />
         </button>
       )}
@@ -556,7 +566,7 @@ export function AgentWorkspace({
         }}
       >
         <header className="flex shrink-0 items-center gap-3.5">
-          <button onClick={onBack} aria-label="Retour à la place" className="grid size-[46px] shrink-0 place-items-center rounded-full border-2 border-border bg-surface hover:border-border-strong">
+          <button onClick={onBack} aria-label={t("Retour à la place")} className="grid size-[46px] shrink-0 place-items-center rounded-full border-2 border-border bg-surface hover:border-border-strong">
             <ArrowLeft size={20} strokeWidth={2.5} />
           </button>
           <AgentAvatar agent={agent} size={52} mood={status.mood} />
@@ -580,13 +590,14 @@ export function AgentWorkspace({
                   {items}
                   {pending && (
                     <>
-                      <UserMessage text={pending.question} files={pending.files} />
+                      <UserMessage text={pending.question} files={pending.files} agents={agents} />
                       <AgentMessage agent={agent} agents={agents} message={pending.reply} streaming approvals={known} onDecide={onDecide} />
                     </>
                   )}
+                  <GuestStage guests={guests} />
                   {!pending && agent.busy && agent.busy.via !== "web" && (
                     // Le Pok répond ailleurs (Discord, collègue) : sa réponse arrivera au prochain rafraîchissement.
-                    <LoadingState label={agent.busy.via === "mission" ? "En mission" : agent.busy.from ? `Répond à ${agent.busy.from}` : `Répond sur ${VIA_LABEL[agent.busy.via] ?? "un autre canal"}`} />
+                    <LoadingState label={agent.busy.via === "mission" ? t("En mission") : agent.busy.from ? t("Répond à {0}", agent.busy.from) : t("Répond sur {0}", VIA_LABEL[agent.busy.via] ?? "un autre canal")} />
                   )}
                   {error && !pending && <ErrorBox message={error.message} onRetry={() => send(error.question, error.files)} />}
                 </>
@@ -600,7 +611,7 @@ export function AgentWorkspace({
               className="absolute bottom-3 left-1/2 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full bg-surface px-3 text-caption font-medium shadow-raised"
               style={{ animation: "slide-up 200ms var(--ease-out) both" }}
             >
-              <ArrowDown size={14} /> Nouveau message
+              <ArrowDown size={14} /> {t("Nouveau message")}
             </button>
           )}
           <p className="sr-only" aria-live="polite">{announce}</p>
@@ -611,7 +622,7 @@ export function AgentWorkspace({
             <OfflineBanner agent={agent} reason={offline} onResume={onPause} onProviders={onProviders} />
           ) : (
             <PromptBar
-              placeholder={`Écris à ${agent.name}…`}
+              placeholder={t("Écris à {0}…", agent.name)}
               sources={peerSources(agents, agent)}
               commands={agent.shared ? SHARED_COMMANDS : COMMANDS}
               busy={!!pending}

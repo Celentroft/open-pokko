@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Dialogue natif. `dirty` : le formulaire a été modifié, on ne ferme plus au clic sur le fond
 // et on demande confirmation (via `onDirtyClose`) avant de perdre la saisie.
@@ -53,7 +54,7 @@ export function ModalHeader({ title, onClose, children, className }: { title?: a
       <h2 className="min-w-0 flex-1 truncate text-heading font-bold">{title}</h2>
       {children}
       {onClose && (
-        <button type="button" onClick={onClose} aria-label="Fermer" className="btn btn-ghost btn-icon -mr-2">
+        <button type="button" onClick={onClose} aria-label={t("Fermer")} className="btn btn-ghost btn-icon -mr-2">
           <X size={18} />
         </button>
       )}

@@ -12,6 +12,7 @@ import { api } from "@/lib/client";
 import { BADGES, MANUAL_BADGES } from "@/lib/badges";
 import { ago, longDate, plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // Réglages → Utilisateurs (admin) : comptes de l'instance, rôle et badges au clic droit.
 export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args: any[]) => any }) {
@@ -36,21 +37,21 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
       onChange();
       return fresh;
     } catch (e) {
-      toast("Modification impossible", { tone: "error", detail: e.message });
+      toast(t("Modification impossible"), { tone: "error", detail: e.message });
     }
   }
 
   async function setRole(user, role) {
     if (role === "admin") {
       const ok = await confirm({
-        title: `Nommer ${user.name} admin ?`,
-        body: "Un admin gère les fournisseurs IA, les inscriptions, les utilisateurs et les mises à jour de l’instance.",
+        title: t("Nommer {0} admin ?", user.name),
+        body: t("Un admin gère les fournisseurs IA, les inscriptions, les utilisateurs et les mises à jour de l’instance."),
         action: "Nommer admin",
       });
-      if (ok) patch(user, { role }, `${user.name} est admin`);
+      if (ok) patch(user, { role }, t("{0} est admin", user.name));
     } else {
-      const ok = await confirm({ title: `Retirer l’admin à ${user.name} ?`, body: "Son compte redevient un compte membre.", action: "Retirer", danger: true });
-      if (ok) patch(user, { role }, `${user.name} n’est plus admin`);
+      const ok = await confirm({ title: t("Retirer l’admin à {0} ?", user.name), body: t("Son compte redevient un compte membre."), action: "Retirer", danger: true });
+      if (ok) patch(user, { role }, t("{0} n’est plus admin", user.name));
     }
   }
 
@@ -61,16 +62,16 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
       { heading: user.name },
       user.role === "admin"
         ? {
-            label: "Retirer l’admin",
+            label: t("Retirer l’admin"),
             icon: ShieldOff,
             danger: true,
             disabled: self || admins <= 1,
             hint: self ? "Toi" : admins <= 1 ? "Dernier admin" : undefined,
             onSelect: () => setRole(user, "user"),
           }
-        : { label: "Nommer admin", icon: ShieldCheck, onSelect: () => setRole(user, "admin") },
+        : { label: t("Nommer admin"), icon: ShieldCheck, onSelect: () => setRole(user, "admin") },
       "separator",
-      { heading: "Badges décernés" },
+      { heading: t("Badges décernés") },
       ...MANUAL_BADGES.map((id) => ({
         label: BADGES[id].label,
         icon: () => <BadgeIcon id={id} size={16} />,
@@ -84,7 +85,7 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
         },
       })),
       "separator",
-      { label: "Copier l’e-mail", icon: Copy, onSelect: () => copyText(user.email).then(() => toast("E-mail copié")) },
+      { label: t("Copier l’e-mail"), icon: Copy, onSelect: () => copyText(user.email).then(() => toast(t("E-mail copié"))) },
     ];
   }
 
@@ -93,11 +94,11 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
   return (
     <div className="flex flex-col gap-4">
       <p className="text-ui text-muted-foreground">
-        Fais un clic droit sur un compte (ou utilise <MoreHorizontal size={14} className="inline align-[-2px]" />) pour le nommer admin ou lui décerner un badge.
+        {t("Fais un clic droit sur un compte (ou utilise")} <MoreHorizontal size={14} className="inline align-[-2px]" />{t(") pour le nommer admin ou lui décerner un badge.")}
       </p>
       <label className="relative block">
         <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-        <input className="field pl-9" placeholder="Rechercher un nom ou un e-mail" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Rechercher un utilisateur" />
+        <input className="field pl-9" placeholder={t("Rechercher un nom ou un e-mail")} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("Rechercher un utilisateur")} />
       </label>
       <section>
         <SectionTitle>
@@ -130,17 +131,17 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-ui font-medium">{u.name}</span>
-                    {u.id === me && <span className="text-micro text-ink-3">toi</span>}
+                    {u.id === me && <span className="text-micro text-ink-3">{t("toi")}</span>}
                     <UserBadges ids={u.badges} size={15} max={6} />
                   </span>
                   <span className="block truncate text-caption text-muted-foreground">
-                    {u.email} · {plural(u.poks, "Pok")} · {u.lastActive ? `actif ${ago(u.lastActive)}` : `inscrit le ${longDate(u.createdAt)}`}
+                    {u.email} · {plural(u.poks, "Pok")} · {u.lastActive ? t("actif {0}", ago(u.lastActive)) : t("inscrit le {0}", longDate(u.createdAt))}
                   </span>
                 </span>
-                <span className={u.role === "admin" ? "badge border-brand/40 text-brand-text" : "badge"}>{u.role === "admin" ? "Admin" : "Membre"}</span>
+                <span className={u.role === "admin" ? "badge border-brand/40 text-brand-text" : "badge"}>{u.role === "admin" ? t("Admin") : t("Membre")}</span>
                 <button
                   type="button"
-                  aria-label={`Actions pour ${u.name}`}
+                  aria-label={t("Actions pour {0}", u.name)}
                   aria-haspopup="menu"
                   className="btn btn-ghost btn-icon opacity-60 group-hover:opacity-100"
                   onClick={(e) => {
@@ -154,10 +155,10 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
             ))}
           </ul>
         ) : (
-          <EmptyState icon={Users} title="Aucun compte trouvé" compact>Essaie un autre nom ou une autre adresse.</EmptyState>
+          <EmptyState icon={Users} title={t("Aucun compte trouvé")} compact>{t("Essaie un autre nom ou une autre adresse.")}</EmptyState>
         )}
       </section>
-      <ContextMenu point={menu} label={menu ? `Actions pour ${menu.user.name}` : undefined} items={menu ? menuItems(menu.user) : []} onClose={() => setMenu(null)} />
+      <ContextMenu point={menu} label={menu ? t("Actions pour {0}", menu.user.name) : undefined} items={menu ? menuItems(menu.user) : []} onClose={() => setMenu(null)} />
     </div>
   );
 }

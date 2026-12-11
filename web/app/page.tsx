@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { connection } from "next/server";
-import PokkoApp from "@/components/app/pokko-app";
+import { I18nGate } from "@/components/i18n-gate";
 import { getSetting } from "@/lib/server/db";
 
 const DESCRIPTION = "Une bande de Poks, tes agents IA à héberger toi-même : ils discutent, cherchent, se souviennent, sur le web, Discord et Telegram.";
@@ -41,7 +41,7 @@ async function Connection() {
 export default function Page() {
   return (
     <>
-      <PokkoApp />
+      <I18nGate />
       <Suspense fallback={null}>
         <Connection />
       </Suspense>

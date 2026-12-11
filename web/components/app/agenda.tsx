@@ -6,6 +6,7 @@ import { useConfirm, useToast } from "@/components/ui/feedback";
 import { api } from "@/lib/client";
 import { clock, dayLabel, longDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 const PILL = "flex h-11 shrink-0 items-center rounded-full border-2 px-5 text-body font-semibold";
 
@@ -25,7 +26,7 @@ function Entry({ time, title, detail, agent, children }: { time: string; title: 
 
 // « Aujourd’hui », « Vendredi » dans la semaine, la date au-delà.
 function futureDay(time: number) {
-  if (dayLabel(time) === "Aujourd’hui") return "Aujourd’hui";
+  if (dayLabel(time) === "Aujourd’hui") return t("Aujourd’hui");
   if (time - Date.now() > 6 * 864e5) return longDate(time);
   const name = new Date(time).toLocaleDateString("fr-FR", { weekday: "long" });
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -47,22 +48,22 @@ export function Agenda({ agenda, agents, onOpen, onAdd, onMission, onChange }: {
       setTimeout(onChange, 900);
     } catch (e) {
       setDone((d) => d.filter((x) => x !== id));
-      toast("Impossible de le cocher", { tone: "error", detail: e.message });
+      toast(t("Impossible de le cocher"), { tone: "error", detail: e.message });
     }
   }
 
   async function mission(id: string, method: "POST" | "DELETE") {
     const found = agenda.missions.find((m) => m.id === id);
-    if (method === "DELETE" && !(await confirm({ title: `Arrêter « ${found.title} » ?`, body: "Le Pok ne la fera plus.", action: "Arrêter", danger: true }))) return;
+    if (method === "DELETE" && !(await confirm({ title: t("Arrêter « {0} » ?", found.title), body: t("Le Pok ne la fera plus."), action: t("Arrêter"), danger: true }))) return;
     try {
       await api(`missions/${id}`, method);
       if (method === "POST") {
-        toast("C’est parti", { detail: `${owner(found.agentId)?.name ?? "Le Pok"} s’y met. Le résultat arrive dans sa conversation.` });
+        toast(t("C’est parti"), { detail: t("{0} s’y met. Le résultat arrive dans sa conversation.", owner(found.agentId)?.name ?? "Le Pok") });
         onOpen(found.agentId);
       }
       await onChange();
     } catch (e) {
-      toast("Impossible", { tone: "error", detail: e.message });
+      toast(t("Impossible"), { tone: "error", detail: e.message });
     }
   }
 
@@ -75,7 +76,7 @@ export function Agenda({ agenda, agents, onOpen, onAdd, onMission, onChange }: {
     ...agenda.reminders.filter((r) => futureDay(r.at) === "Aujourd’hui").map((r) => ({ reminder: r, time: clock(r.at) })),
     ...agenda.meetings.map((m) => ({ meeting: m, time: m.time })),
   ].sort((a, b) => a.time.localeCompare(b.time));
-  const days: { label: string; items: any[] }[] = today.length ? [{ label: "Aujourd’hui", items: today }] : [];
+  const days: { label: string; items: any[] }[] = today.length ? [{ label: t("Aujourd’hui"), items: today }] : [];
   for (const r of agenda.reminders) {
     const label = futureDay(r.at);
     if (label === "Aujourd’hui") continue;
@@ -86,21 +87,21 @@ export function Agenda({ agenda, agents, onOpen, onAdd, onMission, onChange }: {
   return (
     <div className="animate-page h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-4 pb-10 pt-4 sm:px-6">
-        <h1 className="text-[30px] font-bold leading-tight sm:text-[36px]">Ce que la bande a prévu</h1>
+        <h1 className="text-[30px] font-bold leading-tight sm:text-[36px]">{t("Ce que la bande a prévu")}</h1>
         {agenda.missions.length > 0 && (
           <section className="flex flex-col gap-4">
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[17px] font-semibold text-muted-foreground">Missions</h2>
+              <h2 className="text-[17px] font-semibold text-muted-foreground">{t("Missions")}</h2>
               {notifications === "default" && (
-                <button onClick={allowNotifications} className="text-ui font-semibold text-brand hover:underline">Me prévenir quand c’est fait</button>
+                <button onClick={allowNotifications} className="text-ui font-semibold text-brand hover:underline">{t("Me prévenir quand c’est fait")}</button>
               )}
             </div>
             <ul className="flex flex-col gap-4">
               {agenda.missions.map((m) => (
-                <Entry key={m.id} time={clock(m.nextAt)} title={m.title} detail={`${m.when} · ${m.team?.length ? m.team.join(" → ") : (owner(m.agentId)?.name ?? "un Pok")} · prochaine : ${futureDay(m.nextAt).toLowerCase()}`} agent={owner(m.agentId)}>
+                <Entry key={m.id} time={clock(m.nextAt)} title={m.title} detail={t("{0} · {1} · prochaine : {2}", m.when, m.team?.length ? m.team.join(" → ") : (owner(m.agentId)?.name ?? "un Pok"), futureDay(m.nextAt).toLowerCase())} agent={owner(m.agentId)}>
                   <span className="flex gap-2 max-sm:flex-col">
-                    <button onClick={() => mission(m.id, "POST")} className={cn(PILL, "border-[#5FD6A0] hover:bg-accent")}>Lancer</button>
-                    <button onClick={() => mission(m.id, "DELETE")} className={cn(PILL, "border-border-strong hover:bg-accent")}>Arrêter</button>
+                    <button onClick={() => mission(m.id, "POST")} className={cn(PILL, "border-[#5FD6A0] hover:bg-accent")}>{t("Lancer")}</button>
+                    <button onClick={() => mission(m.id, "DELETE")} className={cn(PILL, "border-border-strong hover:bg-accent")}>{t("Arrêter")}</button>
                   </span>
                 </Entry>
               ))}
@@ -113,13 +114,13 @@ export function Agenda({ agenda, agents, onOpen, onAdd, onMission, onChange }: {
             <ul className="flex flex-col gap-4">
               {day.items.map(({ reminder: r, meeting: m, time }) =>
                 m ? (
-                  <Entry key={`m${m.agentId}`} time={time} title="Réunion de la bande" detail={`Tous les jours, animée par ${owner(m.agentId)?.name ?? "un Pok"}`} agent={owner(m.agentId)}>
-                    <button onClick={() => onOpen(m.agentId)} className={cn(PILL, "border-border-strong hover:bg-accent")}>Ouvrir</button>
+                  <Entry key={`m${m.agentId}`} time={time} title={t("Réunion de la bande")} detail={t("Tous les jours, animée par {0}", owner(m.agentId)?.name ?? "un Pok")} agent={owner(m.agentId)}>
+                    <button onClick={() => onOpen(m.agentId)} className={cn(PILL, "border-border-strong hover:bg-accent")}>{t("Ouvrir")}</button>
                   </Entry>
                 ) : (
-                  <Entry key={r.id} time={time} title={r.text} detail={`Rappel de ${owner(r.agentId)?.name ?? "un Pok"}`} agent={owner(r.agentId)}>
+                  <Entry key={r.id} time={time} title={r.text} detail={t("Rappel de {0}", owner(r.agentId)?.name ?? "un Pok")} agent={owner(r.agentId)}>
                     <button onClick={() => tick(r.id)} disabled={done.includes(r.id)} className={cn(PILL, "border-[#5FD6A0]", done.includes(r.id) ? "bg-[#5FD6A0] text-[#2B1D16]" : "hover:bg-accent")}>
-                      {done.includes(r.id) ? "Fait !" : "C’est fait"}
+                      {done.includes(r.id) ? t("Fait !") : t("C’est fait")}
                     </button>
                   </Entry>
                 ),
@@ -128,10 +129,10 @@ export function Agenda({ agenda, agents, onOpen, onAdd, onMission, onChange }: {
           </section>
         ))}
         <button onClick={onMission} className="mt-3.5 w-full rounded-[26px] border-[3px] border-dashed border-border-strong p-5 text-center text-[17px] font-medium hover:border-brand">
-          Donner une mission : un Pok la fait tout seul, à l’heure que tu veux
+          {t("Donner une mission : un Pok la fait tout seul, à l’heure que tu veux")}
         </button>
         <button onClick={onAdd} className="w-full rounded-[26px] border-[3px] border-dashed border-border-strong p-5 text-center text-[17px] font-medium hover:border-brand">
-          {days.length || agenda.missions.length ? "Ajouter un rappel" : "Rien de prévu pour l’instant"} : dis-le simplement à un Pok
+          {days.length || agenda.missions.length ? t("Ajouter un rappel") : t("Rien de prévu pour l’instant")} {t(": dis-le simplement à un Pok")}
         </button>
       </div>
     </div>

@@ -4,12 +4,13 @@ import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { Floating, useDismiss } from "@/components/ui/floating";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 const LIMIT = 100;
 
 // Liste déroulante avec recherche, pour les longues listes (modèles d'IA).
 // options : [{ value, label, hint, lead }] — `lead` : icône affichée avant le libellé.
-export function Combobox({ id, value, onChange, options, placeholder = "Choisir…", searchLabel = "Rechercher", disabled, className, invalid, hideHint }: { id?: any; value?: any; onChange?: (...args: any[]) => any; options?: any; placeholder?: any; searchLabel?: any; disabled?: any; className?: string; invalid?: any; hideHint?: any }) {
+export function Combobox({ id, value, onChange, options, placeholder = t("Choisir…"), searchLabel = "Rechercher", disabled, className, invalid, hideHint }: { id?: any; value?: any; onChange?: (...args: any[]) => any; options?: any; placeholder?: any; searchLabel?: any; disabled?: any; className?: string; invalid?: any; hideHint?: any }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -117,8 +118,8 @@ export function Combobox({ id, value, onChange, options, placeholder = "Choisir�
                   <Check size={14} className={cn("shrink-0 text-brand-text", o.value !== value && "invisible")} />
                 </div>
               ))}
-              {!shown.length && <div className="px-2 py-3 text-center text-ui text-ink-3">Aucun résultat pour « {query} »</div>}
-              {found.length > LIMIT && <div className="px-2 py-2 text-center text-micro text-ink-3">{found.length - LIMIT} autres : affine la recherche.</div>}
+              {!shown.length && <div className="px-2 py-3 text-center text-ui text-ink-3">{t("Aucun résultat pour «")} {query} »</div>}
+              {found.length > LIMIT && <div className="px-2 py-2 text-center text-micro text-ink-3">{found.length - LIMIT} {t("autres : affine la recherche.")}</div>}
             </div>
           </div>
         </Floating>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Mic, Square, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 // La voix dans le chat : un micro pour parler, un haut-parleur pour écouter. Le son passe par le
 // serveur de voix (Pokko Chirp) ; sans lui, la lecture se fait avec la voix du navigateur.
@@ -111,7 +112,7 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
-      return setError("Le micro est refusé : autorise-le dans le navigateur.");
+      return setError(t("Le micro est refusé : autorise-le dans le navigateur."));
     }
     const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((m) => MediaRecorder.isTypeSupported(m));
     const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
@@ -153,9 +154,9 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
         const blob = new Blob(chunks, { type: rec.mimeType });
         const response = await fetch("/api/voice/listen", { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
         const json = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(json.error || "Je n’ai pas compris.");
+        if (!response.ok) throw new Error(json.error || t("Je n’ai pas compris."));
         if (json.text) onText(json.text);
-        else setError("Je n’ai rien entendu.");
+        else setError(t("Je n’ai rien entendu."));
       } catch (e) {
         setError(e.message);
       }
@@ -166,7 +167,7 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
     setState("listening");
   }
 
-  const label = state === "listening" ? "Arrêter l’enregistrement" : state === "thinking" ? "Je t’écoute…" : secure ? "Parler" : "Le micro demande une connexion sécurisée (https)";
+  const label = state === "listening" ? t("Arrêter l’enregistrement") : state === "thinking" ? t("Je t’écoute…") : secure ? "Parler" : t("Le micro demande une connexion sécurisée (https)");
   return (
     <>
       <button
@@ -190,9 +191,9 @@ export function SpeakerToggle({ on, onChange }: { on: boolean; onChange: (on: bo
   return (
     <button
       type="button"
-      aria-label={on ? "Ne plus lire les réponses à voix haute" : "Lire les réponses à voix haute"}
+      aria-label={on ? t("Ne plus lire les réponses à voix haute") : t("Lire les réponses à voix haute")}
       aria-pressed={on}
-      title={on ? "Les réponses sont lues à voix haute" : "Lire les réponses à voix haute"}
+      title={on ? t("Les réponses sont lues à voix haute") : t("Lire les réponses à voix haute")}
       onClick={() => {
         if (on) stopSpeaking();
         onChange(!on);
