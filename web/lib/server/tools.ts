@@ -3,6 +3,7 @@ import { PLATFORMS, sendMessage } from "./bots";
 import { db, logActivity } from "./db";
 import { DISCUSSION_TOOLS } from "./discussion";
 import { extraTools } from "./extra-tools";
+import { FILE_TOOLS } from "./files";
 import { POK_TOOLS } from "./pok-tools";
 import { ROUTINE_TOOLS } from "./routines";
 import { WEB_TOOLS } from "./web";
@@ -18,6 +19,7 @@ const object = (properties, required = []) => ({ type: "object", properties, req
 
 export const TOOLS = {
   ...WEB_TOOLS,
+  ...FILE_TOOLS,
   ...DISCUSSION_TOOLS,
   ...ROUTINE_TOOLS,
   ...POK_TOOLS,
@@ -200,7 +202,7 @@ export function publicApproval(row) {
 // Invité (membre d'une équipe sur le site, ou sur Discord toute personne qui n'est pas le propriétaire
 // du bot) : lecture publique seulement. Rien qui touche aux données du propriétaire, ni qui modifie
 // ou envoie quelque chose.
-const GUEST_TOOLS = new Set(["web_search", "read_page", "ask_agent", "group_discussion", "discord_components", "team_vote"]);
+const GUEST_TOOLS = new Set(["read_file", "web_search", "read_page", "ask_agent", "group_discussion", "discord_components", "team_vote"]);
 const guestAllows = (id) => GUEST_TOOLS.has(id);
 export const isGuest = (user, row) => row.user_id !== undefined && row.user_id !== user.id;
 

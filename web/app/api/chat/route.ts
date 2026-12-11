@@ -1,18 +1,27 @@
 import { authed, fail } from "@/lib/server/api";
 import { startConversation } from "@/lib/server/conversation";
+import { saveFiles } from "@/lib/server/files";
 import { accessibleAgent } from "@/lib/server/team";
 
 // Réponse envoyée au navigateur : une ligne JSON par événement.
 export const POST = authed(async ({ user, body }) => {
   const row = accessibleAgent(user.id, String(body.agentId));
-  const text = String(body.text ?? "").trim().slice(0, 4000);
+  const uploads = Array.isArray(body.files) ? body.files : [];
+  const text = String(body.text ?? "").trim().slice(0, 4000) || (uploads.length ? "Regarde ce que je t’envoie." : "");
   if (!row || !text) return fail("Message invalide.");
   const abort = new AbortController();
   const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(15 * 60_000)]); // débats entre agents et attentes de débit compris
 
+  let files = [];
+  try {
+    if (uploads.length) files = await saveFiles(user.id, row.id, uploads);
+  } catch (error) {
+    return fail(error.message);
+  }
+
   let run;
   try {
-    run = await startConversation({ user, row, text, signal });
+    run = await startConversation({ user, row, text, files, signal });
   } catch (error) {
     return fail(error.message, 502);
   }

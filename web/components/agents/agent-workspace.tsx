@@ -3,6 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, Brain, Check, ChevronDown, Copy, Hourglass, Ellipsis, Eraser, History, PanelRight, Pause, Play, Settings2, Sparkles, TriangleAlert, Lightbulb, Globe, MessagesSquare } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
+import { Attachments, toUpload } from "@/components/agents/attachments";
+import { MAX_FILES, type Upload } from "@/lib/files";
+import { useToast } from "@/components/ui/feedback";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Notebook } from "@/components/agents/notebook";
 import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
@@ -39,6 +42,7 @@ const SUGGESTIONS = COMMANDS.filter((c) => c.short);
 // Pok d'une équipe : pas de commandes qui touchent aux données du propriétaire.
 const SHARED_COMMANDS = COMMANDS.filter((c) => ["/idees", "/recherche", "/capacites", "/debat"].includes(c.name));
 const TOOL_LABELS = {
+  read_file: "Lire un fichier",
   browser_open: "Ouvrir une page",
   browser_read: "Lire l'écran",
   browser_click: "Cliquer",
@@ -98,10 +102,11 @@ const mission = (agent) => AGENT_TYPES[agent.type]?.intro ?? AGENT_TYPES[agent.t
 
 const VIA_LABEL = { discord: "Discord", telegram: "Telegram" };
 
-function UserMessage({ text, time, via }: { text?: any; time?: any; via?: any }) {
+function UserMessage({ text, time, via, files }: { files?: any[]; text?: any; time?: any; via?: any }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col items-end gap-1 self-end" style={{ maxWidth: "80%" }}>
+    {files?.length > 0 && <Attachments files={files} />}
     <div className="group flex items-center justify-end gap-1">
       <Tip label={copied ? "Copié" : "Copier le message"}>
         <button
@@ -342,6 +347,21 @@ export function AgentWorkspace({
   const [below, setBelow] = useState(false);
   const [announce, setAnnounce] = useState("");
   const abort = useRef(null);
+  const [files, setFiles] = useState<Upload[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const toast = useToast();
+
+  async function attach(added: File[]) {
+    try {
+      const ready = await Promise.all(added.slice(0, MAX_FILES).map(toUpload));
+      setFiles((current) => {
+        if (current.length + ready.length > MAX_FILES) toast(`${MAX_FILES} fichiers au maximum`, { tone: "info" });
+        return [...current, ...ready].slice(0, MAX_FILES);
+      });
+    } catch (e) {
+      toast("Fichier non ajouté", { tone: "error", detail: e.message });
+    }
+  }
   const scroller = useRef(null);
   const follow = useRef(true);
   const offline = offlineReason(agent);
@@ -377,9 +397,11 @@ export function AgentWorkspace({
     el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }
 
-  async function send(question) {
+  async function send(question, attached: Upload[] = []) {
     if (pending) return;
-    const base = { after: messages.at(-1)?.id ?? 0, question, reply: EMPTY, approvals: [] };
+    question ||= "Regarde ce que je t’envoie.";
+    const base = { after: messages.at(-1)?.id ?? 0, question, files: attached, reply: EMPTY, approvals: [] };
+    setFiles([]);
     follow.current = true;
     setPending(base);
     setError(null);
@@ -401,13 +423,15 @@ export function AgentWorkspace({
           });
         },
         abort.current.signal,
+        attached,
       );
     } catch (e) {
       if (e.name !== "AbortError") {
         failed = true;
-        setError({ message: e.message, question });
+        setError({ message: e.message, question, files: attached });
         // Le message n'est pas parti : on le remet dans la zone de saisie.
         onDraft(question);
+        setFiles(attached);
       } else await new Promise((r) => setTimeout(r, 400)); // laisse le serveur enregistrer la réponse partielle
     }
     await onSent();
@@ -431,7 +455,7 @@ export function AgentWorkspace({
       m.from === "user" && m.agent ? (
         <PeerMessage key={m.id} message={m} agent={agent} agents={agents} />
       ) : m.from === "user" ? (
-        <UserMessage key={m.id} text={m.text} time={m.time} via={m.via} />
+        <UserMessage key={m.id} text={m.text} time={m.time} via={m.via} files={m.files} />
       ) : (
         <AgentMessage
           key={m.id}
@@ -440,7 +464,7 @@ export function AgentWorkspace({
           message={m}
           approvals={known}
           onDecide={onDecide}
-          onRetry={!pending && !offline && i === shown.length - 1 && shown[i - 1]?.from === "user" && !shown[i - 1].agent ? () => send(shown[i - 1].text) : undefined}
+          onRetry={!pending && !offline && i === shown.length - 1 && shown[i - 1]?.from === "user" && !shown[i - 1].agent && !shown[i - 1].files ? () => send(shown[i - 1].text) : undefined}
         />
       ),
     );
@@ -477,7 +501,22 @@ export function AgentWorkspace({
 
   return (
     <div className="flex h-full gap-5 p-3 sm:p-5">
-      <div className="flex min-w-0 flex-1 flex-col gap-[18px]">
+      <div
+        className={cn("flex min-w-0 flex-1 flex-col gap-[18px] rounded-[30px]", dragging && "outline-dashed outline-[3px] outline-brand")}
+        // Glisser-déposer des fichiers n'importe où sur la conversation.
+        onDragOver={(e) => {
+          if (offline || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setDragging(false)}
+        onDrop={(e) => {
+          if (offline || !e.dataTransfer.files.length) return;
+          e.preventDefault();
+          setDragging(false);
+          attach(Array.from(e.dataTransfer.files));
+        }}
+      >
         <header className="flex shrink-0 items-center gap-3.5">
           <button onClick={onBack} aria-label="Retour à la place" className="grid size-[46px] shrink-0 place-items-center rounded-full border-2 border-border bg-surface hover:border-border-strong">
             <ArrowLeft size={20} strokeWidth={2.5} />
@@ -503,7 +542,7 @@ export function AgentWorkspace({
                   {items}
                   {pending && (
                     <>
-                      <UserMessage text={pending.question} />
+                      <UserMessage text={pending.question} files={pending.files} />
                       <AgentMessage agent={agent} agents={agents} message={pending.reply} streaming approvals={known} onDecide={onDecide} />
                     </>
                   )}
@@ -511,7 +550,7 @@ export function AgentWorkspace({
                     // Le Pok répond ailleurs (Discord, collègue) : sa réponse arrivera au prochain rafraîchissement.
                     <LoadingState label={agent.busy.from ? `Répond à ${agent.busy.from}` : `Répond sur ${VIA_LABEL[agent.busy.via] ?? "un autre canal"}`} />
                   )}
-                  {error && !pending && <ErrorBox message={error.message} onRetry={() => send(error.question)} />}
+                  {error && !pending && <ErrorBox message={error.message} onRetry={() => send(error.question, error.files)} />}
                   {offer && (
                     <div className="flex flex-wrap gap-2.5">
                       <button type="button" onClick={() => send("Faites une discussion de groupe entre vous sur ce qu’on vient de se dire.")} className={CHOICE_MAIN}>
@@ -550,7 +589,10 @@ export function AgentWorkspace({
               busy={!!pending}
               draft={draft}
               onDraft={onDraft}
-              onSend={send}
+              onSend={(text) => send(text, files)}
+              files={files}
+              onFiles={attach}
+              onRemoveFile={(i) => setFiles((all) => all.filter((_, n) => n !== i))}
               onStop={() => abort.current?.abort()}
               autoFocus
             />

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, Command, Square } from "lucide-react";
+import { ArrowUp, Command, Paperclip, Square } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
+import { Attachments } from "@/components/agents/attachments";
 import { cn } from "@/lib/utils";
 
 // Le dernier @mot ou /mot en cours de frappe.
@@ -16,7 +17,7 @@ const POP = { animation: "pop-in 160ms var(--ease-out) both" };
 
 // Zone de saisie : « @ » pour citer un Pok, « / » pour une commande.
 // Le brouillon est contrôlé par le parent : il survit à une erreur d'envoi et au changement d'agent.
-export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop, draft, onDraft, autoFocus }: { placeholder?: any; sources?: any; commands?: any; busy?: any; onSend?: (...args: any[]) => any; onStop?: (...args: any[]) => any; draft?: any; onDraft?: (...args: any[]) => any; autoFocus?: any }) {
+export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop, draft, onDraft, autoFocus, files = [], onFiles, onRemoveFile }: { files?: any[]; onFiles?: (files: File[]) => void; onRemoveFile?: (index: number) => void; placeholder?: any; sources?: any; commands?: any; busy?: any; onSend?: (...args: any[]) => any; onStop?: (...args: any[]) => any; draft?: any; onDraft?: (...args: any[]) => any; autoFocus?: any }) {
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef(null);
@@ -28,7 +29,8 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
   const rows =
     menu === "at" ? sources.filter((s) => s.name.toLowerCase().includes(query)) : menu === "slash" ? commands.filter((c) => c.name.slice(1).startsWith(query)) : [];
   const index = Math.min(active, Math.max(0, rows.length - 1));
-  const canSend = draft.trim().length > 0 && !busy;
+  const canSend = (draft.trim().length > 0 || files.length > 0) && !busy;
+  const picker = useRef<HTMLInputElement>(null);
 
   useLayoutEffect(() => {
     const el = input.current;
@@ -123,10 +125,35 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
           </div>
         </div>
       )}
-      <div className="flex items-end gap-2.5 rounded-[32px] border-[3px] border-line bg-surface py-2 pl-[22px] pr-2 transition-colors focus-within:border-line-strong">
+      {files.length > 0 && <div className="mb-2"><Attachments files={files} onRemove={onRemoveFile} /></div>}
+      <div className="flex items-end gap-2.5 rounded-[32px] border-[3px] border-line bg-surface py-2 pl-2 pr-2 transition-colors focus-within:border-line-strong">
+        {onFiles && (
+          <>
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                onFiles(Array.from(e.target.files));
+                e.target.value = "";
+                input.current.focus();
+              }}
+            />
+            <button type="button" aria-label="Joindre un fichier" onClick={() => picker.current.click()} className="grid size-[46px] shrink-0 place-items-center rounded-full text-ink-3 hover:bg-hover hover:text-ink">
+              <Paperclip size={20} />
+            </button>
+          </>
+        )}
         <textarea
           ref={input}
           rows={1}
+          onPaste={(e) => {
+            const pasted = Array.from(e.clipboardData.files);
+            if (!pasted.length || !onFiles) return;
+            e.preventDefault();
+            onFiles(pasted);
+          }}
           value={draft}
           onChange={(e) => {
             onDraft(e.target.value);

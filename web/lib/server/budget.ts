@@ -10,7 +10,9 @@ export const isTooLarge = (error) =>
   error?.status === 413 || /request too large|\[413\]|context.length|context_length_exceeded|maximum context|reduce the length/i.test(error?.message ?? "");
 
 // Estimation prudente : environ 3 caractères par token (français et JSON).
-export const estimateTokens = (messages, tools) => Math.ceil((JSON.stringify(messages).length + (tools ? JSON.stringify(tools).length : 0)) / 3);
+// Une image compte pour environ 1000 tokens, quelle que soit la longueur de son encodage.
+const light = (key, value) => (typeof value === "string" && value.startsWith("data:image/") ? "x".repeat(3000) : value);
+export const estimateTokens = (messages, tools) => Math.ceil((JSON.stringify(messages, light).length + (tools ? JSON.stringify(tools).length : 0)) / 3);
 
 export const budgetFor = (provider, model) => budgets().get(keyOf(provider, model));
 
@@ -67,5 +69,7 @@ export function fit(messages, tools, budget) {
     if (!used.has(name)) kept = kept.filter((t) => t.function.name !== name);
   }
   if (over()) clipResults(500);
+  // Un long document joint est raccourci : le reste se lit avec read_file.
+  if (over()) turn = turn.map((m) => (m.role === "user" ? clip(m, 2500) : m));
   return { messages: build(), tools: kept };
 }

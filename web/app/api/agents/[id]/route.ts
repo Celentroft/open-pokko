@@ -8,8 +8,10 @@ import { dropRole, refreshDiscord } from "@/lib/server/discord";
 import { decrypt } from "@/lib/server/secret";
 import { accessibleAgent } from "@/lib/server/team";
 
-const clearMessages = (userId, agentId) =>
+const clearMessages = (userId, agentId) => {
   db().prepare("DELETE FROM activity WHERE agent_id = ? AND user_id = ? AND kind IN ('message', 'reply')").run(agentId, userId);
+  db().prepare("DELETE FROM files WHERE agent_id = ? AND user_id = ?").run(agentId, userId);
+};
 
 export const PATCH = authed(async ({ user, body, params }) => {
   // Un membre d'équipe ne peut qu'effacer sa propre conversation.
@@ -62,6 +64,7 @@ export const DELETE = authed(async ({ user, params }) => {
   const row = findAgent(user.id, params.id);
   if (row?.discord) await dropRole(JSON.parse(row.discord));
   db().prepare("DELETE FROM agents WHERE id = ? AND user_id = ?").run(params.id, user.id);
+  if (row) db().prepare("DELETE FROM files WHERE agent_id = ?").run(row.id);
   if (row?.discord) refreshDiscord();
   return Response.json({ ok: true });
 });

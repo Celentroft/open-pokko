@@ -182,3 +182,13 @@ Chaque Pok peut avoir un vrai navigateur : active **Navigateur** dans son carnet
 - Chaque page lue consomme des tokens : un petit modèle gratuit atteint vite ses limites.
 
 Il faut Chrome ou Chromium sur le serveur (l'image Docker l'inclut). `POKKO_BROWSER_PATH` indique un exécutable précis.
+
+## Les fichiers
+
+Envoie un fichier à un Pok avec le trombone, en le glissant sur la conversation, ou en collant une image.
+
+- PDF, Word (`.docx`), texte et code, images. 4 fichiers par message, 8 Mo chacun.
+- D'un long document, le Pok reçoit le début et va chercher le reste quand il en a besoin.
+- Les images demandent un modèle qui sait les lire. Sinon le Pok te le dit.
+- Un PDF scanné (des images sans texte) ne se lit pas.
+- Effacer la conversation efface aussi ses fichiers.
