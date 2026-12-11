@@ -437,6 +437,8 @@ dialog.modal::backdrop {
 .markdown table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .markdown th, .markdown td { border-bottom: 1px solid var(--line); padding: 6px 16px 6px 0; text-align: left; }
 .markdown th { color: var(--ink-2); font-weight: 500; }
+/* Dans un tableau, on ne coupe pas les mots : il défile s'il est trop large. */
+.markdown th, .markdown td { overflow-wrap: break-word; }
 .markdown .up { color: var(--success); font-weight: 500; }
 .markdown .down { color: var(--destructive); font-weight: 500; }
 .markdown.is-streaming > :last-child:not(ul, ol, pre, .table-wrap, .code-block)::after,

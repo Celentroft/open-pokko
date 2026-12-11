@@ -295,10 +295,9 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
 }
 
 const CHOICE = "h-[46px] rounded-full px-[22px] text-[16px] font-semibold transition-transform active:translate-y-0.5";
-const CHOICE_MAIN = `${CHOICE} bg-[#FFC05C] text-[#2B1D16] shadow-[0_4px_0_#9C7229]`;
 const CHOICE_OTHER = `${CHOICE} border-2 border-border-strong bg-surface text-foreground hover:bg-accent`;
 
-function EmptyChat({ agent, onSend, disabled, canDebate }: { agent?: any; onSend?: (...args: any[]) => any; disabled?: any; canDebate?: any }) {
+function EmptyChat({ agent, onSend, disabled }: { agent?: any; onSend?: (...args: any[]) => any; disabled?: any }) {
   const ideas = (agent.shared ? SHARED_COMMANDS : COMMANDS).filter((c) => c.short);
   return (
     <>
@@ -307,11 +306,6 @@ function EmptyChat({ agent, onSend, disabled, canDebate }: { agent?: any; onSend
       </div>
       {!disabled && AGENT_TYPES[agent.type]?.tools !== "none" && (
         <div className="flex flex-wrap gap-2.5">
-          {canDebate && (
-            <button type="button" onClick={() => onSend("Faites une discussion de groupe entre vous : qu’est-ce qui rend une journée réussie ?")} className={CHOICE_MAIN}>
-              Faire débattre la bande
-            </button>
-          )}
           {ideas.map((c) => (
             <button type="button" key={c.name} onClick={() => onSend(c.prompt)} className={CHOICE_OTHER}>
               {c.short}
@@ -472,9 +466,6 @@ export function AgentWorkspace({
     );
   });
   const empty = !shown.length && !pending && !agent.busy;
-  const canDebate = !agent.shared && AGENT_TYPES[agent.type]?.tools !== "none" && peerSources(agents, agent).length > 0;
-  // Après sa réponse, le Pok propose d'en parler à la bande.
-  const offer = canDebate && !offline && !pending && !agent.busy && !error && shown.at(-1)?.from === "agent" && !!shown.at(-1).text;
   const state = agent.paused || agent.offline ? "endormi" : pendingCount ? "attend ton OK" : pending || agent.busy ? "réfléchit…" : "réveillé";
 
   const clear = { label: "Effacer la conversation", icon: Eraser, danger: true, onSelect: onClear };
@@ -539,7 +530,7 @@ export function AgentWorkspace({
           <div ref={scroller} onScroll={onScroll} className="relative h-full overflow-y-auto px-1 [mask-image:linear-gradient(to_bottom,transparent,#000_28px)]">
             <div className="mx-auto flex min-h-full max-w-[720px] flex-col justify-end gap-4 pb-1 pt-7">
               {empty ? (
-                <EmptyChat agent={agent} onSend={send} disabled={!!offline} canDebate={canDebate} />
+                <EmptyChat agent={agent} onSend={send} disabled={!!offline} />
               ) : (
                 <>
                   {items}
@@ -554,16 +545,6 @@ export function AgentWorkspace({
                     <LoadingState label={agent.busy.from ? `Répond à ${agent.busy.from}` : `Répond sur ${VIA_LABEL[agent.busy.via] ?? "un autre canal"}`} />
                   )}
                   {error && !pending && <ErrorBox message={error.message} onRetry={() => send(error.question, error.files)} />}
-                  {offer && (
-                    <div className="flex flex-wrap gap-2.5">
-                      <button type="button" onClick={() => send("Faites une discussion de groupe entre vous sur ce qu’on vient de se dire.")} className={CHOICE_MAIN}>
-                        Faites un débat
-                      </button>
-                      <button type="button" onClick={() => send("Fais voter la bande sur ce qu’on vient de se dire.")} className={CHOICE_OTHER}>
-                        Juste un vote
-                      </button>
-                    </div>
-                  )}
                 </>
               )}
             </div>
