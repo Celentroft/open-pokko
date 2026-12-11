@@ -1,0 +1,2 @@
+# Les scripts shell doivent rester en LF, même clonés sous Windows.
+*.sh text eol=lf

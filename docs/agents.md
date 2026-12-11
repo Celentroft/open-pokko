@@ -1,0 +1,171 @@
+# Agents et IA
+
+## Âmes
+
+L'âme est le rôle du Pok. Elle ajoute des consignes fixes au prompt système ; les instructions que
+tu écris restent sa personnalité. Toutes demandent un fournisseur IA.
+
+| Groupe | Âme | Rôle |
+|---|---|---|
+| Au quotidien | Assistant | Répond aux questions et aide sur à peu près tout. |
+| Au quotidien | Chercheur | Cherche sur le web, lit les pages et cite ses sources. |
+| Au quotidien | Rédacteur | Écrit, corrige et reformule en gardant la voix de l'auteur. |
+| Au quotidien | Organisateur | Retient les habitudes, programme les rappels, découpe les projets. |
+| Équipe | Leader | Consulte les collègues utiles, les fait débattre, puis donne l'avis de chacun, sa décision et son niveau de confiance. |
+| Équipe | Avocat du diable | Cherche les failles de chaque idée ; utile dans un débat. |
+| Conversation | Pédagogue | Explique les notions simplement, avec un exemple. |
+| Conversation | Juste un Pok | Pas d'outils : il discute. |
+
+Chaque Pok peut aussi avoir son propre modèle.
+
+## Apparence
+
+L'avatar se compose dans le formulaire du Pok ; chaque option est prévisualisée sur le Pok
+lui-même, et **Au hasard** tire une combinaison complète.
+
+| Élément | Choix |
+|---|---|
+| Couleur | 16 teintes proposées, ou n'importe quelle couleur (pipette) |
+| Forme | Arrondi, Carré, Rond, Hexagone, Feuille |
+| Yeux | Gélules, Points, Grands yeux, Paisibles, Visière, Pixels, Cyclope, Clin d'œil |
+| Bouche | Aucune, Sourire, Rieur, Neutre, Surpris, Chat, Narquois |
+| Motif | Uni, Dégradé, Bicolore, Rayures, Pois, Halo |
+| Accessoire | Lunettes, Antenne, Casquette, Casque audio, Couronne, Auréole, Cornes, Nœud, Monocle, Moustache, Bandeau, Bonnet, Écharpe |
+| Bannière | Portrait, Foule, Horizon, Ondes, Grille, Sobre : dessinées avec le visage et la couleur du Pok |
+
+Les yeux suivent l'état du Pok (il cligne, réfléchit, consulte ses outils). Sur Discord, l'avatar,
+la bannière de profil et la couleur du rôle du bot suivent l'apparence (voir [Discord](discord.md)).
+Le dessin est dans `web/lib/avatar.ts`, partagé par l'app et le serveur. Un Pok en pause ne
+répond plus, ni dans l'app ni sur les bots.
+
+## Fournisseurs IA
+
+### Limites de débit
+
+Les offres gratuites (Groq, OpenRouter…) limitent les tokens ou les requêtes par minute et répondent
+`429` quand on dépasse. Open-Pokko :
+
+1. lit le délai demandé par le fournisseur (en-têtes `retry-after`, `x-ratelimit-reset-*`, ou
+   « try again in 7.5s » dans le message), à défaut attend 5 s, 10 s, 20 s… ;
+2. fait patienter **tous** les Poks de ce fournisseur pendant ce temps (une consultation entre
+   agents ne réaggrave pas la limite) ;
+3. réessaie, tant que l'attente totale reste sous le maximum choisi.
+
+Le chat affiche « Limite du fournisseur atteinte : reprise dans N s ». Deux réglages par fournisseur,
+dans Réglages → Fournisseurs IA :
+
+| Réglage | Effet | Défaut |
+|---|---|---|
+| Délai entre requêtes | Espace toutes les requêtes vers ce fournisseur (aucun à 1 min) | aucun |
+| Si le fournisseur sature | Attente totale acceptée avant d'abandonner (0 à 10 min) | 2 min |
+
+Avec une limite très basse (par exemple 700 tokens d'entrée par minute), choisis un délai de 30 s à
+1 min et une attente de 5 à 10 min : les réponses sont lentes mais aboutissent. Un Pok consulte
+ses outils en plusieurs requêtes ; « Juste un Pok », sans outils, en fait une seule.
+
+
+Tout service compatible OpenAI : il doit exposer `/v1/models` et `/v1/chat/completions` en streaming.
+Exemples : OpenAI, Groq, OpenRouter, Mistral, un serveur local (Ollama, LM Studio, vLLM). La liste
+des modèles est récupérée automatiquement. Le fournisseur actif sert à tous les Poks ; chaque Pok
+peut choisir son modèle.
+
+Le modèle doit gérer l'appel d'outils (« function calling »). Sinon, le Pok répond quand même,
+mais sans outils, et l'app le signale.
+
+La réflexion des modèles qui la montrent (`reasoning_content`, `reasoning` ou balises `<think>`)
+s'affiche dans le chat. Pour les autres, le chat indique le temps d'attente avant la réponse.
+
+## Outils
+
+Les Poks appellent ces outils d'eux-mêmes. Ceux qui modifient ou envoient quelque chose
+**demandent toujours ta validation** : une carte apparaît sous la réponse, tu peux modifier les
+valeurs avant d'accepter.
+
+| Outil | Fait | Validation |
+|---|---|---|
+| `web_search` | Recherche sur le web (si SearXNG est configuré) | — |
+| `read_page` | Lire une page web publique | — |
+| `ask_agent` | Consulter un autre agent (voir plus bas) | — |
+| `group_discussion` | Faire discuter les Poks entre eux (voir plus bas) | — |
+| `discord_components` | Encart, images, boutons, menu, formulaire dans la réponse (sur Discord seulement) | — |
+| `send_notification` | Envoyer un message sur les bots connectés | oui |
+
+### Mémoire, rappels et équipe
+
+| Outil | Fait | Exemple à demander |
+|---|---|---|
+| `remember`, `list_memories`, `forget` | Le Pok retient des infos d'une conversation à l'autre (30 au plus) | « Retiens que je préfère les réponses courtes » |
+| `set_reminder`, `list_reminders`, `cancel_reminder` | Rappel dans le chat et sur ses bots (jusqu'à 90 jours) | « Rappelle-moi d'appeler le garage dans 2 heures » |
+| `team_vote` | Chaque Pok vote oui ou non, avec sa raison (5 votants au plus) | « Faites un vote : pizza ce soir ? » |
+| `get_pok_card` | Âge, messages et notes d'un Pok | « Montre ta fiche » |
+
+La mémoire et les rappels sont réservés au propriétaire du Pok : les invités et les membres de
+l'équipe n'y ont pas accès.
+
+Sur Discord, chaque action à valider arrive avec des boutons (voir
+[Discord](discord.md#valider-une-action)).
+
+## Consultation entre agents
+
+Dans le chat, tape `@` pour taguer un autre Pok (`@Prime, qu'en penses-tu ?`) : celui à qui tu
+parles le consulte avant de répondre. Cela marche aussi avec « Juste un Pok », qui n'a alors que
+cet outil.
+
+Un Pok peut interroger ses collègues avec l'outil `ask_agent`. Le collègue répond avec ses propres
+outils, ses instructions et sa mémoire des échanges précédents. Le Pok qui consulte peut relancer
+plusieurs fois pour débattre, puis donne la conclusion.
+
+Exemple, dans le chat de Prime ou sur Discord :
+
+> @Prime, demande à @Nova et @Pixel quel nom choisir pour le projet.
+
+1. Prime pose la question à Nova, puis à Pixel.
+2. Il confronte leurs réponses et les relance si elles divergent.
+3. Quand ils sont d'accord (ou que les positions sont claires), il répond avec la décision et ses raisons.
+
+Garde-fous :
+
+- un Pok ne peut pas consulter un Pok qui participe déjà à l'échange (pas de boucle) ;
+- trois niveaux au plus (Prime → Nova → Pixel) ;
+- 16 tours d'outils au plus par réponse ;
+- les Poks en pause ou hors ligne ne sont pas proposés.
+
+Dans l'app, la réponse de chaque collègue s'affiche dans celle du Pok qui l'a consulté, avec
+l'avatar et la couleur du collègue. Dans la conversation du collègue, la question apparaît à gauche,
+avec l'avatar du Pok qui l'a posée. Quand un Pok répond ailleurs (sur Discord ou à un collègue),
+son chat l'indique jusqu'à l'arrivée de la réponse.
+
+## Discussion de groupe
+
+Demande à un Pok de « faire débattre l'équipe » (ou tape `/debat` dans le chat web, ou sur Discord
+`@Prime faites un débat sur le télétravail`). Les Poks parlent à tour de rôle, lisent les autres et se
+répondent ; celui qu'on tague avec `@` prend la parole ensuite. Le Pok qui a lancé la discussion
+conclut. Sur Discord, chaque Pok qui a son bot poste lui-même ; les autres sont cités par son bot.
+
+Jusqu'à 5 Poks et 12 messages. Chaque message est une requête au modèle : avec une offre gratuite,
+la discussion marque des pauses pour respecter la limite de débit.
+
+## Réunion quotidienne
+
+Dis à un Pok « fais une réunion tous les jours à 9 h » (sujet au choix), puis valide. Chaque jour à
+cette heure (fuseau `TZ`), les Poks discutent entre eux ; la discussion apparaît dans le chat de ce
+Pok et dans son salon Discord. « Arrête la réunion » la supprime. Si le serveur était éteint
+depuis plus de 2 h à ce moment-là, la réunion du jour est sautée.
+
+## La vie entre Poks
+
+Dis à un Pok « parlez entre vous comme des potes », puis valide. Dans son salon Discord (et son
+chat sur le site), les Poks :
+
+- se parlent d'eux-mêmes quelques fois par jour : bonjour du matin, vannes, débats futiles, débrief ;
+- s'incrustent de temps en temps quand tu parles à l'un d'eux ;
+- se souviennent de leur dernière discussion.
+
+Ils se taisent la nuit (23 h – 9 h). « Arrêtez de parler entre vous » coupe tout. Chaque message
+consomme des tokens.
+
+## Requêtes trop grosses
+
+Si le fournisseur refuse une requête trop grosse (erreur 413, fréquente avec l'offre gratuite de
+Groq), Open-Pokko la réduit (historique, résultats d'outils, descriptions puis outils secondaires) et la
+renvoie. La limite est retenue jusqu'au redémarrage.

@@ -1,0 +1,52 @@
+import type { HttpError } from "@/lib/types";
+const UNREACHABLE = "Serveur injoignable. Vérifie qu’il tourne, puis réessaie.";
+
+async function request(path, options) {
+  try {
+    return await fetch(path, options);
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    const error: HttpError = new Error(UNREACHABLE);
+    error.network = true;
+    throw error;
+  }
+}
+
+export async function api(path, method = "GET", body?) {
+  const response = await request(`/api/${path}`, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error: HttpError = new Error(json.error || "Action impossible. Vérifie que le serveur tourne, puis réessaie.");
+    error.status = response.status;
+    throw error;
+  }
+  return json;
+}
+
+// Réponse d'un agent : une ligne JSON par événement, au fil de l'eau.
+export async function streamChat(agentId, text, onEvent, signal) {
+  const response = await request("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ agentId, text }),
+    signal,
+  });
+  if (!response.ok) {
+    const json = await response.json().catch(() => ({}));
+    throw new Error(json.error || "Action impossible. Vérifie que le serveur tourne, puis réessaie.");
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) if (line) onEvent(JSON.parse(line));
+  }
+}

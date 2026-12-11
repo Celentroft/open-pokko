@@ -1,0 +1,49 @@
+"use client";
+
+import { AGENT_TYPES } from "@/lib/agents";
+import { clock, dayLabel, longDate, of } from "@/lib/format";
+
+const CAN = ["Chercher sur le web", "Lire une page web", "Retenir", "Te rappeler", "Réunir la bande"];
+const CARD = "rounded-[16px] bg-muted px-3.5 py-3 text-body";
+const TITLE = "text-body font-semibold text-muted-foreground";
+
+// Le carnet : ce que le Pok sait, ce qu'il doit te rappeler, ce qu'il peut faire.
+export function Notebook({ agent, memories, reminders, onAgenda, menu }: { agent: any; memories: any[]; reminders: any[]; onAgenda?: () => void; menu: React.ReactNode }) {
+  const tools = AGENT_TYPES[agent.type]?.tools !== "none";
+  return (
+    <aside aria-label={`Carnet ${of(agent.name)}`} className="hidden w-[300px] shrink-0 flex-col gap-[22px] overflow-y-auto rounded-[30px] border-2 border-border bg-surface p-[22px] lg:flex">
+      <div className="flex items-center gap-2">
+        <h2 className="min-w-0 flex-1 text-[21px] font-bold leading-7">Le carnet {of(agent.name)}</h2>
+        {menu}
+      </div>
+      {!agent.shared && (
+        <>
+          <section className="flex flex-col gap-2">
+            <h3 className={TITLE}>Il sait que…</h3>
+            {memories.slice(0, 6).map((m) => (
+              <p key={m.id} className={CARD}>{m.text}</p>
+            ))}
+            {!memories.length && <p className="text-ui text-ink-3">{tools ? "Rien pour l’instant. Dis-lui « retiens que… »" : "Il ne prend pas de notes."}</p>}
+          </section>
+          <section className="flex flex-col gap-2">
+            <h3 className={TITLE}>À te rappeler</h3>
+            {reminders.slice(0, 4).map((r) => (
+              <button key={r.id} onClick={onAgenda} className={`${CARD} text-left hover:bg-accent`}>
+                {r.text} · {dayLabel(r.at) === "Aujourd’hui" ? clock(r.at) : longDate(r.at)}
+              </button>
+            ))}
+            {!reminders.length && <p className="text-ui text-ink-3">Rien de prévu.</p>}
+          </section>
+        </>
+      )}
+      <section className="flex flex-col gap-2">
+        <h3 className={TITLE}>Il peut</h3>
+        <div className="flex flex-wrap gap-2 text-ui">
+          {(tools ? CAN : ["Discuter"]).map((label) => (
+            <span key={label} className="rounded-full border-2 border-border px-3 py-1.5">{label}</span>
+          ))}
+        </div>
+      </section>
+    </aside>
+  );
+}

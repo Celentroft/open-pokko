@@ -1,0 +1,143 @@
+# Installation
+
+## Avec Docker (recommandé)
+
+Prérequis : Docker avec Compose v2.
+
+```bash
+git clone <dépôt> pokko && cd pokko
+cp .env.example .env      # facultatif
+docker compose up -d
+```
+
+Au premier lancement, le conteneur copie le code, installe les dépendances et compile (quelques
+minutes, suis avec `docker compose logs -f`), puis Open-Pokko écoute sur http://localhost:3000.
+
+- Les données (base SQLite, clé de chiffrement) vivent dans le volume `pokko-data`, monté sur `/data`.
+- Le code et les builds vivent dans le volume `pokko-app`.
+- Le conteneur redémarre tout seul (`restart: unless-stopped`) et expose un healthcheck.
+- Le serveur tourne avec l'utilisateur non privilégié `node`.
+- Seul le code **commité** est déployé : le conteneur clone le dossier `.git`.
+
+Commandes utiles :
+
+```bash
+docker compose logs -f pokko     # journaux (compilation, bots, erreurs)
+docker compose ps                 # état et healthcheck
+docker compose down               # arrêter (les données restent dans les volumes)
+```
+
+### Recherche web
+
+Compose lance aussi [SearXNG](https://docs.searxng.org/), un moteur de recherche libre qui sert à
+l'outil `web_search` des Poks. Pas de clé d'API, aucun port publié. Ses réglages sont dans
+`searxng/settings.yml`.
+
+Sur une installation existante : `git pull && docker compose up -d --build`.
+
+### Mettre à jour
+
+**Depuis l'app, sans coupure** : Réglages → Mises à jour → **Mettre à jour**. Le conteneur fait le
+`git pull`, compile à côté de la version en ligne, puis bascule (détail dans
+[la section suivante](#héberger-avec-mises-à-jour-à-chaud)).
+
+Si le dépôt est privé, le conteneur a besoin d'un token GitHub en lecture seule
+(Settings → Developer settings → Fine-grained tokens, permission « Contents: Read ») :
+
+```bash
+echo "POKKO_GIT_TOKEN=github_pat_..." >> .env
+docker compose up -d
+```
+
+**Depuis l'hôte** (avec une courte coupure) : `git pull && docker compose restart`.
+
+`docker compose up -d --build` n'est utile que si `web/Dockerfile`, `web/docker-entrypoint.sh` ou
+`docker-compose.yml` ont changé.
+
+### Sauvegarder
+
+Sauvegarde tout le volume : sans `secret.key` (ou sans ta variable `POKKO_SECRET`), les tokens et
+clés API enregistrés sont illisibles.
+
+```bash
+docker run --rm -v pokko_pokko-data:/data -v "$PWD":/backup busybox \
+  tar czf /backup/pokko-data.tgz -C /data .
+```
+
+Le nom du volume est préfixé par celui du projet Compose (le dossier) : vérifie-le avec
+`docker volume ls`.
+
+Restaurer :
+
+```bash
+docker compose down
+docker run --rm -v pokko_pokko-data:/data -v "$PWD":/backup busybox \
+  sh -c "rm -rf /data/* && tar xzf /backup/pokko-data.tgz -C /data"
+docker compose up -d
+```
+
+## Exposer sur un réseau
+
+Par défaut, le port n'est publié que sur `127.0.0.1` de la machine hôte.
+
+1. **Crée le compte administrateur d'abord** : le premier compte créé devient admin.
+2. Place Open-Pokko derrière un reverse proxy HTTPS. Exemple avec Caddy :
+
+   ```
+   pokko.example.com {
+     reverse_proxy 127.0.0.1:3000
+   }
+   ```
+
+3. Ou publie directement sur le réseau avec `POKKO_BIND=0.0.0.0` dans `.env` (déconseillé sans HTTPS).
+
+Les inscriptions peuvent être fermées dans Réglages → Instance.
+
+## Héberger avec mises à jour à chaud
+
+Pour un serveur qui se met à jour depuis l'app sans coupure, lance Open-Pokko avec son superviseur,
+depuis un clone git du dépôt :
+
+```bash
+cd web
+npm ci
+PORT=3000 npm run serve       # POKKO_HOST=0.0.0.0 pour écouter sur le réseau
+```
+
+Le superviseur garde le port ouvert et relaie les requêtes vers le serveur Next en cours. Dans
+**Réglages → Mises à jour**, un admin voit les nouveautés du dépôt et clique sur **Mettre à jour** :
+
+1. `git pull --ff-only` sur la branche suivie ;
+2. `npm ci`, seulement si `package.json` ou `package-lock.json` ont changé ;
+3. `next build`, copié dans `web/.releases/<commit>` : la version en ligne n'est pas touchée ;
+4. la nouvelle version démarre à côté, bots Discord en veille ;
+5. l'ancienne coupe ses bots, la nouvelle les reprend et reçoit toutes les nouvelles requêtes ;
+6. l'ancienne s'arrête quand ses réponses en cours (flux d'IA) sont terminées.
+
+Si une étape échoue, la version en ligne continue de tourner et le journal s'affiche dans l'app.
+Les deux dernières releases sont gardées dans `web/.releases/`. Les données restent dans
+`web/data/` (ou `POKKO_DATA_DIR`). Pour démarrer avec le système, fais lancer `npm run serve`
+par systemd, pm2 ou équivalent.
+
+Sous Docker, c'est ce même superviseur qui tourne : rien à lancer à la main.
+
+## Sans Docker
+
+Prérequis : Node.js 22.13 ou plus récent (SQLite intégré à Node).
+
+```bash
+cd web
+npm ci
+npm run build
+npm start            # http://127.0.0.1:3000
+```
+
+Pour développer : `npm run dev`. Les données vont dans `web/data/` (modifiable avec
+`POKKO_DATA_DIR`).
+
+Pour un serveur en production sans Docker, le build produit aussi un serveur autonome :
+
+```bash
+cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
+HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js
+```

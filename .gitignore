@@ -1,3 +1,9 @@
 node_modules/
-.env
+.next/
+data/
+.env*
 *.db
+*.db-*
+
+# Modèle de configuration, versionné.
+!.env.example

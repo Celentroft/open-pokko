@@ -1,0 +1,346 @@
+"use client";
+
+import { useState } from "react";
+import { Check, ChevronDown, Dices, ExternalLink, Pipette, Shuffle } from "lucide-react";
+import { AgentAvatar } from "@/components/agents/agent-avatar";
+import { SoulIcon } from "@/components/agents/soul-icon";
+import { SERVICE_COLORS, ServiceIcon } from "@/components/brand/services";
+import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import { Field, SecretInput } from "@/components/ui/field";
+import { Switch } from "@/components/ui/switch";
+import { Tip } from "@/components/ui/tip";
+import { ACCESSORIES, ACCESSORY_NAMES, AGENT_TYPES, BANNERS, BANNER_NAMES, COLORS, COLOR_NAMES, EYES, EYES_NAMES, MOUTHS, MOUTH_NAMES, PATTERNS, PATTERN_NAMES, SHAPES, SHAPE_NAMES, TYPE_GROUPS, isStockPrompt, randomLook, soulPrompt } from "@/lib/agents";
+import { bannerMarkup } from "@/lib/avatar";
+import { api } from "@/lib/client";
+import { randomName } from "@/lib/names";
+import { readableOn } from "@/lib/theme";
+import { cn } from "@/lib/utils";
+
+// Banque d'âmes, rangée par groupe.
+function Mission({ value, onChange }: { value?: any; onChange?: (...args: any[]) => any }) {
+  return (
+    <fieldset>
+      <legend className="mb-1 text-ui font-medium">Âme</legend>
+      <p className="mb-3 text-caption text-muted-foreground">Le rôle du Pok. Ses instructions, plus bas, restent sa personnalité.</p>
+      <div role="radiogroup" aria-label="Âme du Pok" className="flex flex-col gap-4">
+        {TYPE_GROUPS.map((group) => (
+          <div key={group}>
+            <div className="mb-1.5 text-micro font-medium uppercase tracking-wide text-ink-3">{group}</div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {Object.entries(AGENT_TYPES)
+                .filter(([, t]) => t.group === group)
+                .map(([id, t]) => {
+                  const on = value === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => onChange(id)}
+                      className={cn(
+                        "flex items-start gap-3 rounded-card border border-border-strong p-3 text-left transition-colors duration-120 hover:bg-accent/50",
+                        on && "border-brand bg-accent-tint hover:bg-accent-tint",
+                      )}
+                    >
+                      <span className={cn("grid size-8 shrink-0 place-items-center rounded-control bg-field", on ? "text-brand-text" : "text-muted-foreground")}>
+                        <SoulIcon type={id} size={16} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 text-ui font-medium">
+                          {t.label}
+                          {on && <Check size={14} className="ml-auto shrink-0 text-brand-text" />}
+                        </span>
+                        <span className="mt-0.5 block text-caption text-muted-foreground">{t.hint}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+// Une rangée d'options d'apparence, chacune prévisualisée sur l'avatar du Pok.
+function LookOptions({ label, field, options, names, config, set, preview = (v) => ({ [field]: v }) }: { label?: any; field?: any; options?: any; names?: any; config?: any; set?: any; preview?: any }) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 flex items-baseline gap-2 text-ui font-medium">
+        {label}
+        <span className="text-caption font-normal text-muted-foreground">{names[config[field]] ?? names[options[0]]}</span>
+      </legend>
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+        {options.map((value) => {
+          const on = (config[field] ?? options[0]) === value;
+          return (
+            <Tip key={value} label={names[value]}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={on}
+                aria-label={names[value]}
+                onClick={() => set({ [field]: value })}
+                className={cn(
+                  "grid size-11 place-items-center rounded-control border border-border-strong transition-colors duration-120 hover:bg-accent/50",
+                  on && "border-brand bg-accent-tint hover:bg-accent-tint",
+                )}
+              >
+                <AgentAvatar agent={{ ...config, ...preview(value), offline: null, paused: false }} size={28} />
+              </button>
+            </Tip>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+// Bannière (profil Discord) : grand aperçu du choix, puis les six designs en miniature.
+function BannerPicker({ config, set }: { config?: any; set?: any }) {
+  const ink = readableOn(config.color);
+  const current = config.banner ?? BANNERS[0];
+  const art = (banner, uid) => ({ dangerouslySetInnerHTML: { __html: bannerMarkup({ ...config, banner }, ink, { width: 500, uid }) } });
+  return (
+    <fieldset>
+      <legend className="mb-1.5 flex items-baseline gap-2 text-ui font-medium">
+        Bannière
+        <span className="text-caption font-normal text-muted-foreground">{BANNER_NAMES[current]} · profil du bot Discord</span>
+      </legend>
+      <div aria-hidden className="mb-2 aspect-[5/2] w-full overflow-hidden rounded-card shadow-hairline [&>svg]:size-full" {...art(current, "bnow")} />
+      <div role="radiogroup" aria-label="Bannière" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {BANNERS.map((banner) => {
+          const on = current === banner;
+          return (
+            <button
+              key={banner}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => set({ banner })}
+              className={cn("flex flex-col gap-1 rounded-control p-1 text-left text-caption text-muted-foreground transition-colors hover:bg-accent/50", on && "bg-accent-tint text-foreground ring-1 ring-brand")}
+            >
+              <span aria-hidden className="aspect-[5/2] w-full overflow-hidden rounded-chip [&>svg]:size-full" {...art(banner, `b${banner}`)} />
+              <span className="px-0.5">{BANNER_NAMES[banner]}</span>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+// taken : noms des autres Poks, que le tirage au sort évite.
+export function IdentityFields({ config, onChange, error, nameRef, taken = [] }: { config?: any; onChange?: (...args: any[]) => any; error?: any; nameRef?: any; taken?: any }) {
+  const set = (patch) => onChange({ ...config, ...patch });
+  const custom = !COLORS.includes(config.color);
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-start gap-4">
+        <div className="flex shrink-0 flex-col items-center gap-2">
+          <AgentAvatar agent={{ ...config, offline: null, paused: false }} size={72} />
+          <Button size="sm" variant="ghost" onClick={() => set(randomLook())}>
+            <Shuffle size={13} /> Au hasard
+          </Button>
+        </div>
+        <Field label="Nom" error={error} className="flex-1">
+          {(p) => (
+            <div className="relative">
+              <input {...p} ref={nameRef} data-autofocus className="field pr-11" value={config.name} maxLength={32} onChange={(e) => set({ name: e.target.value })} placeholder="Ex. Kaze-kun" autoComplete="off" />
+              <Tip label="Nom au hasard">
+                <button
+                  type="button"
+                  aria-label="Nom au hasard"
+                  onClick={() => set({ name: randomName([...taken, config.name]) })}
+                  className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-control text-ink-3 transition-[color,transform] hover:bg-hover-2 hover:text-ink active:rotate-90"
+                >
+                  <Dices size={16} />
+                </button>
+              </Tip>
+            </div>
+          )}
+        </Field>
+      </div>
+      <fieldset>
+        <legend className="mb-1.5 flex items-baseline gap-2 text-ui font-medium">
+          Couleur
+          <span className="text-caption font-normal text-muted-foreground">{COLOR_NAMES[config.color] ?? config.color}</span>
+        </legend>
+        <div className="flex flex-wrap items-center gap-2">
+          {COLORS.map((color) => (
+            <button
+              type="button"
+              key={color}
+              aria-label={COLOR_NAMES[color]}
+              title={COLOR_NAMES[color]}
+              aria-pressed={config.color === color}
+              onClick={() => set({ color })}
+              className={cn("grid size-8 place-items-center rounded-full ring-offset-2 ring-offset-background transition-shadow", config.color === color && "ring-2 ring-foreground/70")}
+              style={{ background: color, color: readableOn(color) }}
+            >
+              {config.color === color && <Check size={15} strokeWidth={2.5} />}
+            </button>
+          ))}
+          {/* Couleur libre : le sélecteur natif, habillé comme une pastille. */}
+          <label
+            title="Couleur personnalisée"
+            className={cn(
+              "relative grid size-8 cursor-pointer place-items-center rounded-full border border-dashed border-border-strong text-muted-foreground ring-offset-2 ring-offset-background hover:text-foreground",
+              custom && "border-solid ring-2 ring-foreground/70",
+            )}
+            style={custom ? { background: config.color, color: readableOn(config.color), borderColor: "transparent" } : undefined}
+          >
+            <Pipette size={14} />
+            <span className="sr-only">Couleur personnalisée</span>
+            <input type="color" className="absolute inset-0 cursor-pointer opacity-0" value={config.color.toLowerCase()} onChange={(e) => set({ color: e.target.value.toUpperCase() })} />
+          </label>
+        </div>
+      </fieldset>
+      <LookOptions label="Forme" field="shape" options={SHAPES} names={SHAPE_NAMES} config={config} set={set} />
+      <LookOptions label="Yeux" field="eyes" options={EYES} names={EYES_NAMES} config={config} set={set} />
+      <LookOptions label="Bouche" field="mouth" options={MOUTHS} names={MOUTH_NAMES} config={config} set={set} />
+      <LookOptions label="Motif" field="pattern" options={PATTERNS} names={PATTERN_NAMES} config={config} set={set} />
+      <LookOptions label="Accessoire" field="accessory" options={ACCESSORIES} names={ACCESSORY_NAMES} config={config} set={set} />
+      <BannerPicker config={config} set={set} />
+      {/* Changer d'âme remplace aussi les instructions tant qu'elles n'ont pas été personnalisées. */}
+      <Mission value={config.type} onChange={(type) => set({ type, ...(isStockPrompt(config.prompt) ? { prompt: soulPrompt(type) } : {}) })} />
+    </div>
+  );
+}
+
+// `compact` : les réglages avancés (instructions, modèle) sont repliés.
+export function BehaviourFields({ config, onChange, ai, compact }: { config?: any; onChange?: (...args: any[]) => any; ai?: any; compact?: any }) {
+  const set = (patch) => onChange({ ...config, ...patch });
+  const [advanced, setAdvanced] = useState(!compact);
+  const models = [{ value: "", label: "Par défaut", hint: ai.defaultModel }, ...ai.models.map((m) => ({ value: m, label: m }))];
+
+  const advancedFields = (
+    <>
+      <Field label="Instructions" hint="Données au modèle avant chaque réponse : ton, rôle, limites.">
+        {(p) => <textarea {...p} className="field resize-y" rows={4} maxLength={2000} value={config.prompt} onChange={(e) => set({ prompt: e.target.value })} />}
+      </Field>
+      <Field label="Modèle" hint={ai.ready ? `Fournisseur actif : ${ai.name}` : "Configure un fournisseur IA pour choisir un modèle."}>
+        {(p) => (
+          <Combobox
+            id={p.id}
+            disabled={!ai.ready}
+            value={ai.models.includes(config.model) ? config.model : ""}
+            onChange={(model) => set({ model })}
+            options={models}
+            searchLabel="Chercher un modèle…"
+          />
+        )}
+      </Field>
+    </>
+  );
+
+  return (
+    <div className="flex flex-col gap-5">
+      {compact ? (
+        <div>
+          <button type="button" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)} className="flex items-center gap-1.5 text-ui font-medium text-muted-foreground hover:text-foreground">
+            <ChevronDown size={14} className={cn("transition-transform duration-200", !advanced && "-rotate-90")} />
+            Options avancées
+          </button>
+          {advanced && <div className="mt-4 flex flex-col gap-5">{advancedFields}</div>}
+        </div>
+      ) : (
+        advancedFields
+      )}
+    </div>
+  );
+}
+
+export const PLATFORM = {
+  telegram: {
+    name: "Telegram",
+    target: "Chat ID",
+    example: "-1001234567890",
+    guide: ["Ouvre @BotFather dans Telegram et envoie /newbot.", "Copie le token qu’il te donne.", "Ajoute le bot à ta conversation, puis récupère son ID (via @userinfobot par exemple)."],
+    link: "https://core.telegram.org/bots/tutorial#obtain-your-bot-token",
+  },
+  discord: {
+    name: "Discord",
+    target: "ID du salon",
+    example: "123456789012345678",
+    guide: ["Crée une application sur le Developer Portal, onglet Bot.", "Copie le token du bot et invite-le sur ton serveur.", "Active le mode développeur, puis clic droit sur le salon → Copier l’identifiant.", "Invite-le avec les permissions « Gérer les rôles » et « Changer le pseudo » : il prend le nom, l’avatar et un rôle à la couleur du Pok.", "Pour lui parler, mentionne-le (@Nom) : dans un salon partagé, seul le Pok mentionné répond. Il peut ajouter des boutons, menus, formulaires et images à ses réponses.", "Pour faire débattre plusieurs Poks, mentionne d’abord celui qui mène : « @Prime, demande à @Nova et @Pixel ce qu’ils en pensent »."],
+    link: "https://discord.com/developers/applications",
+  },
+};
+
+// value : null (désactivé) ou { token, target }.
+// keepToken : un bot est déjà connecté ; laisser le token vide garde l’actuel.
+export function ChannelFields({ platform, value, onChange, keepToken = false }: { platform?: any; value?: any; onChange?: (...args: any[]) => any; keepToken?: any }) {
+  const info = PLATFORM[platform];
+  const [check, setCheck] = useState(null);
+  const [guide, setGuide] = useState(false);
+
+  async function verify() {
+    setCheck({ busy: true });
+    try {
+      const { botName } = await api("bots/verify", "POST", { platform, token: value.token });
+      setCheck({ ok: true, text: `Bot trouvé : ${botName}` });
+    } catch (e) {
+      setCheck({ ok: false, text: e.message });
+    }
+  }
+
+  return (
+    <div className="rounded-card border border-border">
+      <label className="flex cursor-pointer items-center gap-3 p-4">
+        <span className="grid size-9 shrink-0 place-items-center rounded-control" style={{ background: `${SERVICE_COLORS[platform]}22`, color: SERVICE_COLORS[platform] }}>
+          <ServiceIcon service={platform} size={18} />
+        </span>
+        <span className="flex-1">
+          <span className="block font-medium">Bot {info.name}</span>
+          <span className="block text-caption text-muted-foreground">{value ? "Les messages de ce Pok arriveront ici." : "Désactivé"}</span>
+        </span>
+        <Switch checked={!!value} onChange={(on) => onChange(on ? { token: "", target: "" } : null)} aria-label={`Bot ${info.name}`} />
+      </label>
+      {value && (
+        <div className="flex flex-col gap-4 border-t border-border p-4">
+          <div>
+            <button type="button" aria-expanded={guide} onClick={() => setGuide(!guide)} className="flex items-center gap-1.5 text-caption font-medium text-brand-text hover:underline">
+              <ChevronDown size={12} className={cn("transition-transform", !guide && "-rotate-90")} />
+              Comment obtenir un token ?
+            </button>
+            {guide && (
+              <ol className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-caption text-muted-foreground">
+                {info.guide.map((step) => <li key={step}>{step}</li>)}
+                <li className="list-none">
+                  <a href={info.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-brand-text hover:underline">
+                    Documentation {info.name} <ExternalLink size={12} />
+                  </a>
+                </li>
+              </ol>
+            )}
+          </div>
+          <Field label="Token du bot" hint={keepToken ? "Laisse vide pour garder le token actuel." : undefined}>
+            {(p) => (
+              <SecretInput
+                {...p}
+                autoComplete="off"
+                placeholder={keepToken ? "Inchangé" : undefined}
+                value={value.token}
+                onChange={(e) => {
+                  setCheck(null);
+                  onChange({ ...value, token: e.target.value });
+                }}
+              />
+            )}
+          </Field>
+          <Field label={info.target}>
+            {(p) => <input {...p} className="field" value={value.target} placeholder={info.example} inputMode="numeric" onChange={(e) => onChange({ ...value, target: e.target.value })} />}
+          </Field>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="sm" onClick={verify} disabled={!value.token} busy={check?.busy}>Vérifier le token</Button>
+            {check?.text && <span role="status" className={cn("text-caption", check.ok ? "text-success" : "text-destructive")}>{check.text}</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

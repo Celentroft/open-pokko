@@ -1,0 +1,242 @@
+import type { AgentReply, StreamResult } from "@/lib/types";
+import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
+import { activeProvider, isBadToolCall, modelFor, openStream, readStream } from "./ai";
+import { isTooLarge, shrinkBudget } from "./budget";
+import { db, logActivity } from "./db";
+import { memoryPrompt } from "./pok-tools";
+import { isGuest, runTool, toolDefinitions } from "./tools";
+
+// Conversation avec un Pok, partagée par le chat web et les bots (Discord).
+// Assez de tours pour qu'un Pok consulte ses collègues et débatte avec eux.
+const MAX_ROUNDS = 16;
+// Relances quand le modèle invente un outil, ou quand la requête est trop grosse.
+const MAX_BAD_CALLS = 3;
+const MAX_SHRINKS = 3;
+// Un long message ancien est raccourci : il est renvoyé au modèle à chaque requête.
+const MAX_HISTORY_CHARS = 1500;
+
+// Vrai si le texte tague un des collègues (« @Prime »).
+function mentionsColleague(row, text) {
+  const lower = text.toLowerCase();
+  return db()
+    .prepare("SELECT config FROM agents WHERE user_id = ? AND id != ?")
+    .all(row.user_id, row.id)
+    .some((r) => lower.includes(`@${JSON.parse(r.config).name.toLowerCase()}`));
+}
+
+// Collègues que le Pok peut consulter avec ask_agent.
+function colleagues(row) {
+  return db()
+    .prepare("SELECT config FROM agents WHERE user_id = ? AND id != ?")
+    .all(row.user_id, row.id)
+    .map((r) => JSON.parse(r.config))
+    .filter((c) => !c.paused && !AGENT_TYPES[c.type]?.offline)
+    .map((c) => `${c.name} (${AGENT_TYPES[c.type]?.label ?? c.type})`);
+}
+
+// Agents en train de répondre (Discord, consultation…) : l'app l'affiche dans leur chat.
+const busy = () => (globalThis.__pokkoBusy ??= new Map());
+
+const VIA = {
+  discord:
+    "\nTu réponds sur Discord : sois bref (moins de 1500 caractères), pas de tableaux Markdown. Les actions à valider s'affichent avec des boutons sous ta réponse. Tu peux enrichir ta réponse (encart, images, boutons, menu, formulaire) avec l'outil discord_components quand c'est utile.",
+  agent:
+    "\nC'est un autre agent qui te parle, pas l'utilisateur. Réponds-lui directement, en moins de 1200 caractères, sans tableaux : donne ta position claire (d'accord ou non, et pourquoi). Si tu es d'accord avec lui, dis-le explicitement.",
+};
+
+// Le rôle de l'âme passe en premier : les instructions de l'utilisateur règlent la personnalité,
+// pas le rôle. Des instructions jamais personnalisées sont celles de l'âme (un Leader créé avec le
+// texte « analyste » par défaut se croyait analyste).
+function systemPrompt(config, via, team) {
+  const soul = AGENT_TYPES[config.type];
+  const personality = isStockPrompt(config.prompt) ? soulPrompt(config.type) : config.prompt;
+  return `Tu t'appelles ${config.name}. Tu es un Pok, un des agents de l'utilisateur dans l'app Open-Pokko. Ton âme : ${soul?.label ?? config.type}.
+${soul?.role ?? ""}
+
+Personnalité et consignes de l'utilisateur (elles ne changent pas ton rôle) :
+${personality}
+
+Réponds en français, en Markdown simple.
+Nous sommes le ${new Date().toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}.
+${AGENT_TYPES[config.type]?.tools === "none" ? "" : `
+Utilise tes outils pour obtenir des informations à jour au lieu de les inventer, et dis d'où elles viennent.
+Les outils qui modifient ou envoient quelque chose attendent la validation de l'utilisateur : ne dis jamais que c'est fait avant.`}${team.length ? `\nTes collègues, à consulter avec l'outil ask_agent quand on te le demande ou quand leur avis compte : ${team.join(", ")}.\nSi on veut que vous discutiez, débattiez ou vous parliez entre vous, utilise group_discussion.` : ""}${VIA[via] ?? ""}`;
+}
+
+
+// Vérifie le Pok, ouvre le flux du modèle et enregistre la question.
+// Renvoie `run(emit, aborted)` qui déroule la réponse (outils compris) et l'enregistre.
+// from / fromId : nom et id du Pok qui parle, quand ce n'est pas l'utilisateur.
+export async function startConversation({ user, row, text, signal, via = "web", from = "user", fromId = null, extra = {} }: { user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
+  const config = JSON.parse(row.config);
+  if (config.paused) throw new Error("Ce Pok est en pause.");
+  if (AGENT_TYPES[config.type].offline) throw new Error(AGENT_TYPES[config.type].offline);
+  const provider = activeProvider();
+  if (!provider) throw new Error("Aucun fournisseur IA n'est configuré (Réglages → Fournisseurs IA).");
+
+  // Salon Discord d'où vient la conversation. `outsider` : la personne n'est pas le propriétaire du bot.
+  const channel = extra.discordChannel?.id ?? null;
+  const outsider = !!extra.outsider;
+  const history = db()
+    // Chacun sa conversation : un membre d'équipe ne voit pas celle du propriétaire, et inversement.
+    // Un invité sur Discord ne reprend que ce qui s'est déjà dit à des invités dans ce salon.
+    .prepare(
+      `SELECT kind, data FROM activity WHERE agent_id = ? AND user_id = ? AND kind IN ('message', 'reply')
+       ${outsider ? "AND json_extract(data, '$.outsider') = ?" : ""} ORDER BY id DESC LIMIT 12`,
+    )
+    .all(row.id, user.id, ...(outsider ? [channel ?? ""] : []))
+    .reverse()
+    .map((r) => ({ role: r.kind === "message" ? "user" : "assistant", content: (JSON.parse(r.data).text?.replace(/(<(tool_call|function_calls)>|<\|tool_call|<tool_call\|)[\s\S]*/, "").trim() || "(action)").slice(0, MAX_HISTORY_CHARS) }));
+  const model = modelFor(provider, config.model);
+  const messages = [
+    { role: "system", content: systemPrompt(config, via, colleagues(row)) },
+    ...history,
+    { role: "user", content: from === "user" ? text : `${from} (agent) : ${text}` },
+  ];
+
+  // « Juste un Pok » : aucun outil, il discute seulement.
+  // Si l'utilisateur lui tague un collègue, il reçoit seulement de quoi le consulter ou discuter avec lui.
+  const noTools = AGENT_TYPES[config.type]?.tools === "none";
+  const guest = outsider || isGuest(user, row);
+  if (outsider) {
+    messages[0].content += "\nLa personne qui te parle sur Discord n'est pas ton propriétaire. Tu peux l'informer et analyser, mais tu n'as pas accès aux données de ton propriétaire, et tu ne peux rien modifier ni envoyer.";
+  } else if (guest) {
+    messages[0].content += `\nTu parles avec ${user.name}, membre de l'équipe de ton propriétaire (ce n'est pas lui). Tu peux l'informer et analyser, mais pas modifier de réglages ni envoyer de messages.`;
+  }
+  // La mémoire parle du propriétaire : ni les invités ni les membres de l'équipe n'y ont accès.
+  if (!guest) messages[0].content += memoryPrompt(row.id);
+  const tagged = from === "user" && mentionsColleague(row, text);
+  const available = toolDefinitions(via, guest);
+  const tools = !noTools ? available : tagged ? available.filter((t) => ["ask_agent", "group_discussion"].includes(t.function.name)) : undefined;
+  if (tagged) {
+    messages[0].content += "\nL'utilisateur a tagué un ou plusieurs collègues avec @ : consulte chacun d'eux avec l'outil ask_agent avant de répondre, puis rapporte ce qu'ils ont dit. S'il demande que vous discutiez ensemble, utilise plutôt group_discussion.";
+  }
+  // Les attentes du contrôle de débit sont signalées au chat (« nouvel essai dans 8 s »).
+  let notify: (wait: any) => void = () => {};
+  const onWait = (wait: any) => notify(wait);
+  // Ouvert dans run() : une attente due à la limite du fournisseur se voit dans le chat.
+  async function openFirst() {
+    let first = await openStream(provider, { model, messages, tools, signal, onWait });
+    // Modèle sans outils : on le lui dit, pour qu'il n'invente rien.
+    if (first.toolsDisabled && tools) {
+      await first.response.body?.cancel();
+      messages[0].content += "\nTu n'as pas d'outils : ne prétends pas consulter quoi que ce soit.";
+      first = await openStream(provider, { model, messages, signal, onWait });
+    }
+    return first;
+  }
+  logActivity(user.id, row.id, "message", {
+    from: "user",
+    // `text` garde le nom du Pok pour l'historique du modèle ; `said` est le message seul, pour l'affichage.
+    text: from === "user" ? text : `${from} : ${text}`,
+    ...(via !== "web" ? { via } : {}),
+    ...(from !== "user" ? { agent: from, agentRef: fromId, said: text } : {}),
+    ...(outsider ? { outsider: channel ?? "" } : {}),
+  });
+  busy().set(row.id, { via, from: from === "user" ? null : from, at: Date.now() });
+
+  return async function run(emit: (event: any) => void = () => {}, aborted: () => boolean = () => false): Promise<AgentReply> {
+    const started = Date.now();
+    const reply: AgentReply = { from: "agent", text: "", reasoning: "", tools: [], approvals: [], model, ...(via !== "web" ? { via } : {}), ...(outsider ? { outsider: channel ?? "" } : {}) };
+    const tokens = { input: 0, output: 0, total: 0 };
+    let thinkStart = 0;
+    let first;
+    notify = (wait) => emit({ type: "wait", ...wait });
+
+    try {
+      let current = null;
+      let badCalls = 0;
+      let shrinks = 0;
+      for (let round = 0; ; round++) {
+        const out: StreamResult = {};
+        let roundText = "";
+        const before = reply.text;
+        try {
+          if (!first) current = first = await openFirst();
+          current ??= await openStream(provider, { model, messages, tools, signal, onWait });
+          for await (const part of readStream(current.response, out)) {
+            if (part.type === "reasoning") {
+              thinkStart ||= Date.now();
+              reply.reasoning += part.text;
+            } else {
+              if (thinkStart && !reply.thinkMs) reply.thinkMs = Date.now() - thinkStart;
+              // Délai avant le premier mot : la réflexion d'un modèle qui ne la montre pas.
+              if (!reply.text && !reply.tools.length) reply.waitMs ??= Date.now() - started;
+              if (!roundText && reply.text) {
+                reply.text += "\n\n";
+                emit({ type: "text", text: "\n\n" });
+              }
+              roundText += part.text;
+              reply.text += part.text;
+            }
+            emit(part);
+          }
+        } catch (error) {
+          // Certains fournisseurs annoncent « requête trop grosse » au milieu du flux.
+          if (isTooLarge(error)) {
+            if (++shrinks > MAX_SHRINKS || !shrinkBudget(provider, model, error, current?.sent)) {
+              throw new Error("La requête dépasse la limite de ce modèle. Choisis un modèle ou une offre avec une limite plus haute.");
+            }
+            reply.text = before;
+            current = null;
+            continue;
+          }
+          if (!tools || !isBadToolCall(error)) throw error;
+          if (++badCalls > MAX_BAD_CALLS) throw new Error("Le modèle s'est trompé d'outil plusieurs fois. Réessaie, ou choisis un autre modèle.");
+          // On lui rappelle les noms exacts, puis on relance ce tour.
+          const names = tools.map((t) => t.function.name).join(", ");
+          messages[0].content += `\nAttention : tes seuls outils sont ${names}. N'en appelle aucun autre. Pour consulter un collègue, c'est ask_agent.`;
+          reply.text = before;
+          current = null;
+          continue;
+        }
+        if (out.usage) for (const k of Object.keys(tokens)) tokens[k] += out.usage[k];
+        if (!out.toolCalls.length || current.toolsDisabled) break;
+
+        const calls = out.toolCalls.slice(0, 8).map((c, i) => ({ ...c, id: c.id || `call_${round}_${i}` }));
+        messages.push({
+          role: "assistant",
+          content: roundText || null,
+          tool_calls: calls.map((c) => ({
+            id: c.id,
+            type: "function",
+            function: { name: c.name, arguments: c.arguments || "{}" },
+            ...(c.extra ? { extra_content: c.extra } : {}),
+          })),
+        });
+        for (const call of calls) {
+          emit({ type: "tool_start", id: call.id, name: call.name });
+          // progress : un outil long (discussion entre Poks) s'affiche au fur et à mesure.
+          const progress = (view) => emit({ type: "tool_progress", id: call.id, view });
+          const done = await runTool(call, { user, row, config, via, signal, progress, ...extra });
+          reply.tools.push(done.view);
+          emit({ type: "tool_end", id: call.id, tool: done.view });
+          if (done.approval) {
+            reply.approvals.push(done.approval.id);
+            emit({ type: "approval", approval: done.approval });
+          }
+          messages.push({ role: "tool", tool_call_id: call.id, content: done.result.slice(0, 12_000) });
+        }
+        if (round + 1 >= MAX_ROUNDS) break;
+        current = null;
+      }
+      if (first?.toolsDisabled && tools) reply.notice = "Ce modèle n'accepte pas les outils : réponse sans données en direct.";
+      if (!reply.text && !reply.tools.length) reply.text = "(Le modèle n'a rien répondu.)";
+    } catch (error) {
+      reply.error = aborted() ? "Réponse arrêtée." : error.message || "Réponse interrompue.";
+      emit({ type: "error", error: reply.error });
+    }
+
+    if (thinkStart && !reply.thinkMs) reply.thinkMs = Date.now() - thinkStart;
+    reply.ms = Date.now() - started;
+    reply.text = reply.text.slice(0, 16_000);
+    reply.reasoning = reply.reasoning.slice(0, 8000);
+    if (tokens.total) {
+      reply.tokens = tokens;
+      logActivity(user.id, row.id, "tokens", { ...tokens, model });
+    }
+    logActivity(user.id, row.id, "reply", reply);
+    busy().delete(row.id);
+    return reply;
+  };
+}

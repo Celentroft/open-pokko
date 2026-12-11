@@ -1,0 +1,71 @@
+// Fait tenir une requête dans la limite du fournisseur (ex. Groq gratuit : 7000 tokens en entrée par minute).
+// La limite est apprise à la première erreur « trop grosse », puis appliquée aux requêtes suivantes.
+
+const budgets = () => (globalThis.__pokkoBudgets ??= new Map());
+const keyOf = (provider, model) => `${provider.id}:${model}`;
+// Sous ce seuil, il ne reste plus assez de place pour une conversation.
+const MIN_BUDGET = 900;
+
+export const isTooLarge = (error) =>
+  error?.status === 413 || /request too large|\[413\]|context.length|context_length_exceeded|maximum context|reduce the length/i.test(error?.message ?? "");
+
+// Estimation prudente : environ 3 caractères par token (français et JSON).
+export const estimateTokens = (messages, tools) => Math.ceil((JSON.stringify(messages).length + (tools ? JSON.stringify(tools).length : 0)) / 3);
+
+export const budgetFor = (provider, model) => budgets().get(keyOf(provider, model));
+
+// Abaisse le budget après un refus. Renvoie false s'il est impossible de réduire davantage.
+export function shrinkBudget(provider, model, error, sent = 8000) {
+  const limit = Number(error?.message?.match(/limit:?\s*(\d{3,})/i)?.[1]) || sent;
+  const current = budgetFor(provider, model);
+  const next = Math.floor(Math.min(limit, current ?? Infinity) * 0.7);
+  if (next < MIN_BUDGET) return false;
+  budgets().set(keyOf(provider, model), next);
+  return true;
+}
+
+const clip = (message, max) =>
+  typeof message.content === "string" && message.content.length > max ? { ...message, content: `${message.content.slice(0, max)}… (coupé)` } : message;
+
+// Schéma sans les descriptions des paramètres, et description d'outil raccourcie.
+const strip = (value) =>
+  Array.isArray(value)
+    ? value.map(strip)
+    : value && typeof value === "object"
+      ? Object.fromEntries(Object.entries(value).filter(([k, v]) => !(k === "description" && typeof v === "string")).map(([k, v]) => [k, strip(v)]))
+      : value;
+const slim = (tool) => ({ type: "function", function: { name: tool.function.name, description: tool.function.description.slice(0, 90), parameters: strip(tool.function.parameters) } });
+
+// Outils retirés en premier quand la place manque.
+const OPTIONAL = [
+  "get_pok_card", "team_vote", "cancel_reminder", "list_reminders", "forget", "list_memories", "set_reminder", "remember",
+  "discord_components", "set_random_chat", "set_daily_meeting", "send_notification", "read_page", "web_search",
+];
+
+// Renvoie { messages, tools } réduits jusqu'à tenir dans `budget`, sans toucher aux originaux.
+export function fit(messages, tools, budget) {
+  if (!budget || estimateTokens(messages, tools) <= budget) return { messages, tools };
+  const system = messages[0];
+  const asked = Math.max(1, messages.findLastIndex((m) => m.role === "user"));
+  let history = messages.slice(1, asked).map((m) => clip(m, 500));
+  // La question en cours, et les appels d'outils qui l'ont suivie.
+  let turn = messages.slice(asked);
+  let kept = tools;
+  const build = () => [system, ...history, ...turn];
+  const over = () => estimateTokens(build(), kept) > budget;
+  const clipResults = (max) => (turn = turn.map((m) => (m.role === "tool" ? clip(m, max) : m)));
+
+  clipResults(3000);
+  while (over() && history.length > 4) history = history.slice(2);
+  if (over() && kept) kept = kept.map(slim);
+  if (over()) clipResults(1200);
+  while (over() && history.length) history = history.slice(1);
+  // Un outil déjà appelé reste déclaré.
+  const used = new Set(turn.flatMap((m) => m.tool_calls?.map((c) => c.function.name) ?? []));
+  for (const name of OPTIONAL) {
+    if (!over() || !kept) break;
+    if (!used.has(name)) kept = kept.filter((t) => t.function.name !== name);
+  }
+  if (over()) clipResults(500);
+  return { messages: build(), tools: kept };
+}

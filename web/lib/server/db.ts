@@ -1,0 +1,168 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { AGENT_TYPES, sanitizeConfig, soulPrompt } from "@/lib/agents";
+import { dataDir, encrypt } from "./secret";
+
+function open() {
+  const dir = dataDir();
+  mkdirSync(dir, { recursive: true });
+  const db = new DatabaseSync(path.join(dir, "pokko.db"));
+  db.exec(`
+    PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 5000;
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY,
+      email TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      avatar TEXT,
+      salt TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS agents (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      config TEXT NOT NULL,
+      telegram TEXT,
+      discord TEXT,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS activity (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      agent_id TEXT,
+      kind TEXT NOT NULL,
+      data TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS activity_user ON activity(user_id, created_at);
+    CREATE TABLE IF NOT EXISTS approvals (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      agent_id TEXT NOT NULL,
+      tool TEXT NOT NULL,
+      args TEXT NOT NULL,
+      status TEXT NOT NULL,
+      result TEXT,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS meetings (
+      agent_id TEXT PRIMARY KEY REFERENCES agents(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      time TEXT NOT NULL,
+      topic TEXT NOT NULL,
+      last_day TEXT
+    );
+    CREATE TABLE IF NOT EXISTS chatter (
+      agent_id TEXT PRIMARY KEY REFERENCES agents(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      per_day INTEGER NOT NULL,
+      next_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS memories (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+      text TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS reminders (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+      text TEXT NOT NULL,
+      due_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS team_members (
+      owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      member_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (owner_id, member_id)
+    );
+    CREATE TABLE IF NOT EXISTS team_invites (
+      id INTEGER PRIMARY KEY,
+      owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      invitee_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      token_hash TEXT,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS providers (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      base_url TEXT NOT NULL,
+      api_key TEXT,
+      models TEXT NOT NULL,
+      default_model TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+  `);
+  migrate(db);
+  return db;
+}
+
+// Met à niveau une base créée par une version précédente.
+function migrate(db) {
+  const columns = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
+  if (!columns.includes("role")) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
+  if (!columns.includes("theme")) db.exec("ALTER TABLE users ADD COLUMN theme TEXT");
+  // Badges décernés par un admin (les autres se gagnent tout seuls, voir lib/server/badges.js).
+  if (!columns.includes("badges")) db.exec("ALTER TABLE users ADD COLUMN badges TEXT NOT NULL DEFAULT '[]'");
+  // Les fonctions de marché ont été retirées : on efface leurs données.
+  if (columns.includes("holdings")) db.exec("ALTER TABLE users DROP COLUMN holdings");
+  db.exec("DROP TABLE IF EXISTS price_alerts; DROP TABLE IF EXISTS predictions; DROP TABLE IF EXISTS training_trades; DROP TABLE IF EXISTS training_sessions;");
+  db.exec("DELETE FROM activity WHERE kind = 'alert'");
+  for (const row of db.prepare("SELECT id, config FROM agents").all()) {
+    const old = JSON.parse(row.config as string);
+    const known = Object.hasOwn(AGENT_TYPES, old.type);
+    if (known && !("symbols" in old)) continue;
+    // Ancien rôle, ou instructions qui parlent encore de marchés : on repart de celles du rôle.
+    const stale = !known || /crypto|march[ée]|trad(e|ing)|portefeuille/i.test(old.prompt ?? "");
+    const config = sanitizeConfig(old);
+    if (stale) config.prompt = soulPrompt(config.type);
+    db.prepare("UPDATE agents SET config = ? WHERE id = ?").run(JSON.stringify(config), row.id);
+  }
+  // Le tout premier compte est l'administrateur.
+  db.exec(`UPDATE users SET role = 'admin'
+    WHERE id = (SELECT MIN(id) FROM users) AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')`);
+  // Chiffre les tokens de bots enregistrés en clair.
+  for (const column of ["telegram", "discord"]) {
+    for (const row of db.prepare(`SELECT id, ${column} AS raw FROM agents WHERE ${column} IS NOT NULL`).all()) {
+      const channel = JSON.parse(row.raw);
+      if (channel.token.startsWith("enc1:")) continue;
+      channel.token = encrypt(channel.token);
+      db.prepare(`UPDATE agents SET ${column} = ? WHERE id = ?`).run(JSON.stringify(channel), row.id);
+    }
+  }
+}
+
+export function db() {
+  globalThis.__pokkoDb ??= open();
+  return globalThis.__pokkoDb;
+}
+
+export function logActivity(userId, agentId, kind, data = {}) {
+  db()
+    .prepare("INSERT INTO activity (user_id, agent_id, kind, data, created_at) VALUES (?, ?, ?, ?, ?)")
+    .run(userId, agentId, kind, JSON.stringify(data), Date.now());
+}
+
+export function getSetting(key, fallback) {
+  const row = db().prepare("SELECT value FROM settings WHERE key = ?").get(key);
+  return row ? JSON.parse(row.value) : fallback;
+}
+
+export function setSetting(key, value) {
+  db()
+    .prepare("INSERT INTO settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .run(key, JSON.stringify(value));
+}

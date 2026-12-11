@@ -1,0 +1,73 @@
+# Configuration
+
+Presque tout se règle dans l'application (Réglages). Les variables d'environnement ne servent qu'au
+déploiement. Avec Docker, mets-les dans `.env` à la racine (modèle : `.env.example`).
+
+## Variables d'environnement
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `POKKO_BIND` | Adresse de l'hôte où publier le port (Docker) | `127.0.0.1` |
+| `POKKO_PORT` | Port de l'hôte (Docker) | `3000` |
+| `POKKO_SECRET` | Clé de chiffrement des tokens de bots et des clés API | générée dans `secret.key` |
+| `POKKO_DATA_DIR` | Dossier de la base SQLite et de la clé | `/data` (Docker), `./data` sinon |
+| `POKKO_PUBLIC_URL` | Adresse publique, pour l'aperçu des liens partagés (Discord, Telegram, X…) | adresse de la requête (`Host`, `X-Forwarded-Host/Proto`) |
+| `TZ` | Fuseau horaire des dates données aux agents | `Europe/Paris` |
+| `POKKO_COMMIT` | Version affichée dans Réglages (argument de build Docker) | commit git, ou `docker` |
+
+### `POKKO_SECRET`
+
+- Vide : une clé aléatoire est créée au premier lancement dans le dossier de données (`secret.key`).
+- Renseignée : elle est utilisée telle quelle (génère-la avec `openssl rand -hex 32`).
+- **Ne la change pas** sur une instance existante : les secrets déjà enregistrés deviendraient
+  illisibles et il faudrait ressaisir tokens et clés API.
+
+## Réglages dans l'application
+
+| Réglage | Où | Qui |
+|---|---|---|
+| Nom de l'instance, inscriptions ouvertes ou non | Réglages → Instance | admin |
+| Fournisseurs IA (URL, clé, modèle par défaut, limites de débit) | Réglages → Fournisseurs IA | admin |
+| Thème (clair, sombre, système) | Réglages → Apparence | chacun |
+| Agents, bots Telegram et Discord | Réglages → Agents | chacun |
+| Consommation de tokens | Réglages → Consommation | chacun |
+| Export des données, effacement de l’historique | Réglages → Données | chacun |
+
+## Données
+
+Tout est dans le dossier de données :
+
+| Fichier | Contenu |
+|---|---|
+| `pokko.db` | comptes, sessions, agents, activité, validations, fournisseurs (SQLite) |
+| `secret.key` | clé de chiffrement, si `POKKO_SECRET` n'est pas définie |
+
+Les mots de passe sont hachés (scrypt). Les tokens de bots et les clés API sont chiffrés en
+AES-256-GCM avec la clé ci-dessus. Les sessions sont des cookies `httpOnly`, `SameSite=Strict`.
+
+## Utilisateurs, admins et badges
+
+Le premier compte créé est admin. Dans **Réglages → Utilisateurs**, un admin voit tous les comptes
+(Poks, dernière activité) ; un clic droit sur un compte (ou le bouton ⋯, ou la touche Menu) ouvre :
+
+- **Nommer admin / Retirer l'admin** : on ne peut pas retirer son propre rôle, ni le dernier admin ;
+- **Badges décernés** : VIP, Bêta-testeur, Chasseur de bugs, Soutien, OG, Artiste, Légende, Sage ;
+- **Copier l'e-mail**.
+
+Les badges s'affichent à côté du nom (réglages, Mon compte). Mon compte montre la
+collection complète, badges manquants grisés. En plus du badge **Admin**, certains se gagnent seuls :
+
+| Badge | Condition |
+|---|---|
+| Fondateur | premier compte de l'instance |
+| Pionnier | parmi les dix premiers comptes |
+| Bâtisseur / Escouade | 3 Poks ou plus / 5 Poks ou plus |
+| Chef d'orchestre | un Pok Leader dans l'équipe |
+| Discordien / Messager | un Pok sur Discord / sur Telegram |
+| Bavard | plus de 100 messages envoyés |
+| Oiseau de nuit | un message entre minuit et 5 h |
+| Centrale | plus d'un million de tokens consommés |
+| Vétéran | compte de plus de 90 jours |
+
+Les définitions sont dans `web/lib/badges.js` (glyphes SVG 24×24) ; l'image Admin est
+`web/public/badges/staff.png`.

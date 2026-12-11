@@ -1,0 +1,12 @@
+# Réglages de SearXNG, le moteur de recherche des Poks.
+# Il n'est joignable que par Open-Pokko (aucun port publié).
+use_default_settings: true
+
+server:
+  limiter: false
+
+search:
+  # `json` : le format que lit Open-Pokko.
+  formats:
+    - html
+    - json

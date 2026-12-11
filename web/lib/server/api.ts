@@ -1,0 +1,76 @@
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { cookies } from "next/headers";
+import { db } from "./db";
+
+const COOKIE = "pokko_session";
+const MAX_AGE = 60 * 60 * 24 * 30;
+const scryptAsync = promisify(scrypt);
+const sha = (value) => createHash("sha256").update(value).digest("hex");
+
+export const fail = (message, status = 400) => Response.json({ error: message }, { status });
+
+export async function hashPassword(password, salt = randomBytes(16).toString("hex")) {
+  const hash = (((await scryptAsync(password, salt, 64)) as Buffer)).toString("hex");
+  return { salt, hash };
+}
+
+export async function checkPassword(password, user) {
+  const { hash } = await hashPassword(password, user.salt);
+  return timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(user.hash, "hex"));
+}
+
+export async function startSession(userId) {
+  const token = randomBytes(32).toString("hex");
+  db().prepare("INSERT INTO sessions VALUES (?, ?, ?)").run(sha(token), userId, Date.now() + MAX_AGE * 1000);
+  (await cookies()).set(COOKIE, token, {
+    httpOnly: true,
+    sameSite: "strict",
+    path: "/",
+    maxAge: MAX_AGE,
+  });
+}
+
+export async function endSession() {
+  const jar = await cookies();
+  const token = jar.get(COOKIE)?.value;
+  if (token) db().prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha(token));
+  jar.delete(COOKIE);
+}
+
+export async function currentUser() {
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) return null;
+  return (
+    db()
+      .prepare(
+        "SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ? AND expires_at > ?",
+      )
+      .get(sha(token), Date.now()) ?? null
+  );
+}
+
+// Refuse les requêtes venant d'un autre site.
+export function sameOrigin(request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === request.headers.get("host");
+  } catch {
+    return false;
+  }
+}
+
+export const admin = (handler) =>
+  authed((context) => (context.user.role === "admin" ? handler(context) : fail("Réservé à l'administrateur.", 403)));
+
+// Enveloppe pour les routes qui modifient des données d'un utilisateur connecté.
+export function authed(handler) {
+  return async (request, context) => {
+    const user = await currentUser();
+    if (!user) return fail("Non connecté.", 401);
+    if (!sameOrigin(request)) return fail("Origine refusée.", 403);
+    const body = request.method === "GET" ? {} : await request.json().catch(() => ({}));
+    return handler({ user, body, params: await context?.params });
+  };
+}

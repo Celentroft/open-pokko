@@ -1,120 +1,119 @@
 <p align="center">
-  <img src="assets/banner.png" alt="Open-Pokko: self-hosted AI agents with personalities" width="100%">
+  <img src="assets/banner.png" alt="Open-Pokko: a little crew of AI agents, on your own server" width="100%">
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ff7a59?style=flat-square" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/node-%E2%89%A524-5fd6a0?style=flat-square" alt="Node 24 or later">
-  <img src="https://img.shields.io/badge/dependencies-0-ffc05c?style=flat-square" alt="No dependencies">
+  <img src="https://img.shields.io/badge/TypeScript-5.9-ffc05c?style=flat-square" alt="TypeScript">
   <img src="https://img.shields.io/badge/status-early-8aa4ff?style=flat-square" alt="Early stage">
 </p>
 
 <p align="center">
+  <a href="#meet-the-crew">Tour</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-a-pok-can-do">Features</a> ·
-  <a href="#configuration">Configuration</a> ·
   <a href="#roadmap">Roadmap</a>
 </p>
 
 ---
 
-A **Pok** is a small AI agent that lives on your machine. It has a name and a personality, remembers what you tell it, and asks before doing anything sensitive. The goal: a whole crew of them, each with its own computer, working and bickering together.
+**Poks** are AI agents you host yourself. Each one has a name, a face and a job. You ask the crew something, the right one answers, and when a question deserves it they argue it out between them.
+
+Bring your own model: any OpenAI-compatible provider, local or hosted.
 
 > [!NOTE]
-> Open-Pokko is just hatching. Today you can chat with one Pok in your terminal. See the [roadmap](#roadmap) for what's next.
+> Early days. The interface is currently in French.
+
+## Meet the crew
+
+<p align="center">
+  <img src="assets/screenshots/home.png" alt="The home screen: one input for the whole crew, and each Pok with a speech bubble" width="100%">
+</p>
+
+**One box for everyone.** Type what you need. The Pok you name answers, otherwise the one whose job fits. Their bubbles tell you what's on their mind.
+
+<p align="center">
+  <img src="assets/screenshots/chat.png" alt="A chat where three Poks debate, next to the notebook of what this Pok knows" width="100%">
+</p>
+
+**They talk to each other.** Ask for a debate or a vote and watch them disagree. Each Pok keeps a notebook: what it remembers about you, what it has to remind you of, what it can do.
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/hatch.png" alt="Choosing one of four eggs to hatch a new Pok"></td>
+    <td width="50%"><img src="assets/screenshots/agenda.png" alt="The agenda, listing reminders and the daily crew meeting"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Hatch a new one.</b> Pick what you need, crack the egg, give it a name. Looks can be changed later.</td>
+    <td valign="top"><b>One agenda.</b> Reminders and daily meetings in one place. Just tell a Pok, it writes it down.</td>
+  </tr>
+</table>
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 24 or later. There is nothing to install.
+With Docker:
 
 ```bash
 git clone https://github.com/open-pokko/open-pokko.git
 cd open-pokko
+docker compose up -d
 ```
 
-With a local model through [Ollama](https://ollama.com):
+Open http://localhost:3000. The first account becomes the administrator, then a short setup walks you through the AI provider and your first Pok.
+
+Without Docker (Node.js 24 or later):
 
 ```bash
-POKKO_MODEL=<model-name> npm start
+git clone https://github.com/open-pokko/open-pokko.git
+cd open-pokko/web
+npm install
+npm run dev
 ```
 
-With any OpenAI-compatible API:
-
-```bash
-POKKO_BASE_URL=https://api.example.com/v1 \
-POKKO_API_KEY=<your-key> \
-POKKO_MODEL=<model-name> \
-npm start
-```
-
-Then just talk:
-
-```text
-Chatting with Pip (<model-name>). Ctrl+C to quit.
-
-you > remember that I like short answers
-Pip >
-  [remember]
-Got it. Short it is.
-```
-
-Want a different name? `npm start -- Mochi`
+Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose starts one for you; otherwise set `POKKO_SEARXNG_URL`.
 
 ## What a Pok can do
 
 | | |
 |---|---|
-| 🧠 **Remembers** | Facts stick across conversations. Each Pok has its own memory. |
-| ✋ **Asks first** | Sensitive actions, like erasing a memory, wait for your yes. |
-| 🔌 **Any model** | Local or hosted, as long as it speaks the OpenAI API. |
-| 🩹 **Copes with quirky models** | Tool calls written as plain text still run. Rate limits are retried. |
-| 🏠 **Stays home** | History and memories live in a SQLite file on your machine. Messages go only to the model provider you choose. |
+| 🎭 **Have a personality** | A role, your own instructions and a face you design |
+| 💬 **Team up** | Consult each other, hold debates, vote, meet every day |
+| 🧠 **Remember** | Notes and reminders that carry across conversations |
+| 🌐 **Read the web** | Search, open pages and cite sources |
+| ✋ **Ask first** | Sending a message or setting up a daily routine waits for your yes |
+| 🎮 **Leave the browser** | Each Pok can be its own Discord or Telegram bot |
+| 👥 **Be shared** | Invite friends to talk to your crew |
 
-## Meet the crew
+## Your data stays yours
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="assets/pip.svg" width="72" alt=""><br><b>Pip</b></td>
-    <td align="center"><img src="assets/mochi.svg" width="72" alt=""><br><b>Mochi</b></td>
-    <td align="center"><img src="assets/zuzu.svg" width="72" alt=""><br><b>Zuzu</b></td>
-    <td align="center"><img src="assets/bip.svg" width="72" alt=""><br><b>Bip</b></td>
-  </tr>
-</table>
+Everything lives in one SQLite file on your machine. API keys and bot tokens are encrypted. It talks to what you set up (your AI provider, web search, Discord or Telegram) and to GitHub when you check for updates.
 
-## Configuration
+## Documentation
 
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `POKKO_MODEL` | yes | | Model name |
-| `POKKO_BASE_URL` | no | `http://localhost:11434/v1` | OpenAI-compatible endpoint |
-| `POKKO_API_KEY` | no | | API key, if your provider needs one |
-| `POKKO_DATA_DIR` | no | `~/.open-pokko` | Where history and memories are stored |
+In French for now: [installation](docs/installation.md) · [configuration](docs/configuration.md) · [agents](docs/agents.md) · [Discord](docs/discord.md) · [Telegram](docs/telegram.md) · [team](docs/team.md) · [architecture](docs/architecture.md)
+
+## Stack
+
+Next.js 16, React 19, TypeScript, Tailwind CSS 4 and the SQLite built into Node. One app, no external database.
 
 ## Roadmap
 
-- [x] **Core**: any model, tools, memory, approvals
-- [ ] **A computer for each Pok**: an isolated Docker container with a shell and files
-- [ ] **Routines**: tasks a Pok runs on its own schedule
-- [ ] **The crew**: group chats between Poks
-- [ ] **Discord**: your Poks in your server
+- [ ] Plugins: community connectors such as Gmail
+- [ ] A computer for each Pok: an isolated container with a shell and files
+- [ ] English interface
 
 ## Contributing
 
 Ideas, issues and pull requests are welcome.
 
 ```bash
-npm test
+cd web
+npm run typecheck
+npm run build
 ```
 
-```text
-src/
-├── cli.js            terminal chat
-├── conversation.js   one message → one reply, tools included
-├── provider.js       OpenAI-compatible streaming client
-├── tools.js          what a Pok can do, and what needs approval
-├── text-calls.js     parser for tool calls written as text
-└── db.js             SQLite storage
-```
+Chat interface adapted from [Beautiful UI](https://www.beautifului.dev) (MIT, see `web/components/beautiful-ui/LICENSE`).
 
 ## License
 

@@ -1,0 +1,351 @@
+import type { HttpError } from "@/lib/types";
+import { randomUUID } from "node:crypto";
+import { budgetFor, estimateTokens, fit, isTooLarge, shrinkBudget } from "./budget";
+import { db, getSetting } from "./db";
+import { decrypt, encrypt } from "./secret";
+import { callFilter } from "./text-calls";
+
+// Client minimal pour toute API compatible OpenAI (/models et /chat/completions).
+
+export function cleanBaseUrl(input) {
+  let url;
+  try {
+    url = new URL(String(input).trim());
+  } catch {
+    throw new Error("URL invalide (ex. https://api.openai.com/v1).");
+  }
+  if (!["http:", "https:"].includes(url.protocol)) throw new Error("L'URL doit commencer par http ou https.");
+  return (url.origin + url.pathname).replace(/\/+$/, "").replace(/\/(chat\/completions|models)$/, "");
+}
+
+const headers = (apiKey) => ({
+  "Content-Type": "application/json",
+  ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+});
+
+// `limit` : durée maximale en ms, ou un AbortSignal.
+async function request(url, options, limit) {
+  let response;
+  try {
+    const signal = typeof limit === "number" ? AbortSignal.timeout(limit) : limit;
+    response = await fetch(url, { ...options, cache: "no-store", signal });
+  } catch {
+    throw new Error("Fournisseur injoignable. Vérifie l'URL et qu'il est bien démarré.");
+  }
+  if (response.ok) return response;
+  const body = await response.json().catch(() => null);
+  const detail = body?.error?.message || body?.message || "";
+  const error: HttpError = new Error(
+    response.status === 401 || response.status === 403
+      ? "Clé API refusée."
+      : `Le fournisseur a répondu ${response.status}. ${String(detail).slice(0, 200)}`.trim(),
+  );
+  error.status = response.status;
+  if (response.status === 429) error.retryAfter = retryAfter(response.headers, String(detail));
+  throw error;
+}
+
+// Délai demandé par le fournisseur après un 429, en ms (null s'il n'en donne pas).
+// En-têtes : retry-after (s), x-ratelimit-reset-tokens / -requests (« 7.66s », « 1m30s », « 250ms »).
+function retryAfter(headers, detail) {
+  const seconds = Number(headers.get("retry-after"));
+  if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
+  const parse = (text) => {
+    if (!text) return null;
+    let ms = 0;
+    for (const [, n, unit] of text.matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/g)) ms += Number(n) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[unit];
+    return ms || null;
+  };
+  const resets = [headers.get("x-ratelimit-reset-tokens"), headers.get("x-ratelimit-reset-requests")].map(parse).filter(Boolean);
+  if (resets.length) return Math.max(...resets);
+  // Groq, OpenAI : « Please try again in 7.5s ».
+  return parse(detail.match(/try again in ([\d.hms]+)/i)?.[1]);
+}
+
+// ── Contrôle du débit, par fournisseur ──────────────────
+// gapMs : délai minimum entre deux requêtes ; maxWaitMs : attente totale acceptée sur des 429.
+export const DEFAULT_LIMITS = { gapMs: 0, maxWaitMs: 120_000 };
+export const providerLimits = (id) => ({ ...DEFAULT_LIMITS, ...getSetting(`limits:${id}`, {}) });
+
+const gates = () => (globalThis.__pokkoGates ??= new Map());
+
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason ?? new Error("Réponse arrêtée."));
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener?.("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason ?? new Error("Réponse arrêtée."));
+    }, { once: true });
+  });
+}
+
+// Réserve un créneau : les requêtes vers un même fournisseur partent l'une après l'autre,
+// espacées d'au moins gapMs, et toutes attendent la fin d'une pause imposée par un 429.
+async function slot(provider, signal, onWait) {
+  const gate = gates().get(provider.id) ?? { next: 0 };
+  gates().set(provider.id, gate);
+  const { gapMs } = providerLimits(provider.id);
+  const at = Math.max(Date.now(), gate.next);
+  gate.next = at + gapMs;
+  const wait = at - Date.now();
+  if (wait > 0) {
+    onWait?.({ ms: wait, reason: gapMs && wait <= gapMs ? "gap" : "limit" });
+    await sleep(wait, signal);
+  }
+}
+
+// Récupère la liste des modèles. Ajoute /v1 si l'utilisateur l'a oublié.
+export async function fetchModels(input, apiKey) {
+  const base = cleanBaseUrl(input);
+  const candidates = /\/v\d/.test(base) ? [base] : [base, `${base}/v1`];
+  let failure;
+  for (const baseUrl of candidates) {
+    try {
+      const response = await request(`${baseUrl}/models`, { headers: headers(apiKey) }, 10_000);
+      const json = await response.json().catch(() => null);
+      const list = Array.isArray(json) ? json : json?.data;
+      const models = (Array.isArray(list) ? list : [])
+        .map((m) => m?.id)
+        .filter((id) => typeof id === "string" && id.length <= 200)
+        .sort()
+        .slice(0, 2000);
+      if (!models.length) throw new Error("Aucun modèle renvoyé par /models.");
+      return { baseUrl, models };
+    } catch (error) {
+      failure = error;
+    }
+  }
+  throw failure;
+}
+
+export const listProviders = () => db().prepare("SELECT * FROM providers ORDER BY created_at, rowid").all();
+export const getProvider = (id) => db().prepare("SELECT * FROM providers WHERE id = ?").get(id);
+export const activeProvider = () => db().prepare("SELECT * FROM providers WHERE active = 1").get();
+
+export const publicProvider = (p) => ({
+  id: p.id,
+  name: p.name,
+  baseUrl: p.base_url,
+  hasKey: !!p.api_key,
+  models: JSON.parse(p.models),
+  defaultModel: p.default_model,
+  active: !!p.active,
+  limits: providerLimits(p.id),
+});
+
+export function activate(id) {
+  db().prepare("UPDATE providers SET active = (id = ?)").run(id);
+}
+
+export function insertProvider({ name, baseUrl, apiKey, models, defaultModel }: { name?: any; baseUrl?: any; apiKey?: any; models?: any; defaultModel?: any }) {
+  const id = randomUUID();
+  db()
+    .prepare("INSERT INTO providers VALUES (?, ?, ?, ?, ?, ?, 0, ?)")
+    .run(id, name, baseUrl, apiKey ? encrypt(apiKey) : null, JSON.stringify(models), defaultModel, Date.now());
+  activate(id);
+  return id;
+}
+
+export async function refreshModels(provider) {
+  const { baseUrl, models } = await fetchModels(provider.base_url, decrypt(provider.api_key));
+  const keep = models.includes(provider.default_model) ? provider.default_model : models[0];
+  db()
+    .prepare("UPDATE providers SET base_url = ?, models = ?, default_model = ? WHERE id = ?")
+    .run(baseUrl, JSON.stringify(models), keep, provider.id);
+}
+
+// Modèle de l'agent s'il existe chez le fournisseur actif, sinon modèle par défaut.
+export function modelFor(provider, wanted) {
+  return JSON.parse(provider.models).includes(wanted) ? wanted : provider.default_model;
+}
+
+// Requête au modèle, avec le contrôle du débit : en cas de 429, on attend le délai demandé
+// (ou 5 s, 10 s, 20 s…) et on réessaie, tant que l'attente totale reste sous maxWaitMs.
+async function post(provider, body, limit, onWait?) {
+  const { maxWaitMs } = providerLimits(provider.id);
+  const signal = typeof limit === "number" ? AbortSignal.timeout(limit) : limit;
+  let waited = 0;
+  for (let attempt = 0; ; attempt++) {
+    await slot(provider, signal, onWait);
+    try {
+      return await request(
+        `${provider.base_url}/chat/completions`,
+        { method: "POST", headers: headers(decrypt(provider.api_key)), body: JSON.stringify(body) },
+        signal,
+      );
+    } catch (error) {
+      if (error.status !== 429) throw error;
+      const delay = Math.min(Math.max(error.retryAfter ?? 5000 * 2 ** attempt, 1000) + 500, 120_000);
+      if (waited + delay > maxWaitMs) {
+        error.message = `Le fournisseur limite le débit (429) et l'attente dépasserait ${Math.round(maxWaitMs / 1000)} s. Augmente l'attente maximale ou le délai entre requêtes (Réglages → Fournisseurs IA). ${error.message}`;
+        throw error;
+      }
+      waited += delay;
+      // Tous les agents de ce fournisseur patientent : inutile d'aggraver la limite.
+      const gate = gates().get(provider.id);
+      gate.next = Math.max(gate.next, Date.now() + delay);
+    }
+  }
+}
+
+export const complete = (provider, { model, messages, timeout = 60_000 }: { model?: any; messages?: any; timeout?: any }) =>
+  post(provider, { model, messages, stream: false }, timeout);
+
+// Le modèle a appelé un outil qui n'existe pas (ou mal formé) : Groq et d'autres rejettent alors toute la réponse.
+export const isBadToolCall = (error) => /tool call validation failed|tool_use_failed|not in request\.tools|failed to call a function/i.test(error?.message ?? "");
+
+// Ouvre une réponse en streaming. Si le fournisseur refuse un paramètre, on réessaie sans.
+// onWait({ ms, reason }) : prévient quand la requête attend son tour ou la fin d'une limite.
+// Une requête trop grosse pour le fournisseur est réduite puis renvoyée.
+export async function openStream(provider, options) {
+  for (let attempt = 0; ; attempt++) {
+    const sized = fit(options.messages, options.tools, budgetFor(provider, options.model));
+    const sent = estimateTokens(sized.messages, sized.tools);
+    try {
+      return { ...(await openSized(provider, { ...options, ...sized })), sent };
+    } catch (error) {
+      if (!isTooLarge(error) || attempt >= 3 || !shrinkBudget(provider, options.model, error, sent)) throw error;
+    }
+  }
+}
+
+async function openSized(provider, { model, messages, tools, signal, onWait }: { model?: any; messages?: any; tools?: any; signal?: any; onWait?: (...args: any[]) => any }) {
+  const base = { model, messages, stream: true };
+  const attempts: Record<string, any>[] = [
+    { ...base, tools, stream_options: { include_usage: true } },
+    { ...base, tools },
+    { ...base, stream_options: { include_usage: true } },
+    base,
+  ];
+  let failure;
+  for (const body of attempts) {
+    try {
+      return { response: await post(provider, body, signal, onWait), toolsDisabled: !body.tools };
+    } catch (error) {
+      // Appel d'outil raté : réessayer sans outils n'y changerait rien, la conversation relance.
+      if ((error.status !== 400 && error.status !== 422) || isBadToolCall(error) || isTooLarge(error)) throw error;
+      failure = error;
+    }
+  }
+  throw failure;
+}
+
+export const readUsage = (usage) =>
+  usage?.total_tokens || usage?.prompt_tokens
+    ? {
+        input: usage.prompt_tokens ?? 0,
+        output: usage.completion_tokens ?? 0,
+        total: usage.total_tokens ?? (usage.prompt_tokens ?? 0) + (usage.completion_tokens ?? 0),
+      }
+    : null;
+
+// Certains modèles écrivent leur réflexion entre <think> et </think> dans le texte.
+function thinkSplitter() {
+  let inside = false;
+  let held = "";
+  return (chunk, flush = false) => {
+    const parts = [];
+    held += chunk;
+    for (;;) {
+      const tag = inside ? "</think>" : "<think>";
+      const at = held.indexOf(tag);
+      if (at === -1) break;
+      if (at) parts.push({ type: inside ? "reasoning" : "text", text: held.slice(0, at) });
+      held = held.slice(at + tag.length);
+      inside = !inside;
+    }
+    // Garde la fin si elle ressemble au début d'une balise.
+    const tag = inside ? "</think>" : "<think>";
+    let keep = 0;
+    if (!flush) {
+      for (let n = Math.min(tag.length - 1, held.length); n > 0; n--) {
+        if (tag.startsWith(held.slice(-n))) {
+          keep = n;
+          break;
+        }
+      }
+    }
+    const ready = held.slice(0, held.length - keep);
+    held = held.slice(held.length - keep);
+    if (ready) parts.push({ type: inside ? "reasoning" : "text", text: ready });
+    return parts;
+  };
+}
+
+// Transforme la réponse en morceaux { type: "text" | "reasoning", text }.
+// Les appels d'outils et la consommation sont rangés dans `out`.
+export async function* readStream(response, out) {
+  out.toolCalls = [];
+  out.usage = null;
+  const split = thinkSplitter();
+  const filter = callFilter();
+  // Sépare la réflexion, et met de côté les appels d'outils écrits en toutes lettres.
+  function* visible(chunk, flush?) {
+    for (const part of split(chunk, flush)) {
+      if (part.type !== "text") yield part;
+      else {
+        const text = filter.push(part.text);
+        if (text) yield { type: "text", text };
+      }
+    }
+  }
+  function* finish() {
+    yield* visible("", true);
+    const rest = filter.end();
+    out.toolCalls.push(...rest.calls);
+    if (rest.text) yield { type: "text", text: rest.text };
+  }
+
+  if (response.headers.get("content-type")?.includes("application/json")) {
+    const json = await response.json();
+    const message = json.choices?.[0]?.message ?? {};
+    out.usage = readUsage(json.usage);
+    out.toolCalls = (message.tool_calls ?? []).map((c) => ({
+      id: c.id, name: c.function?.name, arguments: c.function?.arguments, extra: c.extra_content,
+    }));
+    if (message.reasoning_content) yield { type: "reasoning", text: message.reasoning_content };
+    yield* visible(message.content ?? "");
+    yield* finish();
+    return;
+  }
+
+  const calls = new Map();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for await (const chunk of response.body) {
+    buffer += decoder.decode(chunk, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      let json;
+      try {
+        json = JSON.parse(data);
+      } catch {
+        continue;
+      }
+      if (json.error) throw new Error(String(json.error.message ?? "Erreur du fournisseur.").slice(0, 200));
+      out.usage = readUsage(json.usage) ?? out.usage;
+      const delta = json.choices?.[0]?.delta;
+      if (!delta) continue;
+      for (const part of delta.tool_calls ?? []) {
+        // Certains fournisseurs n'envoient pas d'index : un nouvel id ouvre un nouvel appel.
+        const index = part.index ?? (part.id && ![...calls.values()].some((c) => c.id === part.id) ? calls.size : Math.max(0, calls.size - 1));
+        const call = calls.get(index) ?? { id: "", name: "", arguments: "" };
+        if (part.id) call.id = part.id;
+        if (part.function?.name) call.name = part.function.name;
+        if (part.function?.arguments) call.arguments += part.function.arguments;
+        if (part.extra_content) call.extra = part.extra_content;
+        calls.set(index, call);
+      }
+      const reasoning = delta.reasoning_content ?? delta.reasoning;
+      if (typeof reasoning === "string" && reasoning) yield { type: "reasoning", text: reasoning };
+      if (delta.content) yield* visible(delta.content);
+    }
+  }
+  out.toolCalls = [...calls.values()].filter((c) => c.name);
+  yield* finish();
+}

@@ -1,0 +1,148 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Check, RefreshCw } from "lucide-react";
+import { PROVIDER_SERVICE, ServiceIcon } from "@/components/brand/services";
+import { Button, Spinner } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
+import { Field, SecretInput } from "@/components/ui/field";
+import { api } from "@/lib/client";
+import { plural } from "@/lib/format";
+import { PRESETS } from "@/lib/providers";
+import { cn } from "@/lib/utils";
+
+// Ajout d'un fournisseur : les modèles sont récupérés dès que l'URL (et la clé) sont saisies.
+type ModelProbe = { key?: string; models?: string[]; error?: string };
+
+export function ProviderForm({ onSaved, onCancel, submitLabel = "Enregistrer et utiliser" }: { onSaved?: (...args: any[]) => any; onCancel?: (...args: any[]) => any; submitLabel?: any }) {
+  const [preset, setPreset] = useState(null);
+  const [name, setName] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [result, setResult] = useState<ModelProbe>({});
+  const [model, setModel] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const ready = !!preset && /^https?:\/\/.+/.test(baseUrl) && (!preset.needsKey || apiKey.length >= 8);
+  const key = `${baseUrl}\n${apiKey}\n${attempt}`;
+  const current: ModelProbe = result.key === key ? result : {};
+  const loading = ready && !current.models && !current.error;
+  const models = current.models ?? [];
+  const chosen = models.includes(model) ? model : (models[0] ?? "");
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const found = await api("providers/probe", "POST", { baseUrl, apiKey });
+        if (!cancelled) setResult({ key, models: found.models });
+      } catch (e) {
+        if (!cancelled) setResult({ key, error: e.message });
+      }
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [ready, key, baseUrl, apiKey]);
+
+  function choose(p) {
+    setPreset(p);
+    setName(p.name === "Autre" ? "" : p.name);
+    setBaseUrl(p.baseUrl);
+    setApiKey("");
+    setModel("");
+    setError("");
+    setAttempt((n) => n + 1);
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    if (!name.trim()) return setError("Donne un nom à ce fournisseur.");
+    setSaving(true);
+    setError("");
+    try {
+      await api("providers", "POST", { name: name.trim(), baseUrl, apiKey, defaultModel: chosen });
+      setPreset(null);
+      await onSaved();
+    } catch (e) {
+      setError(e.message);
+    }
+    setSaving(false);
+  }
+
+  return (
+    <form onSubmit={save} className="flex flex-col gap-5">
+      <fieldset>
+        <legend className="mb-2 text-ui font-medium">Service</legend>
+        <div role="radiogroup" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {PRESETS.map((p) => (
+            <button
+              type="button"
+              role="radio"
+              key={p.name}
+              aria-checked={preset?.name === p.name}
+              onClick={() => choose(p)}
+              className={cn(
+                "flex h-10 items-center gap-2.5 rounded-control border border-border-strong px-3 text-left text-ui font-medium transition-colors duration-120 hover:bg-accent/50",
+                preset?.name === p.name && "border-brand bg-accent-tint hover:bg-accent-tint",
+              )}
+            >
+              <ServiceIcon service={PROVIDER_SERVICE[p.name] ?? p.name.toLowerCase()} size={16} className="shrink-0" />
+              <span className="truncate">{p.name}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      {preset && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nom">{(p) => <input {...p} className="field" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Mon fournisseur" />}</Field>
+            <Field label="URL de base">
+              {(p) => <input {...p} className="field font-mono text-caption" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://exemple.com/v1" spellCheck={false} />}
+            </Field>
+          </div>
+          <Field
+            label="Clé API"
+            aside={!preset.needsKey && <span className="text-caption text-ink-3">Facultative</span>}
+            hint={preset.needsKey ? "Chiffrée et stockée sur ton serveur uniquement." : "Utile seulement si ton serveur local en demande une."}
+          >
+            {(p) => <SecretInput {...p} autoComplete="off" spellCheck={false} value={apiKey} onChange={(e) => setApiKey(e.target.value)} />}
+          </Field>
+          <div className="flex min-h-9 flex-wrap items-center gap-3 text-caption" role="status">
+            {loading ? (
+              <span className="flex items-center gap-2 text-muted-foreground"><Spinner size={14} /> Connexion à {name || "ce service"}…</span>
+            ) : current.error ? (
+              <>
+                <span className="text-destructive">{current.error}</span>
+                <Button size="sm" onClick={() => setAttempt((n) => n + 1)}><RefreshCw size={13} /> Réessayer</Button>
+              </>
+            ) : models.length > 0 ? (
+              <span className="flex items-center gap-1.5 text-success"><Check size={14} /> Connecté · {plural(models.length, "modèle disponible", "modèles disponibles")}</span>
+            ) : (
+              <span className="text-muted-foreground">{preset.needsKey ? "Saisis ta clé : les modèles seront chargés automatiquement." : "Saisis l’URL : les modèles seront chargés automatiquement."}</span>
+            )}
+          </div>
+          {models.length > 0 && (
+            <Field label="Modèle par défaut" hint="Chaque Pok peut en choisir un autre.">
+              {(p) => <Combobox id={p.id} value={chosen} onChange={setModel} options={models.map((m) => ({ value: m, label: m }))} searchLabel="Chercher un modèle…" />}
+            </Field>
+          )}
+          {error && <p role="alert" className="text-caption text-destructive">{error}</p>}
+          <div className="flex justify-end gap-2">
+            {onCancel && <Button onClick={onCancel}>Annuler</Button>}
+            <Button type="submit" variant="primary" disabled={!models.length} busy={saving}>{submitLabel}</Button>
+          </div>
+        </>
+      )}
+      {!preset && onCancel && (
+        <div className="flex justify-end">
+          <Button onClick={onCancel}>Annuler</Button>
+        </div>
+      )}
+    </form>
+  );
+}

@@ -1,0 +1,40 @@
+# Lancer Open-Pokko : docker compose up -d   →   http://localhost:3000
+# À lancer depuis un clone git. Réglages facultatifs dans .env (copie .env.example).
+# Mises à jour à chaud : Réglages → Mises à jour (dépôt privé : renseigne POKKO_GIT_TOKEN).
+
+services:
+  pokko:
+    build:
+      context: ./web
+    image: pokko:latest
+    container_name: pokko
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${POKKO_BIND:-127.0.0.1}:${POKKO_PORT:-3000}:3000"
+    environment:
+      POKKO_SECRET: ${POKKO_SECRET:-}
+      POKKO_PUBLIC_URL: ${POKKO_PUBLIC_URL:-}
+      POKKO_GIT_TOKEN: ${POKKO_GIT_TOKEN:-}
+      POKKO_SEARXNG_URL: ${POKKO_SEARXNG_URL:-http://searxng:8080}
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - pokko-data:/data
+      # Code et builds : conservés d'un redémarrage à l'autre.
+      - pokko-app:/srv/app
+      # Dépôt de l'hôte, en lecture seule : sert à la première copie du code.
+      - ./.git:/repo.git:ro
+
+  # Moteur de recherche des Poks (outil web_search). Aucun port publié : seul Open-Pokko y accède.
+  searxng:
+    image: searxng/searxng:latest
+    container_name: pokko-searxng
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-pokko-reseau-interne}
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+
+volumes:
+  pokko-data:
+  pokko-app:
