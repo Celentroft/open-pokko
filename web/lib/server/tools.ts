@@ -255,8 +255,9 @@ export async function runTool(call, context) {
       };
     }
     // `view` : données d'affichage propres à l'outil (ex. la consultation d'un collègue).
-    const { data, lines, view } = await tool.run(args, context);
-    return { view: { ...base, ...view, ok: true, lines, ms: Date.now() - started }, result: JSON.stringify(data) };
+    // `image` : une capture d'écran que le modèle doit voir.
+    const { data, lines, view, image } = await tool.run(args, context);
+    return { view: { ...base, ...view, ok: true, lines, ms: Date.now() - started }, result: JSON.stringify(data), image };
   } catch (error) {
     return failed(error.message);
   }

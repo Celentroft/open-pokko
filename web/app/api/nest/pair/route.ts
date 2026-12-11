@@ -12,6 +12,8 @@ export async function POST(request: Request) {
   const user: any = db().prepare("SELECT * FROM users WHERE email = ?").get(email);
   if (!user || !(await checkPassword(String(body.password ?? ""), user))) return fail("E-mail ou mot de passe incorrect.", 401);
   const name = String(body.name ?? "").trim().slice(0, 40) || "Mon ordi";
-  const { token } = createDevice(user.id, name, String(body.platform ?? "").slice(0, 20));
-  return Response.json({ token, code: sessionCode(user.id) });
+  const platform = String(body.platform ?? "").slice(0, 20);
+  const { token } = createDevice(user.id, name, platform);
+  // Un terrier n'ouvre jamais l'interface web : ce qui tourne dedans ne doit pas pouvoir se connecter à ton compte.
+  return Response.json(platform === "burrow" ? { token } : { token, code: sessionCode(user.id) });
 }

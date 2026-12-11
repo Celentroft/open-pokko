@@ -82,7 +82,8 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 🎭 **Have a personality** | A role, your own instructions and a face you design |
 | 💬 **Team up** | Consult each other, hold debates, vote, meet every day |
 | 🧠 **Remember** | Notes and reminders that carry across conversations |
-| 💻 **Work on your computer** | With the Pokko Nest desktop app, in plan, ask, auto or no-limit mode |
+| 🕳️ **Have its own computer** | A virtual desktop on your server with [Pokko Burrow](https://github.com/open-pokko/pokko-burrow): it sees the screen, clicks and types, and you can take over |
+| 💻 **Work on yours** | With the [Pokko Nest](https://github.com/open-pokko/pokko-nest) desktop app, in plan, ask, auto or no-limit mode |
 | 📎 **Read your files** | Drop a PDF, a Word document, code or a picture into the chat |
 | 🌐 **Read the web** | Search, open pages and cite sources |
 | 🖥️ **Use a real browser** | Switch it on and watch the Pok's screen right in the chat. It asks before submitting, buying or signing in |
@@ -107,7 +108,8 @@ Next.js 16, React 19, TypeScript, Tailwind CSS 4 and the SQLite built into Node.
 ## Roadmap
 
 - [ ] More connectors, including OAuth sign-in for services like Gmail
-- [ ] Mouse and keyboard control in Pokko Nest, Windows and macOS builds
+- [ ] Mouse and keyboard control on your own PC, Windows and macOS builds of Pokko Nest
+- [ ] Voice, and Poks on your phone
 - [ ] English interface
 
 ## Contributing

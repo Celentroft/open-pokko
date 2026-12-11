@@ -439,6 +439,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onConfigure={() => openSettings("agents", agent.id)}
                 onPause={agent.shared ? null : () => togglePause(agent)}
                 onClear={() => clearConversation(agent)}
+                computers={data.computers}
+                onPickComputer={(computerId) => patchAgent(agent, { computerId }, computerId ? `${agent.name} n’utilise plus que cet ordinateur` : `${agent.name} peut utiliser tous tes ordinateurs`)}
                 onComputer={data.computers.length ? () => patchAgent(agent, { computer: !agent.computer }, agent.computer ? `${agent.name} n’a plus accès à tes ordinateurs` : `${agent.name} peut travailler sur tes ordinateurs`) : undefined}
                 onBrowser={() => patchAgent(agent, { browser: !agent.browser }, agent.browser ? `${agent.name} n’a plus de navigateur` : `${agent.name} a un navigateur`)}
                 onProviders={isAdmin ? () => openSettings("providers") : null}

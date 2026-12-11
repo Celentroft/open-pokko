@@ -108,6 +108,7 @@ export const DEFAULT_CONFIG = {
   browser: false,
   // Accès aux ordinateurs reliés avec Pokko Nest.
   computer: false,
+  computerId: "",
   type: DEFAULT_TYPE,
   color: COLORS[0],
   shape: "pebble",
@@ -171,5 +172,7 @@ export function sanitizeConfig(input = {}) {
     paused: Boolean(c.paused),
     browser: Boolean(c.browser),
     computer: Boolean(c.computer),
+    // Vide : tous les ordinateurs. Sinon, le Pok ne peut toucher qu'à celui-là.
+    computerId: /^[0-9a-f-]{36}$/.test(c.computerId ?? "") ? String(c.computerId) : "",
   };
 }

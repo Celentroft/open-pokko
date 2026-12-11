@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { fail } from "./api";
 import { db } from "./db";
 
-// Les ordinateurs reliés avec Pokko Nest. C'est l'ordinateur qui appelle le serveur : il demande
+// Les ordinateurs reliés : ton PC avec Pokko Nest, ou un bureau virtuel avec Pokko Burrow. C'est l'ordinateur qui appelle le serveur : il demande
 // « du travail ? », reçoit une tâche, la fait et renvoie le résultat. Rien à ouvrir sur la box.
 // Ce qu'un Pok a le droit d'y faire est décidé par l'ordinateur lui-même, jamais ici.
 
@@ -61,7 +61,8 @@ export function listComputers(userId: number) {
     .all(userId)
     .map((d: any) => {
       const live = hub().live.get(d.id);
-      return { id: d.id, name: d.name, platform: d.platform, online: online(d.id), mode: live?.mode ?? "ask", remote: !!live?.remote, paused: !!live?.paused };
+      // desktop : un Pokko Burrow, dont le Pok voit l'écran et contrôle la souris et le clavier.
+      return { id: d.id, name: d.name, platform: d.platform, desktop: d.platform === "burrow", online: online(d.id), mode: live?.mode ?? "ask", remote: !!live?.remote, paused: !!live?.paused };
     });
 }
 
@@ -101,7 +102,7 @@ export function poll(id: string, state: any, signal: AbortSignal): Promise<any> 
 // Envoie une tâche à un ordinateur et attend sa réponse.
 export function send(id: string, job: Record<string, unknown>, timeout = 150_000): Promise<any> {
   const h = hub();
-  if (!online(id)) return Promise.reject(new Error("L’ordinateur n’est pas connecté : ouvre Pokko Nest."));
+  if (!online(id)) return Promise.reject(new Error("L’ordinateur n’est pas connecté."));
   const full = { ...job, id: randomUUID() };
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {

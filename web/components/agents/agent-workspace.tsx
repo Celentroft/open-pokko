@@ -49,6 +49,10 @@ const TOOL_LABELS = {
   computer_write: "Écrire sur l'ordi",
   computer_open: "Ouvrir sur l'ordi",
   computer_screenshot: "Capture d'écran",
+  computer_click: "Clic",
+  computer_type: "Saisie",
+  computer_key: "Touche",
+  computer_scroll: "Défilement",
   read_file: "Lire un fichier",
   browser_open: "Ouvrir une page",
   browser_read: "Lire l'écran",
@@ -342,8 +346,9 @@ function OfflineBanner({ agent, reason, onResume, onProviders }: { agent?: any; 
 
 export function AgentWorkspace({
   agent, agents = [], messages, approvals, draft, onDraft, activity, pending: pendingCount,
+  computers = [], onPickComputer,
   memories = [], reminders = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, panelOpen, onTogglePanel, onConfigure, onPause, onClear, onProviders, onBrowser, onComputer,
-}: { onBrowser?: (...args: any[]) => any; onComputer?: () => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; panelOpen?: any; onTogglePanel?: (...args: any[]) => any; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
+}: { onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; panelOpen?: any; onTogglePanel?: (...args: any[]) => any; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
   const [error, setError] = useState(null); // { message, question }
   const [below, setBelow] = useState(false);
@@ -593,7 +598,7 @@ export function AgentWorkspace({
       </div>
 
       {exporting && <ExportPok agent={agent} onClose={() => setExporting(false)} />}
-      {!panelOpen && <Notebook agent={agent} memories={memories} reminders={reminders} onAgenda={onAgenda} menu={menu} onBrowser={agent.shared ? undefined : onBrowser} onComputer={agent.shared ? undefined : onComputer} />}
+      {!panelOpen && <Notebook computers={computers} onPickComputer={agent.shared ? undefined : onPickComputer} agent={agent} memories={memories} reminders={reminders} onAgenda={onAgenda} menu={menu} onBrowser={agent.shared ? undefined : onBrowser} onComputer={agent.shared ? undefined : onComputer} />}
     </div>
   );
 }
