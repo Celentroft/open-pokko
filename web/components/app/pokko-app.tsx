@@ -1,12 +1,13 @@
 "use client";
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, Home, LogOut, Plus, Settings, UserRound, UsersRound, WifiOff, Plug } from "lucide-react";
+import { CalendarClock, Home, LogOut, Plus, Settings, UserRound, UsersRound, WifiOff, Plug, Laptop } from "lucide-react";
 import { AgentScreen } from "@/components/agents/agent-screen";
 import { AgentWorkspace } from "@/components/agents/agent-workspace";
 import { Hatch } from "@/components/agents/hatch";
 import { CommandPalette } from "@/components/app/command-palette";
 import { Agenda } from "@/components/app/agenda";
+import { Computers } from "@/components/app/computers";
 import { Connectors } from "@/components/app/connectors";
 import { Place, pickPok } from "@/components/app/place";
 import { THEME_MODES, TopBar } from "@/components/app/top-bar";
@@ -27,6 +28,7 @@ const NAV = [
   { id: "overview", label: "La place", icon: Home },
   { id: "agenda", label: "Agenda", icon: CalendarClock },
   { id: "connectors", label: "Connecteurs", icon: Plug },
+  { id: "computers", label: "Mes ordinateurs", icon: Laptop },
   { id: "team", label: "Équipe", icon: UsersRound },
 ];
 const PAGES = new Set(NAV.map((n) => n.id));
@@ -387,6 +389,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         {!agent && (
           <TopBar
             view={view}
+            hasComputers={data.computers.length > 0}
             user={data.user}
             invitations={data.team.invitations.length}
             onGo={go}
@@ -436,6 +439,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onConfigure={() => openSettings("agents", agent.id)}
                 onPause={agent.shared ? null : () => togglePause(agent)}
                 onClear={() => clearConversation(agent)}
+                onComputer={data.computers.length ? () => patchAgent(agent, { computer: !agent.computer }, agent.computer ? `${agent.name} n’a plus accès à tes ordinateurs` : `${agent.name} peut travailler sur tes ordinateurs`) : undefined}
                 onBrowser={() => patchAgent(agent, { browser: !agent.browser }, agent.browser ? `${agent.name} n’a plus de navigateur` : `${agent.name} a un navigateur`)}
                 onProviders={isAdmin ? () => openSettings("providers") : null}
               />
@@ -443,6 +447,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               <TeamView data={data} joinToken={joinToken} onJoinDone={joinDone} onChange={reload} />
             ) : view === "connectors" && isAdmin ? (
               <Connectors agents={data.agents} />
+            ) : view === "computers" ? (
+              <Computers computers={data.computers} onChange={reload} />
             ) : view === "agenda" ? (
               <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} onOpen={go} onAdd={addToAgenda} />
             ) : (

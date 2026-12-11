@@ -144,11 +144,14 @@ function inspect(sensitiveSource: string) {
 
 const shotsDir = (agentId: string) => path.join(dataDir(), "shots", agentId.replace(/[^\w-]/g, ""));
 
-async function capture(agentId: string, page: Page) {
+const capture = async (agentId: string, page: Page) => saveShot(agentId, await page.screenshot({ type: "jpeg", quality: 60 }));
+
+// Garde une capture (navigateur ou ordinateur) pour l'afficher dans le chat.
+export async function saveShot(agentId: string, image: Buffer) {
   const dir = shotsDir(agentId);
   await mkdir(dir, { recursive: true });
   const id = randomUUID();
-  await writeFile(path.join(dir, `${id}.jpg`), await page.screenshot({ type: "jpeg", quality: 60 }));
+  await writeFile(path.join(dir, `${id}.jpg`), image);
   const files = await readdir(dir);
   if (files.length > MAX_SHOTS) {
     const dated = await Promise.all(files.map(async (f) => ({ f, at: (await stat(path.join(dir, f))).mtimeMs })));

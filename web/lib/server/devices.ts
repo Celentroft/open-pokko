@@ -1,0 +1,129 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { fail } from "./api";
+import { db } from "./db";
+
+// Les ordinateurs reliés avec Pokko Nest. C'est l'ordinateur qui appelle le serveur : il demande
+// « du travail ? », reçoit une tâche, la fait et renvoie le résultat. Rien à ouvrir sur la box.
+// Ce qu'un Pok a le droit d'y faire est décidé par l'ordinateur lui-même, jamais ici.
+
+const WAIT_MS = 25_000;
+const ONLINE_MS = 40_000;
+const CODE_MS = 60_000;
+
+type Live = { mode: string; remote: boolean; paused: boolean; seen: number };
+type Hub = {
+  live: Map<string, Live>;
+  queues: Map<string, any[]>;
+  waiting: Map<string, (job: any) => void>;
+  pending: Map<string, { device: string; done: (result: any) => void }>;
+  codes: Map<string, { userId: number; expires: number }>;
+};
+const hub = (): Hub => ((globalThis as any).__pokkoHub ??= { live: new Map(), queues: new Map(), waiting: new Map(), pending: new Map(), codes: new Map() });
+const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+
+export function createDevice(userId: number, name: string, platform: string) {
+  const id = randomUUID();
+  const token = randomBytes(32).toString("hex");
+  db().prepare("INSERT INTO devices (id, user_id, name, platform, token_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(id, userId, name, platform, sha(token), Date.now());
+  return { id, token };
+}
+
+// Code à usage unique qui ouvre l'interface web dans l'appli, sans retaper le mot de passe.
+export function sessionCode(userId: number) {
+  const code = randomBytes(32).toString("hex");
+  const { codes } = hub();
+  for (const [key, value] of codes) if (value.expires < Date.now()) codes.delete(key);
+  codes.set(code, { userId, expires: Date.now() + CODE_MS });
+  return code;
+}
+
+export function useCode(code: string) {
+  const found = hub().codes.get(code);
+  hub().codes.delete(code);
+  return found && found.expires > Date.now() ? found.userId : null;
+}
+
+// Routes appelées par l'appli : authentifiées par le jeton de l'ordinateur.
+export function fromNest(handler: (context: { device: any; body: any; request: Request }) => Response | Promise<Response>) {
+  return async (request: Request) => {
+    const token = request.headers.get("authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+    const device = token ? db().prepare("SELECT * FROM devices WHERE token_hash = ?").get(sha(token)) : null;
+    if (!device) return fail("Ordinateur inconnu.", 401);
+    return handler({ device, body: await request.json().catch(() => ({})), request });
+  };
+}
+
+const online = (id: string) => hub().waiting.has(id) || Date.now() - (hub().live.get(id)?.seen ?? 0) < ONLINE_MS;
+
+export function listComputers(userId: number) {
+  return db()
+    .prepare("SELECT id, name, platform FROM devices WHERE user_id = ? ORDER BY created_at")
+    .all(userId)
+    .map((d: any) => {
+      const live = hub().live.get(d.id);
+      return { id: d.id, name: d.name, platform: d.platform, online: online(d.id), mode: live?.mode ?? "ask", remote: !!live?.remote, paused: !!live?.paused };
+    });
+}
+
+export function removeComputer(userId: number, id: string) {
+  const { changes } = db().prepare("DELETE FROM devices WHERE id = ? AND user_id = ?").run(id, userId);
+  if (!changes) return false;
+  hub().live.delete(id);
+  hub().queues.delete(id);
+  hub().waiting.get(id)?.(null);
+  return true;
+}
+
+// L'ordinateur attend du travail : on répond dès qu'il y en a, sinon après un moment.
+export function poll(id: string, state: any, signal: AbortSignal): Promise<any> {
+  const h = hub();
+  h.live.set(id, { mode: String(state.mode ?? "ask").slice(0, 10), remote: !!state.remote, paused: !!state.paused, seen: Date.now() });
+  const queued = h.queues.get(id)?.shift();
+  if (queued) return Promise.resolve(queued);
+  h.waiting.get(id)?.(null);
+  return new Promise((resolve) => {
+    const finish = (job: any) => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
+      if (h.waiting.get(id) === finish) h.waiting.delete(id);
+      const live = h.live.get(id);
+      if (live) live.seen = signal.aborted ? 0 : Date.now();
+      resolve(job);
+    };
+    const stop = () => finish(null);
+    const timer = setTimeout(stop, WAIT_MS);
+    signal.addEventListener("abort", stop);
+    h.waiting.set(id, finish);
+  });
+}
+
+// Envoie une tâche à un ordinateur et attend sa réponse.
+export function send(id: string, job: Record<string, unknown>, timeout = 150_000): Promise<any> {
+  const h = hub();
+  if (!online(id)) return Promise.reject(new Error("L’ordinateur n’est pas connecté : ouvre Pokko Nest."));
+  const full = { ...job, id: randomUUID() };
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      h.pending.delete(full.id);
+      h.queues.set(id, (h.queues.get(id) ?? []).filter((j) => j.id !== full.id));
+      reject(new Error("L’ordinateur ne répond pas."));
+    }, timeout);
+    h.pending.set(full.id, {
+      device: id,
+      done: (result) => {
+        clearTimeout(timer);
+        resolve(result);
+      },
+    });
+    const waiter = h.waiting.get(id);
+    if (waiter) waiter(full);
+    else h.queues.set(id, [...(h.queues.get(id) ?? []), full]);
+  });
+}
+
+export function receive(id: string, jobId: string, result: any) {
+  const found = hub().pending.get(jobId);
+  if (found?.device !== id) return;
+  hub().pending.delete(jobId);
+  found.done(result ?? {});
+}

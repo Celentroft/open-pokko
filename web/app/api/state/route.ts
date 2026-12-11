@@ -3,6 +3,7 @@ import { publicAgent } from "@/lib/server/agents";
 import { authed } from "@/lib/server/api";
 import { adminUser, badgesFor } from "@/lib/server/badges";
 import { db, getSetting } from "@/lib/server/db";
+import { listComputers } from "@/lib/server/devices";
 import { dataDir } from "@/lib/server/secret";
 import { sharedAgents, teamState } from "@/lib/server/team";
 import { publicApproval } from "@/lib/server/tools";
@@ -58,6 +59,7 @@ export const GET = authed(({ user }) => {
     // Poks des équipes rejointes.
     shared: sharedAgents(user.id, !!provider),
     team: teamState(user.id),
+    computers: listComputers(user.id),
     agenda: {
       reminders: db()
         .prepare("SELECT id, agent_id AS agentId, text, due_at AS at FROM reminders WHERE user_id = ? ORDER BY due_at LIMIT 50")

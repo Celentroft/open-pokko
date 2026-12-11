@@ -50,6 +50,16 @@ export async function currentUser() {
   );
 }
 
+const attempts = new Map<string, number[]>();
+
+// Au plus 8 essais de mot de passe par minute et par compte.
+export function throttled(email: string) {
+  const now = Date.now();
+  const recent = (attempts.get(email) ?? []).filter((t) => now - t < 60_000);
+  attempts.set(email, [...recent, now]);
+  return recent.length >= 8;
+}
+
 // Refuse les requêtes venant d'un autre site.
 export function sameOrigin(request) {
   const origin = request.headers.get("origin");

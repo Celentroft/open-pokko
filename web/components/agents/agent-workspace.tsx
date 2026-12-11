@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, Brain, Check, ChevronDown, Copy, Hourglass, Ellipsis, Eraser, History, PanelRight, Pause, Play, Settings2, Sparkles, TriangleAlert, Lightbulb, Globe, MessagesSquare, Package } from "lucide-react";
+import { ArrowDown, ArrowLeft, Brain, Check, ChevronDown, Copy, Hourglass, Ellipsis, Eraser, History, PanelRight, Pause, Play, Settings2, Sparkles, TriangleAlert, Lightbulb, Globe, MessagesSquare, Package, Laptop } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
@@ -43,6 +43,12 @@ const SUGGESTIONS = COMMANDS.filter((c) => c.short);
 // Pok d'une équipe : pas de commandes qui touchent aux données du propriétaire.
 const SHARED_COMMANDS = COMMANDS.filter((c) => ["/idees", "/recherche", "/capacites", "/debat"].includes(c.name));
 const TOOL_LABELS = {
+  computer_run: "Commande",
+  computer_list: "Parcourir un dossier",
+  computer_read: "Lire sur l'ordi",
+  computer_write: "Écrire sur l'ordi",
+  computer_open: "Ouvrir sur l'ordi",
+  computer_screenshot: "Capture d'écran",
   read_file: "Lire un fichier",
   browser_open: "Ouvrir une page",
   browser_read: "Lire l'écran",
@@ -335,8 +341,8 @@ function OfflineBanner({ agent, reason, onResume, onProviders }: { agent?: any; 
 
 export function AgentWorkspace({
   agent, agents = [], messages, approvals, draft, onDraft, activity, pending: pendingCount,
-  memories = [], reminders = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, panelOpen, onTogglePanel, onConfigure, onPause, onClear, onProviders, onBrowser,
-}: { onBrowser?: (...args: any[]) => any; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; panelOpen?: any; onTogglePanel?: (...args: any[]) => any; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
+  memories = [], reminders = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, panelOpen, onTogglePanel, onConfigure, onPause, onClear, onProviders, onBrowser, onComputer,
+}: { onBrowser?: (...args: any[]) => any; onComputer?: () => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; panelOpen?: any; onTogglePanel?: (...args: any[]) => any; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
   const [error, setError] = useState(null); // { message, question }
   const [below, setBelow] = useState(false);
@@ -475,6 +481,7 @@ export function AgentWorkspace({
         { label: "Configurer", icon: Settings2, onSelect: onConfigure },
         ...(AGENT_TYPES[agent.type]?.tools === "none" ? [] : [{ label: agent.browser ? "Retirer le navigateur" : "Donner un navigateur", icon: Globe, onSelect: onBrowser }]),
         { label: panelOpen ? "Fermer son écran" : "Voir son écran", icon: PanelRight, onSelect: onTogglePanel },
+        ...(onComputer && AGENT_TYPES[agent.type]?.tools !== "none" ? [{ label: agent.computer ? "Retirer l’ordinateur" : "Donner l’ordinateur", icon: Laptop, onSelect: onComputer }] : []),
         { label: "Exporter en .pok", icon: Package, onSelect: () => setExporting(true) },
         { label: agent.paused ? "Relancer" : "Mettre en pause", icon: agent.paused ? Play : Pause, onSelect: onPause },
         "separator",
@@ -585,7 +592,7 @@ export function AgentWorkspace({
       </div>
 
       {exporting && <ExportPok agent={agent} onClose={() => setExporting(false)} />}
-      {!panelOpen && <Notebook agent={agent} memories={memories} reminders={reminders} onAgenda={onAgenda} menu={menu} onBrowser={agent.shared ? undefined : onBrowser} />}
+      {!panelOpen && <Notebook agent={agent} memories={memories} reminders={reminders} onAgenda={onAgenda} menu={menu} onBrowser={agent.shared ? undefined : onBrowser} onComputer={agent.shared ? undefined : onComputer} />}
     </div>
   );
 }

@@ -82,6 +82,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 🎭 **Have a personality** | A role, your own instructions and a face you design |
 | 💬 **Team up** | Consult each other, hold debates, vote, meet every day |
 | 🧠 **Remember** | Notes and reminders that carry across conversations |
+| 💻 **Work on your computer** | With the Pokko Nest desktop app, in plan, ask, auto or no-limit mode |
 | 📎 **Read your files** | Drop a PDF, a Word document, code or a picture into the chat |
 | 🌐 **Read the web** | Search, open pages and cite sources |
 | 🖥️ **Use a real browser** | Switch it on and watch the Pok's screen right in the chat. It asks before submitting, buying or signing in |
@@ -97,7 +98,7 @@ Everything lives in one SQLite file on your machine. API keys and bot tokens are
 
 ## Documentation
 
-In French for now: [installation](docs/installation.md) · [configuration](docs/configuration.md) · [agents](docs/agents.md) · [connectors](docs/connectors.md) · [Discord](docs/discord.md) · [Telegram](docs/telegram.md) · [team](docs/team.md) · [architecture](docs/architecture.md)
+In French for now: [installation](docs/installation.md) · [configuration](docs/configuration.md) · [agents](docs/agents.md) · [computer](docs/computer.md) · [connectors](docs/connectors.md) · [Discord](docs/discord.md) · [Telegram](docs/telegram.md) · [team](docs/team.md) · [architecture](docs/architecture.md)
 
 ## Stack
 
@@ -106,7 +107,7 @@ Next.js 16, React 19, TypeScript, Tailwind CSS 4 and the SQLite built into Node.
 ## Roadmap
 
 - [ ] More connectors, including OAuth sign-in for services like Gmail
-- [ ] A computer for each Pok: an isolated container with a shell and files
+- [ ] Mouse and keyboard control in Pokko Nest, Windows and macOS builds
 - [ ] English interface
 
 ## Contributing

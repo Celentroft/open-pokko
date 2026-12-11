@@ -6,5 +6,5 @@ import { readShot } from "@/lib/server/browser";
 export const GET = authed(async ({ user, params }) => {
   const image = findAgent(user.id, params.id) ? await readShot(params.id, params.shot) : null;
   if (!image) return fail("Capture introuvable.", 404);
-  return new Response(new Uint8Array(image), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable" } });
+  return new Response(new Uint8Array(image), { headers: { "Content-Type": image[0] === 0x89 ? "image/png" : "image/jpeg", "Cache-Control": "private, max-age=31536000, immutable" } });
 });

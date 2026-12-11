@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Monitor, Moon, Search, Settings, SlidersHorizontal, Sun, UserRound, UsersRound } from "lucide-react";
+import { Laptop, LogOut, Monitor, Moon, Search, Settings, SlidersHorizontal, Sun, UserRound, UsersRound } from "lucide-react";
 import { Wordmark } from "@/components/brand/pok";
 import { Menu } from "@/components/ui/menu";
 
@@ -14,10 +14,11 @@ const TABS = [
   { id: "overview", label: "La place" },
   { id: "agenda", label: "Agenda" },
   { id: "connectors", label: "Connecteurs", admin: true },
+  { id: "computers", label: "Ordis", computers: true },
 ];
 
 // En-tête des pages : les onglets au centre, tout le reste derrière le bouton des réglages.
-export function TopBar({ view, user, invitations, onGo, onSearch, onSettings, onTheme, onLogout }: { view: string; user: any; invitations: number; onGo: (id: string) => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void }) {
+export function TopBar({ hasComputers, view, user, invitations, onGo, onSearch, onSettings, onTheme, onLogout }: { hasComputers?: boolean; view: string; user: any; invitations: number; onGo: (id: string) => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void }) {
   return (
     <header className="relative z-10 grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-5 sm:px-8">
       <button onClick={() => onGo("overview")} aria-label="Open-Pokko, la place" className="justify-self-start rounded-control">
@@ -25,7 +26,7 @@ export function TopBar({ view, user, invitations, onGo, onSearch, onSettings, on
         <span className="font-display text-[24px] font-bold text-brand sm:hidden">op</span>
       </button>
       <nav aria-label="Navigation principale" className="flex gap-1.5 rounded-full border-2 border-border bg-surface p-[5px]">
-        {TABS.filter((t) => !t.admin || user.role === "admin").map((t) => (
+        {TABS.filter((t) => (!t.admin || user.role === "admin") && (!t.computers || hasComputers)).map((t) => (
           <button key={t.id} onClick={() => onGo(t.id)} aria-current={view === t.id ? "page" : undefined} className="nav-item whitespace-nowrap px-4 py-[11px] text-body font-semibold leading-5 text-muted-foreground hover:text-foreground max-sm:px-2.5 max-sm:text-ui sm:px-[22px]">
             {t.label}
           </button>
@@ -39,6 +40,7 @@ export function TopBar({ view, user, invitations, onGo, onSearch, onSettings, on
             { heading: user.email },
             { label: "Rechercher", icon: Search, onSelect: onSearch },
             { label: invitations ? `Équipe (${invitations})` : "Équipe", icon: UsersRound, onSelect: () => onGo("team") },
+            { label: "Mes ordinateurs", icon: Laptop, onSelect: () => onGo("computers") },
             { label: "Réglages", icon: Settings, onSelect: () => onSettings("agents") },
             { label: "Mon compte", icon: UserRound, onSelect: () => onSettings("account") },
             "separator",

@@ -9,7 +9,7 @@ const CARD = "rounded-[16px] bg-muted px-3.5 py-3 text-body";
 const TITLE = "text-body font-semibold text-muted-foreground";
 
 // Le carnet : ce que le Pok sait, ce qu'il doit te rappeler, ce qu'il peut faire.
-export function Notebook({ agent, memories, reminders, onAgenda, menu, onBrowser }: { onBrowser?: () => void; agent: any; memories: any[]; reminders: any[]; onAgenda?: () => void; menu: React.ReactNode }) {
+export function Notebook({ agent, memories, reminders, onAgenda, menu, onBrowser, onComputer }: { onComputer?: () => void; onBrowser?: () => void; agent: any; memories: any[]; reminders: any[]; onAgenda?: () => void; menu: React.ReactNode }) {
   const tools = AGENT_TYPES[agent.type]?.tools !== "none";
   return (
     <aside aria-label={`Carnet ${of(agent.name)}`} className="hidden w-[300px] shrink-0 flex-col gap-[22px] overflow-y-auto rounded-[30px] border-2 border-border bg-surface p-[22px] lg:flex">
@@ -40,10 +40,13 @@ export function Notebook({ agent, memories, reminders, onAgenda, menu, onBrowser
       {onBrowser && tools && (
         <SwitchRow className="shrink-0" title="Navigateur" description="Il va sur le web et tu vois son écran." checked={agent.browser} onChange={onBrowser} />
       )}
+      {onComputer && tools && (
+        <SwitchRow className="shrink-0" title="Ordinateur" description="Il travaille sur ton PC, avec les limites choisies dans Pokko Nest." checked={agent.computer} onChange={onComputer} />
+      )}
       <section className="flex flex-col gap-2">
         <h3 className={TITLE}>Il peut</h3>
         <div className="flex flex-wrap gap-2 text-ui">
-          {(tools ? [...(agent.browser ? ["Naviguer sur le web"] : []), ...CAN] : ["Discuter"]).map((label) => (
+          {(tools ? [...(agent.computer && onComputer ? ["Travailler sur ton PC"] : []), ...(agent.browser ? ["Naviguer sur le web"] : []), ...CAN] : ["Discuter"]).map((label) => (
             <span key={label} className="rounded-full border-2 border-border px-3 py-1.5">{label}</span>
           ))}
         </div>

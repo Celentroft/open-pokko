@@ -1,14 +1,5 @@
-import { checkPassword, endSession, fail, hashPassword, sameOrigin, startSession } from "@/lib/server/api";
+import { checkPassword, endSession, fail, hashPassword, sameOrigin, startSession, throttled } from "@/lib/server/api";
 import { db, getSetting, logActivity } from "@/lib/server/db";
-
-const attempts = new Map();
-
-function throttled(email) {
-  const now = Date.now();
-  const recent = (attempts.get(email) ?? []).filter((t) => now - t < 60_000);
-  attempts.set(email, [...recent, now]);
-  return recent.length >= 8;
-}
 
 export async function POST(request) {
   if (!sameOrigin(request)) return fail("Origine refusée.", 403);

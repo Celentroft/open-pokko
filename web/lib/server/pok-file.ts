@@ -57,8 +57,8 @@ export function openPok(bytes: Buffer) {
   }
   if (pok?.format !== "pok" || !pok.config) throw new Error("Ce fichier n’est pas un .pok.");
   if (pok.version > VERSION) throw new Error("Ce .pok vient d’une version plus récente : mets Open-Pokko à jour.");
-  // Le navigateur s'active à la main : un Pok reçu ne l'a pas d'office.
-  const config = sanitizeConfig({ ...pok.config, paused: false, browser: false });
+  // Le navigateur et l'ordinateur s'activent à la main : un Pok reçu ne les a pas d'office.
+  const config = sanitizeConfig({ ...pok.config, paused: false, browser: false, computer: false });
   if (!config.name) throw new Error("Ce Pok n’a pas de nom.");
   return {
     config,

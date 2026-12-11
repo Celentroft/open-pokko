@@ -106,6 +106,8 @@ export const DEFAULT_CONFIG = {
   name: "",
   // Navigateur web : à activer Pok par Pok.
   browser: false,
+  // Accès aux ordinateurs reliés avec Pokko Nest.
+  computer: false,
   type: DEFAULT_TYPE,
   color: COLORS[0],
   shape: "pebble",
@@ -168,5 +170,6 @@ export function sanitizeConfig(input = {}) {
     model: String(c.model ?? "").slice(0, 200),
     paused: Boolean(c.paused),
     browser: Boolean(c.browser),
+    computer: Boolean(c.computer),
   };
 }
