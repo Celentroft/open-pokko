@@ -119,6 +119,9 @@ export const DEFAULT_CONFIG = {
   accessory: "none",
   prompt: BASE_PROMPT,
   model: "", // vide : modèle par défaut du fournisseur actif
+  voice: "", // vide : une voix choisie d'après son nom
+  // Mode prudent : ni connecteurs, ni Internet, ni collègues. Les Poks venus du Shop commencent ainsi.
+  untrusted: false,
   paused: false,
 };
 
@@ -169,6 +172,8 @@ export function sanitizeConfig(input = {}) {
     accessory: ACCESSORIES.includes(c.accessory) ? c.accessory : "none",
     prompt: String(c.prompt).slice(0, 2000),
     model: String(c.model ?? "").slice(0, 200),
+    voice: String(c.voice ?? "").replace(/[^\w:.-]/g, "").slice(0, 60),
+    untrusted: Boolean(c.untrusted),
     paused: Boolean(c.paused),
     browser: Boolean(c.browser),
     computer: Boolean(c.computer),

@@ -1,12 +1,13 @@
 "use client";
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, Home, LogOut, Plus, Settings, UserRound, UsersRound, WifiOff, Plug, Laptop } from "lucide-react";
+import { CalendarClock, Home, LogOut, Plus, Settings, UserRound, UsersRound, WifiOff, Plug, Laptop, Store } from "lucide-react";
 import { AgentScreen } from "@/components/agents/agent-screen";
 import { AgentWorkspace } from "@/components/agents/agent-workspace";
 import { Hatch } from "@/components/agents/hatch";
 import { CommandPalette } from "@/components/app/command-palette";
 import { Agenda } from "@/components/app/agenda";
+import { Shop } from "@/components/app/shop";
 import { Computers } from "@/components/app/computers";
 import { Connectors } from "@/components/app/connectors";
 import { Place, pickPok } from "@/components/app/place";
@@ -27,6 +28,7 @@ const SettingsDialog = lazy(() => import("@/components/settings/settings-dialog"
 const NAV = [
   { id: "overview", label: "La place", icon: Home },
   { id: "agenda", label: "Agenda", icon: CalendarClock },
+  { id: "shop", label: "Shop", icon: Store },
   { id: "connectors", label: "Connecteurs", icon: Plug },
   { id: "computers", label: "Mes ordinateurs", icon: Laptop },
   { id: "team", label: "Équipe", icon: UsersRound },
@@ -236,6 +238,26 @@ function App() {
   return <Boot error={error} onRetry={reload} />;
 }
 
+// Une mission vient de se terminer : on le dit, même si l'onglet est caché.
+function useMissionAlerts(data: any) {
+  const toast = useToast();
+  const seen = useRef<number | null>(null);
+  useEffect(() => {
+    const done = data.messages.filter((m) => m.from === "agent" && m.via === "mission");
+    const latest = Math.max(0, ...done.map((m) => m.id));
+    // Au premier chargement, rien n'est nouveau.
+    if (seen.current !== null) {
+      for (const m of done.filter((m) => m.id > seen.current)) {
+        const name = data.agents.find((a) => a.id === m.agentId)?.name ?? "Un Pok";
+        const detail = String(m.error ?? m.text).replace(/[*#`_]/g, "").slice(0, 140);
+        toast(`${name} a fini sa mission`, { detail });
+        if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) new Notification(`${name} a fini sa mission`, { body: detail, icon: "/icon-192.png" });
+      }
+    }
+    seen.current = latest;
+  }, [data.messages, data.agents, toast]);
+}
+
 function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLogout }: { data?: any; setData?: any; lost?: any; reload?: any; onTheme?: (...args: any[]) => any; onRestartSetup?: (...args: any[]) => any; onLogout?: (...args: any[]) => any }) {
   const [view, go] = useRoute();
   const [panelOpen, setPanelState] = useState(() => store.get("pokko-panel", false));
@@ -370,6 +392,14 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
     go(target.id);
   };
 
+  const addMission = () => {
+    const target = pickPok("Tous les matins", everyone);
+    if (!target) return setCreating(true);
+    setDrafts((d) => ({ ...d, [target.id]: "Tous les matins à 8 h, " }));
+    go(target.id);
+  };
+  useMissionAlerts(data);
+
   return (
     <div className="relative flex h-dvh overflow-hidden bg-background text-foreground">
       <a href="#contenu" className="sr-only z-50 rounded-control bg-surface px-3 py-2 text-ui font-medium shadow-raised focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
@@ -447,12 +477,14 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               />
             ) : view === "team" ? (
               <TeamView data={data} joinToken={joinToken} onJoinDone={joinDone} onChange={reload} />
+            ) : view === "shop" ? (
+              <Shop onInstalled={async (id) => { await reload(); go(id); }} />
             ) : view === "connectors" && isAdmin ? (
               <Connectors agents={data.agents} />
             ) : view === "computers" ? (
               <Computers computers={data.computers} onChange={reload} />
             ) : view === "agenda" ? (
-              <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} onOpen={go} onAdd={addToAgenda} />
+              <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} onOpen={go} onAdd={addToAgenda} onMission={addMission} />
             ) : (
               <Place
                 user={data.user}

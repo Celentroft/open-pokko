@@ -13,7 +13,22 @@ const text = (description: string) => ({ type: "string", description });
 const object = (properties: object, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
 
 type Tool = { name: string; title: string; description: string; schema: object; readOnly: boolean; run: (get: Get, args: any) => Promise<unknown> };
-type Get = (url: string, init?: { method?: string; body?: unknown; raw?: boolean }) => Promise<any>;
+type Get = (url: string, init?: { method?: string; body?: unknown; raw?: boolean; upload?: { type: string; data: string } }) => Promise<any>;
+
+// Un mail à envoyer. Aucune retombée à la ligne ne doit passer dans un en-tête : ce serait une injection.
+const header = (value: unknown, name: string) => {
+  const text = String(value ?? "").trim();
+  if (!text || /[\r\n]/.test(text)) throw new Error(`« ${name} » est invalide.`);
+  return text;
+};
+function mime(a: any) {
+  const to = header(a.to, "to");
+  if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(to)) throw new Error("L'adresse du destinataire est invalide.");
+  const subject = header(a.subject, "subject");
+  const lines = [`To: ${to}`, `Subject: =?UTF-8?B?${Buffer.from(subject).toString("base64")}?=`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", Buffer.from(String(a.body ?? "")).toString("base64")];
+  return { raw: Buffer.from(lines.join("\r\n")).toString("base64url") };
+}
+const mail = { to: text("Adresse du destinataire"), subject: text("Objet"), body: text("Texte du mail") };
 
 const when = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? { date: value } : { dateTime: new Date(value).toISOString() });
 const event = (e: any) => ({ id: e.id, title: e.summary, start: e.start?.dateTime ?? e.start?.date, end: e.end?.dateTime ?? e.end?.date, ...(e.location ? { location: e.location } : {}), ...(e.description ? { description: String(e.description).slice(0, 300) } : {}) });
@@ -60,7 +75,7 @@ export const GOOGLE: Record<string, { name: string; api: string; scope: string; 
   gmail: {
     name: "Gmail",
     api: "gmail.googleapis.com",
-    scope: "https://www.googleapis.com/auth/gmail.readonly",
+    scope: "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose",
     tools: [
       {
         name: "search_mail",
@@ -80,6 +95,22 @@ export const GOOGLE: Record<string, { name: string; api: string; scope: string; 
         },
       },
       {
+        name: "create_draft",
+        title: "Écrire un brouillon",
+        description: "Prépare un mail dans les brouillons de Gmail, sans l'envoyer.",
+        schema: object(mail, ["to", "subject", "body"]),
+        readOnly: false,
+        run: async (get, a) => ((await get(`${GMAIL}/gmail/v1/users/me/drafts`, { method: "POST", body: { message: mime(a) } })), "Brouillon enregistré dans Gmail."),
+      },
+      {
+        name: "send_mail",
+        title: "Envoyer un mail",
+        description: "Envoie un mail depuis le compte de l'utilisateur.",
+        schema: object(mail, ["to", "subject", "body"]),
+        readOnly: false,
+        run: async (get, a) => ((await get(`${GMAIL}/gmail/v1/users/me/messages/send`, { method: "POST", body: mime(a) })), `Mail envoyé à ${a.to}.`),
+      },
+      {
         name: "read_mail",
         title: "Lire un mail",
         description: "Le texte d'un mail (id donné par search_mail).",
@@ -96,7 +127,7 @@ export const GOOGLE: Record<string, { name: string; api: string; scope: string; 
   "google-drive": {
     name: "Google Drive",
     api: "drive.googleapis.com",
-    scope: "https://www.googleapis.com/auth/drive.readonly",
+    scope: "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file",
     tools: [
       {
         name: "search_files",
@@ -108,6 +139,21 @@ export const GOOGLE: Record<string, { name: string; api: string; scope: string; 
           const word = String(a.search ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
           const query = new URLSearchParams({ pageSize: "25", fields: "files(id,name,mimeType,modifiedTime)", ...(word ? { q: `fullText contains '${word}' and trashed = false` } : { orderBy: "modifiedTime desc" }) });
           return (await get(`${API}/drive/v3/files?${query}`)).files ?? [];
+        },
+      },
+      {
+        name: "create_file",
+        title: "Créer un document",
+        description: "Crée un nouveau document Google Docs avec ce texte. Ne modifie jamais un fichier existant.",
+        schema: object({ name: text("Nom du document"), content: text("Texte du document") }, ["name", "content"]),
+        readOnly: false,
+        async run(get, a) {
+          const file = await get(`${API}/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink`, {
+            method: "POST",
+            upload: { type: "text/plain", data: String(a.content ?? "") },
+            body: { name: String(a.name ?? "Sans titre").slice(0, 120), mimeType: "application/vnd.google-apps.document" },
+          });
+          return { created: file.name, link: file.webViewLink };
         },
       },
       {
@@ -148,10 +194,20 @@ export async function callGoogle(row: any, name: string, args: any) {
     row.config = encrypt(JSON.stringify(config));
     db().prepare("UPDATE connectors SET config = ? WHERE id = ?").run(row.config, row.id);
   }
-  const get: Get = async (url, { method = "GET", body, raw } = {}) => {
-    const response = await fetch(url, { method, headers: { Authorization: `Bearer ${config.accessToken}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000) });
+  const get: Get = async (url, { method = "GET", body, raw, upload } = {}) => {
+    // Un envoi de fichier : les métadonnées en JSON, puis le contenu, dans un même message.
+    const edge = `pokko${Date.now().toString(36)}`;
+    const multipart = upload && body ? `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(body)}\r\n--${edge}\r\nContent-Type: ${upload.type}; charset=UTF-8\r\n\r\n${upload.data}\r\n--${edge}--` : null;
+    const response = await fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${config.accessToken}`, ...(multipart ? { "Content-Type": `multipart/related; boundary=${edge}` } : body ? { "Content-Type": "application/json" } : {}) },
+      body: multipart ?? (body ? JSON.stringify(body) : undefined),
+      signal: AbortSignal.timeout(30_000),
+    });
     if (!response.ok) {
       const error: any = await response.json().catch(() => ({}));
+      // Droits ajoutés depuis la première connexion : il faut les redonner.
+      if (response.status === 403 && /insufficient|scope/i.test(JSON.stringify(error))) throw new Error(`${row.name} : il manque un droit. Demande « Branche ${row.name} » pour le donner.`);
       throw new Error(`${row.name} : ${String(error.error?.message ?? response.status).slice(0, 300)}`);
     }
     if (response.status === 204) return {};

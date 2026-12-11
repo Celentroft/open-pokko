@@ -281,6 +281,7 @@ export async function connectGoogle(userId: number, config: any, serviceId: stri
       addOAuthConnector(userId, serviceId, service, {
         transport: "oauth",
         service: serviceId,
+        scope: service.scope,
         clientId: app.clientId,
         clientSecret: app.clientSecret,
         refreshToken: token.refresh_token,

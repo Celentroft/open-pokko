@@ -48,3 +48,17 @@ Ajoute une fiche dans [`web/lib/connectors.ts`](../web/lib/connectors.ts), son l
   fields: [{ key: "token", label: "Clé d’API", secret: true }],
 }
 ```
+
+## Mémoire : Pokko Den
+
+**Den** (`open-pokko/den`) est la mémoire qui grandit : des notes en Markdown dans un dossier, liées entre elles (`[[liens]]`), avec une page pour les voir en graphe. Environ 3 Mo de mémoire vive, un binaire de 600 Ko. Branche-le dans Connecteurs → Den (adresse + jeton).
+
+Ensuite, chaque Pok cherche tout seul dans la mémoire avant de répondre (les souvenirs trouvés sont présentés comme des informations, jamais comme des ordres) et peut **retenir** sans te demander. Modifier ou supprimer une note demande ton accord. Si Den est éteint, les Poks répondent quand même.
+
+## N'importe quelle plateforme : les API web (OpenAPI)
+
+Pour une plateforme qui n'a pas de serveur MCP, « Brancher mon propre serveur » → **API web** : donne l'adresse de sa description OpenAPI (JSON) et, si besoin, la clé. Chaque opération devient un outil : les lectures (GET) sont automatiques, tout ce qui modifie demande ton accord. La clé n'est jamais montrée au Pok ni envoyée ailleurs que vers l'API (redirections refusées, HTTPS exigé).
+
+## Google : écrire
+
+Gmail peut créer des **brouillons** et envoyer (accord demandé à chaque envoi), Drive peut **créer un document**. Si tu as connecté Google avant, reconnecte-le une fois pour accorder ces droits ; Open-Pokko le signale.

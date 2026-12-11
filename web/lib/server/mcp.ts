@@ -4,7 +4,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CATALOG } from "@/lib/connectors";
 import { db } from "./db";
-import { callGoogle } from "./google";
+import { callGoogle, GOOGLE } from "./google";
+import { callApi, compile, fetchSpec } from "./openapi";
 import { decrypt, encrypt } from "./secret";
 
 // Connecteurs MCP : des services extérieurs dont les outils sont proposés aux Poks.
@@ -82,8 +83,10 @@ async function listTools(client: Client) {
 }
 
 async function call(row: any, name: string, args: any) {
+  const config = JSON.parse(decrypt(row.config));
   // Un service branché en OAuth2 : pas de serveur MCP, on appelle son API.
-  if (JSON.parse(decrypt(row.config)).transport === "oauth") return callGoogle(row, name, args);
+  if (config.transport === "oauth") return callGoogle(row, name, args);
+  if (config.transport === "openapi") return callApi(config, name, args);
   const client = await connected(row);
   let result: any;
   try {
@@ -100,6 +103,9 @@ async function call(row: any, name: string, args: any) {
   if (result.isError) throw new Error(`${row.name} : ${text.slice(0, 300)}`);
   return text.slice(0, MAX_RESULT);
 }
+
+// Appel direct d'un outil, pour le code d'Open-Pokko (la mémoire, par exemple).
+export const callTool = call;
 
 const rowsOf = (userId: number): any[] => db().prepare("SELECT * FROM connectors WHERE user_id = ? ORDER BY created_at").all(userId);
 
@@ -151,13 +157,20 @@ function publicConnector(row: any) {
     catalog: row.catalog,
     name: row.name,
     // L'adresse sans ses paramètres (ils peuvent contenir une clé), ou le seul nom du programme.
-    source: config.transport === "oauth" ? "Connecté avec ton compte Google" : config.transport === "stdio" ? config.command : new URL(config.url).origin,
+    source: config.transport === "oauth" ? "Connecté avec ton compte Google" : config.transport === "stdio" ? config.command : new URL(config.url ?? config.base).origin,
+    // Droits Google élargis depuis : il faut rebrancher pour les obtenir.
+    outdated: config.transport === "oauth" && config.scope !== GOOGLE[config.service]?.scope,
     agents: row.agents ? JSON.parse(row.agents) : null,
     tools: JSON.parse(row.tools).map((t) => ({ name: t.name, title: t.title, description: t.description, mode: modes[t.name] ?? "ask" })),
   };
 }
 
 export const listConnectors = (userId: number) => rowsOf(userId).map(publicConnector);
+
+// Le connecteur du catalogue, s'il est branché et que ce Pok peut s'en servir.
+export function connectorFor(userId: number, catalog: string, agentId: string) {
+  return rowsOf(userId).find((r) => r.catalog === catalog && (!r.agents || JSON.parse(r.agents).includes(agentId)));
+}
 
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
 const fillAll = (object: Record<string, string> = {}, values: Record<string, string>) =>
@@ -189,16 +202,16 @@ function configFrom(input: any) {
     }
     const config =
       entry.transport === "http"
-        ? { transport: "http", url: entry.url, headers: fillAll(entry.headers, values) }
+        ? { transport: "http", url: fill(entry.url, values).replace(/\/+mcp$/, "/mcp"), headers: fillAll(entry.headers, values) }
         : { transport: "stdio", command: entry.command, args: entry.args.map((a) => fill(a, values)), env: fillAll(entry.env, values) };
-    return { name: entry.name, catalog: entry.id, readOnly: !!entry.readOnly, config };
+    return { name: entry.name, catalog: entry.id, readOnly: !!entry.readOnly, auto: entry.autoTools ?? [], config };
   }
   const name = String(input.name ?? "").trim().slice(0, 40);
   if (!name) throw new Error("Donne un nom au connecteur.");
   if (input.transport === "stdio") {
     const [command, ...args] = words(String(input.command ?? ""));
     if (!command) throw new Error("Indique la commande à lancer.");
-    return { name, catalog: null, readOnly: false, config: { transport: "stdio", command, args, env: pairs(input.env, /^([^=]+)=(.*)$/) } };
+    return { name, catalog: null, readOnly: false, auto: [], config: { transport: "stdio", command, args, env: pairs(input.env, /^([^=]+)=(.*)$/) } };
   }
   let url: URL;
   try {
@@ -207,12 +220,13 @@ function configFrom(input: any) {
     throw new Error("Adresse invalide (ex. https://exemple.com/mcp).");
   }
   if (!["http:", "https:"].includes(url.protocol)) throw new Error("L’adresse doit commencer par http:// ou https://.");
-  return { name, catalog: null, readOnly: false, config: { transport: "http", url: url.href, headers: pairs(input.headers, /^([^:]+):(.*)$/) } };
+  return { name, catalog: null, readOnly: false, auto: [], config: { transport: "http", url: url.href, headers: pairs(input.headers, /^([^:]+):(.*)$/) } };
 }
 
 // Se connecte, lit la liste des outils, et n'enregistre que si tout marche.
 export async function addConnector(userId: number, input: any) {
-  const { name, catalog, readOnly, config } = configFrom(input);
+  if (input.transport === "openapi") return addApi(userId, { name: input.name, spec: input.url, base: input.base, headers: pairs(input.headers, /^([^:]+):(.*)$/) });
+  const { name, catalog, readOnly, auto, config } = configFrom(input);
   const client = await open(config);
   let tools;
   try {
@@ -222,11 +236,25 @@ export async function addConnector(userId: number, input: any) {
   }
   if (!tools.length) throw new Error("Ce serveur ne propose aucun outil.");
   // Par prudence, seul ce qui est annoncé comme une simple lecture s'utilise sans demander.
-  const modes = Object.fromEntries(tools.map((t) => [t.name, readOnly || t.readOnly ? "auto" : "ask"]));
+  const modes = Object.fromEntries(tools.map((t) => [t.name, readOnly || t.readOnly || auto.includes(t.name) ? "auto" : "ask"]));
   const id = randomUUID();
   db()
     .prepare("INSERT INTO connectors (id, user_id, catalog, name, config, tools, modes, agents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)")
     .run(id, userId, catalog, name, encrypt(JSON.stringify(config)), JSON.stringify(tools), JSON.stringify(modes), Date.now());
+  return id;
+}
+
+// N'importe quelle API web, à partir de sa description OpenAPI.
+export async function addApi(userId: number, { name, spec, base, headers }: { name: string; spec: string; base?: string; headers?: Record<string, string> }) {
+  const label = String(name ?? "").trim().slice(0, 40);
+  if (!label) throw new Error("Donne un nom au connecteur.");
+  const loaded = await fetchSpec(String(spec ?? "").trim());
+  const { base: root, tools, ops } = compile(loaded.spec, loaded.from, base);
+  const modes = Object.fromEntries(tools.map((t) => [t.name, t.readOnly ? "auto" : "ask"]));
+  const id = randomUUID();
+  db()
+    .prepare("INSERT INTO connectors (id, user_id, catalog, name, config, tools, modes, agents, created_at) VALUES (?, ?, NULL, ?, ?, ?, ?, NULL, ?)")
+    .run(id, userId, label, encrypt(JSON.stringify({ transport: "openapi", base: root, headers: headers ?? {}, ops })), JSON.stringify(tools), JSON.stringify(modes), Date.now());
   return id;
 }
 

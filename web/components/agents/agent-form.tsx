@@ -4,11 +4,12 @@ import { useState } from "react";
 import { Check, ChevronDown, Dices, ExternalLink, Pipette, Shuffle } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { SoulIcon } from "@/components/agents/soul-icon";
+import { useVoiceStatus } from "@/components/agents/voice";
 import { SERVICE_COLORS, ServiceIcon } from "@/components/brand/services";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Field, SecretInput } from "@/components/ui/field";
-import { Switch } from "@/components/ui/switch";
+import { Switch, SwitchRow } from "@/components/ui/switch";
 import { Tip } from "@/components/ui/tip";
 import { ACCESSORIES, ACCESSORY_NAMES, AGENT_TYPES, BANNERS, BANNER_NAMES, COLORS, COLOR_NAMES, EYES, EYES_NAMES, MOUTHS, MOUTH_NAMES, PATTERNS, PATTERN_NAMES, SHAPES, SHAPE_NAMES, TYPE_GROUPS, isStockPrompt, randomLook, soulPrompt } from "@/lib/agents";
 import { bannerMarkup } from "@/lib/avatar";
@@ -222,6 +223,13 @@ export function BehaviourFields({ config, onChange, ai, compact }: { config?: an
       <Field label="Instructions" hint="Données au modèle avant chaque réponse : ton, rôle, limites.">
         {(p) => <textarea {...p} className="field resize-y" rows={4} maxLength={2000} value={config.prompt} onChange={(e) => set({ prompt: e.target.value })} />}
       </Field>
+      <SwitchRow
+        title="Mode prudent"
+        description="Sans accès à tes connecteurs, à Internet ni à tes autres Poks. Les Poks du Shop commencent ainsi : désactive quand tu lui fais confiance."
+        checked={!!config.untrusted}
+        onChange={(untrusted) => set({ untrusted })}
+      />
+      <VoiceField config={config} set={set} />
       <Field label="Modèle" hint={ai.ready ? `Fournisseur actif : ${ai.name}` : "Configure un fournisseur IA pour choisir un modèle."}>
         {(p) => (
           <Combobox
@@ -342,5 +350,30 @@ export function ChannelFields({ platform, value, onChange, keepToken = false }: 
         </div>
       )}
     </div>
+  );
+}
+
+// La voix du Pok, si un serveur de voix est branché. Vide : une voix choisie d'après son nom.
+function VoiceField({ config, set }: { config: any; set: (patch: any) => void }) {
+  const status = useVoiceStatus();
+  if (!status.enabled || !status.voices.length) return null;
+  return (
+    <Field label="Voix" hint="Celle qu’il a quand il te parle à voix haute.">
+      {(p) => (
+        <div className="flex gap-2">
+          <Combobox
+            id={p.id}
+            className="flex-1"
+            value={config.voice ?? ""}
+            onChange={(voice) => set({ voice })}
+            options={[{ value: "", label: "Choisie d’après son nom" }, ...status.voices.map((v) => ({ value: v.id, label: v.label }))]}
+            searchLabel="Chercher une voix…"
+          />
+          <Button onClick={() => fetch("/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: `Bonjour, je suis ${config.name || "ton Pok"}.`, voice: config.voice || status.default }) }).then((r) => r.blob()).then((b) => new Audio(URL.createObjectURL(b)).play())}>
+            Écouter
+          </Button>
+        </div>
+      )}
+    </Field>
   );
 }

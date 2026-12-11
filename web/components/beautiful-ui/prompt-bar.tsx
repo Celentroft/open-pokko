@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, Command, Paperclip, Square } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Attachments } from "@/components/agents/attachments";
+import { MicButton, SpeakerToggle } from "@/components/agents/voice";
 import { cn } from "@/lib/utils";
 
 // Le dernier @mot ou /mot en cours de frappe.
@@ -17,7 +18,7 @@ const POP = { animation: "pop-in 160ms var(--ease-out) both" };
 
 // Zone de saisie : « @ » pour citer un Pok, « / » pour une commande.
 // Le brouillon est contrôlé par le parent : il survit à une erreur d'envoi et au changement d'agent.
-export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop, draft, onDraft, autoFocus, files = [], onFiles, onRemoveFile }: { files?: any[]; onFiles?: (files: File[]) => void; onRemoveFile?: (index: number) => void; placeholder?: any; sources?: any; commands?: any; busy?: any; onSend?: (...args: any[]) => any; onStop?: (...args: any[]) => any; draft?: any; onDraft?: (...args: any[]) => any; autoFocus?: any }) {
+export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop, draft, onDraft, autoFocus, files = [], onFiles, onRemoveFile, onVoice, reading, onReading }: { onVoice?: (text: string) => void; reading?: boolean; onReading?: (on: boolean) => void; files?: any[]; onFiles?: (files: File[]) => void; onRemoveFile?: (index: number) => void; placeholder?: any; sources?: any; commands?: any; busy?: any; onSend?: (...args: any[]) => any; onStop?: (...args: any[]) => any; draft?: any; onDraft?: (...args: any[]) => any; autoFocus?: any }) {
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef(null);
@@ -169,6 +170,8 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
           aria-activedescendant={menu && rows.length ? optionId(index) : undefined}
           className="min-w-0 flex-1 resize-none bg-transparent py-[10px] text-[17px] leading-6 text-ink outline-none [overflow-wrap:anywhere] placeholder:text-ink-3"
         />
+        {onReading && <SpeakerToggle on={!!reading} onChange={onReading} />}
+        {onVoice && <MicButton onText={onVoice} disabled={!!busy} />}
         {busy ? (
           <button type="button" aria-label="Arrêter la réponse" onClick={onStop} className={button}>
             <Square size={14} fill="currentColor" strokeWidth={0} />

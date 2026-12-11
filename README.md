@@ -99,7 +99,7 @@ Everything lives in one SQLite file on your machine. API keys and bot tokens are
 
 ## Documentation
 
-In French for now: [installation](docs/installation.md) · [configuration](docs/configuration.md) · [agents](docs/agents.md) · [computer](docs/computer.md) · [connectors](docs/connectors.md) · [Discord](docs/discord.md) · [Telegram](docs/telegram.md) · [team](docs/team.md) · [architecture](docs/architecture.md)
+In French for now: [installation](docs/installation.md) · [configuration](docs/configuration.md) · [agents](docs/agents.md) · [computer](docs/computer.md) · [missions](docs/missions.md) · [voice](docs/voice.md) · [Shop](docs/shop.md) · [connectors](docs/connectors.md) · [Discord](docs/discord.md) · [Telegram](docs/telegram.md) · [team](docs/team.md) · [architecture](docs/architecture.md)
 
 ## Stack
 

@@ -1,7 +1,8 @@
 import { CATALOG } from "@/lib/connectors";
 import { GOOGLE } from "./google";
 import { connectGoogle } from "./google-setup";
-import { addConnector, listConnectors } from "./mcp";
+import { addApi, addConnector, listConnectors } from "./mcp";
+import { compile, fetchSpec } from "./openapi";
 import { fetchKey, SERVICES } from "./web-flows";
 import { keyNamed } from "./web-memory";
 
@@ -14,6 +15,30 @@ const admin = (user: any) => {
 };
 
 const string = (description: string) => ({ type: "string", description });
+
+// Une API web : on lit sa description avant de demander l'accord, pour montrer ce qu'elle permettra.
+async function prepareApi(args: any, user: any) {
+  const name = String(args.name ?? "").trim().slice(0, 40);
+  if (!name) throw new Error("Donne un nom au connecteur.");
+  const header = String(args.key_header ?? "").trim();
+  if (header && !/^[A-Za-z0-9-]{1,40}$/.test(header)) throw new Error("Nom d'en-tête invalide.");
+  const label = String(args.key ?? "").trim();
+  const key = label ? keyNamed(user.id, label) : undefined;
+  if (label && !key) throw new Error("Ce repère ne correspond à aucune clé vue : ouvre la page où la clé s'affiche, avec computer_web_open ou computer_web_read.");
+  const loaded = await fetchSpec(String(args.spec).trim());
+  const api = compile(loaded.spec, loaded.from, args.base_url);
+  const writes = api.tools.filter((t) => !t.readOnly).length;
+  return {
+    args: { name, spec: String(args.spec).trim(), base_url: args.base_url ?? "", key: label, key_header: header },
+    title: `Brancher l'API ${name}`,
+    action: "Brancher",
+    details: [
+      ["Adresse de l'API", api.base],
+      ["Outils", `${api.tools.length} : ${api.tools.length - writes} lectures libres, ${writes} qui demanderont ton accord`],
+      ...(key ? [["Clé", `${key.slice(0, 4)}…${key.slice(-4)}`], ["Attention", "La clé sera envoyée à cette adresse."]] : []),
+    ],
+  };
+}
 
 export const CONNECTOR_TOOLS: Record<string, any> = {
   connector_list: {
@@ -55,13 +80,13 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
       admin(user);
       const google = Object.hasOwn(GOOGLE, args.connector);
       const service = google
-        ? { todo: "Google demande que tu te connectes dans une fenêtre à part : connecte-toi, puis ferme-la. Ensuite clique « Autoriser » à la fin. Je fais la configuration (compte 5 minutes la première fois) ; si un bouton me résiste, je te l’indique dans la page.", rights: { "google-calendar": "Lire et modifier tes événements.", gmail: "Lire tes mails, sans pouvoir en envoyer.", "google-drive": "Lire tes fichiers." }[args.connector as string] }
+        ? { todo: "Google demande que tu te connectes dans une fenêtre à part : connecte-toi, puis ferme-la. Ensuite clique « Autoriser » à la fin. Je fais la configuration (compte 5 minutes la première fois) ; si un bouton me résiste, je te l’indique dans la page.", rights: { "google-calendar": "Lire et modifier tes événements.", gmail: "Lire tes mails, écrire des brouillons et en envoyer (toujours après ton accord).", "google-drive": "Lire tes fichiers et créer de nouveaux documents (jamais modifier les autres)." }[args.connector as string] }
         : Object.hasOwn(SERVICES, args.connector)
           ? SERVICES[args.connector]
           : null;
       const entry = CATALOG.find((c) => c.id === args.connector);
       if (!service || !entry) throw new Error("Je ne sais pas encore brancher ce service tout seul.");
-      if (listConnectors(user.id).some((c) => c.catalog === entry.id)) throw new Error(`${entry.name} est déjà branché.`);
+      if (listConnectors(user.id).some((c) => c.catalog === entry.id && !c.outdated)) throw new Error(`${entry.name} est déjà branché.`);
       return {
         args: { connector: entry.id },
         title: `Connecter ${entry.name}`,
@@ -82,16 +107,17 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
     label: "Brancher un connecteur",
     icon: "run",
     description:
-      "Branche un service. Donne connector (un id de connector_list) ou, pour un autre serveur MCP, name et url. key : le repère CLÉ_1 vu sur la page où la clé s'affiche (jamais la clé elle-même). Demande une validation.",
+      "Branche un service. Donne connector (un id de connector_list), ou name et url pour un autre serveur MCP, ou name et spec pour n'importe quelle API web : spec est l'adresse https de sa description OpenAPI au format JSON, chaque opération devient un outil. key : le repère CLÉ_1 vu sur la page où la clé s'affiche (jamais la clé elle-même) ; key_header : le nom de l'en-tête si l'API n'utilise pas « Authorization: Bearer » (ex. X-API-Key). Demande une validation.",
     parameters: {
       type: "object",
-      properties: { connector: string("id du catalogue, ex. github"), name: string("Nom, pour un serveur hors catalogue"), url: string("Adresse https du serveur MCP, hors catalogue"), key: string("Repère de la clé, ex. CLÉ_1") },
+      properties: { connector: string("id du catalogue, ex. github"), name: string("Nom, pour un serveur hors catalogue"), url: string("Adresse https du serveur MCP, hors catalogue"), spec: string("Adresse https de la description OpenAPI (JSON) d'une API web"), base_url: string("Adresse de l'API, si elle n'est pas dans la description"), key_header: string("Nom de l'en-tête de la clé, ex. X-API-Key"), key: string("Repère de la clé, ex. CLÉ_1") },
       additionalProperties: false,
     },
     chip: (a: any) => String(a.connector ?? a.name ?? ""),
     approval: true,
-    prepare(args: any, { user }: any) {
+    async prepare(args: any, { user }: any) {
       admin(user);
+      if (args.spec) return prepareApi(args, user);
       const entry = args.connector ? CATALOG.find((c) => c.id === args.connector) : null;
       // « Fichiers » ouvre un dossier du serveur : à brancher à la main.
       if (entry?.transport === "oauth") throw new Error("Pour ce service, utilise connector_connect.");
@@ -121,10 +147,14 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
         ],
       };
     },
-    async execute({ connector, name, url, key }: any, { user }: any) {
+    async execute({ connector, name, url, key, spec, base_url, key_header }: any, { user }: any) {
       admin(user);
       const value = key ? keyNamed(user.id, key) : "";
       if (key && !value) throw new Error("La clé n'est plus en mémoire : retourne la chercher.");
+      if (spec) {
+        await addApi(user.id, { name, spec, base: base_url, headers: value ? { [key_header || "Authorization"]: key_header ? value : `Bearer ${value}` } : {} });
+        return `${name} est branché. Ses outils sont disponibles à partir du prochain message.`;
+      }
       if (connector) {
         const field = CATALOG.find((c) => c.id === connector)?.fields?.[0];
         await addConnector(user.id, { catalog: connector, values: field ? { [field.key]: value } : {} });

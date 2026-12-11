@@ -16,6 +16,8 @@ export type Connector = {
   help?: { text: string; url: string };
   // Ne fait que lire des données publiques : ses outils s'utilisent sans validation.
   readOnly?: boolean;
+  // Outils d'écriture qui s'utilisent sans demander (la mémoire d'un Pok doit grandir toute seule).
+  autoTools?: string[];
 };
 
 const token = (label: string, placeholder: string) => [{ key: "token", label, placeholder, secret: true }];
@@ -122,6 +124,21 @@ export const CATALOG: Connector[] = [
     env: { BRAVE_API_KEY: "{token}" },
     fields: token("Clé d’API", "BSA…"),
     help: { text: "Obtenir une clé Brave", url: "https://api-dashboard.search.brave.com" },
+  },
+  {
+    id: "den",
+    name: "Den",
+    tagline: "La mémoire de tes Poks : des notes qu'ils écrivent et relisent seuls. Tourne sur ton serveur.",
+    category: "Sur ton serveur",
+    transport: "http",
+    url: "{address}/mcp",
+    headers: { Authorization: "Bearer {token}" },
+    fields: [
+      { key: "address", label: "Adresse de ton Den", placeholder: "http://127.0.0.1:7777" },
+      { key: "token", label: "Jeton", secret: true },
+    ],
+    help: { text: "Installer Pokko Den", url: "https://github.com/open-pokko/den" },
+    autoTools: ["remember"],
   },
   {
     id: "files",

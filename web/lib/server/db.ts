@@ -80,6 +80,17 @@ function open() {
       token_hash TEXT NOT NULL UNIQUE,
       created_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS missions (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      task TEXT NOT NULL,
+      schedule TEXT NOT NULL,
+      next_at INTEGER NOT NULL,
+      last_at INTEGER,
+      created_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS recipes (
       id TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -151,6 +162,8 @@ function open() {
 
 // Met à niveau une base créée par une version précédente.
 function migrate(db) {
+  // Missions en équipe : la chaîne de Poks, dans l'ordre (vide : le Pok seul).
+  if (!db.prepare("PRAGMA table_info(missions)").all().some((c) => c.name === "steps")) db.exec("ALTER TABLE missions ADD COLUMN steps TEXT");
   const columns = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
   if (!columns.includes("role")) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
   if (!columns.includes("theme")) db.exec("ALTER TABLE users ADD COLUMN theme TEXT");

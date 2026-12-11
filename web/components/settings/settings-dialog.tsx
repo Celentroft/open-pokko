@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BellRing, Bot, ChartColumn, ChevronLeft, ChevronRight, Database, LogOut, Palette, RefreshCw, Server, Sparkles, UserRound, Users } from "lucide-react";
+import { AudioLines, BellRing, Bot, ChartColumn, ChevronLeft, ChevronRight, Database, LogOut, Palette, RefreshCw, Server, Sparkles, UserRound, Users } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { AccountPanel } from "@/components/settings/account-panel";
 import { AgentsPanel } from "@/components/settings/agents-panel";
@@ -11,6 +11,7 @@ import { InstancePanel } from "@/components/settings/instance-panel";
 import { ProvidersPanel } from "@/components/settings/providers-panel";
 import { StoragePanel } from "@/components/settings/storage-panel";
 import { UpdatePanel } from "@/components/settings/update-panel";
+import { VoicePanel } from "@/components/settings/voice-panel";
 import { UsagePanel } from "@/components/settings/usage-panel";
 import { UserBadges } from "@/components/settings/user-badges";
 import { UsersPanel } from "@/components/settings/users-panel";
@@ -38,6 +39,7 @@ const GROUPS = [
     tabs: [
       { id: "users", label: "Utilisateurs", icon: Users, Panel: UsersPanel },
       { id: "providers", label: "Fournisseurs IA", icon: Sparkles, Panel: ProvidersPanel },
+      { id: "voice", label: "Voix", icon: AudioLines, Panel: VoicePanel },
       { id: "instance", label: "Instance", icon: Server, Panel: InstancePanel },
       { id: "updates", label: "Mises à jour", icon: RefreshCw, Panel: UpdatePanel },
     ],

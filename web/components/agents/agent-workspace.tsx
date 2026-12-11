@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, Brain, Check, ChevronDown, Copy, Hourglass, Ellipsis, Eraser, History, PanelRight, Pause, Play, Settings2, Sparkles, TriangleAlert, Lightbulb, Globe, MessagesSquare, Package, Laptop } from "lucide-react";
+import { CalendarClock, ArrowDown, ArrowLeft, Brain, Check, ChevronDown, Copy, Hourglass, Ellipsis, Eraser, History, PanelRight, Pause, Play, Settings2, Sparkles, TriangleAlert, Lightbulb, Globe, MessagesSquare, Package, Laptop } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
 import { useToast } from "@/components/ui/feedback";
 import { ExportPok } from "@/components/agents/pok-file";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
+import { speakAloud, stopSpeaking, useVoiceStatus } from "@/components/agents/voice";
 import { Notebook } from "@/components/agents/notebook";
 import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
 import { LoadingState } from "@/components/beautiful-ui/loading-state";
@@ -43,6 +44,9 @@ const SUGGESTIONS = COMMANDS.filter((c) => c.short);
 // Pok d'une équipe : pas de commandes qui touchent aux données du propriétaire.
 const SHARED_COMMANDS = COMMANDS.filter((c) => ["/idees", "/recherche", "/capacites", "/debat"].includes(c.name));
 const TOOL_LABELS = {
+  create_mission: "Nouvelle mission",
+  list_missions: "Missions",
+  stop_mission: "Arrêter une mission",
   computer_run: "Commande",
   computer_list: "Parcourir un dossier",
   computer_read: "Lire sur l'ordi",
@@ -121,7 +125,7 @@ const metaDetail = (m) =>
 
 const mission = (agent) => AGENT_TYPES[agent.type]?.intro ?? AGENT_TYPES[agent.type]?.hint ?? "";
 
-const VIA_LABEL = { discord: "Discord", telegram: "Telegram" };
+const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: "une mission" };
 
 function UserMessage({ text, time, via, files }: { files?: any[]; text?: any; time?: any; via?: any }) {
   const [copied, setCopied] = useState(false);
@@ -150,7 +154,7 @@ function UserMessage({ text, time, via, files }: { files?: any[]; text?: any; ti
     </div>
     {VIA_LABEL[via] && (
       <span className="flex items-center gap-1 pr-1 text-micro text-ink-3">
-        <ServiceIcon service={via} size={11} /> Depuis {VIA_LABEL[via]}
+        {via === "mission" ? <CalendarClock size={11} aria-hidden /> : <ServiceIcon service={via} size={11} />} Depuis {VIA_LABEL[via]}
       </span>
     )}
     </div>
@@ -360,6 +364,13 @@ export function AgentWorkspace({
   memories = [], reminders = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, panelOpen, onTogglePanel, onConfigure, onPause, onClear, onProviders, onBrowser, onComputer,
 }: { onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; panelOpen?: any; onTogglePanel?: (...args: any[]) => any; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
+  // La voix : lire les réponses à voix haute (un choix par Pok), et toujours répondre à voix haute quand on a parlé.
+  const voice = useVoiceStatus();
+  const [reading, setReading] = useState(false);
+  useEffect(() => setReading(localStorage.getItem(`pokko-read-${agent.id}`) === "1"), [agent.id]);
+  useEffect(() => () => stopSpeaking(), [agent.id]);
+  const spokenTo = useRef(false);
+  const latest = useRef(null);
   const [error, setError] = useState(null); // { message, question }
   const [below, setBelow] = useState(false);
   const [announce, setAnnounce] = useState("");
@@ -422,7 +433,9 @@ export function AgentWorkspace({
     setFiles([]);
     follow.current = true;
     setPending(base);
+    latest.current = base;
     setError(null);
+    stopSpeaking();
     onDraft("");
     onActivity("thinking");
     abort.current = new AbortController();
@@ -434,7 +447,7 @@ export function AgentWorkspace({
         (event) => {
           if (event.type === "tool_start") onActivity("working");
           if (event.type === "text") onActivity("thinking");
-          setPending((p) => p && {
+          setPending((p) => p && (latest.current = {
             ...p,
             reply: apply(p.reply, event),
             approvals:
@@ -443,7 +456,7 @@ export function AgentWorkspace({
                 : event.type === "decided"
                   ? p.approvals.map((a) => (a.id === event.id ? { ...a, status: event.status } : a))
                   : p.approvals,
-          });
+          }));
         },
         abort.current.signal,
         attached,
@@ -458,6 +471,9 @@ export function AgentWorkspace({
       } else await new Promise((r) => setTimeout(r, 400)); // laisse le serveur enregistrer la réponse partielle
     }
     await onSent();
+    const answer = latest.current?.reply?.text;
+    if (!failed && answer && (reading || spokenTo.current)) speakAloud(answer, { agentId: agent.id, server: voice.enabled });
+    spokenTo.current = false;
     setPending(null);
     onActivity(failed ? null : "done");
     if (!failed) setAnnounce(`${agent.name} a répondu.`);
@@ -570,7 +586,7 @@ export function AgentWorkspace({
                   )}
                   {!pending && agent.busy && agent.busy.via !== "web" && (
                     // Le Pok répond ailleurs (Discord, collègue) : sa réponse arrivera au prochain rafraîchissement.
-                    <LoadingState label={agent.busy.from ? `Répond à ${agent.busy.from}` : `Répond sur ${VIA_LABEL[agent.busy.via] ?? "un autre canal"}`} />
+                    <LoadingState label={agent.busy.via === "mission" ? "En mission" : agent.busy.from ? `Répond à ${agent.busy.from}` : `Répond sur ${VIA_LABEL[agent.busy.via] ?? "un autre canal"}`} />
                   )}
                   {error && !pending && <ErrorBox message={error.message} onRetry={() => send(error.question, error.files)} />}
                 </>
@@ -602,6 +618,16 @@ export function AgentWorkspace({
               draft={draft}
               onDraft={onDraft}
               onSend={(text) => send(text, files)}
+              onReading={(on) => {
+                setReading(on);
+                localStorage.setItem(`pokko-read-${agent.id}`, on ? "1" : "0");
+              }}
+              reading={reading}
+              onVoice={voice.enabled ? (text) => {
+                // Quand on parle, on attend une réponse à voix haute.
+                spokenTo.current = true;
+                send(text);
+              } : undefined}
               files={files}
               onFiles={attach}
               onRemoveFile={(i) => setFiles((all) => all.filter((_, n) => n !== i))}

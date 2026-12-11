@@ -14,6 +14,7 @@ export const THEME_MODES = [
 const TABS = [
   { id: "overview", label: "La place" },
   { id: "agenda", label: "Agenda" },
+  { id: "shop", label: "Shop" },
   { id: "connectors", label: "Connecteurs", admin: true },
   { id: "computers", label: "Ordis", computers: true },
 ];

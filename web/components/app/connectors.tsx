@@ -203,10 +203,10 @@ function Install({ entry, onClose, onDone }: { entry: Connector | null; onClose:
         ) : (
           <>
             <Field label="Nom">{(p) => <input {...p} required maxLength={40} className="field" placeholder="Ma maison" value={form.name} onChange={set("name")} />}</Field>
-            <Segmented label="Type de serveur" className="self-start" value={form.transport} onChange={(transport) => setForm((f) => ({ ...f, transport }))} options={[{ id: "http", label: "Par adresse" }, { id: "stdio", label: "Par commande" }]} />
-            {form.transport === "http" ? (
+            <Segmented label="Type de serveur" className="self-start" value={form.transport} onChange={(transport) => setForm((f) => ({ ...f, transport }))} options={[{ id: "http", label: "Par adresse" }, { id: "openapi", label: "API web" }, { id: "stdio", label: "Par commande" }]} />
+            {form.transport !== "stdio" ? (
               <>
-                <Field label="Adresse">{(p) => <input {...p} required type="url" className="field" placeholder="https://exemple.com/mcp" value={form.url} onChange={set("url")} />}</Field>
+                <Field label={form.transport === "openapi" ? "Description de l’API" : "Adresse"} hint={form.transport === "openapi" ? "Le fichier OpenAPI (JSON) du service : chaque opération devient un outil. Lire est libre, le reste te demande." : undefined}>{(p) => <input {...p} required type="url" className="field" placeholder={form.transport === "openapi" ? "https://exemple.com/openapi.json" : "https://exemple.com/mcp"} value={form.url} onChange={set("url")} />}</Field>
                 <Field label="En-têtes (facultatif)" hint="Un par ligne.">{(p) => <textarea {...p} rows={2} className="field resize-y" placeholder="Authorization: Bearer ma-clé" value={form.headers} onChange={set("headers")} />}</Field>
               </>
             ) : (

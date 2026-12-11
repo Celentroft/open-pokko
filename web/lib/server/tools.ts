@@ -4,6 +4,7 @@ import { db, logActivity } from "./db";
 import { DISCUSSION_TOOLS } from "./discussion";
 import { extraTools } from "./extra-tools";
 import { FILE_TOOLS } from "./files";
+import { MISSION_TOOLS } from "./missions";
 import { POK_TOOLS } from "./pok-tools";
 import { ROUTINE_TOOLS } from "./routines";
 import { WEB_TOOLS } from "./web";
@@ -22,6 +23,7 @@ export const TOOLS = {
   ...FILE_TOOLS,
   ...DISCUSSION_TOOLS,
   ...ROUTINE_TOOLS,
+  ...MISSION_TOOLS,
   ...POK_TOOLS,
   discord_components: {
     label: "Mise en forme Discord",
@@ -210,14 +212,17 @@ export const isGuest = (user, row) => row.user_id !== undefined && row.user_id !
 // `available` : outil qui dépend d'un service configuré sur le serveur.
 const usable = (tool, via) => (!tool.only || tool.only === via) && (tool.available?.() ?? true);
 // `extra` : connecteurs et navigateur du Pok, jamais proposés à un invité.
-export const toolDefinitions = (via = "web", guest = false, extra: Record<string, any> = {}) =>
-  Object.entries({ ...TOOLS, ...(guest ? {} : extra) } as Record<string, any>)
-    .filter(([id, t]) => usable(t, via) && (!guest || guestAllows(id)))
+// Mode prudent : un Pok inconnu n'a pas de quoi sortir des données (Internet, collègues, connecteurs).
+const CAUTIOUS_BLOCKED = new Set(["web_search", "read_page", "ask_agent", "group_discussion", "team_vote", "discord_components"]);
+export const toolDefinitions = (via = "web", guest = false, extra: Record<string, any> = {}, cautious = false) =>
+  Object.entries({ ...TOOLS, ...(guest || cautious ? {} : extra) } as Record<string, any>)
+    .filter(([id, t]) => usable(t, via) && (!guest || guestAllows(id)) && !(cautious && CAUTIOUS_BLOCKED.has(id)))
     .map(([id, t]) => ({ type: "function", function: { name: id, description: t.description, parameters: t.parameters } }));
 
 // Exécute un appel du modèle. Renvoie ce qu'on affiche et ce qu'on répond au modèle.
 export async function runTool(call, context) {
-  const all: Record<string, any> = Object.hasOwn(TOOLS, call.name) ? TOOLS : extraTools(context.user.id, context.row);
+  const cautious = !!context.config?.untrusted;
+  const all: Record<string, any> = Object.hasOwn(TOOLS, call.name) ? TOOLS : cautious ? {} : extraTools(context.user.id, context.row);
   const found = Object.hasOwn(all, call.name) ? all[call.name] : null;
   const tool = found && usable(found, context.via) ? found : null;
   const started = Date.now();
@@ -227,6 +232,7 @@ export async function runTool(call, context) {
     result: JSON.stringify({ error: message }),
   });
   if (!tool) return failed("Outil inconnu.");
+  if (cautious && CAUTIOUS_BLOCKED.has(call.name)) return failed("Ce Pok est en mode prudent : il n'a pas accès à cet outil.");
   // Vérifié ici aussi : le modèle peut appeler un outil qu'on ne lui a pas proposé.
   const guest = context.outsider || isGuest(context.user, context.row);
   if (guest && !guestAllows(call.name)) return failed("Réservé au propriétaire de ce Pok.");

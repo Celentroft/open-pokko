@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
-import { useToast } from "@/components/ui/feedback";
+import { useConfirm, useToast } from "@/components/ui/feedback";
 import { api } from "@/lib/client";
 import { clock, dayLabel, longDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -31,10 +31,12 @@ function futureDay(time: number) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-// Les rappels et les réunions de la bande, au même endroit.
-export function Agenda({ agenda, agents, onOpen, onAdd, onChange }: { agenda: any; agents: any[]; onOpen: (id: string) => void; onAdd: () => void; onChange: () => Promise<void> }) {
+// Les missions, les rappels et les réunions de la bande, au même endroit.
+export function Agenda({ agenda, agents, onOpen, onAdd, onMission, onChange }: { onMission: () => void; agenda: any; agents: any[]; onOpen: (id: string) => void; onAdd: () => void; onChange: () => Promise<void> }) {
   const [done, setDone] = useState<number[]>([]);
   const toast = useToast();
+  const confirm = useConfirm();
+  const [notifications, setNotifications] = useState(() => (typeof Notification === "undefined" ? "unsupported" : Notification.permission));
   const owner = (id) => agents.find((a) => a.id === id);
 
   async function tick(id: number) {
@@ -47,6 +49,26 @@ export function Agenda({ agenda, agents, onOpen, onAdd, onChange }: { agenda: an
       setDone((d) => d.filter((x) => x !== id));
       toast("Impossible de le cocher", { tone: "error", detail: e.message });
     }
+  }
+
+  async function mission(id: string, method: "POST" | "DELETE") {
+    const found = agenda.missions.find((m) => m.id === id);
+    if (method === "DELETE" && !(await confirm({ title: `Arrêter « ${found.title} » ?`, body: "Le Pok ne la fera plus.", action: "Arrêter", danger: true }))) return;
+    try {
+      await api(`missions/${id}`, method);
+      if (method === "POST") {
+        toast("C’est parti", { detail: `${owner(found.agentId)?.name ?? "Le Pok"} s’y met. Le résultat arrive dans sa conversation.` });
+        onOpen(found.agentId);
+      }
+      await onChange();
+    } catch (e) {
+      toast("Impossible", { tone: "error", detail: e.message });
+    }
+  }
+
+  // Demandé sur un clic : les navigateurs refusent sinon.
+  async function allowNotifications() {
+    setNotifications(await Notification.requestPermission());
   }
 
   const today = [
@@ -65,6 +87,26 @@ export function Agenda({ agenda, agents, onOpen, onAdd, onChange }: { agenda: an
     <div className="animate-page h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-4 pb-10 pt-4 sm:px-6">
         <h1 className="text-[30px] font-bold leading-tight sm:text-[36px]">Ce que la bande a prévu</h1>
+        {agenda.missions.length > 0 && (
+          <section className="flex flex-col gap-4">
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[17px] font-semibold text-muted-foreground">Missions</h2>
+              {notifications === "default" && (
+                <button onClick={allowNotifications} className="text-ui font-semibold text-brand hover:underline">Me prévenir quand c’est fait</button>
+              )}
+            </div>
+            <ul className="flex flex-col gap-4">
+              {agenda.missions.map((m) => (
+                <Entry key={m.id} time={clock(m.nextAt)} title={m.title} detail={`${m.when} · ${m.team?.length ? m.team.join(" → ") : (owner(m.agentId)?.name ?? "un Pok")} · prochaine : ${futureDay(m.nextAt).toLowerCase()}`} agent={owner(m.agentId)}>
+                  <span className="flex gap-2 max-sm:flex-col">
+                    <button onClick={() => mission(m.id, "POST")} className={cn(PILL, "border-[#5FD6A0] hover:bg-accent")}>Lancer</button>
+                    <button onClick={() => mission(m.id, "DELETE")} className={cn(PILL, "border-border-strong hover:bg-accent")}>Arrêter</button>
+                  </span>
+                </Entry>
+              ))}
+            </ul>
+          </section>
+        )}
         {days.map((day) => (
           <section key={day.label} className="flex flex-col gap-4">
             <h2 className="mt-2.5 text-[17px] font-semibold text-muted-foreground">{day.label}</h2>
@@ -85,8 +127,11 @@ export function Agenda({ agenda, agents, onOpen, onAdd, onChange }: { agenda: an
             </ul>
           </section>
         ))}
-        <button onClick={onAdd} className="mt-3.5 w-full rounded-[26px] border-[3px] border-dashed border-border-strong p-5 text-center text-[17px] font-medium hover:border-brand">
-          {days.length ? "Ajouter quelque chose" : "Rien de prévu pour l’instant"} : dis-le simplement à un Pok
+        <button onClick={onMission} className="mt-3.5 w-full rounded-[26px] border-[3px] border-dashed border-border-strong p-5 text-center text-[17px] font-medium hover:border-brand">
+          Donner une mission : un Pok la fait tout seul, à l’heure que tu veux
+        </button>
+        <button onClick={onAdd} className="w-full rounded-[26px] border-[3px] border-dashed border-border-strong p-5 text-center text-[17px] font-medium hover:border-brand">
+          {days.length || agenda.missions.length ? "Ajouter un rappel" : "Rien de prévu pour l’instant"} : dis-le simplement à un Pok
         </button>
       </div>
     </div>
