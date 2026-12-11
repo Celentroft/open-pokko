@@ -167,7 +167,7 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
     setState("listening");
   }
 
-  const label = state === "listening" ? t("Arrêter l’enregistrement") : state === "thinking" ? t("Je t’écoute…") : secure ? "Parler" : t("Le micro demande une connexion sécurisée (https)");
+  const label = state === "listening" ? t("Arrêter l’enregistrement") : state === "thinking" ? t("Je t’écoute…") : secure ? t("Parler") : t("Le micro demande une connexion sécurisée (https)");
   return (
     <>
       <button

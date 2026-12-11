@@ -1,5 +1,6 @@
 // Dictionnaire anglais : la clé est le texte français. Un texte absent reste en français.
 const en: Record<string, string> = {
+  "Parler": "Speak",
   "{0} débarque !": "{0} drops in!",
   "{0} repart": "{0} heads off",
   "Le nom ne peut pas être vide.": "The name can't be empty.",
