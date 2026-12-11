@@ -13,8 +13,8 @@ Deux façons d'en donner un.
 ## Le terrier
 
 ```bash
-git clone https://github.com/open-pokko/pokko-burrow.git
-cd pokko-burrow
+git clone https://github.com/open-pokko/burrow.git
+cd burrow
 ./burrow new pip http://localhost:3000
 ```
 
