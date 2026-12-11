@@ -162,6 +162,7 @@ export function modelFor(provider, wanted) {
 
 // Requête au modèle, avec le contrôle du débit : en cas de 429, on attend le délai demandé
 // (ou 5 s, 10 s, 20 s…) et on réessaie, tant que l'attente totale reste sous maxWaitMs.
+// Une panne passagère (502, 503, 529) est aussi réessayée, trois fois au plus.
 async function post(provider, body, limit, onWait?) {
   const { maxWaitMs } = providerLimits(provider.id);
   const signal = typeof limit === "number" ? AbortSignal.timeout(limit) : limit;
@@ -175,8 +176,12 @@ async function post(provider, body, limit, onWait?) {
         signal,
       );
     } catch (error) {
-      if (error.status !== 429) throw error;
-      const delay = Math.min(Math.max(error.retryAfter ?? 5000 * 2 ** attempt, 1000) + 500, 120_000);
+      const down = [502, 503, 529].includes(error.status);
+      if (error.status !== 429 && !down) throw error;
+      // Certains annoncent le délai dans le message : « reset after 11s ».
+      const announced = Number(error.message?.match(/reset after (\d+)\s*s/i)?.[1]) * 1000 || undefined;
+      const delay = Math.min(Math.max(error.retryAfter ?? announced ?? 5000 * 2 ** attempt, 1000) + 500, 120_000);
+      if (down && (attempt >= 3 || waited + delay > maxWaitMs)) throw error;
       if (waited + delay > maxWaitMs) {
         error.message = `Le fournisseur limite le débit (429) et l'attente dépasserait ${Math.round(maxWaitMs / 1000)} s. Augmente l'attente maximale ou le délai entre requêtes (Réglages → Fournisseurs IA). ${error.message}`;
         throw error;
