@@ -6,7 +6,6 @@ export type Connector = {
   name: string;
   tagline: string;
   category: string;
-  color: string;
   transport: "http" | "stdio";
   url?: string;
   headers?: Record<string, string>;
@@ -27,7 +26,6 @@ export const CATALOG: Connector[] = [
     name: "DeepWiki",
     tagline: "Pose des questions sur n’importe quel dépôt GitHub public.",
     category: "Sans clé",
-    color: "#8AA4FF",
     transport: "http",
     url: "https://mcp.deepwiki.com/mcp",
     readOnly: true,
@@ -37,7 +35,6 @@ export const CATALOG: Connector[] = [
     name: "Context7",
     tagline: "La documentation à jour des bibliothèques de code.",
     category: "Sans clé",
-    color: "#5FD6A0",
     transport: "http",
     url: "https://mcp.context7.com/mcp",
     readOnly: true,
@@ -47,7 +44,6 @@ export const CATALOG: Connector[] = [
     name: "Microsoft Learn",
     tagline: "Cherche dans la documentation officielle de Microsoft.",
     category: "Sans clé",
-    color: "#2A93C9",
     transport: "http",
     url: "https://learn.microsoft.com/api/mcp",
     readOnly: true,
@@ -57,7 +53,6 @@ export const CATALOG: Connector[] = [
     name: "Hugging Face",
     tagline: "Trouve des modèles, des jeux de données et des articles d’IA.",
     category: "Sans clé",
-    color: "#FFC05C",
     transport: "http",
     url: "https://huggingface.co/mcp",
   },
@@ -66,7 +61,6 @@ export const CATALOG: Connector[] = [
     name: "GitHub",
     tagline: "Tes dépôts, tickets et pull requests.",
     category: "Avec une clé",
-    color: "#9775E8",
     transport: "http",
     url: "https://api.githubcopilot.com/mcp/",
     headers: { Authorization: "Bearer {token}" },
@@ -78,7 +72,6 @@ export const CATALOG: Connector[] = [
     name: "Notion",
     tagline: "Lis et écris dans tes pages Notion.",
     category: "Avec une clé",
-    color: "#D9C7B8",
     transport: "stdio",
     command: "npx",
     args: ["-y", "@notionhq/notion-mcp-server@2"],
@@ -91,7 +84,6 @@ export const CATALOG: Connector[] = [
     name: "Linear",
     tagline: "Tes tickets et projets Linear.",
     category: "Avec une clé",
-    color: "#6466E0",
     transport: "http",
     url: "https://mcp.linear.app/mcp",
     headers: { Authorization: "Bearer {token}" },
@@ -103,7 +95,6 @@ export const CATALOG: Connector[] = [
     name: "Brave Search",
     tagline: "Une recherche web, d’actualités et d’images.",
     category: "Avec une clé",
-    color: "#FF7A59",
     transport: "stdio",
     command: "npx",
     args: ["-y", "@brave/brave-search-mcp-server@2"],
@@ -116,7 +107,6 @@ export const CATALOG: Connector[] = [
     name: "Fichiers",
     tagline: "Laisse un Pok lire et ranger les fichiers d’un dossier de ton serveur.",
     category: "Sur ton serveur",
-    color: "#2BA3A3",
     transport: "stdio",
     command: "npx",
     args: ["-y", "@modelcontextprotocol/server-filesystem@2", "{folder}"],

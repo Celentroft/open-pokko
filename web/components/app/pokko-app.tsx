@@ -369,7 +369,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   };
 
   return (
-    <div className="flex h-dvh bg-background text-foreground">
+    <div className="relative flex h-dvh overflow-hidden bg-background text-foreground">
       <a href="#contenu" className="sr-only z-50 rounded-control bg-surface px-3 py-2 text-ui font-medium shadow-raised focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
         Aller au contenu
       </a>

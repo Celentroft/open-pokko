@@ -484,7 +484,7 @@ export function AgentWorkspace({
         </header>
 
         <div className="relative min-h-0 flex-1">
-          <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto px-1 [mask-image:linear-gradient(to_bottom,transparent,#000_28px)]">
+          <div ref={scroller} onScroll={onScroll} className="relative h-full overflow-y-auto px-1 [mask-image:linear-gradient(to_bottom,transparent,#000_28px)]">
             <div className="mx-auto flex min-h-full max-w-[720px] flex-col justify-end gap-4 pb-1 pt-7">
               {empty ? (
                 <EmptyChat agent={agent} onSend={send} disabled={!!offline} canDebate={canDebate} />

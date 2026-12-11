@@ -34,7 +34,7 @@ Au départ, seuls les outils annoncés comme une simple lecture sont libres. Les
 
 ## Proposer un connecteur à la marketplace
 
-Ajoute une fiche dans [`web/lib/connectors.ts`](../web/lib/connectors.ts) et ouvre une pull request :
+Ajoute une fiche dans [`web/lib/connectors.ts`](../web/lib/connectors.ts), son logo dans `web/components/app/logos/` (à déclarer dans `connectors.tsx`) et ouvre une pull request :
 
 ```ts
 {
@@ -42,7 +42,6 @@ Ajoute une fiche dans [`web/lib/connectors.ts`](../web/lib/connectors.ts) et ouv
   name: "Mon service",
   tagline: "Ce que ça permet de faire, en une phrase.",
   category: "Avec une clé",
-  color: "#FF7A59",
   transport: "http",
   url: "https://exemple.com/mcp",
   headers: { Authorization: "Bearer {token}" },

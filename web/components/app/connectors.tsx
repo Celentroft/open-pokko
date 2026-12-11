@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, Plug, Plus } from "lucide-react";
+import { ExternalLink, FolderOpen, Plug, Plus } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Button } from "@/components/ui/button";
 import { useConfirm, useToast } from "@/components/ui/feedback";
@@ -11,6 +11,14 @@ import { Segmented } from "@/components/ui/segmented";
 import { CATALOG, type Connector } from "@/lib/connectors";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
+import brave from "./logos/brave-search.png";
+import context7 from "./logos/context7.png";
+import deepwiki from "./logos/deepwiki.png";
+import github from "./logos/github.png";
+import huggingface from "./logos/huggingface.png";
+import linear from "./logos/linear.jpg";
+import microsoft from "./logos/microsoft-learn.png";
+import notion from "./logos/notion.png";
 
 const CARD = "rounded-[26px] border-2 border-border bg-surface shadow-[0_6px_0_var(--edge)]";
 const MODES = [
@@ -20,15 +28,29 @@ const MODES = [
 ];
 const CATEGORIES = [...new Set(CATALOG.map((c) => c.category))];
 
-function Badge({ name, color, size = 48 }: { name: string; color?: string; size?: number }) {
+// Logos des services de la marketplace. `full` : l'image remplit déjà tout son carré.
+const LOGOS: Record<string, { image: { src: string }; full?: boolean }> = {
+  deepwiki: { image: deepwiki, full: true },
+  context7: { image: context7, full: true },
+  "microsoft-learn": { image: microsoft },
+  huggingface: { image: huggingface },
+  github: { image: github },
+  notion: { image: notion },
+  linear: { image: linear, full: true },
+  "brave-search": { image: brave },
+};
+
+// Le logo du service ; une icône pour les fichiers et les serveurs personnalisés.
+function Logo({ id, size = 48 }: { id?: string | null; size?: number }) {
+  const logo = id ? LOGOS[id] : null;
+  const Icon = id === "files" ? FolderOpen : Plug;
   return (
-    <span aria-hidden className="grid shrink-0 place-items-center rounded-[16px] font-display font-bold text-[#2B1D16]" style={{ width: size, height: size, background: color ?? "#D9C7B8", fontSize: size * 0.48 }}>
-      {color ? name.charAt(0) : <Plug size={size * 0.46} />}
+    <span aria-hidden className="grid shrink-0 place-items-center overflow-hidden rounded-[16px] bg-[#F8ECE2] text-[#2B1D16]" style={{ width: size, height: size }}>
+      {logo ? <img src={logo.image.src} alt="" className={cn("size-full object-contain", !logo.full && "p-[7px]")} /> : <Icon size={size * 0.5} />}
     </span>
   );
 }
 
-const colorOf = (connector: any) => CATALOG.find((c) => c.id === connector.catalog)?.color;
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 // La marketplace : brancher des services (serveurs MCP) pour donner de nouveaux outils aux Poks.
@@ -68,7 +90,7 @@ export function Connectors({ agents }: { agents: any[] }) {
             <ul className="flex flex-col gap-4">
               {list.map((c) => (
                 <li key={c.id} className={cn(CARD, "flex items-center gap-4 px-5 py-4")}>
-                  <Badge name={c.name} color={colorOf(c)} />
+                  <Logo id={c.catalog} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[18px] font-semibold leading-6">{c.name}</span>
                     <span className="block truncate text-ui text-muted-foreground">
@@ -88,7 +110,7 @@ export function Connectors({ agents }: { agents: any[] }) {
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {CATALOG.filter((c) => c.category === category).map((c) => (
                 <li key={c.id} className={cn(CARD, "flex flex-col items-start gap-3 p-5")}>
-                  <Badge name={c.name} color={c.color} />
+                  <Logo id={c.id} />
                   <span className="flex-1">
                     <span className="block text-[18px] font-semibold leading-6">{c.name}</span>
                     <span className="mt-1 block text-ui text-muted-foreground">{c.tagline}</span>
