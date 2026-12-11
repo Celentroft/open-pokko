@@ -264,6 +264,7 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
     ?.map((id) => approvals.find((a) => a.id === id))
     .filter(Boolean)
     .map((approval) => <div key={approval.id} className="mt-3"><ApprovalCard approval={approval} onDecide={onDecide} /></div>);
+  const asking = streaming && message.approvals?.some((id) => approvals.find((a) => a.id === id)?.status === "pending");
   const stopped = message.error === "Réponse arrêtée.";
   return (
     <div className="flex max-w-[84%] flex-col items-start gap-2 self-start">
@@ -293,7 +294,7 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
       ) : (
         cards
       )}
-      {streaming && !message.text && !thinking && <LoadingState label={running ? "Consultation des données" : "Réflexion"} />}
+      {streaming && (asking || (!message.text && !thinking)) && <LoadingState label={asking ? "J’attends ton accord" : running ? "Consultation des données" : "Réflexion"} />}
       {message.notice && <p className="text-caption text-ink-2">{message.notice}</p>}
       {message.error && (stopped ? <p className="text-caption text-ink-2">Réponse arrêtée.</p> : <ErrorBox message={message.error} onRetry={onRetry} />)}
     </div>

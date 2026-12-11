@@ -12,6 +12,31 @@ export class ApprovalError extends Error {
   }
 }
 
+// Réponses en pause, dans l'attente d'une décision : id de la demande → données pour le modèle.
+const waiting = (): Map<string, unknown> => ((globalThis as any).__pokkoApprovals ??= new Map());
+
+// Attend que l'utilisateur décide et que l'action soit faite. `null` si on arrête d'attendre.
+export async function awaitDecision(id: string, stopped: () => boolean, beat: () => void) {
+  waiting().set(id, undefined);
+  try {
+    for (let i = 1; !stopped(); i++) {
+      const approval = db().prepare("SELECT status, result FROM approvals WHERE id = ?").get(id);
+      if (!approval) return null;
+      if (approval.status === "rejected") return { status: "rejected", result: null };
+      // Acceptée mais sans résultat : l'action est encore en cours.
+      if (approval.status !== "pending" && approval.result !== null) {
+        return { status: String(approval.status), result: waiting().get(id) ?? approval.result };
+      }
+      // Un signe de vie toutes les 15 s, pour que la connexion ne soit pas coupée.
+      if (i % 30 === 0) beat();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    return null;
+  } finally {
+    waiting().delete(id);
+  }
+}
+
 // Accepte ou refuse une demande, depuis l'app ou depuis Discord.
 // `edits` : arguments modifiés par l'utilisateur avant validation.
 export async function decideApproval(user, id, approve, edits?) {
@@ -44,7 +69,11 @@ export async function decideApproval(user, id, approve, edits?) {
   const finish = (status, result) => db().prepare("UPDATE approvals SET status = ?, result = ? WHERE id = ?").run(status, result, approval.id);
   try {
     if (!row) throw new Error("Pok introuvable.");
-    finish("approved", await tool.execute(prepared.args, { user, row }));
+    // Un outil peut séparer ce qu'on affiche (`text`) de ce que le modèle reçoit (`data`).
+    const done = await tool.execute(prepared.args, { user, row });
+    const detailed = !!done && typeof done === "object" && "data" in done;
+    if (detailed && waiting().has(approval.id)) waiting().set(approval.id, done.data);
+    finish("approved", String((detailed ? done.text : done) ?? ""));
   } catch (error) {
     finish("failed", error.message);
   }

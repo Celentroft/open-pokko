@@ -21,7 +21,7 @@ export const POST = authed(async ({ user, body }) => {
 
   let run;
   try {
-    run = await startConversation({ user, row, text, files, signal });
+    run = await startConversation({ user, row, text, files, signal, interactive: true });
   } catch (error) {
     return fail(error.message, 502);
   }

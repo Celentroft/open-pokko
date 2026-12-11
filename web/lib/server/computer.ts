@@ -58,8 +58,8 @@ function tool(kind: string, { label, title, icon = "read", description, properti
       return { args: { ...args, computer: computer.id }, title, action: "Autoriser", details };
     },
     async execute(args: any, context: any) {
-      const { lines } = await perform(kind, args, context, true);
-      return lines[0];
+      const { lines, data } = await perform(kind, args, context, true);
+      return { text: lines[0], data };
     },
   };
 }

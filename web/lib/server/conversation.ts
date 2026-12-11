@@ -1,3 +1,4 @@
+import { awaitDecision } from "./approvals";
 import type { AgentReply, StreamResult } from "@/lib/types";
 import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
 import { activeProvider, isBadToolCall, modelFor, openStream, readStream } from "./ai";
@@ -70,7 +71,8 @@ Les outils qui modifient ou envoient quelque chose attendent la validation de l'
 // Vérifie le Pok, ouvre le flux du modèle et enregistre la question.
 // Renvoie `run(emit, aborted)` qui déroule la réponse (outils compris) et l'enregistre.
 // from / fromId : nom et id du Pok qui parle, quand ce n'est pas l'utilisateur.
-export async function startConversation({ user, row, text, signal, via = "web", from = "user", fromId = null, extra = {}, files = [] }: { files?: any[]; user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
+// interactive : quelqu'un regarde le chat, la réponse peut attendre son accord avant de continuer.
+export async function startConversation({ user, row, text, signal, via = "web", from = "user", fromId = null, extra = {}, files = [], interactive = false }: { interactive?: boolean; files?: any[]; user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
   const config = JSON.parse(row.config);
   if (config.paused) throw new Error("Ce Pok est en pause.");
   if (AGENT_TYPES[config.type].offline) throw new Error(AGENT_TYPES[config.type].offline);
@@ -176,6 +178,8 @@ export async function startConversation({ user, row, text, signal, via = "web", 
       let current = null;
       let badCalls = 0;
       let shrinks = 0;
+      // Actions que l'utilisateur a refusées : on ne les lui repropose pas.
+      const refused = new Set<string>();
       for (let round = 0; ; round++) {
         const out: StreamResult = {};
         let roundText = "";
@@ -233,7 +237,15 @@ export async function startConversation({ user, row, text, signal, via = "web", 
             ...(c.extra ? { extra_content: c.extra } : {}),
           })),
         });
+        // Une action attend toujours l'utilisateur : la réponse s'arrête là.
+        let stuck = false;
         for (const call of calls) {
+          const signature = `${call.name} ${call.arguments}`;
+          if (stuck || refused.has(signature)) {
+            const note = stuck ? "Pas lancé : une action attend encore l'utilisateur." : "L'utilisateur a déjà refusé cette action.";
+            messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: note }) });
+            continue;
+          }
           emit({ type: "tool_start", id: call.id, name: call.name });
           // progress : un outil long (discussion entre Poks) s'affiche au fur et à mesure.
           const progress = (view) => emit({ type: "tool_progress", id: call.id, view });
@@ -243,8 +255,24 @@ export async function startConversation({ user, row, text, signal, via = "web", 
           if (done.approval) {
             reply.approvals.push(done.approval.id);
             emit({ type: "approval", approval: done.approval });
+            const decision = interactive ? await awaitDecision(done.approval.id, () => aborted() || !!signal?.aborted, () => emit({ type: "ping" })) : null;
+            if (!decision) stuck = true;
+            else if (decision.status === "rejected") {
+              refused.add(signature);
+              done.result = JSON.stringify({ status: "refused_by_user", note: "L'utilisateur a refusé : rien n'a été fait. Ne réessaie pas." });
+            } else {
+              done.result = JSON.stringify(decision.status === "failed" ? { error: decision.result } : { status: "approved_and_done", result: decision.result });
+            }
           }
           messages.push({ role: "tool", tool_call_id: call.id, content: done.result.slice(0, 12_000) });
+        }
+        if (stuck) {
+          if (aborted()) reply.error = "Réponse arrêtée.";
+          else if (!reply.text) {
+            reply.text = "J’attends ton accord.";
+            emit({ type: "text", text: reply.text });
+          }
+          break;
         }
         if (round + 1 >= MAX_ROUNDS) break;
         current = null;
