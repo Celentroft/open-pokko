@@ -169,3 +169,16 @@ consomme des tokens.
 Si le fournisseur refuse une requête trop grosse (erreur 413, fréquente avec l'offre gratuite de
 Groq), Open-Pokko la réduit (historique, résultats d'outils, descriptions puis outils secondaires) et la
 renvoie. La limite est retenue jusqu'au redémarrage.
+
+## Le navigateur
+
+Chaque Pok peut avoir un vrai navigateur : active **Navigateur** dans son carnet (ou « Donner un navigateur » dans son menu). Demande-lui de chercher quelque chose ou d'aller sur un site : son écran s'affiche dans le chat, page par page.
+
+- Il ouvre des pages, clique, écrit et revient en arrière.
+- Il demande ton accord avant les actions qui engagent quelque chose : envoyer un formulaire, acheter, publier, supprimer, se connecter. Cette détection se base sur la page : elle n'est pas infaillible, reste attentif sur les sites sensibles.
+- Il n'atteint jamais ton réseau local ni le serveur d'Open-Pokko.
+- Les moteurs de recherche bloquent souvent les navigateurs automatiques. Avec [SearXNG](configuration.md), la recherche est bien plus fiable.
+- Les membres de ton équipe et les invités sur Discord n'y ont pas accès.
+- Chaque page lue consomme des tokens : un petit modèle gratuit atteint vite ses limites.
+
+Il faut Chrome ou Chromium sur le serveur (l'image Docker l'inclut). `POKKO_BROWSER_PATH` indique un exécutable précis.

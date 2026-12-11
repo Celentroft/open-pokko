@@ -2,6 +2,7 @@ import { sanitizeConfig } from "@/lib/agents";
 import { findAgent } from "@/lib/server/agents";
 import { authed, fail } from "@/lib/server/api";
 import { PLATFORMS, buildChannel } from "@/lib/server/bots";
+import { closeBrowser } from "@/lib/server/browser";
 import { db } from "@/lib/server/db";
 import { dropRole, refreshDiscord } from "@/lib/server/discord";
 import { decrypt } from "@/lib/server/secret";
@@ -23,6 +24,7 @@ export const PATCH = authed(async ({ user, body, params }) => {
     const config = sanitizeConfig({ ...JSON.parse(row.config), ...body.config });
     if (!config.name) return fail("Donne un nom à ton Pok.");
     db().prepare("UPDATE agents SET config = ? WHERE id = ?").run(JSON.stringify(config), row.id);
+    if (!config.browser) await closeBrowser(row.id);
   }
   // Efface la conversation de ce Pok (messages et réponses), sans toucher au reste.
   if (body.clearMessages === true) clearMessages(user.id, row.id);

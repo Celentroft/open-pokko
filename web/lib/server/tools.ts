@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { PLATFORMS, sendMessage } from "./bots";
 import { db, logActivity } from "./db";
 import { DISCUSSION_TOOLS } from "./discussion";
-import { connectorTools } from "./mcp";
+import { extraTools } from "./extra-tools";
 import { POK_TOOLS } from "./pok-tools";
 import { ROUTINE_TOOLS } from "./routines";
 import { WEB_TOOLS } from "./web";
@@ -207,15 +207,15 @@ export const isGuest = (user, row) => row.user_id !== undefined && row.user_id !
 // `via` : canal de la conversation ; certains outils n'existent que sur Discord.
 // `available` : outil qui dépend d'un service configuré sur le serveur.
 const usable = (tool, via) => (!tool.only || tool.only === via) && (tool.available?.() ?? true);
-// `connectors` : les outils des connecteurs du Pok, jamais proposés à un invité.
-export const toolDefinitions = (via = "web", guest = false, connectors: Record<string, any> = {}) =>
-  Object.entries({ ...TOOLS, ...(guest ? {} : connectors) } as Record<string, any>)
+// `extra` : connecteurs et navigateur du Pok, jamais proposés à un invité.
+export const toolDefinitions = (via = "web", guest = false, extra: Record<string, any> = {}) =>
+  Object.entries({ ...TOOLS, ...(guest ? {} : extra) } as Record<string, any>)
     .filter(([id, t]) => usable(t, via) && (!guest || guestAllows(id)))
     .map(([id, t]) => ({ type: "function", function: { name: id, description: t.description, parameters: t.parameters } }));
 
 // Exécute un appel du modèle. Renvoie ce qu'on affiche et ce qu'on répond au modèle.
 export async function runTool(call, context) {
-  const all: Record<string, any> = Object.hasOwn(TOOLS, call.name) ? TOOLS : connectorTools(context.user.id, context.row.id);
+  const all: Record<string, any> = Object.hasOwn(TOOLS, call.name) ? TOOLS : extraTools(context.user.id, context.row);
   const found = Object.hasOwn(all, call.name) ? all[call.name] : null;
   const tool = found && usable(found, context.via) ? found : null;
   const started = Date.now();
@@ -236,9 +236,10 @@ export async function runTool(call, context) {
     return failed("Arguments illisibles.");
   }
   try {
-    if (tool.approval) {
+    // Certains outils ne demandent une validation que pour les actions qui engagent quelque chose.
+    if (typeof tool.approval === "function" ? await tool.approval(args, context) : tool.approval) {
       // On garde aussi les arguments bruts : l'utilisateur peut les modifier avant de valider.
-      const prepared = { ...tool.prepare(args, context), input: args };
+      const prepared = { ...(await tool.prepare(args, context)), input: args };
       const id = randomUUID();
       const createdAt = Date.now();
       db()

@@ -71,6 +71,8 @@ npm install
 npm run dev
 ```
 
+The Poks' browser needs Chrome or Chromium installed (Docker includes it).
+
 Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose starts one for you; otherwise set `POKKO_SEARXNG_URL`.
 
 ## What a Pok can do
@@ -81,6 +83,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 💬 **Team up** | Consult each other, hold debates, vote, meet every day |
 | 🧠 **Remember** | Notes and reminders that carry across conversations |
 | 🌐 **Read the web** | Search, open pages and cite sources |
+| 🖥️ **Use a real browser** | Switch it on and watch the Pok's screen right in the chat. It asks before submitting, buying or signing in |
 | 🔌 **Plug into your tools** | A built-in marketplace of [MCP](https://modelcontextprotocol.io) connectors (GitHub, Notion, Linear and more), or bring your own |
 | ✋ **Ask first** | Sending a message or setting up a daily routine waits for your yes |
 | 🎮 **Leave the browser** | Each Pok can be its own Discord or Telegram bot |

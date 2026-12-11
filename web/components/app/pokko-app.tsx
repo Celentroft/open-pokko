@@ -436,6 +436,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onConfigure={() => openSettings("agents", agent.id)}
                 onPause={agent.shared ? null : () => togglePause(agent)}
                 onClear={() => clearConversation(agent)}
+                onBrowser={() => patchAgent(agent, { browser: !agent.browser }, agent.browser ? `${agent.name} n’a plus de navigateur` : `${agent.name} a un navigateur`)}
                 onProviders={isAdmin ? () => openSettings("providers") : null}
               />
             ) : view === "team" ? (

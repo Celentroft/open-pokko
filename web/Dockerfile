@@ -5,7 +5,8 @@
 # Node 22.13+ pour node:sqlite.
 
 FROM node:22-bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/* \
+# Chromium est le navigateur des Poks.
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates chromium fonts-noto-color-emoji && rm -rf /var/lib/apt/lists/* \
   && git config --system safe.directory '*' \
   && mkdir -p /data /srv/app && chown node:node /data /srv/app
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/pokko
@@ -13,7 +14,9 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     NODE_NO_WARNINGS=1 \
     PORT=3000 \
     POKKO_HOST=0.0.0.0 \
-    POKKO_DATA_DIR=/data
+    POKKO_DATA_DIR=/data \
+    POKKO_BROWSER_PATH=/usr/bin/chromium \
+    POKKO_BROWSER_NO_SANDBOX=1
 USER node
 VOLUME ["/data", "/srv/app"]
 EXPOSE 3000

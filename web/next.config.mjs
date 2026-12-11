@@ -16,6 +16,8 @@ const nextConfig = {
   env: { NEXT_PUBLIC_COMMIT: commit() },
   // Serveur autonome (.next/standalone) : l'image Docker n'embarque que les fichiers utiles.
   output: "standalone",
+  // Playwright lit des fichiers que l'analyse des imports ne voit pas : on embarque tout le paquet.
+  outputFileTracingIncludes: { "/*": ["./node_modules/playwright-core/**/*"] },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

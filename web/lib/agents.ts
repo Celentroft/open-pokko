@@ -104,6 +104,8 @@ const RENAMED = { "#3678D6": "#2F6BC4" };
 
 export const DEFAULT_CONFIG = {
   name: "",
+  // Navigateur web : à activer Pok par Pok.
+  browser: false,
   type: DEFAULT_TYPE,
   color: COLORS[0],
   shape: "pebble",
@@ -165,5 +167,6 @@ export function sanitizeConfig(input = {}) {
     prompt: String(c.prompt).slice(0, 2000),
     model: String(c.model ?? "").slice(0, 200),
     paused: Boolean(c.paused),
+    browser: Boolean(c.browser),
   };
 }

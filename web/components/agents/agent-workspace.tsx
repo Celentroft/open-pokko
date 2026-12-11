@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, Brain, Check, ChevronDown, Copy, Hourglass, Ellipsis, Eraser, History, PanelRight, Pause, Play, Settings2, Sparkles, TriangleAlert, Lightbulb, Globe, MessagesSquare } from "lucide-react";
+import { BrowserView } from "@/components/agents/browser-view";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Notebook } from "@/components/agents/notebook";
 import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
@@ -38,6 +39,11 @@ const SUGGESTIONS = COMMANDS.filter((c) => c.short);
 // Pok d'une équipe : pas de commandes qui touchent aux données du propriétaire.
 const SHARED_COMMANDS = COMMANDS.filter((c) => ["/idees", "/recherche", "/capacites", "/debat"].includes(c.name));
 const TOOL_LABELS = {
+  browser_open: "Ouvrir une page",
+  browser_read: "Lire l'écran",
+  browser_click: "Cliquer",
+  browser_type: "Écrire",
+  browser_back: "Page précédente",
   web_search: "Recherche web",
   read_page: "Lecture d’une page",
   discord_components: "Mise en forme Discord",
@@ -263,6 +269,9 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
         </p>
       )}
       {message.tools?.length > 0 && <ToolChips tools={message.tools} approvals={approvals} />}
+      {message.tools?.some((t) => t.browser) && (
+        <BrowserView agent={agent} steps={message.tools.filter((t) => t.browser).map((t) => t.browser)} live={streaming && !message.text} />
+      )}
       {message.tools?.filter((t) => t.consult).map((t, i) => <ConsultCard key={i} consult={t.consult} agents={agents} />)}
       {message.tools?.filter((t) => t.discussion).map((t, i) => <DiscussionCard key={i} discussion={t.discussion} agents={agents} />)}
       {message.text ? (
@@ -326,8 +335,8 @@ function OfflineBanner({ agent, reason, onResume, onProviders }: { agent?: any; 
 
 export function AgentWorkspace({
   agent, agents = [], messages, approvals, draft, onDraft, activity, pending: pendingCount,
-  memories = [], reminders = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, panelOpen, onTogglePanel, onConfigure, onPause, onClear, onProviders,
-}: { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; panelOpen?: any; onTogglePanel?: (...args: any[]) => any; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
+  memories = [], reminders = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, panelOpen, onTogglePanel, onConfigure, onPause, onClear, onProviders, onBrowser,
+}: { onBrowser?: (...args: any[]) => any; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; panelOpen?: any; onTogglePanel?: (...args: any[]) => any; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
   const [error, setError] = useState(null); // { message, question }
   const [below, setBelow] = useState(false);
@@ -447,6 +456,7 @@ export function AgentWorkspace({
     ? [clear]
     : [
         { label: "Configurer", icon: Settings2, onSelect: onConfigure },
+        ...(AGENT_TYPES[agent.type]?.tools === "none" ? [] : [{ label: agent.browser ? "Retirer le navigateur" : "Donner un navigateur", icon: Globe, onSelect: onBrowser }]),
         { label: panelOpen ? "Fermer son écran" : "Voir son écran", icon: PanelRight, onSelect: onTogglePanel },
         { label: agent.paused ? "Relancer" : "Mettre en pause", icon: agent.paused ? Play : Pause, onSelect: onPause },
         "separator",
@@ -548,7 +558,7 @@ export function AgentWorkspace({
         </div>
       </div>
 
-      {!panelOpen && <Notebook agent={agent} memories={memories} reminders={reminders} onAgenda={onAgenda} menu={menu} />}
+      {!panelOpen && <Notebook agent={agent} memories={memories} reminders={reminders} onAgenda={onAgenda} menu={menu} onBrowser={agent.shared ? undefined : onBrowser} />}
     </div>
   );
 }
