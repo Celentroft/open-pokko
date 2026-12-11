@@ -15,6 +15,9 @@ import brave from "./logos/brave-search.png";
 import context7 from "./logos/context7.png";
 import deepwiki from "./logos/deepwiki.png";
 import github from "./logos/github.png";
+import gmail from "./logos/gmail.png";
+import googleCalendar from "./logos/google-calendar.png";
+import googleDrive from "./logos/google-drive.png";
 import huggingface from "./logos/huggingface.png";
 import linear from "./logos/linear.jpg";
 import microsoft from "./logos/microsoft-learn.png";
@@ -38,6 +41,9 @@ const LOGOS: Record<string, { image: { src: string }; full?: boolean }> = {
   notion: { image: notion },
   linear: { image: linear, full: true },
   "brave-search": { image: brave },
+  "google-calendar": { image: googleCalendar },
+  gmail: { image: gmail },
+  "google-drive": { image: googleDrive },
 };
 
 // Le logo du service ; une icône pour les fichiers et les serveurs personnalisés.
@@ -175,6 +181,11 @@ function Install({ entry, onClose, onDone }: { entry: Connector | null; onClose:
         {entry ? (
           <>
             <p className="text-muted-foreground">{entry.tagline}</p>
+            {entry.transport === "oauth" && (
+              <p>
+                Tes Poks s’en chargent : ouvre la discussion avec un Pok qui a un ordinateur (navigateur activé dans Pokko Nest) et dis-lui <strong>« Branche {entry.name} »</strong>.
+              </p>
+            )}
             {entry.fields?.map((f) => (
               <Field key={f.key} label={f.label}>
                 {(props) => {
@@ -214,7 +225,7 @@ function Install({ entry, onClose, onDone }: { entry: Connector | null; onClose:
         {error && <p role="alert" className="text-ui text-destructive [overflow-wrap:anywhere]">{error}</p>}
         <div className="flex items-center justify-end gap-3">
           {busy && local && <span className="text-caption text-muted-foreground">La première fois peut prendre une minute.</span>}
-          <Button type="submit" variant="primary" busy={busy}>Brancher</Button>
+          {entry?.transport !== "oauth" && <Button type="submit" variant="primary" busy={busy}>Brancher</Button>}
         </div>
       </form>
     </Modal>

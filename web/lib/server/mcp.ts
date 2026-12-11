@@ -4,6 +4,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CATALOG } from "@/lib/connectors";
 import { db } from "./db";
+import { callGoogle } from "./google";
 import { decrypt, encrypt } from "./secret";
 
 // Connecteurs MCP : des services extérieurs dont les outils sont proposés aux Poks.
@@ -81,6 +82,8 @@ async function listTools(client: Client) {
 }
 
 async function call(row: any, name: string, args: any) {
+  // Un service branché en OAuth2 : pas de serveur MCP, on appelle son API.
+  if (JSON.parse(decrypt(row.config)).transport === "oauth") return callGoogle(row, name, args);
   const client = await connected(row);
   let result: any;
   try {
@@ -148,7 +151,7 @@ function publicConnector(row: any) {
     catalog: row.catalog,
     name: row.name,
     // L'adresse sans ses paramètres (ils peuvent contenir une clé), ou le seul nom du programme.
-    source: config.transport === "stdio" ? config.command : new URL(config.url).origin,
+    source: config.transport === "oauth" ? "Connecté avec ton compte Google" : config.transport === "stdio" ? config.command : new URL(config.url).origin,
     agents: row.agents ? JSON.parse(row.agents) : null,
     tools: JSON.parse(row.tools).map((t) => ({ name: t.name, title: t.title, description: t.description, mode: modes[t.name] ?? "ask" })),
   };
@@ -178,6 +181,7 @@ function configFrom(input: any) {
   if (input.catalog) {
     const entry = CATALOG.find((c) => c.id === input.catalog);
     if (!entry) throw new Error("Connecteur inconnu.");
+    if (entry.transport === "oauth") throw new Error(`Demande à un Pok qui a un ordinateur : « Branche ${entry.name} ».`);
     const values: Record<string, string> = {};
     for (const field of entry.fields ?? []) {
       values[field.key] = String(input.values?.[field.key] ?? "").trim();
@@ -224,6 +228,16 @@ export async function addConnector(userId: number, input: any) {
     .prepare("INSERT INTO connectors (id, user_id, catalog, name, config, tools, modes, agents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)")
     .run(id, userId, catalog, name, encrypt(JSON.stringify(config)), JSON.stringify(tools), JSON.stringify(modes), Date.now());
   return id;
+}
+
+// Un service autorisé en OAuth2 : ses outils sont connus d'avance.
+export function addOAuthConnector(userId: number, catalog: string, service: { name: string; tools: any[] }, config: any) {
+  const tools = service.tools.map(({ run, ...t }) => t);
+  const modes = Object.fromEntries(tools.map((t) => [t.name, t.readOnly ? "auto" : "ask"]));
+  db().prepare("DELETE FROM connectors WHERE user_id = ? AND catalog = ?").run(userId, catalog);
+  db()
+    .prepare("INSERT INTO connectors (id, user_id, catalog, name, config, tools, modes, agents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)")
+    .run(randomUUID(), userId, catalog, service.name, encrypt(JSON.stringify(config)), JSON.stringify(tools), JSON.stringify(modes), Date.now());
 }
 
 const find = (userId: number, id: string): any => db().prepare("SELECT * FROM connectors WHERE id = ? AND user_id = ?").get(id, userId);

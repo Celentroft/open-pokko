@@ -1,11 +1,14 @@
-import { awaitDecision } from "./approvals";
+import { awaitDecision, decideApproval } from "./approvals";
 import type { AgentReply, StreamResult } from "@/lib/types";
 import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
 import { activeProvider, isBadToolCall, modelFor, openStream, readStream } from "./ai";
 import { isTooLarge, shrinkBudget } from "./budget";
 import { db, logActivity } from "./db";
-import { computerPrompt } from "./computer";
+import { closeBrowsers, computerPrompt } from "./computer";
 import { extraTools } from "./extra-tools";
+import { newTask } from "./web-memory";
+import { resumeAfterLogin, wantedService } from "./web-flows";
+import { listConnectors } from "./mcp";
 import { hasDocuments, messageWithFiles } from "./files";
 import { memoryPrompt } from "./pok-tools";
 import { isGuest, runTool, toolDefinitions } from "./tools";
@@ -142,10 +145,13 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   // read_file n'est proposé qu'à un Pok qui a reçu des documents.
   const documents = hasDocuments(user.id, row.id);
   const available = toolDefinitions(via, guest, guest ? {} : extraTools(user.id, row)).filter((t) => t.function.name !== "read_file" || documents);
-  const tools = !noTools ? available : tagged ? available.filter((t) => ["ask_agent", "group_discussion"].includes(t.function.name)) : undefined;
+  let tools = !noTools ? available : tagged ? available.filter((t) => ["ask_agent", "group_discussion"].includes(t.function.name)) : undefined;
   if (tagged) {
     messages[0].content += "\nL'utilisateur a tagué un ou plusieurs collègues avec @ : consulte chacun d'eux avec l'outil ask_agent avant de répondre, puis rapporte ce qu'ils ont dit. S'il demande que vous discutiez ensemble, utilise plutôt group_discussion.";
   }
+  // Demande de brancher un service : on lance le parcours sans attendre que le modèle y pense.
+  const wanted = interactive && from === "user" && tools?.some((t) => t.function.name === "connector_connect") && user.role === "admin" ? wantedService(text) : null;
+  const shortcut = wanted && !listConnectors(user.id).some((c) => c.catalog === wanted) ? { id: "auto_connect", name: "connector_connect", arguments: JSON.stringify({ connector: wanted }) } : null;
   // Les attentes du contrôle de débit sont signalées au chat (« nouvel essai dans 8 s »).
   let notify: (wait: any) => void = () => {};
   const onWait = (wait: any) => notify(wait);
@@ -189,6 +195,10 @@ export async function startConversation({ user, row, text, signal, via = "web", 
     let thinkStart = 0;
     let first;
     notify = (wait) => emit({ type: "wait", ...wait });
+    newTask(row.id);
+    // Navigateur du PC : à refermer à la fin, sauf s'il doit rester ouvert.
+    let browsed = false;
+    let keepOpen = false;
 
     try {
       let current = null;
@@ -196,11 +206,16 @@ export async function startConversation({ user, row, text, signal, via = "web", 
       let shrinks = 0;
       // Actions que l'utilisateur a refusées : on ne les lui repropose pas.
       const refused = new Set<string>();
+      // Une fois « Laisse tomber », on ne redemande pas de se connecter.
+      let noLogin = false;
       for (let round = 0; ; round++) {
         const out: StreamResult = {};
         let roundText = "";
         const before = reply.text;
-        try {
+        // Premier tour d'un raccourci : l'appel d'outil est déjà décidé.
+        const forced = round === 0 && shortcut;
+        if (forced) out.toolCalls = [forced];
+        else try {
           if (!first) current = first = await openFirst();
           try {
             current ??= await openStream(provider, { model, messages, tools, signal, onWait });
@@ -247,7 +262,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
           continue;
         }
         if (out.usage) for (const k of Object.keys(tokens)) tokens[k] += out.usage[k];
-        if (!out.toolCalls.length || current.toolsDisabled) break;
+        if (!out.toolCalls.length || current?.toolsDisabled) break;
 
         const calls = out.toolCalls.slice(0, 8).map((c, i) => ({ ...c, id: c.id || `call_${round}_${i}` }));
         messages.push({
@@ -275,11 +290,20 @@ export async function startConversation({ user, row, text, signal, via = "web", 
           const progress = (view) => emit({ type: "tool_progress", id: call.id, view });
           const done: any = await runTool(call, { user, row, config, via, signal, progress, ...extra });
           reply.tools.push(done.view);
+          if (call.name.startsWith("computer_web_") || call.name.startsWith("outil_") || call.name === "connector_connect") {
+            browsed = true;
+            keepOpen ||= call.name === "computer_web_open" && /"keep"\s*:\s*true/.test(call.arguments);
+          }
           emit({ type: "tool_end", id: call.id, tool: done.view });
           if (done.approval) {
             reply.approvals.push(done.approval.id);
             emit({ type: "approval", approval: done.approval });
-            const decision = interactive ? await awaitDecision(done.approval.id, () => aborted() || !!signal?.aborted, () => emit({ type: "ping" })) : null;
+            const stopped = () => aborted() || !!signal?.aborted;
+            const asked = done.approval.id;
+            if (interactive && done.approval.tool === "computer_web_help") void resumeAfterLogin(user, config, asked, stopped, () => decideApproval(user, asked, true));
+            const decision = interactive ? await awaitDecision(done.approval.id, stopped, () => emit({ type: "ping" })) : null;
+            // La carte peut avoir été validée sans clic (connexion détectée) : le chat doit le savoir.
+            if (decision) emit({ type: "decided", id: asked, status: decision.status });
             if (!decision) stuck = true;
             else if (decision.status === "rejected") {
               refused.add(signature);
@@ -287,6 +311,34 @@ export async function startConversation({ user, row, text, signal, via = "web", 
             } else {
               done.result = JSON.stringify(decision.status === "failed" ? { error: decision.result } : { status: "approved_and_done", result: decision.result });
             }
+          }
+          // Le Pok tombe sur une page de connexion : on appelle l'utilisateur sans attendre que le modèle y pense.
+          if (interactive && !noLogin && !done.approval && /^(computer_web_(open|click|type|read|back)$|outil_)/.test(call.name) && /"login":"/.test(done.result)) {
+            const id = `${call.id}_login`;
+            emit({ type: "tool_start", id, name: "computer_web_help" });
+            const help: any = await runTool(
+              { id, name: "computer_web_help", arguments: JSON.stringify({ reason: "Connecte-toi dans la fenêtre. Je reprends tout seul dès que c’est fait." }) },
+              { user, row, config, via, signal, ...extra },
+            );
+            reply.tools.push(help.view);
+            emit({ type: "tool_end", id, tool: help.view });
+            if (help.approval) {
+              reply.approvals.push(help.approval.id);
+              emit({ type: "approval", approval: help.approval });
+              const stopped = () => aborted() || !!signal?.aborted;
+              const asked = help.approval.id;
+              void resumeAfterLogin(user, config, asked, stopped, () => decideApproval(user, asked, true));
+              const decision = await awaitDecision(asked, stopped, () => emit({ type: "ping" }));
+              if (decision) emit({ type: "decided", id: asked, status: decision.status });
+              if (!decision) stuck = true;
+              else if (decision.status === "approved") done.result = JSON.stringify(decision.result);
+              else noLogin = true;
+            }
+          }
+          // Un service vient d'être branché : ses outils servent tout de suite, dans la même réponse.
+          if (/^connector_(connect|add)$/.test(call.name) && done.result.includes("approved_and_done")) {
+            tools = toolDefinitions(via, guest, extraTools(user.id, row)).filter((t) => t.function.name !== "read_file" || documents);
+            done.result = done.result.replace("à partir du prochain message", "dès maintenant : sers-t'en pour répondre à la demande");
           }
           messages.push({ role: "tool", tool_call_id: call.id, content: done.result.slice(0, 12_000) });
           screen = done.image ?? screen;
@@ -306,6 +358,8 @@ export async function startConversation({ user, row, text, signal, via = "web", 
           }
         }
         if (stuck) {
+          // Il faudra la page au moment où l'utilisateur répondra.
+          keepOpen = true;
           if (aborted()) reply.error = "Réponse arrêtée.";
           else if (!reply.text) {
             reply.text = "J’attends ton accord.";
@@ -323,6 +377,9 @@ export async function startConversation({ user, row, text, signal, via = "web", 
       reply.error = aborted() ? "Réponse arrêtée." : error.message || "Réponse interrompue.";
       emit({ type: "error", error: reply.error });
     }
+
+    // Après une erreur, on laisse la page : « Réessayer » repart de là.
+    if (browsed && !keepOpen && !reply.error) closeBrowsers(user.id, config);
 
     if (thinkStart && !reply.thinkMs) reply.thinkMs = Date.now() - thinkStart;
     reply.ms = Date.now() - started;

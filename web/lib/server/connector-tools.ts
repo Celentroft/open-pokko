@@ -1,0 +1,137 @@
+import { CATALOG } from "@/lib/connectors";
+import { GOOGLE } from "./google";
+import { connectGoogle } from "./google-setup";
+import { addConnector, listConnectors } from "./mcp";
+import { fetchKey, SERVICES } from "./web-flows";
+import { keyNamed } from "./web-memory";
+
+// Un Pok qui branche lui-même un connecteur : il va chercher la clé avec le navigateur, sans jamais
+// la lire (il ne voit que « CLÉ_1 »), et l'utilisateur valide.
+
+// Réservé à l'administrateur, comme depuis l'écran Connecteurs.
+const admin = (user: any) => {
+  if (user.role !== "admin") throw new Error("Seul l'administrateur peut ajouter un connecteur.");
+};
+
+const string = (description: string) => ({ type: "string", description });
+
+export const CONNECTOR_TOOLS: Record<string, any> = {
+  connector_list: {
+    label: "Voir les connecteurs",
+    icon: "read",
+    description: "Liste les services qu'on peut brancher (MCP), ceux déjà branchés, et où créer leur clé.",
+    parameters: { type: "object", properties: {}, additionalProperties: false },
+    chip: () => "",
+    run(_: any, { user }: any) {
+      admin(user);
+      const connected = listConnectors(user.id);
+      return {
+        data: {
+          connected: connected.map((c) => c.name),
+          available: CATALOG.filter((c) => !connected.some((x) => x.catalog === c.id) && c.id !== "files").map((c) => ({
+            id: c.id,
+            name: c.name,
+            for: c.tagline,
+            needsKey: !!c.fields,
+            ...(c.transport === "oauth" ? { how: "connector_connect" } : {}),
+            ...(c.help ? { createKeyAt: c.help.url } : {}),
+          })),
+        },
+        lines: [`${connected.length} connecteur(s) branché(s)`],
+      };
+    },
+  },
+  connector_connect: {
+    label: "Connecter un service",
+    icon: "run",
+    description:
+      "Branche GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail ou Google Drive de bout en bout : ouvre les pages dans le navigateur, fait la configuration (y compris OAuth chez Google), attend que l'utilisateur se connecte et autorise. C'est l'outil à utiliser dès qu'on te demande de connecter un de ces services.",
+    parameters: { type: "object", properties: { connector: { type: "string", enum: [...Object.keys(SERVICES), "google-calendar", "gmail", "google-drive"] } }, required: ["connector"], additionalProperties: false },
+    chip: (a: any) => String(a.connector ?? ""),
+    approval: true,
+    // Dure le temps que l'utilisateur se connecte : le bouton n'attend pas la fin.
+    background: true,
+    prepare(args: any, { user }: any) {
+      admin(user);
+      const google = Object.hasOwn(GOOGLE, args.connector);
+      const service = google
+        ? { todo: "Google demande que tu te connectes dans une fenêtre à part : connecte-toi, puis ferme-la. Ensuite clique « Autoriser » à la fin. Je fais la configuration (compte 5 minutes la première fois) ; si un bouton me résiste, je te l’indique dans la page.", rights: { "google-calendar": "Lire et modifier tes événements.", gmail: "Lire tes mails, sans pouvoir en envoyer.", "google-drive": "Lire tes fichiers." }[args.connector as string] }
+        : Object.hasOwn(SERVICES, args.connector)
+          ? SERVICES[args.connector]
+          : null;
+      const entry = CATALOG.find((c) => c.id === args.connector);
+      if (!service || !entry) throw new Error("Je ne sais pas encore brancher ce service tout seul.");
+      if (listConnectors(user.id).some((c) => c.catalog === entry.id)) throw new Error(`${entry.name} est déjà branché.`);
+      return {
+        args: { connector: entry.id },
+        title: `Connecter ${entry.name}`,
+        action: "C’est parti",
+        details: [["Ensuite", service.todo], ["Droits", service.rights]],
+      };
+    },
+    async execute({ connector }: any, { user, row }: any) {
+      admin(user);
+      const entry = CATALOG.find((c) => c.id === connector);
+      if (Object.hasOwn(GOOGLE, connector)) return connectGoogle(user.id, JSON.parse(row.config), connector);
+      const key = await fetchKey(user.id, JSON.parse(row.config), SERVICES[connector]);
+      await addConnector(user.id, { catalog: connector, values: { [entry.fields[0].key]: key } });
+      return `${entry.name} est branché. Ses outils sont disponibles à partir du prochain message.`;
+    },
+  },
+  connector_add: {
+    label: "Brancher un connecteur",
+    icon: "run",
+    description:
+      "Branche un service. Donne connector (un id de connector_list) ou, pour un autre serveur MCP, name et url. key : le repère CLÉ_1 vu sur la page où la clé s'affiche (jamais la clé elle-même). Demande une validation.",
+    parameters: {
+      type: "object",
+      properties: { connector: string("id du catalogue, ex. github"), name: string("Nom, pour un serveur hors catalogue"), url: string("Adresse https du serveur MCP, hors catalogue"), key: string("Repère de la clé, ex. CLÉ_1") },
+      additionalProperties: false,
+    },
+    chip: (a: any) => String(a.connector ?? a.name ?? ""),
+    approval: true,
+    prepare(args: any, { user }: any) {
+      admin(user);
+      const entry = args.connector ? CATALOG.find((c) => c.id === args.connector) : null;
+      // « Fichiers » ouvre un dossier du serveur : à brancher à la main.
+      if (entry?.transport === "oauth") throw new Error("Pour ce service, utilise connector_connect.");
+      if (args.connector && (!entry || entry.id === "files")) throw new Error("Connecteur inconnu : regarde connector_list.");
+      const label = String(args.key ?? "").trim();
+      const key = label ? keyNamed(user.id, label) : undefined;
+      if (label && !key) throw new Error("Ce repère ne correspond à aucune clé vue : ouvre la page où la clé s'affiche, avec computer_web_open ou computer_web_read.");
+      if (entry?.fields && !key) throw new Error(`Il faut une clé. Crée-la sur ${entry.help?.url ?? "le site du service"} et donne son repère.`);
+      let url = "";
+      if (!entry) {
+        // Seulement un serveur distant : jamais un programme à lancer sur le serveur.
+        url = String(args.url ?? "").trim();
+        if (!url.startsWith("https://")) throw new Error("L'adresse du serveur MCP doit commencer par https://.");
+      }
+      const name = entry?.name ?? String(args.name ?? "").trim().slice(0, 40);
+      if (!name) throw new Error("Donne un nom au connecteur.");
+      return {
+        args: { connector: entry?.id ?? null, name, url, key: label },
+        title: `Brancher ${name}`,
+        action: "Brancher",
+        details: [
+          ["Service", name],
+          ["Adresse", entry ? (entry.url ?? `${entry.command} ${entry.args.join(" ")}`) : url],
+          ...(key ? [["Clé", `${key.slice(0, 7)}…${key.slice(-4)}`]] : []),
+          // La clé ne doit partir que chez le service qui l'a donnée.
+          ...(key && !entry ? [["Attention", "La clé sera envoyée à cette adresse."]] : []),
+        ],
+      };
+    },
+    async execute({ connector, name, url, key }: any, { user }: any) {
+      admin(user);
+      const value = key ? keyNamed(user.id, key) : "";
+      if (key && !value) throw new Error("La clé n'est plus en mémoire : retourne la chercher.");
+      if (connector) {
+        const field = CATALOG.find((c) => c.id === connector)?.fields?.[0];
+        await addConnector(user.id, { catalog: connector, values: field ? { [field.key]: value } : {} });
+      } else {
+        await addConnector(user.id, { name, transport: "http", url, headers: value ? `Authorization: Bearer ${value}` : "" });
+      }
+      return `${name} est branché. Ses outils sont disponibles à partir du prochain message.`;
+    },
+  },
+};

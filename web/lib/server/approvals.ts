@@ -67,14 +67,19 @@ export async function decideApproval(user, id, approve, edits?) {
   if (!approve) return;
 
   const finish = (status, result) => db().prepare("UPDATE approvals SET status = ?, result = ? WHERE id = ?").run(status, result, approval.id);
-  try {
-    if (!row) throw new Error("Pok introuvable.");
-    // Un outil peut séparer ce qu'on affiche (`text`) de ce que le modèle reçoit (`data`).
-    const done = await tool.execute(prepared.args, { user, row });
-    const detailed = !!done && typeof done === "object" && "data" in done;
-    if (detailed && waiting().has(approval.id)) waiting().set(approval.id, done.data);
-    finish("approved", String((detailed ? done.text : done) ?? ""));
-  } catch (error) {
-    finish("failed", error.message);
-  }
+  const act = async () => {
+    try {
+      if (!row) throw new Error("Pok introuvable.");
+      // Un outil peut séparer ce qu'on affiche (`text`) de ce que le modèle reçoit (`data`).
+      const done = await tool.execute(prepared.args, { user, row });
+      const detailed = !!done && typeof done === "object" && "data" in done;
+      if (detailed && waiting().has(approval.id)) waiting().set(approval.id, done.data);
+      finish("approved", String((detailed ? done.text : done) ?? ""));
+    } catch (error) {
+      finish("failed", error.message);
+    }
+  };
+  // Une action longue continue seule : la réponse du Pok attend son résultat, pas le bouton.
+  if (tool.background) void act();
+  else await act();
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ShieldCheck, X } from "lucide-react";
+import { Check, Hand, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { clock } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -23,6 +23,8 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(null);
   const fields = EDITABLE[approval.tool];
+  // Le Pok ne demande pas une permission mais un coup de main (captcha, mot de passe).
+  const help = approval.tool === "computer_web_help";
 
   async function decide(approve) {
     setBusy(approve ? "approve" : "reject");
@@ -45,7 +47,7 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
           <span className={cn("grid size-4 place-items-center rounded-full", done.dot)}>
             <Icon size={11} strokeWidth={3} aria-hidden />
           </span>
-          {done.label}
+          {help ? { approved: "C’est fait", rejected: "Passé", failed: "Échec" }[approval.status] : done.label}
         </span>
         <span className="text-caption text-ink-2">{approval.result || approval.title}</span>
       </div>
@@ -54,16 +56,16 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
 
   return (
     <section
-      aria-label={`Validation demandée : ${approval.title}`}
+      aria-label={help ? approval.title : `Validation demandée : ${approval.title}`}
       className="bui w-full max-w-md overflow-hidden rounded-card border-l-2 border-warning bg-surface shadow-card"
       style={{ animation: "fade-up 320ms var(--ease-out) both" }}
     >
       <div className="p-4 pb-3">
         <div className="flex items-start gap-2.5">
-          <ShieldCheck size={18} className="mt-0.5 shrink-0 text-warning" />
+          {help ? <Hand size={18} className="mt-0.5 shrink-0 text-warning" /> : <ShieldCheck size={18} className="mt-0.5 shrink-0 text-warning" />}
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-body font-medium text-ink">{approval.title} ?</h3>
+              <h3 className="text-body font-medium text-ink">{approval.title}{help ? "" : " ?"}</h3>
               {approval.createdAt && <time className="shrink-0 text-micro tabular-nums text-ink-3">{clock(approval.createdAt)}</time>}
             </div>
             {draft ? (
@@ -89,7 +91,7 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
                 ))}
               </dl>
             )}
-            <p className="mt-3 text-caption text-ink-2">Rien ne sera fait sans ton accord.</p>
+            <p className="mt-3 text-caption text-ink-2">{help ? "J’attends que tu aies fini." : "Rien ne sera fait sans ton accord."}</p>
             {error && <p role="alert" className="mt-1.5 text-caption text-red">{error}</p>}
           </div>
         </div>
@@ -102,7 +104,7 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
             <Button variant="ghost" size="sm" onClick={() => setDraft({ ...approval.input })} disabled={!!busy}>Modifier</Button>
           ))}
         <span className="flex-1" />
-        <Button onClick={() => decide(false)} busy={busy === "reject"} disabled={!!busy}>Refuser</Button>
+        <Button onClick={() => decide(false)} busy={busy === "reject"} disabled={!!busy}>{help ? "Laisse tomber" : "Refuser"}</Button>
         <Button variant="primary" onClick={() => decide(true)} busy={busy === "approve"} disabled={!!busy}>
           {approval.action ?? "Approuver"}
         </Button>

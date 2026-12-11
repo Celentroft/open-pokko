@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Camera, Monitor, MonitorPlay, Terminal, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Camera, Monitor, MonitorPlay, Terminal, Wrench, X } from "lucide-react";
 import { LiveScreen } from "@/components/app/live-screen";
 import { Button } from "@/components/ui/button";
 import { useConfirm, useToast } from "@/components/ui/feedback";
@@ -23,6 +23,7 @@ export function Computers({ computers, onChange }: { computers: any[]; onChange:
         {computers.map((c) => (
           <Computer key={c.id} computer={c} onChange={onChange} />
         ))}
+        <Recipes />
         {!computers.length && (
           <div className={cn(CARD, "text-center")}>
             <p className="text-[18px] font-semibold">Aucun ordinateur pour l’instant</p>
@@ -31,6 +32,51 @@ export function Computers({ computers, onChange }: { computers: any[]; onChange:
         )}
       </div>
     </div>
+  );
+}
+
+// Les outils que les Poks ont fabriqués avec le navigateur.
+function Recipes() {
+  const [recipes, setRecipes] = useState<any[]>([]);
+  const toast = useToast();
+  const confirm = useConfirm();
+  const load = () => api("recipes").then((r) => setRecipes(r.recipes)).catch(() => {});
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function remove(recipe: any) {
+    if (!(await confirm({ title: `Supprimer « ${recipe.name} » ?`, body: "Tes Poks ne pourront plus l’utiliser.", action: "Supprimer", danger: true }))) return;
+    try {
+      await api(`recipes/${recipe.id}`, "DELETE");
+      await load();
+    } catch (e) {
+      toast("Impossible de le supprimer", { tone: "error", detail: e.message });
+    }
+  }
+
+  if (!recipes.length) return null;
+  return (
+    <section className={cn(CARD, "order-last flex flex-col gap-3")}>
+      <h2 className="text-[20px] font-semibold">Les outils fabriqués par ta bande</h2>
+      {recipes.map((r) => (
+        <div key={r.id} className="flex items-start gap-3 border-t border-border pt-3">
+          <Wrench size={18} className="mt-1 shrink-0 text-muted-foreground" />
+          <details className="min-w-0 flex-1">
+            <summary className="cursor-pointer">
+              <span className="font-semibold">{r.name}</span>
+              <span className="block text-ui text-muted-foreground">{r.description}</span>
+            </summary>
+            <ol className="mt-2 list-decimal pl-5 text-caption text-muted-foreground">
+              {r.steps.map((step: string, i: number) => (
+                <li key={i} className="break-words">{step}</li>
+              ))}
+            </ol>
+          </details>
+          <Button variant="ghost" size="sm" onClick={() => remove(r)}>Supprimer</Button>
+        </div>
+      ))}
+    </section>
   );
 }
 

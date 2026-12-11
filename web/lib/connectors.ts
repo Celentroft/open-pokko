@@ -6,7 +6,7 @@ export type Connector = {
   name: string;
   tagline: string;
   category: string;
-  transport: "http" | "stdio";
+  transport: "http" | "stdio" | "oauth";
   url?: string;
   headers?: Record<string, string>;
   command?: string;
@@ -21,6 +21,27 @@ export type Connector = {
 const token = (label: string, placeholder: string) => [{ key: "token", label, placeholder, secret: true }];
 
 export const CATALOG: Connector[] = [
+  {
+    id: "google-calendar",
+    name: "Google Agenda",
+    tagline: "Ton agenda : voir, créer et déplacer des événements.",
+    category: "Avec ton compte Google",
+    transport: "oauth",
+  },
+  {
+    id: "gmail",
+    name: "Gmail",
+    tagline: "Chercher et lire tes mails.",
+    category: "Avec ton compte Google",
+    transport: "oauth",
+  },
+  {
+    id: "google-drive",
+    name: "Google Drive",
+    tagline: "Retrouver et lire tes fichiers.",
+    category: "Avec ton compte Google",
+    transport: "oauth",
+  },
   {
     id: "deepwiki",
     name: "DeepWiki",

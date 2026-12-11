@@ -53,6 +53,16 @@ const TOOL_LABELS = {
   computer_type: "Saisie",
   computer_key: "Touche",
   computer_scroll: "Défilement",
+  computer_web_open: "Ouvrir une page",
+  computer_web_read: "Lire la page",
+  computer_web_click: "Cliquer",
+  computer_web_type: "Écrire",
+  computer_web_back: "Page précédente",
+  computer_web_help: "Demander ton aide",
+  computer_tool_save: "Fabriquer un outil",
+  connector_list: "Voir les connecteurs",
+  connector_add: "Brancher un connecteur",
+  connector_connect: "Connecter un service",
   read_file: "Lire un fichier",
   browser_open: "Ouvrir une page",
   browser_read: "Lire l'écran",
@@ -427,7 +437,12 @@ export function AgentWorkspace({
           setPending((p) => p && {
             ...p,
             reply: apply(p.reply, event),
-            approvals: event.type === "approval" ? [...p.approvals, event.approval] : p.approvals,
+            approvals:
+              event.type === "approval"
+                ? [...p.approvals, event.approval]
+                : event.type === "decided"
+                  ? p.approvals.map((a) => (a.id === event.id ? { ...a, status: event.status } : a))
+                  : p.approvals,
           });
         },
         abort.current.signal,
