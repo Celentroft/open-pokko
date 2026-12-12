@@ -73,14 +73,16 @@ export async function speak(text: string, voice: string, speed = 1) {
 
 const EXTENSION = [["webm", "webm"], ["ogg", "ogg"], ["mp4", "mp4"], ["mpeg", "mp3"], ["wav", "wav"]];
 
-export async function listen(audio: ArrayBuffer, mime: string) {
+// « hint » aide le modèle à écrire juste les noms propres (les Poks de l'utilisateur).
+export async function listen(audio: ArrayBuffer, mime: string, { language = "fr", hint = "" } = {}) {
   const config = voiceConfig();
   if (!config) throw new Error("Aucun serveur de voix n'est configuré (Réglages → Voix).");
   const extension = EXTENSION.find(([key]) => mime.includes(key))?.[1] ?? "webm";
   const form = new FormData();
   form.append("file", new Blob([audio], { type: mime || "audio/webm" }), `voix.${extension}`);
   form.append("model", "whisper-1");
-  form.append("language", "fr");
+  form.append("language", language);
+  if (hint) form.append("prompt", hint);
   const response = await fetch(`${config.url}/audio/transcriptions`, { method: "POST", headers: headers(config), body: form, signal: AbortSignal.timeout(120_000) }).catch(() => {
     throw new Error("Le serveur de voix ne répond pas.");
   });
