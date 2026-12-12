@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
 // Champs de configuration qu'on compare pour savoir s'il reste des changements non enregistrés.
-const FIELDS = ["name", "color", "shape", "eyes", "mouth", "pattern", "banner", "accessory", "type", "prompt", "model"];
+const FIELDS = ["name", "color", "shape", "eyes", "mouth", "pattern", "banner", "accessory", "type", "prompt", "model", "voice", "untrusted", "wake"];
 const pick = (a) => JSON.stringify(FIELDS.map((k) => a[k]));
 
 // État du bot Discord (connexion au Gateway) ; Telegram n'en a pas : « ok ».
