@@ -37,6 +37,8 @@ Dans **Pokko Nest**, la fenêtre revient au premier plan à l'appel (sous Waylan
 
 Après l'appel, tu restes en **conversation vocale** avec ce Pok : parle sans redire son nom, il répond à voix haute puis t'écoute de nouveau. Une barre en haut indique où il en est (à toi, il transcrit, il réfléchit, il parle), avec **Couper** pour l'interrompre et **Terminer**. Tu peux aussi dire « stop », « c'est bon Akali » ou « au revoir », appuyer sur Échap, ou quitter son chat. Appeler un autre Pok change d'interlocuteur.
 
+Tu as le droit d'hésiter : il attend 2 secondes de silence, et si ta phrase reste en suspens (« je voudrais la… », « et euh »), il la garde jusqu'à 5 secondes pour y ajouter la suite.
+
 Il n'y a pas de limite de temps : tant que la conversation est ouverte, **tout ce qui est dit à portée du micro lui est envoyé**. Termine-la quand tu parles à quelqu'un d'autre.
 
 C'est éteint tant que tu ne l'allumes pas. Allumé, le navigateur écoute en continu, mais seuls les passages où quelqu'un parle sont transcrits, par ton serveur de voix. Hors conversation, rien n'est envoyé à un Pok sans la phrase de réveil. Il faut que la page reste ouverte.

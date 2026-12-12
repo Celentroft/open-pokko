@@ -122,7 +122,7 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
 
-    // Quand la voix se tait pendant 1,5 s (après avoir parlé), on s'arrête.
+    // Quand la voix se tait pendant 2,5 s (après avoir parlé), on s'arrête : on a le droit de réfléchir.
     const context = new AudioContext();
     const analyser = context.createAnalyser();
     context.createMediaStreamSource(stream).connect(analyser);
@@ -132,12 +132,12 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
     const started = Date.now();
     const watch = setInterval(() => {
       analyser.getByteTimeDomainData(level);
-      const loud = Math.max(...level.map((v) => Math.abs(v - 128))) > 12;
+      const loud = Math.max(...level.map((v) => Math.abs(v - 128))) > (heard ? 7 : 12);
       if (loud) {
         heard = true;
         quietSince = Date.now();
       }
-      if ((heard && Date.now() - quietSince > 1500) || Date.now() - started > 60_000 || (!heard && Date.now() - started > 8000)) rec.state === "recording" && rec.stop();
+      if ((heard && Date.now() - quietSince > 2500) || Date.now() - started > 60_000 || (!heard && Date.now() - started > 8000)) rec.state === "recording" && rec.stop();
     }, 100);
 
     recording = true;

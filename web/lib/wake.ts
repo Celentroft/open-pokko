@@ -67,3 +67,19 @@ export function isFarewell(text: string, name = "") {
 const NOISE = /^(|merci|merci beaucoup|merci d avoir regarde.*|sous titr.*|abonnez vous.*|you|thank you|thanks for watching|euh+|hum+|mm+)$/;
 
 export const isNoise = (text: string) => NOISE.test(words(text));
+
+// Une phrase laissée en suspens (« je voudrais la… », « et euh ») : on attend la suite avant d'envoyer.
+// Les accents comptent ici : « la » attend une suite, « là » termine une phrase.
+const DANGLING = new Set(
+  ("euh heu hum ben bah alors et ou mais donc car or que qu qui quand si comme genre parce puis de d du des la le les l un une à au aux en dans sur sous pour par avec sans chez vers " +
+    "mon ma mes ton ta tes son sa ses notre votre leur ce cet cette ces je j tu il elle on nous vous ils elles très plus the a an and or but of to with um uh").split(" "),
+);
+
+export function isUnfinished(text: string) {
+  const said = text.trim();
+  if (!said || /[?!]$/.test(said)) return false;
+  if (/(\.\.\.|…|,|-)$/.test(said)) return true;
+  const last = said.toLowerCase().match(/[\p{L}]+(?=[^\p{L}\p{N}]*$)/u)?.[0] ?? "";
+  // « Laaa » : une syllabe qu'on fait traîner.
+  return DANGLING.has(last) || /(\p{L})\1\1$/u.test(last);
+}

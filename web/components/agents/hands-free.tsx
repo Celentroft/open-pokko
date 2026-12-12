@@ -6,7 +6,7 @@ import { Ear, EarOff } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { stopSpeaking, useVoiceStatus, voiceBusy } from "@/components/agents/voice";
 import { useToast } from "@/components/ui/feedback";
-import { isFarewell, isNoise, matchWake } from "@/lib/wake";
+import { isFarewell, isNoise, isUnfinished, matchWake } from "@/lib/wake";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -19,6 +19,8 @@ const KEY = "pokko-hands-free";
 const ARMED_MS = 8000; // après « Hey Akali » tout seul, on a ce temps pour poser la question
 const PEEK_MS = 1400; // on jette un œil au début de la phrase, pour faire venir le Pok sans attendre la fin
 const HEARD_MS = 1200; // le temps de relire sa question avant d'atterrir dans le chat
+const PAUSE_MS = 2000; // un silence plus court, c'est qu'on réfléchit encore
+const DRAFT_MS = 5000; // phrase en suspens : on attend la suite ce temps-là avant de l'envoyer telle quelle
 
 // Dans Pokko Nest, la fenêtre revient au premier plan. Un navigateur ne permet pas de le faire.
 function toFront() {
@@ -46,7 +48,8 @@ export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: strin
   const toast = useToast();
   const [on, setOn] = useState(false);
   // Le Pok appelé : affiché en grand tant qu'il écoute, puis avec ce qu'il a compris.
-  const [scene, setScene] = useState<{ id: string; heard?: string } | null>(null);
+  const [scene, setScene] = useState<{ id: string; heard?: string; partial?: string } | null>(null);
+  const [partial, setPartial] = useState(""); // le début d'une phrase en suspens, pendant la conversation
   const cancel = useRef(() => {});
   // Le Pok avec qui on est en conversation vocale.
   const [talk, setTalk] = useState("");
@@ -79,10 +82,21 @@ export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: strin
 
     let landing: ReturnType<typeof setTimeout>;
     let called = ""; // le Pok déjà à l'écran
+    let draft = ""; // une phrase pas finie, qui attend sa suite
+    let draftAt = 0;
+    let voiceNow = false; // on est en train de parler
+    let pending = 0; // transcriptions en cours
+    let order = Promise.resolve(); // elles sont traitées dans l'ordre où les phrases ont été dites
+    const hold = (text: string) => {
+      draft = text;
+      draftAt = Date.now();
+      setPartial(text);
+    };
 
     const leave = () => {
       armedFor = null;
       called = "";
+      hold("");
       clearTimeout(landing);
       setScene(null);
     };
@@ -125,6 +139,22 @@ export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: strin
     async function understand(blob: Blob) {
       const text = await transcribe(blob);
       if (over || !text) return;
+      const full = draft ? `${draft.replace(/(\.\.\.|…|\.)$/, "")} ${text}` : text;
+      // Pas fini, ou déjà reparti à parler : on garde et on attend la suite.
+      const forUs = talking.current || wake(full) || (armedFor && Date.now() < armedFor.until);
+      if (forUs && !isFarewell(wake(full)?.rest ?? full) && (voiceNow || isUnfinished(full))) {
+        const woken = wake(full);
+        if (!talking.current) {
+          if (woken) summon(woken.id);
+          if (armedFor) setScene({ id: armedFor.id, partial: woken ? woken.rest : full });
+        }
+        return hold(full);
+      }
+      hold("");
+      act(full);
+    }
+
+    function act(text: string) {
       const woken = wake(text);
       const current = talking.current;
       if (current) {
@@ -160,7 +190,6 @@ export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: strin
       let heard = 0;
       let quietSince = Date.now();
       let started = Date.now();
-      let working = false;
       let spokeAt = 0;
       let peeked = false;
       let chunks: Blob[] = [];
@@ -177,8 +206,9 @@ export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: strin
         const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
         rec.ondataavailable = (e) => e.data.size && mine.push(e.data);
         rec.onstop = () => {
-          working = true;
-          understand(new Blob(mine, { type: rec.mimeType })).finally(() => (working = false));
+          const blob = new Blob(mine, { type: rec.mimeType });
+          pending++;
+          order = order.then(() => understand(blob)).catch(() => {}).finally(() => void pending--);
         };
         rec.start(250);
         recorder = rec;
@@ -189,26 +219,34 @@ export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: strin
 
       // On enregistre en continu pour ne pas rogner le « Hey », et on jette tant que c'est silencieux.
       timer = setInterval(() => {
-        if (armedFor && Date.now() >= armedFor.until && !heard && !working) leave();
+        if (draft && !voiceNow && !pending && Date.now() - draftAt > DRAFT_MS) {
+          const text = draft;
+          hold("");
+          act(text);
+        }
+        if (armedFor && Date.now() >= armedFor.until && !heard && !pending && !draft) leave();
         // Pas d'écoute pendant qu'un Pok travaille ou parle (il s'entendrait), ni pendant le micro du chat.
-        const now: Phase = voiceBusy() ? "speaking" : chatBusy || queued ? "thinking" : working ? "transcribing" : "you";
+        const now: Phase = voiceBusy() ? "speaking" : chatBusy || queued ? "thinking" : pending && !voiceNow ? "transcribing" : "you";
         setPhase(now);
-        if (now !== "you") return stop(false);
+        // On continue d'écouter pendant la transcription : la suite de la phrase ne doit pas se perdre.
+        if (now === "speaking" || now === "thinking") return (voiceNow = false), stop(false);
         if (!recorder) return start();
         analyser.getByteTimeDomainData(level);
         const loud = Math.max(...level.map((v) => Math.abs(v - 128)));
         stage.current?.style.setProperty("--level", String(Math.min(1, loud / 60)));
         meter.current?.style.setProperty("--level", String(Math.min(1, loud / 60)));
-        if (loud > 12) {
+        // Une voix qui traîne (« la… ») est plus faible qu'une attaque de phrase : une fois lancé, on tend l'oreille.
+        if (loud > (heard >= 3 ? 7 : 12)) {
           if (!heard++) spokeAt = Date.now();
           quietSince = Date.now();
         }
         const silence = Date.now() - quietSince;
+        voiceNow = heard >= 3 && silence < 900;
         if (heard >= 3 && !peeked && !armedFor && !talking.current && Date.now() - spokeAt > PEEK_MS && silence < 500 && chunks.length) {
           peeked = true;
           peek(new Blob(chunks, { type: recorder.mimeType }));
         }
-        if (heard >= 3 && (silence > (talking.current ? 1400 : 1100) || Date.now() - started > 20_000)) stop(true);
+        if (heard >= 3 && (silence > PAUSE_MS || Date.now() - started > 20_000)) stop(true);
         else if (silence > 3000 && Date.now() - started > 4000) stop(false); // rien que du silence (ou un clic)
       }, 100);
     })();
@@ -262,6 +300,7 @@ export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: strin
         <div className="whitespace-nowrap text-left leading-tight">
           <div className="text-sm font-semibold">{t("Conversation avec {0}", partner.name)}</div>
           <div role="status" className="text-caption text-ink-3">{STATE[phase]}</div>
+          {partial && <div className="max-w-64 truncate text-caption">« {partial}… »</div>}
         </div>
         {phase === "speaking" && <button type="button" onClick={stopSpeaking} className="rounded-full px-3 py-1.5 text-sm font-medium hover:bg-hover">{t("Couper")}</button>}
         <button type="button" onClick={() => (stopSpeaking(), converse(""))} className="rounded-full bg-hover px-3 py-1.5 text-sm font-medium">{t("Terminer")}</button>
@@ -278,6 +317,7 @@ export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: strin
           <AgentAvatar agent={called} size={180} mood={scene.heard ? "thinking" : "available"} />
         </div>
         <p role="status" className="text-2xl font-semibold">{scene.heard ? called.name : t("{0} t’écoute…", called.name)}</p>
+        {scene.partial && <p className="max-w-xl text-xl text-ink-3">« {scene.partial}… »</p>}
         {scene.heard && <p className="max-w-xl text-xl text-ink-2 motion-safe:animate-[onb-in_.3s_ease-out]">« {scene.heard} »</p>}
         <p className="text-sm text-ink-3">{t("Échap ou clic pour annuler")}</p>
       </div>,
