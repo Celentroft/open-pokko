@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
     const names = db().prepare("SELECT config FROM agents WHERE user_id = ?").all(user.id).map((row: any) => JSON.parse(row.config).name);
     const hint = `Open-Pokko, Pok, Shop, Gmail, Google Agenda, Drive, Discord, ${names.join(", ")}.`;
-    return Response.json({ text: await listen(audio, request.headers.get("content-type") ?? "", { language: user.lang || "fr", hint }) });
+    return Response.json({ text: await listen(audio, request.headers.get("content-type") ?? "", { hint }) });
   } catch (error) {
     return fail(error.message, 502);
   }
