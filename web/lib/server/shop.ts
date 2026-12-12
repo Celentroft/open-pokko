@@ -71,7 +71,7 @@ function open(bytes: Buffer) {
     throw new Error("Ce Pok du Shop est illisible.");
   }
   if (pok?.format !== "pok" || !pok.config || pok.version !== 1) throw new Error("Ce Pok du Shop n'a pas le bon format.");
-  const config = sanitizeConfig({ ...pok.config, paused: false, browser: false, computer: false, computerId: "", model: "", voice: "", untrusted: true });
+  const config = sanitizeConfig({ ...pok.config, paused: false, browser: false, computer: false, computerId: "", wake: "", model: "", voice: "", untrusted: true });
   if (!config.name || !Object.hasOwn(AGENT_TYPES, pok.config.type)) throw new Error("Ce Pok du Shop est incomplet.");
   const missions = (Array.isArray(pok.missions) ? pok.missions : []).slice(0, 5).map((m: any) => {
     const schedule = parseSchedule(m);

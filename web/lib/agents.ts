@@ -121,6 +121,7 @@ export const DEFAULT_CONFIG = {
   prompt: BASE_PROMPT,
   model: "", // vide : modèle par défaut du fournisseur actif
   voice: "", // vide : une voix choisie d'après son nom
+  wake: "", // phrase de réveil (« Hey Akali ») ; vide : pas de réveil à la voix
   // Mode prudent : ni connecteurs, ni Internet, ni collègues. Les Poks venus du Shop commencent ainsi.
   untrusted: false,
   paused: false,
@@ -175,6 +176,7 @@ export function sanitizeConfig(input = {}) {
     model: String(c.model ?? "").slice(0, 200),
     voice: String(c.voice ?? "").replace(/[^\w:.-]/g, "").slice(0, 60),
     untrusted: Boolean(c.untrusted),
+    wake: String(c.wake ?? "").replace(/\s+/g, " ").trimStart().slice(0, 40),
     paused: Boolean(c.paused),
     browser: Boolean(c.browser),
     computer: Boolean(c.computer),

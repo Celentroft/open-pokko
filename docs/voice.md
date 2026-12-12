@@ -24,3 +24,13 @@ La voix est un service à part, **Pokko Chirp** (`open-pokko/chirp`) : il lit le
 Le micro demande une page sécurisée (`https://` ou `localhost`), comme tout navigateur. Sans Chirp, la lecture retombe sur la voix du navigateur.
 
 Le texte lu est nettoyé : pas de code, pas d'adresses, pas de mise en forme lue à voix haute.
+
+## Mains libres (« Hey Akali »)
+
+1. Sur la fiche d'un Pok, active **Répondre à son nom**. La phrase proposée est « Hey » suivi de son nom ; tu peux la changer.
+2. Clique sur **l'oreille**, en bas à gauche, pour allumer les mains libres.
+3. Dis « Hey Akali, quel temps fait-il dans le Var ? ». Son chat s'ouvre et il répond à voix haute. Si tu dis seulement « Hey Akali », tu as 8 secondes pour poser ta question.
+
+C'est éteint tant que tu ne l'allumes pas. Allumé, le navigateur écoute en continu, mais seuls les passages où quelqu'un parle sont transcrits, par ton serveur de voix. Rien n'est envoyé au Pok sans la phrase de réveil. Il faut que la page reste ouverte.
+
+Chaque phrase entendue dans la pièce est transcrite pour y chercher la phrase de réveil : dans un endroit bruyant (télé, discussion), le processeur travaille souvent.

@@ -359,6 +359,18 @@ function VoiceField({ config, set }: { config: any; set: (patch: any) => void })
   const status = useVoiceStatus();
   if (!status.enabled || !status.voices.length) return null;
   return (
+    <>
+    <SwitchRow
+      title={t("Répondre à son nom")}
+      description={t("En mains libres, dis sa phrase puis ta question : il répond à voix haute.")}
+      checked={!!config.wake}
+      onChange={(on) => set({ wake: on ? `Hey ${config.name}`.trim() : "" })}
+    />
+    {!!config.wake && (
+      <Field label={t("Phrase de réveil")}>
+        {(p) => <input {...p} className="field" maxLength={40} value={config.wake} onChange={(e) => set({ wake: e.target.value })} />}
+      </Field>
+    )}
     <Field label={t("Voix")} hint={t("Celle qu’il a quand il te parle à voix haute.")}>
       {(p) => (
         <div className="flex gap-2">
@@ -376,5 +388,6 @@ function VoiceField({ config, set }: { config: any; set: (patch: any) => void })
         </div>
       )}
     </Field>
+    </>
   );
 }

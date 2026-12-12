@@ -13,8 +13,8 @@ export async function POST(request: Request) {
   const audio = await request.arrayBuffer();
   if (!audio.byteLength || audio.byteLength > MAX_BYTES) return fail("Enregistrement vide ou trop long.");
   try {
-    const names = db().prepare("SELECT config FROM agents WHERE user_id = ?").all(user.id).map((row: any) => JSON.parse(row.config).name);
-    const hint = `Open-Pokko, Pok, Shop, Gmail, Google Agenda, Drive, Discord, ${names.join(", ")}.`;
+    const poks = db().prepare("SELECT config FROM agents WHERE user_id = ?").all(user.id).map((row: any) => JSON.parse(row.config));
+    const hint = `Open-Pokko, Pok, Shop, Gmail, Google Agenda, Drive, Discord, ${poks.map((c: any) => c.wake || c.name).join(", ")}.`;
     return Response.json({ text: await listen(audio, request.headers.get("content-type") ?? "", { hint }) });
   } catch (error) {
     return fail(error.message, 502);

@@ -43,6 +43,9 @@ export function pieces(text: string, size = 280) {
 }
 
 let playing: { stop: () => void } | null = null;
+let recording = false;
+// Vrai quand un Pok parle ou que le micro du chat enregistre : les mains libres se taisent alors.
+export const voiceBusy = () => recording || playing !== null || (typeof speechSynthesis !== "undefined" && speechSynthesis.speaking);
 
 export function stopSpeaking() {
   playing?.stop();
@@ -137,7 +140,9 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
       if ((heard && Date.now() - quietSince > 1500) || Date.now() - started > 60_000 || (!heard && Date.now() - started > 8000)) rec.state === "recording" && rec.stop();
     }, 100);
 
+    recording = true;
     const cleanup = () => {
+      recording = false;
       clearInterval(watch);
       stream.getTracks().forEach((t) => t.stop());
       context.close().catch(() => {});

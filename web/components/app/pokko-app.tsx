@@ -17,6 +17,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { Onboarding } from "@/components/onboarding/onboarding";
 import { Invitation, TeamView, useInvitations } from "@/components/team/team-view";
 import { Button } from "@/components/ui/button";
+import { HandsFree } from "@/components/agents/hands-free";
 import { FeedbackProvider, useConfirm, useToast } from "@/components/ui/feedback";
 import { IconDefaults } from "@/components/ui/icon-provider";
 import { api } from "@/lib/client";
@@ -434,6 +435,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
             onLogout={logout}
           />
         )}
+        <HandsFree agents={data.agents} onOpen={go} />
         <div className="relative flex min-h-0 flex-1">
           <main id="contenu" tabIndex={-1} key={page ?? "agent"} className="min-w-0 flex-1 outline-none">
             {agent ? (

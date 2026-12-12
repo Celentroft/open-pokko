@@ -1,5 +1,13 @@
 // Dictionnaire anglais : la clé est le texte français. Un texte absent reste en français.
 const en: Record<string, string> = {
+  "Couper les mains libres": "Turn hands-free off",
+  "Activer les mains libres": "Turn hands-free on",
+  "Mains libres : dis {0}": "Hands-free: say {0}",
+  "{0} t’écoute…": "{0} is listening…",
+  "Mains libres": "Hands-free",
+  "Répondre à son nom": "Answer to its name",
+  "En mains libres, dis sa phrase puis ta question : il répond à voix haute.": "With hands-free on, say its phrase then your question: it answers out loud.",
+  "Phrase de réveil": "Wake phrase",
   "Parler": "Speak",
   "{0} débarque !": "{0} drops in!",
   "{0} repart": "{0} heads off",

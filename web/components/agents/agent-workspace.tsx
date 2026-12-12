@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/feedback";
 import { ExportPok } from "@/components/agents/pok-file";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { speakAloud, stopSpeaking, useVoiceStatus } from "@/components/agents/voice";
+import { takeSpoken } from "@/components/agents/hands-free";
 import { Notebook } from "@/components/agents/notebook";
 import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
 import { LoadingState } from "@/components/beautiful-ui/loading-state";
@@ -488,6 +489,21 @@ export function AgentWorkspace({
     onActivity(failed ? null : "done");
     if (!failed) setAnnounce(t("{0} a répondu.", agent.name));
   }
+
+  // « Hey Akali, … » : ce qui a été dit part comme un message, et la réponse est lue.
+  useEffect(() => {
+    const say = () => {
+      // Sinon plus tard : après la réponse en cours, ou une fois le serveur de voix connu (pour lire la réponse).
+      if (pending || !voice.enabled) return;
+      const text = takeSpoken(agent.id);
+      if (!text) return;
+      spokenTo.current = true;
+      send(text);
+    };
+    say();
+    window.addEventListener("pokko-spoken", say);
+    return () => window.removeEventListener("pokko-spoken", say);
+  });
 
   // Message tapé sur la place : il part dès l'ouverture, une seule fois.
   const launched = useRef(false);
