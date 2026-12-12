@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Ear, EarOff } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
-import { useVoiceStatus, voiceBusy } from "@/components/agents/voice";
+import { stopSpeaking, useVoiceStatus, voiceBusy } from "@/components/agents/voice";
 import { useToast } from "@/components/ui/feedback";
-import { matchWake } from "@/lib/wake";
+import { isFarewell, isNoise, matchWake } from "@/lib/wake";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
-// Mains libres : on dit « Hey Akali, … » et le Pok répond à voix haute.
+// Mains libres : on dit « Hey Akali, … » et le Pok répond à voix haute. On reste alors en conversation :
+// tout ce qui est dit ensuite lui est adressé, sans répéter son nom, jusqu'à « stop » ou le bouton Terminer.
 // Éteint tant qu'on ne l'allume pas. Allumé, seuls les passages où quelqu'un parle sont envoyés à ton
 // propre serveur de voix ; rien n'est gardé.
 
@@ -26,6 +27,12 @@ function toFront() {
 
 let queued: { id: string; text: string } | null = null;
 
+// Le chat dit quand le Pok travaille : on n'écoute pas pendant ce temps.
+let chatBusy = false;
+export const setChatBusy = (busy: boolean) => (chatBusy = busy);
+
+type Phase = "you" | "transcribing" | "thinking" | "speaking";
+
 // Le chat du Pok vient chercher ce qu'on lui a dit.
 export function takeSpoken(id: string) {
   if (queued?.id !== id) return null;
@@ -34,13 +41,22 @@ export function takeSpoken(id: string) {
   return text;
 }
 
-export function HandsFree({ agents, onOpen }: { agents: any[]; onOpen: (id: string) => void }) {
+export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: string; onOpen: (id: string) => void }) {
   const voice = useVoiceStatus();
   const toast = useToast();
   const [on, setOn] = useState(false);
   // Le Pok appelé : affiché en grand tant qu'il écoute, puis avec ce qu'il a compris.
   const [scene, setScene] = useState<{ id: string; heard?: string } | null>(null);
   const cancel = useRef(() => {});
+  // Le Pok avec qui on est en conversation vocale.
+  const [talk, setTalk] = useState("");
+  const talking = useRef("");
+  const [phase, setPhase] = useState<Phase>("you");
+  const meter = useRef<HTMLDivElement>(null);
+  const converse = (id: string) => {
+    talking.current = id;
+    setTalk(id);
+  };
   const stage = useRef<HTMLDivElement>(null);
   const latest = useRef({ agents, onOpen });
   latest.current = { agents, onOpen };
@@ -78,14 +94,19 @@ export function HandsFree({ agents, onOpen }: { agents: any[]; onOpen: (id: stri
       setScene({ id });
       toFront();
     };
+    const say = (id: string, text: string) => {
+      queued = { id, text };
+      latest.current.onOpen(id);
+      window.dispatchEvent(new Event("pokko-spoken"));
+    };
     const deliver = (id: string, text: string) => {
+      converse("");
       summon(id);
       armedFor = null;
       setScene({ id, heard: text });
       landing = setTimeout(() => {
-        queued = { id, text };
-        latest.current.onOpen(id);
-        window.dispatchEvent(new Event("pokko-spoken"));
+        say(id, text);
+        converse(id);
         leave();
       }, HEARD_MS);
     };
@@ -105,6 +126,16 @@ export function HandsFree({ agents, onOpen }: { agents: any[]; onOpen: (id: stri
       const text = await transcribe(blob);
       if (over || !text) return;
       const woken = wake(text);
+      const current = talking.current;
+      if (current) {
+        const name = latest.current.agents.find((a) => a.id === current)?.name;
+        if (isFarewell(woken ? woken.rest : text, name)) return converse("");
+        // Appeler un autre Pok change d'interlocuteur.
+        if (woken && woken.id !== current) return woken.rest ? deliver(woken.id, woken.rest) : (converse(""), summon(woken.id));
+        const said = woken ? woken.rest : text;
+        if (!isNoise(said)) say(current, said);
+        return;
+      }
       if (woken?.rest) return deliver(woken.id, woken.rest);
       if (woken) return summon(woken.id);
       if (armedFor && Date.now() < armedFor.until) deliver(armedFor.id, text);
@@ -159,22 +190,25 @@ export function HandsFree({ agents, onOpen }: { agents: any[]; onOpen: (id: stri
       // On enregistre en continu pour ne pas rogner le « Hey », et on jette tant que c'est silencieux.
       timer = setInterval(() => {
         if (armedFor && Date.now() >= armedFor.until && !heard && !working) leave();
-        // Pas d'écoute pendant qu'un Pok parle (il s'entendrait) ni pendant le micro du chat.
-        if (voiceBusy() || working) return stop(false);
+        // Pas d'écoute pendant qu'un Pok travaille ou parle (il s'entendrait), ni pendant le micro du chat.
+        const now: Phase = voiceBusy() ? "speaking" : chatBusy || queued ? "thinking" : working ? "transcribing" : "you";
+        setPhase(now);
+        if (now !== "you") return stop(false);
         if (!recorder) return start();
         analyser.getByteTimeDomainData(level);
         const loud = Math.max(...level.map((v) => Math.abs(v - 128)));
         stage.current?.style.setProperty("--level", String(Math.min(1, loud / 60)));
+        meter.current?.style.setProperty("--level", String(Math.min(1, loud / 60)));
         if (loud > 12) {
           if (!heard++) spokeAt = Date.now();
           quietSince = Date.now();
         }
         const silence = Date.now() - quietSince;
-        if (heard >= 3 && !peeked && !armedFor && Date.now() - spokeAt > PEEK_MS && silence < 500 && chunks.length) {
+        if (heard >= 3 && !peeked && !armedFor && !talking.current && Date.now() - spokeAt > PEEK_MS && silence < 500 && chunks.length) {
           peeked = true;
           peek(new Blob(chunks, { type: recorder.mimeType }));
         }
-        if (heard >= 3 && (silence > 1100 || Date.now() - started > 20_000)) stop(true);
+        if (heard >= 3 && (silence > (talking.current ? 1400 : 1100) || Date.now() - started > 20_000)) stop(true);
         else if (silence > 3000 && Date.now() - started > 4000) stop(false); // rien que du silence (ou un clic)
       }, 100);
     })();
@@ -186,8 +220,24 @@ export function HandsFree({ agents, onOpen }: { agents: any[]; onOpen: (id: stri
       stream?.getTracks().forEach((track) => track.stop());
       context?.close().catch(() => {});
       setScene(null);
+      converse("");
     };
   }, [on, possible]);
+
+  // Quitter la conversation écrite avec ce Pok met fin à la conversation vocale.
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (!talk) return void (arrived.current = false);
+    if (view === talk) arrived.current = true;
+    else if (arrived.current) converse("");
+  }, [view, talk]);
+
+  useEffect(() => {
+    if (!talk || scene) return;
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && (stopSpeaking(), converse(""));
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [talk, !!scene]);
 
   useEffect(() => {
     if (!scene) return;
@@ -199,8 +249,25 @@ export function HandsFree({ agents, onOpen }: { agents: any[]; onOpen: (id: stri
   if (!possible) return null;
   const phrases = wakeable.map((a) => `« ${a.wake} »`).join(", ");
   const called = scene && agents.find((a) => a.id === scene.id);
+  const partner = talk && agents.find((a) => a.id === talk);
+  const STATE: Record<Phase, string> = { you: t("À toi de parler"), transcribing: t("Je transcris…"), thinking: t("Réfléchit…"), speaking: t("Parle…") };
   return (
     <>
+    {partner && !called && createPortal(
+      <div className="fixed left-1/2 top-3 z-[80] flex -translate-x-1/2 items-center gap-3 rounded-full border bg-surface py-1.5 pl-2 pr-2 shadow-lg motion-safe:animate-[onb-in_.3s_ease-out]" style={{ borderColor: partner.color }}>
+        <div ref={meter} className="relative grid size-10 place-items-center">
+          {phase === "you" && <span aria-hidden className="absolute inset-0 rounded-full border-2 transition-transform duration-150" style={{ borderColor: partner.color, transform: "scale(calc(1 + var(--level, 0) * 0.5))" }} />}
+          <AgentAvatar agent={partner} size={30} mood={phase === "thinking" ? "thinking" : "available"} />
+        </div>
+        <div className="whitespace-nowrap text-left leading-tight">
+          <div className="text-sm font-semibold">{t("Conversation avec {0}", partner.name)}</div>
+          <div role="status" className="text-caption text-ink-3">{STATE[phase]}</div>
+        </div>
+        {phase === "speaking" && <button type="button" onClick={stopSpeaking} className="rounded-full px-3 py-1.5 text-sm font-medium hover:bg-hover">{t("Couper")}</button>}
+        <button type="button" onClick={() => (stopSpeaking(), converse(""))} className="rounded-full bg-hover px-3 py-1.5 text-sm font-medium">{t("Terminer")}</button>
+      </div>,
+      document.body,
+    )}
     {called && createPortal(
       <div ref={stage} role="dialog" aria-label={t("{0} t’écoute…", called.name)} onClick={() => cancel.current()} className="fixed inset-0 z-[90] flex flex-col items-center justify-center gap-8 bg-surface/85 px-6 text-center backdrop-blur-md motion-safe:animate-[onb-in_.35s_ease-out]">
         <div className="relative grid place-items-center motion-safe:animate-[hop_.5s_cubic-bezier(.3,1.4,.5,1)]">

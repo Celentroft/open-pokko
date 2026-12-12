@@ -9,7 +9,7 @@ import { useToast } from "@/components/ui/feedback";
 import { ExportPok } from "@/components/agents/pok-file";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { speakAloud, stopSpeaking, useVoiceStatus } from "@/components/agents/voice";
-import { takeSpoken } from "@/components/agents/hands-free";
+import { setChatBusy, takeSpoken } from "@/components/agents/hands-free";
 import { Notebook } from "@/components/agents/notebook";
 import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
 import { LoadingState } from "@/components/beautiful-ui/loading-state";
@@ -489,6 +489,11 @@ export function AgentWorkspace({
     onActivity(failed ? null : "done");
     if (!failed) setAnnounce(t("{0} a répondu.", agent.name));
   }
+
+  useEffect(() => {
+    setChatBusy(!!pending);
+    return () => void setChatBusy(false);
+  }, [!!pending]);
 
   // « Hey Akali, … » : ce qui a été dit part comme un message, et la réponse est lue.
   useEffect(() => {

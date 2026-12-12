@@ -435,7 +435,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
             onLogout={logout}
           />
         )}
-        <HandsFree agents={data.agents} onOpen={go} />
+        <HandsFree agents={data.agents} view={view} onOpen={go} />
         <div className="relative flex min-h-0 flex-1">
           <main id="contenu" tabIndex={-1} key={page ?? "agent"} className="min-w-0 flex-1 outline-none">
             {agent ? (

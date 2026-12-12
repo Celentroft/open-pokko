@@ -33,6 +33,12 @@ Le texte lu est nettoyé : pas de code, pas d'adresses, pas de mise en forme lue
 
 Dans **Pokko Nest**, la fenêtre revient au premier plan à l'appel (sous Wayland, le Nest passe par XWayland pour ça). Un navigateur ne permet pas à une page de le faire.
 
-C'est éteint tant que tu ne l'allumes pas. Allumé, le navigateur écoute en continu, mais seuls les passages où quelqu'un parle sont transcrits, par ton serveur de voix. Rien n'est envoyé au Pok sans la phrase de réveil. Il faut que la page reste ouverte.
+### La conversation
+
+Après l'appel, tu restes en **conversation vocale** avec ce Pok : parle sans redire son nom, il répond à voix haute puis t'écoute de nouveau. Une barre en haut indique où il en est (à toi, il transcrit, il réfléchit, il parle), avec **Couper** pour l'interrompre et **Terminer**. Tu peux aussi dire « stop », « c'est bon Akali » ou « au revoir », appuyer sur Échap, ou quitter son chat. Appeler un autre Pok change d'interlocuteur.
+
+Il n'y a pas de limite de temps : tant que la conversation est ouverte, **tout ce qui est dit à portée du micro lui est envoyé**. Termine-la quand tu parles à quelqu'un d'autre.
+
+C'est éteint tant que tu ne l'allumes pas. Allumé, le navigateur écoute en continu, mais seuls les passages où quelqu'un parle sont transcrits, par ton serveur de voix. Hors conversation, rien n'est envoyé à un Pok sans la phrase de réveil. Il faut que la page reste ouverte.
 
 Chaque phrase entendue dans la pièce est transcrite pour y chercher la phrase de réveil : dans un endroit bruyant (télé, discussion), le processeur travaille souvent.

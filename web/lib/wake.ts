@@ -44,3 +44,26 @@ export function matchWake(text: string, poks: Wakeable[]): Woken | null {
   if (!best) return null;
   return { id: best.id, rest: text.slice(words[best.used - 1].end).replace(/^[\s,.!?…:;-]+/, "").trim() };
 }
+
+// En conversation vocale, tout ce qui est dit part au Pok : il faut reconnaître « c'est fini »,
+// et écarter ce que Whisper invente parfois sur du bruit.
+const words = (s: string) => (plain(s).match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+
+const FAREWELLS = new Set([
+  "stop", "stop la conversation", "arrete", "arrete toi", "arrete la conversation", "fin de la conversation", "termine", "c est termine",
+  "c est bon", "c est tout", "merci c est bon", "merci c est tout", "ok c est bon", "au revoir", "a plus", "a plus tard", "bye", "goodbye",
+  "that s all", "stop listening", "thanks that s all",
+]);
+
+// Seulement si la phrase entière dit au revoir (avec ou sans le nom du Pok).
+export function isFarewell(text: string, name = "") {
+  const said = words(text);
+  const who = words(name);
+  if (FAREWELLS.has(said)) return true;
+  if (!who) return false;
+  return (said.endsWith(` ${who}`) && FAREWELLS.has(said.slice(0, -who.length - 1))) || (said.startsWith(`${who} `) && FAREWELLS.has(said.slice(who.length + 1)));
+}
+
+const NOISE = /^(|merci|merci beaucoup|merci d avoir regarde.*|sous titr.*|abonnez vous.*|you|thank you|thanks for watching|euh+|hum+|mm+)$/;
+
+export const isNoise = (text: string) => NOISE.test(words(text));
