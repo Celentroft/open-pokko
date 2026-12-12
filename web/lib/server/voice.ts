@@ -76,7 +76,7 @@ const EXTENSION = [["webm", "webm"], ["ogg", "ogg"], ["mp4", "mp4"], ["mpeg", "m
 // « hint » aide le modèle à écrire juste les noms propres (les Poks de l'utilisateur).
 // La langue n'est pas imposée : on parle souvent une autre langue que celle de l'interface, et le modèle
 // « traduirait » au lieu de transcrire.
-export async function listen(audio: ArrayBuffer, mime: string, { hint = "" } = {}) {
+export async function listen(audio: ArrayBuffer, mime: string, { hint = "", quick = false } = {}) {
   const config = voiceConfig();
   if (!config) throw new Error("Aucun serveur de voix n'est configuré (Réglages → Voix).");
   const extension = EXTENSION.find(([key]) => mime.includes(key))?.[1] ?? "webm";
@@ -84,6 +84,8 @@ export async function listen(audio: ArrayBuffer, mime: string, { hint = "" } = {
   form.append("file", new Blob([audio], { type: mime || "audio/webm" }), `voix.${extension}`);
   form.append("model", "whisper-1");
   if (hint) form.append("prompt", hint);
+  // Pokko Chirp : réponse rapide et approximative, pour repérer une phrase de réveil. Les autres serveurs l'ignorent.
+  if (quick) form.append("quick", "1");
   const response = await fetch(`${config.url}/audio/transcriptions`, { method: "POST", headers: headers(config), body: form, signal: AbortSignal.timeout(120_000) }).catch(() => {
     throw new Error("Le serveur de voix ne répond pas.");
   });

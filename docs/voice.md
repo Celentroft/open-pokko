@@ -29,7 +29,9 @@ Le texte lu est nettoyé : pas de code, pas d'adresses, pas de mise en forme lue
 
 1. Sur la fiche d'un Pok, active **Répondre à son nom**. La phrase proposée est « Hey » suivi de son nom ; tu peux la changer.
 2. Clique sur **l'oreille**, en bas à gauche, pour allumer les mains libres.
-3. Dis « Hey Akali, quel temps fait-il dans le Var ? ». Son chat s'ouvre et il répond à voix haute. Si tu dis seulement « Hey Akali », tu as 8 secondes pour poser ta question.
+3. Dis « Hey Akali, quel temps fait-il dans le Var ? ». Akali apparaît en grand et t'écoute, affiche ce qu'il a compris, puis tu arrives dans son chat où il travaille et répond à voix haute. Si tu dis seulement « Hey Akali », tu as 8 secondes pour poser ta question. Échap ou un clic annule.
+
+Dans **Pokko Nest**, la fenêtre revient au premier plan à l'appel (sous Wayland, le Nest passe par XWayland pour ça). Un navigateur ne permet pas à une page de le faire.
 
 C'est éteint tant que tu ne l'allumes pas. Allumé, le navigateur écoute en continu, mais seuls les passages où quelqu'un parle sont transcrits, par ton serveur de voix. Rien n'est envoyé au Pok sans la phrase de réveil. Il faut que la page reste ouverte.
 

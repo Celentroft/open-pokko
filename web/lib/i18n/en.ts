@@ -1,5 +1,6 @@
 // Dictionnaire anglais : la clé est le texte français. Un texte absent reste en français.
 const en: Record<string, string> = {
+  "Échap ou clic pour annuler": "Press Escape or click to cancel",
   "Couper les mains libres": "Turn hands-free off",
   "Activer les mains libres": "Turn hands-free on",
   "Mains libres : dis {0}": "Hands-free: say {0}",
