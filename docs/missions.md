@@ -12,7 +12,7 @@ Tu valides la carte une fois, ensuite il s'en charge. Les missions sont dans l'*
 
 ## Quand il a fini
 
-Le compte rendu arrive dans sa conversation, et sur Discord ou Telegram si le Pok y est relié. Dans l'Agenda, « Me prévenir quand c'est fait » ajoute une notification du navigateur (l'application doit être ouverte dans un onglet).
+Le compte rendu arrive dans sa conversation, et sur Discord ou Telegram si le Pok y est relié. Dans l'Agenda, « Me prévenir quand c'est fait » active les notifications de cet appareil (aussi dans Réglages → Notifications) : mission finie, rappel ou accord à donner, même quand l'app est fermée. Il faut ouvrir Open-Pokko en HTTPS ou sur `localhost` ; sur iPhone, l'ajouter d'abord à l'écran d'accueil. Le contenu est chiffré pour ton appareil et passe par le service du navigateur (Google, Mozilla, Apple ou Microsoft).
 
 ## Ce qu'il peut faire seul
 

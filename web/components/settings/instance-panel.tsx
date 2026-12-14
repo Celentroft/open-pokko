@@ -38,7 +38,7 @@ export function InstancePanel({ data, onChange, onRestartSetup }: { data?: any; 
   return (
     <div className="flex flex-col gap-4">
       <form
-        className="flex items-end gap-2"
+        className="flex items-start gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -49,7 +49,7 @@ export function InstancePanel({ data, onChange, onRestartSetup }: { data?: any; 
         <Field label={t("Nom de l’instance")} hint={t("Affiché sous le logo et dans l’onglet du navigateur.")} className="flex-1">
           {(p) => <input {...p} className="field" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />}
         </Field>
-        <Button type="submit" variant="primary" busy={busy} disabled={name.trim() === data.instance.name || !name.trim()} className="mb-[22px]">{t("Enregistrer")}</Button>
+        <Button type="submit" variant="primary" busy={busy} disabled={name.trim() === data.instance.name || !name.trim()} className="mt-[26px]">{t("Enregistrer")}</Button>
       </form>
       <RegistrationToggle
         open={data.instance.registrationOpen}

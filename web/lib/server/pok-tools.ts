@@ -4,6 +4,7 @@ import { ago } from "@/lib/format";
 import { activeProvider, modelFor, openStream, readStream } from "./ai";
 import { PLATFORMS, sendMessage } from "./bots";
 import { db, logActivity } from "./db";
+import { tell } from "./push";
 
 // Ce qui est propre aux Poks : leur mémoire, les rappels, les votes d'équipe et leur fiche.
 
@@ -226,6 +227,7 @@ export async function sendReminders(now = Date.now()) {
     if (!row) continue;
     const text = `⏰ Rappel : ${reminder.text}`;
     logActivity(reminder.user_id, row.id, "reply", { from: "agent", text, reasoning: "", tools: [], approvals: [] });
+    void tell.reminder(reminder.user_id, { id: row.id, name: JSON.parse(row.config).name }, reminder.text);
     // Un rappel demandé par un autre compte que le propriétaire ne part pas sur les bots de celui-ci.
     if (reminder.user_id !== row.user_id) continue;
     for (const platform of PLATFORMS.filter((p) => row[p])) {

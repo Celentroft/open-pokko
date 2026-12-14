@@ -22,6 +22,7 @@ import { IconDefaults } from "@/components/ui/icon-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AGENT_TYPES } from "@/lib/agents";
 import { api } from "@/lib/client";
+import { disablePush, pushState } from "@/lib/push";
 import { useShortcut } from "@/lib/hooks";
 import { isPage, joinFromHash, useRoute } from "@/lib/routes";
 import { applyTheme } from "@/lib/theme";
@@ -179,6 +180,8 @@ function App() {
         onTheme={saveTheme}
         onRestartSetup={() => setRestartSetup(true)}
         onLogout={async () => {
+          // Cet appareil ne doit plus recevoir les messages de ce compte.
+          await disablePush().catch(() => {});
           await api("auth", "DELETE");
           window.location.hash = "";
           await reload();
@@ -193,6 +196,14 @@ function App() {
 // Une mission vient de se terminer : on le dit, même si l'onglet est caché.
 function useMissionAlerts(data: any) {
   const toast = useToast();
+  const pushed = useRef(false);
+  useEffect(() => {
+    pushState().then((s) => (pushed.current = s === "on"), () => {});
+    // Un clic sur une notification ouvre la bonne conversation.
+    const open = (e: MessageEvent) => e.data?.go && (window.location.hash = e.data.go.replace(/^\//, ""));
+    navigator.serviceWorker?.addEventListener("message", open);
+    return () => navigator.serviceWorker?.removeEventListener("message", open);
+  }, []);
   const seen = useRef<number | null>(null);
   useEffect(() => {
     const done = data.messages.filter((m) => m.from === "agent" && m.via === "mission");
@@ -203,7 +214,7 @@ function useMissionAlerts(data: any) {
         const name = data.agents.find((a) => a.id === m.agentId)?.name ?? t("Un Pok");
         const detail = String(m.error ?? m.text).replace(/[*#`_]/g, "").slice(0, 140);
         toast(t("{0} a fini sa mission", name), { detail });
-        if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) new Notification(t("{0} a fini sa mission", name), { body: detail, icon: "/icon-192.png" });
+        if (!pushed.current && typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) new Notification(t("{0} a fini sa mission", name), { body: detail, icon: "/icon-192.png" });
       }
     }
     seen.current = latest;
@@ -439,6 +450,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 activity={activity}
                 pendingFor={pendingFor}
                 ready={data.ai.ready}
+                onChange={reload}
                 onAsk={ask}
                 onOpen={go}
                 onNewAgent={() => setCreating(true)}

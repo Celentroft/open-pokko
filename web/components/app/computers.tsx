@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Camera, Monitor, MonitorPlay, Terminal, Wrench, X } from "lucide-react";
+import { Camera, Monitor, MonitorPlay, Plus, Terminal, Wrench, X } from "lucide-react";
+import { ConnectComputer } from "@/components/app/connect-computer";
 import { LiveScreen } from "@/components/app/live-screen";
 import { Button } from "@/components/ui/button";
 import { useConfirm, useToast } from "@/components/ui/feedback";
@@ -16,19 +17,22 @@ const MODES = { plan: t("Plan"), ask: t("Demander"), auto: t("Auto"), bypass: t(
 
 // Les ordinateurs reliés (Pokko Nest et Pokko Burrow), et de quoi les piloter à distance.
 export function Computers({ computers, onChange }: { computers: any[]; onChange: () => Promise<void> }) {
+  const [connecting, setConnecting] = useState(false);
+  const connect = <Button variant={computers.length ? "secondary" : "primary"} onClick={() => setConnecting(true)}><Plus size={16} /> {t("Relier un ordinateur")}</Button>;
   return (
-    <Page title={t("Ordinateurs")} subtitle={t("Là où tes Poks peuvent travailler : ton ordinateur, ou leur propre terrier.")}>
+    <Page action={computers.length > 0 && connect} title={t("Ordinateurs")} subtitle={t("Là où tes Poks peuvent travailler : ton ordinateur, ou leur propre terrier.")}>
       <div className="flex flex-col gap-3">
         {computers.map((c) => (
           <Computer key={c.id} computer={c} onChange={onChange} />
         ))}
         <Recipes />
         {!computers.length && (
-          <EmptyState icon={Monitor} title={t("Aucun ordinateur pour l’instant")}>
+          <EmptyState icon={Monitor} title={t("Aucun ordinateur pour l’instant")} action={connect}>
             {t("Installe Pokko Nest sur ton ordinateur, ou crée un terrier avec Pokko Burrow sur ton serveur.")}
           </EmptyState>
         )}
       </div>
+      {connecting && <ConnectComputer onClose={() => setConnecting(false)} />}
     </Page>
   );
 }
@@ -116,7 +120,7 @@ function Computer({ computer: c, onChange }: { computer: any; onChange: () => Pr
     <section className={cn(CARD, "flex flex-col gap-4")}>
       <div className="flex flex-wrap items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-control bg-muted text-muted-foreground"><Monitor size={18} /></span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-40">
           <h2 className="truncate text-ui font-semibold">{c.name}</h2>
           <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
             <span className={cn("size-1.5 rounded-full", usable ? "bg-success" : "bg-border-strong")} />
@@ -142,7 +146,7 @@ function Computer({ computer: c, onChange }: { computer: any; onChange: () => Pr
             if (command.trim()) ask("run");
           }}
         >
-          <input className="field flex-1 font-mono" aria-label={t("Commande")} placeholder={t("ls ~/Documents")} value={command} onChange={(e) => setCommand(e.target.value)} spellCheck={false} />
+          <input className="field min-w-0 flex-1 font-mono" aria-label={t("Commande")} placeholder={t("ls ~/Documents")} value={command} onChange={(e) => setCommand(e.target.value)} spellCheck={false} />
           <Button type="submit" variant="primary" busy={busy === "run"}><Terminal size={16} /> {t("Lancer")}</Button>
         </form>
       ) : (

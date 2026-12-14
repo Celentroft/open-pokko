@@ -213,6 +213,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); }
     outline: none;
     transition: border-color var(--dur-fast), box-shadow var(--dur-fast);
   }
+  @media (pointer: coarse) { .field { height: 42px; } }
   textarea.field { height: auto; padding: 9px 12px; line-height: 20px; }
   .field:hover:not(:disabled) { border-color: var(--border-strong); }
   .field:focus-visible, .field:focus {

@@ -165,7 +165,7 @@ export function TeamView({ data, joinToken, onJoinDone, onChange }: { data?: any
         {t("La personne invitée peut discuter avec tous tes Poks (et consomme ton fournisseur IA), et peut demander une invitation à ton serveur Discord. Elle ne voit pas tes conversations, et ne peut rien modifier.")}
       </p>
       <form onSubmit={invite} className="flex flex-wrap gap-2">
-        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("E-mail de son compte")} aria-label={t("E-mail de son compte")} className="field min-w-0 flex-1" />
+        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("E-mail de son compte")} aria-label={t("E-mail de son compte")} className="field min-w-0 flex-1 basis-60" />
         <Button type="submit" variant="primary" busy={busy === "invite"}><UserPlus size={16} /> {t("Inviter")}</Button>
         <Button busy={busy === "link"} onClick={createLink}><Link2 size={16} /> {t("Créer un lien")}</Button>
       </form>

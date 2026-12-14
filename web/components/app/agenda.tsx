@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CalendarClock, Check, Plus } from "lucide-react";
 import { GoogleAgenda } from "@/components/app/google-agenda";
 import { MissionIdeas } from "@/components/app/mission-ideas";
@@ -12,6 +12,7 @@ import { useConfirm, useToast } from "@/components/ui/feedback";
 import { Page, SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { clock, dayLabel, longDate } from "@/lib/format";
+import { enablePush, pushState, type PushState } from "@/lib/push";
 import { language, t } from "@/lib/i18n";
 
 function Entry({ time, title, detail, agent, children }: { time: string; title: string; detail: string; agent?: any; children?: React.ReactNode }) {
@@ -44,7 +45,10 @@ export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onC
   const [ideas, setIdeas] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();
-  const [notifications, setNotifications] = useState(() => (typeof Notification === "undefined" ? "unsupported" : Notification.permission));
+  const [notifications, setNotifications] = useState<PushState | null>(null);
+  useEffect(() => {
+    pushState().then(setNotifications, () => {});
+  }, []);
   const owner = (id) => agents.find((a) => a.id === id);
 
   async function tick(id: number) {
@@ -76,7 +80,13 @@ export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onC
 
   // Demandé sur un clic : les navigateurs refusent sinon.
   async function allowNotifications() {
-    setNotifications(await Notification.requestPermission());
+    try {
+      await enablePush();
+      toast(t("C’est noté"), { detail: t("Cet appareil sera prévenu, même l’app fermée.") });
+    } catch (e) {
+      toast(t("Réglage non enregistré"), { tone: "error", detail: e.message });
+    }
+    setNotifications(await pushState().catch(() => null));
   }
 
   const today = [
@@ -108,7 +118,7 @@ export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onC
         <Todos todos={agenda.todos} onChange={onChange} />
         {agenda.missions.length > 0 && (
           <section>
-            <SectionTitle action={notifications === "default" && <Button variant="ghost" size="sm" onClick={allowNotifications}>{t("Me prévenir quand c’est fait")}</Button>}>{t("Missions")}</SectionTitle>
+            <SectionTitle action={notifications === "off" && <Button variant="ghost" size="sm" onClick={allowNotifications}>{t("Me prévenir quand c’est fait")}</Button>}>{t("Missions")}</SectionTitle>
             <ul className={LIST}>
               {agenda.missions.map((m) => (
                 <Entry key={m.id} time={clock(m.nextAt)} title={m.title} detail={t("{0} · {1} · prochaine : {2}", m.when, m.team?.length ? m.team.join(" → ") : (owner(m.agentId)?.name ?? t("un Pok")), futureDay(m.nextAt).toLowerCase())} agent={owner(m.agentId)}>

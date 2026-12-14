@@ -22,7 +22,9 @@ let current = "fr";
 export const language = () => current;
 
 export function t(key: string, ...values: unknown[]): string {
-  const text = dictionary[key] ?? key;
+  const found = dictionary[key] ?? key;
+  // En français, « : ! ? » ne passent jamais seuls à la ligne.
+  const text = current === "fr" ? found.replace(/ (?=[:;!?»])/g, "\u00a0").replace(/« /g, "«\u00a0") : found;
   return values.length ? text.replace(/\{(\d+)\}/g, (match, i) => (i in values ? String(values[i]) : match)) : text;
 }
 

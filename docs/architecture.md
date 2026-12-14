@@ -42,6 +42,7 @@ web/
 │       ├── tools.ts       outils des agents et validations
 │       ├── crew-tools.ts  outils pour créer, modifier, supprimer un Pok
 │       ├── handy-tools.ts liste, fichiers, graphiques, calcul, météo, change, flux
+│       ├── push.ts        notifications sur les appareils (Web Push, table push_devices)
 │       ├── history.ts     messages : chargement, recherche, remplacement du dernier
 │       ├── scheduler.ts   réveil toutes les 30 s : rappels, réunions, discussions
 │       ├── bots.ts        envoi Telegram/Discord, vérification des tokens
@@ -92,6 +93,8 @@ l'en-tête `Origin`.
 | `POST /api/agents/[id]/test` | Message de test sur un bot |
 | `POST /api/bots/verify` | Vérifier un token |
 | `GET /api/messages?agentId&before` | Messages plus anciens d'une conversation |
+| `GET /api/agents/[id]/transcript` | Sa conversation, en Markdown |
+| `/api/push` | Notifications de cet appareil |
 | `GET /api/search?q` | Recherche dans ses conversations |
 | `POST /api/missions` | Programmer une mission toute prête |
 | `POST /api/todos`, `PATCH`/`DELETE /api/todos/[id]` | Liste de choses à faire |
@@ -131,3 +134,12 @@ Notes :
 - `instrumentation.ts` n'est relu qu'au redémarrage du serveur de développement.
 - Sous WSL avec le projet sur `/mnt/*`, le serveur de développement peut ne pas voir les nouveaux
   fichiers : redémarre-le.
+
+## Tests
+
+Dans `web/` :
+
+- `npm test` : calcul, dates, budget, historique, notifications, Shop, traductions, sur une base jetable.
+- `npm run build` puis `npm run smoke` : l'app compilée, de l'inscription à la conversation, avec un faux fournisseur d'IA.
+
+GitHub Actions lance les deux à chaque changement (`.github/workflows/web.yml`).

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { AGENT_TYPES } from "@/lib/agents";
 import { PLATFORMS, sendMessage } from "./bots";
 import { db, logActivity } from "./db";
+import { tell } from "./push";
 
 // Les missions : un travail qu'un Pok fait tout seul, à heure fixe, sans qu'on lui demande.
 
@@ -116,6 +117,7 @@ async function carryOut(mission: any) {
       text = `Je n’ai pas pu la faire : ${error.message}`;
       logActivity(user.id, owner.id, "reply", { from: "agent", text, reasoning: "", tools: [], approvals: [], via: "mission" });
     }
+    void tell.mission(user.id, { id: owner.id, name: JSON.parse(owner.config).name }, mission.title, text);
     for (const platform of PLATFORMS.filter((p) => owner[p])) {
       await sendMessage(platform, JSON.parse(owner[platform]), `📋 ${mission.title}\n\n${text}`.slice(0, 1900)).catch((e) => console.warn(`[pokko] mission ${platform} :`, e.message));
     }

@@ -1,6 +1,6 @@
 # Un ordinateur pour tes Poks
 
-Deux façons d'en donner un.
+Deux façons d'en donner un. Le bouton **Relier un ordinateur**, dans la page Ordinateurs, montre les étapes avec ton adresse déjà remplie.
 
 | | Le terrier (Pokko Burrow) | Ton PC (Pokko Nest) |
 |---|---|---|

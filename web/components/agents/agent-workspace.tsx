@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, Lightbulb, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, Lightbulb, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
@@ -28,6 +28,7 @@ import { AGENT_TYPES, offlineReason } from "@/lib/agents";
 import { useHistory } from "@/components/agents/use-history";
 import { streamChat } from "@/lib/client";
 import { clock, dayLabel, integer, of, plural, seconds } from "@/lib/format";
+import { togglePin, usePins } from "@/lib/hooks";
 import { agentStatus, lastFailed } from "@/lib/status";
 import { GuestStage, Mentioned, splitMentions, type Guest } from "@/components/agents/mention";
 import { cn } from "@/lib/utils";
@@ -669,11 +670,16 @@ export function AgentWorkspace({
   };
   const read: MenuItem = { label: t("Lire les réponses à voix haute"), icon: Volume2, checked: reading, onSelect: () => setRead(!reading) };
   const clear: MenuItem = { label: t("Effacer la conversation"), icon: Eraser, danger: true, onSelect: onClear };
+  const pins = usePins();
+  const save: MenuItem = { label: t("Télécharger la conversation"), icon: Download, disabled: empty, onSelect: () => window.location.assign(`/api/agents/${agent.id}/transcript`) };
+  const pin: MenuItem = { label: pins.includes(agent.id) ? t("Ne plus épingler") : t("Épingler"), icon: pins.includes(agent.id) ? PinOff : Pin, onSelect: () => togglePin(agent.id) };
   const menuItems: MenuItem[] = agent.shared
-    ? [read, "separator", clear]
+    ? [pin, read, save, "separator", clear]
     : [
         { label: t("Configurer"), icon: Settings2, onSelect: onConfigure },
+        pin,
         read,
+        save,
         { label: t("Exporter en .pok"), icon: Package, onSelect: () => setExporting(true) },
         { label: agent.paused ? t("Relancer") : t("Mettre en pause"), icon: agent.paused ? Play : Pause, onSelect: onPause },
         "separator",

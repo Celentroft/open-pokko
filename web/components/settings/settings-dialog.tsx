@@ -1,13 +1,14 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { AudioLines, BellRing, Bot, ChartColumn, Database, LogOut, Palette, Server, Sparkles, UserRound, Users } from "lucide-react";
+import { AudioLines, BellRing, Plug, Bot, ChartColumn, Database, LogOut, Palette, Server, Sparkles, UserRound, Users } from "lucide-react";
 import { AccountPanel, ActivityPanel } from "@/components/settings/account-panel";
 import { AgentsPanel } from "@/components/settings/agents-panel";
 import { AppearancePanel } from "@/components/settings/appearance-panel";
 import { ApplicationsPanel } from "@/components/settings/applications-panel";
 import { InstancePanel } from "@/components/settings/instance-panel";
 import { LanguagePanel } from "@/components/settings/language-panel";
+import { NotificationsPanel } from "@/components/settings/notifications-panel";
 import { ProvidersPanel } from "@/components/settings/providers-panel";
 import { StoragePanel } from "@/components/settings/storage-panel";
 import { UpdatePanel } from "@/components/settings/update-panel";
@@ -25,8 +26,9 @@ import { t } from "@/lib/i18n";
 const SECTIONS = [
   { id: "account", label: t("Compte"), icon: UserRound, panels: [{ id: "account", Panel: AccountPanel }] },
   { id: "appearance", label: t("Apparence"), icon: Palette, panels: [{ id: "appearance", Panel: AppearancePanel }, { id: "language", title: t("Langue"), Panel: LanguagePanel }] },
+  { id: "notifications", label: t("Notifications"), icon: BellRing, panels: [{ id: "notifications", Panel: NotificationsPanel }] },
   { id: "agents", label: t("Poks"), icon: Bot, panels: [{ id: "agents", Panel: AgentsPanel }] },
-  { id: "applications", label: t("Services"), icon: BellRing, panels: [{ id: "applications", Panel: ApplicationsPanel }] },
+  { id: "applications", label: t("Services"), icon: Plug, panels: [{ id: "applications", Panel: ApplicationsPanel }] },
   { id: "providers", label: t("Fournisseurs IA"), icon: Sparkles, adminOnly: true, panels: [{ id: "providers", Panel: ProvidersPanel }] },
   { id: "voice", label: t("Voix"), icon: AudioLines, adminOnly: true, panels: [{ id: "voice", Panel: VoicePanel }] },
   { id: "users", label: t("Utilisateurs"), icon: Users, adminOnly: true, panels: [{ id: "users", Panel: UsersPanel }] },

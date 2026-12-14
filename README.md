@@ -87,6 +87,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 🐣 **Hatch other Poks** | "Make me a Pok that follows cycling": you check the card, it joins the crew |
 | 🎮 **Build little pages** | Ask for a mini game, a timer or a mock-up: it opens right in the chat, sealed off from your account and the internet |
 | 🗓️ **Work on a schedule** | Ready-made missions: morning brief, news watch, page watch, weekly review |
+| 🔔 **Reach you anywhere** | Notifications on your phone or computer when a mission is done, a reminder is due or an approval is waiting, even with the app closed |
 | 🧰 **Help every day** | To-do list, files to download, charts, exact maths, weather, currencies, news feeds |
 | 📅 **Set up Google Calendar** | One click in the Agenda, and a Pok does the configuration in front of you |
 | 📎 **Read your files** | Drop a PDF, a Word document, code or a picture into the chat |
@@ -100,7 +101,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 
 ## Your data stays yours
 
-Everything lives in one SQLite file on your machine. API keys and bot tokens are encrypted. It talks to what you set up (your AI provider, web search, Discord or Telegram), to Open-Meteo and Frankfurter when a Pok looks up the weather or a currency, and to GitHub when you check for updates.
+Everything lives in one SQLite file on your machine. API keys and bot tokens are encrypted. It talks to what you set up (your AI provider, web search, Discord or Telegram), to Open-Meteo and Frankfurter when a Pok looks up the weather or a currency, and to GitHub for the Shop and when you check for updates. If you turn on notifications, they travel through your browser's push service, encrypted for your device.
 
 ## Documentation
 
@@ -123,7 +124,9 @@ Ideas, issues and pull requests are welcome.
 ```bash
 cd web
 npm run typecheck
+npm test
 npm run build
+npm run smoke
 ```
 
 Chat interface adapted from [Beautiful UI](https://www.beautifului.dev) (MIT, see `web/components/beautiful-ui/LICENSE`), on [shadcn/ui](https://ui.shadcn.com). Service logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT).

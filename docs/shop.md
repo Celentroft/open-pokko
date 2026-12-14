@@ -15,6 +15,10 @@ Un Pok du Shop n'est que du texte : un nom, un aspect, des instructions, des mis
 
 Le contrôle attrape les pièges classiques, pas tout : c'est pour ça que le mode prudent existe.
 
+## Sans GitHub
+
+L'app embarque une copie du catalogue officiel, utilisée quand GitHub ne répond pas. Pour la mettre à jour : `node scripts/shop-snapshot.mjs ../../shop` dans `web/`.
+
 ## Autre catalogue
 
 `POKKO_SHOP_URL` change l'adresse du catalogue (un `index.json`), par exemple pour un catalogue interne à ton équipe.

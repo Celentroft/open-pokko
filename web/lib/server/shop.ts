@@ -4,6 +4,7 @@ import { AGENT_TYPES, sanitizeConfig } from "@/lib/agents";
 import { insertAgent } from "./agents";
 import { db, logActivity } from "./db";
 import { addMission, describe, parseSchedule } from "./missions";
+import snapshot from "./shop-snapshot.json";
 import { type Finding, lintTexts } from "./shop-lint";
 
 // Le Shop : un catalogue de Poks faits par la communauté. Un Pok du Shop n'est que du texte (qui il
@@ -15,7 +16,7 @@ const MAX_INDEX = 512 * 1024;
 const MAX_POK = 256 * 1024;
 const TTL = 10 * 60_000;
 
-export type Entry = { id: string; name: string; author: string; description: string; tags: string[]; needs: string[]; file: string; sha256: string; reviewed: boolean; updated?: string };
+export type Entry = { id: string; name: string; author: string; description: string; tags: string[]; needs: string[]; file: string; sha256: string; reviewed: boolean; updated?: string; look?: any };
 
 const text = (value: unknown, max: number) => String(value ?? "").slice(0, max);
 const strings = (value: unknown, count: number, max: number) => (Array.isArray(value) ? value.slice(0, count).map((v) => text(v, max)).filter(Boolean) : []);
@@ -30,18 +31,33 @@ async function download(url: string, limit: number, kind: string) {
   return bytes;
 }
 
-let cache: { at: number; url: string; entries: Entry[] } | null = null;
+let cache: { at: number; url: string; entries: Entry[]; local: boolean } | null = null;
+
+// L'exemplaire livré avec l'app (scripts/shop-snapshot.mjs), quand le catalogue en ligne ne répond pas.
+const packed = (file: string) => Buffer.from((snapshot.files as Record<string, string>)[file] ?? "", "base64");
+const LOOK = ["name", "color", "shape", "eyes", "mouth", "pattern", "accessory", "banner"];
+export const lookOf = (config: any) => Object.fromEntries(LOOK.map((key) => [key, config[key]]));
+const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+// Le visage d'un Pok du catalogue, si on a déjà son fichier.
+function faceOf(e: { file: string; sha256: string }) {
+  const bytes = packed(e.file);
+  return bytes.length && digest(bytes) === e.sha256 ? lookOf(open(bytes).config) : null;
+}
 
 // Le catalogue. Chaque fiche est revérifiée : on ne garde que ce qu'on attend.
 export async function catalog(): Promise<Entry[]> {
   const url = SHOP_URL();
   if (cache && cache.url === url && Date.now() - cache.at < TTL) return cache.entries;
   let index: any;
+  let local = false;
   try {
     index = JSON.parse((await download(url, MAX_INDEX, "catalogue")).toString("utf8"));
   } catch (error) {
     if (error instanceof SyntaxError) throw new Error("Le catalogue du Shop est illisible.");
-    throw error;
+    // Une autre adresse, choisie par l'admin : son erreur doit se voir.
+    if (process.env.POKKO_SHOP_URL) throw error;
+    index = snapshot.index;
+    local = true;
   }
   const entries: Entry[] = (Array.isArray(index?.poks) ? index.poks : [])
     .slice(0, 500)
@@ -57,8 +73,9 @@ export async function catalog(): Promise<Entry[]> {
       sha256: e.sha256,
       reviewed: e.reviewed === true,
       updated: text(e.updated, 20),
+      look: faceOf(e),
     }));
-  cache = { at: Date.now(), url, entries };
+  cache = { at: Date.now(), url, entries, local };
   return entries;
 }
 
@@ -87,8 +104,8 @@ export async function inspect(id: string) {
   if (!entry) throw new Error("Ce Pok n'est pas (ou plus) dans le Shop.");
   const url = new URL(entry.file, SHOP_URL());
   if (url.origin !== new URL(SHOP_URL()).origin) throw new Error("Le catalogue pointe vers un autre site : refusé.");
-  const bytes = await download(url.href, MAX_POK, "Pok");
-  if (createHash("sha256").update(bytes).digest("hex") !== entry.sha256) throw new Error("Le fichier ne correspond pas au catalogue (empreinte différente) : installation refusée.");
+  const bytes = cache?.local ? packed(entry.file) : await download(url.href, MAX_POK, "Pok");
+  if (digest(bytes) !== entry.sha256) throw new Error("Le fichier ne correspond pas au catalogue (empreinte différente) : installation refusée.");
   const pok = open(bytes);
   const findings: Finding[] = lintTexts({
     "Instructions": pok.config.prompt,

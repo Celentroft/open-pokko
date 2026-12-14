@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, Laptop, LogOut, Monitor, Moon, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
+import { CalendarClock, Laptop, LogOut, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
 import { AgentAvatar, AvatarCluster } from "@/components/agents/agent-avatar";
 import { Wordmark } from "@/components/brand/pok";
 import { UserAvatar } from "@/components/settings/user-avatar";
@@ -10,7 +10,7 @@ import { Menu } from "@/components/ui/menu";
 import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES } from "@/lib/agents";
 import { clock, dayLabel, excerpt, shortDate } from "@/lib/format";
-import { store, useMedia } from "@/lib/hooks";
+import { store, useMedia, usePins } from "@/lib/hooks";
 import { agentStatus, lastFailed } from "@/lib/status";
 import { isDark } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -55,7 +55,7 @@ function useSeen(view: string, last: Record<string, number>) {
 
 const ROW = "flex w-full items-center gap-3 rounded-control px-2.5 py-2 text-left outline-offset-[-2px] transition-colors duration-100 hover:bg-accent aria-[current=page]:bg-active";
 
-function Row({ active, avatar, name, time, preview, live, dot, onClick }: { active: boolean; avatar: React.ReactNode; name: string; time?: string; preview: string; live?: boolean; dot?: { className: string; label: string } | null; onClick: () => void }) {
+function Row({ active, avatar, name, time, preview, live, dot, pinned, onClick }: { active: boolean; pinned?: boolean; avatar: React.ReactNode; name: string; time?: string; preview: string; live?: boolean; dot?: { className: string; label: string } | null; onClick: () => void }) {
   return (
     <li>
       <button onClick={onClick} aria-current={active ? "page" : undefined} className={ROW} data-roster>
@@ -63,6 +63,7 @@ function Row({ active, avatar, name, time, preview, live, dot, onClick }: { acti
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className="min-w-0 flex-1 truncate text-ui font-medium">{name}</span>
+            {pinned && <Pin size={11} role="img" aria-label={t("Épinglé")} className="shrink-0 self-center text-ink-3" />}
             {time && <span className="shrink-0 text-micro tabular-nums text-ink-3">{time}</span>}
           </span>
           <span className="flex items-center gap-2">
@@ -81,6 +82,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onSearch
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const wide = useMedia("(min-width: 768px)");
+  const pins = usePins();
   const { user } = data;
   const agents = useMemo(() => [...data.agents, ...data.shared], [data.agents, data.shared]);
   // Vrai dans l'application de bureau.
@@ -121,10 +123,10 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onSearch
       };
     })
     .filter(Boolean)
-    .sort((a, b) => b.at - a.at);
+    .sort((a, b) => Number(pins.includes(b.agent.id)) - Number(pins.includes(a.agent.id)) || b.at - a.at);
 
   const bandShown = agents.length > 1 && (!q || normalize(t("La bande")).includes(q));
-  const reminders = data.agenda.reminders.filter((r) => dayLabel(r.at) === t("Aujourd’hui")).length + data.agenda.meetings.length;
+  const reminders = data.agenda.reminders.filter((r) => dayLabel(r.at) === t("Aujourd’hui")).length + data.agenda.meetings.filter((m) => m.time >= clock(Date.now())).length;
 
   // Flèches haut et bas : on passe d'une conversation à l'autre.
   function onKeyDown(e: React.KeyboardEvent) {
@@ -198,6 +200,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onSearch
               preview={r.preview}
               live={r.live}
               dot={r.dot}
+              pinned={pins.includes(r.agent.id)}
               onClick={() => onGo(r.agent.id)}
             />
           ))}

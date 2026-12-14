@@ -3,10 +3,10 @@
 import { useRef, useState } from "react";
 import { ArrowUp, Globe, Hourglass, MessagesSquare, PenLine, Plus, Sparkles } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
+import { Today } from "@/components/app/today";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
-import { clock, dayLabel } from "@/lib/format";
 import { agentStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -36,16 +36,11 @@ export function pickPok(text, agents) {
 }
 
 // La bande : un seul champ pour tout le monde, et le Pok qui va répondre se lève pendant qu'on écrit.
-export function Place({ user, agents, agenda, activity, pendingFor, ready, onAsk, onOpen, onNewAgent, onAgenda, onProviders }: { user: any; agents: any[]; agenda: any; activity: any; pendingFor: (id: string) => number; ready: boolean; onAsk: (agent: any, text: string) => void; onOpen: (id: string) => void; onNewAgent: () => void; onAgenda: () => void; onProviders: (() => void) | null }) {
+export function Place({ user, agents, agenda, activity, pendingFor, ready, onChange, onAsk, onOpen, onNewAgent, onAgenda, onProviders }: { user: any; agents: any[]; agenda: any; activity: any; pendingFor: (id: string) => number; ready: boolean; onChange: () => Promise<void>; onAsk: (agent: any, text: string) => void; onOpen: (id: string) => void; onNewAgent: () => void; onAgenda: () => void; onProviders: (() => void) | null }) {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const target = pickPok(text, agents);
   const typing = !!text.trim();
-  const today = [
-    ...agenda.reminders.filter((r) => dayLabel(r.at) === t("Aujourd’hui")).map((r) => ({ key: `r${r.id}`, time: clock(r.at), text: r.text })),
-    ...agenda.meetings.map((m) => ({ key: `m${m.agentId}`, time: m.time, text: t("Réunion de la bande") })),
-  ].sort((a, b) => a.time.localeCompare(b.time));
-
   function submit(e) {
     e.preventDefault();
     if (typing && target) onAsk(target, text.trim());
@@ -54,7 +49,7 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, onAsk
   return (
     <div className="animate-page flex h-full flex-col overflow-y-auto px-4 sm:px-8">
       <div className="m-auto flex w-full max-w-[640px] flex-col items-center py-8">
-        <div className="flex flex-wrap items-end justify-center gap-3">
+        <div className="flex flex-wrap items-end justify-center gap-3 max-sm:gap-1.5">
           {agents.map((a) => {
             const chosen = typing && target?.id === a.id;
             return (
@@ -109,6 +104,7 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, onAsk
                 </Button>
               ))}
             </div>
+            <Today agents={agents} agenda={agenda} pendingFor={pendingFor} onOpen={onOpen} onAgenda={onAgenda} onChange={onChange} />
           </>
         ) : (
           <div className="mt-6 flex flex-col items-center gap-4 text-center">
@@ -117,17 +113,6 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, onAsk
           </div>
         )}
       </div>
-
-      {/* Ce qui est prévu aujourd'hui */}
-      {today.length > 0 && (
-        <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 pb-6 text-caption text-muted-foreground">
-          {today.slice(0, 3).map((item) => (
-            <button key={item.key} onClick={onAgenda} className="flex max-w-xs items-baseline gap-2 rounded-chip hover:text-foreground">
-              <span className="tabular-nums text-ink-3">{item.time}</span> <span className="truncate">{item.text}</span>
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

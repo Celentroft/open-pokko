@@ -29,6 +29,30 @@ export const store = {
   },
 };
 
+// Les Poks gardés en haut de la liste, sur cet appareil.
+const PINS = "pokko-pins";
+const NONE: string[] = [];
+let pinned: string[] | null = null;
+const watchers = new Set<() => void>();
+const readPins = () => (pinned ??= store.get(PINS, NONE));
+
+export function togglePin(id: string) {
+  const all = readPins();
+  pinned = all.includes(id) ? all.filter((x) => x !== id) : [...all, id];
+  store.set(PINS, pinned);
+  for (const notify of watchers) notify();
+}
+
+export const usePins = () =>
+  useSyncExternalStore(
+    (change) => {
+      watchers.add(change);
+      return () => void watchers.delete(change);
+    },
+    readPins,
+    () => NONE,
+  );
+
 // Raccourci Ctrl/⌘ + touche.
 export function useShortcut(key: string, run: () => void) {
   const handler = useCallback(

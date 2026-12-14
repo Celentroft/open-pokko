@@ -28,16 +28,17 @@ export function Shop({ onInstalled }: { onInstalled: (agentId: string) => Promis
     <Page
       wide
       title={t("Shop")}
-      subtitle={<span className="block max-w-2xl">{t("Des Poks faits par d’autres. Chacun arrive en")} <strong className="font-medium text-foreground">{t("mode prudent")}</strong> {t(": sans accès à tes services, à Internet ni à tes autres Poks, tant que tu ne lui fais pas confiance.")}</span>}
+      subtitle={<span className="block max-w-2xl">{t("Des Poks faits par d’autres. Chacun arrive en")} <strong className="font-medium text-foreground">{t("mode prudent")}</strong>{t(" : sans accès à tes services, à Internet ni à tes autres Poks, tant que tu ne lui fais pas confiance.")}</span>}
     >
         {error && <p role="alert" className="rounded-card border border-destructive/30 px-4 py-3 text-destructive">{error}</p>}
         {!poks && !error && <p className="text-muted-foreground">{t("Chargement…")}</p>}
         {poks && !poks.length && <EmptyState icon={Store} title={t("Le catalogue est vide pour l’instant.")} />}
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {poks?.map((p) => (
-            <li key={p.id} className={cn(CARD, "flex flex-col gap-3 p-4")}>
-              <div className="flex items-start justify-between gap-3">
-                <span className="min-w-0">
+            <li key={p.id} className={cn(CARD, "flex flex-col gap-3 p-4 transition-colors hover:border-border-strong")}>
+              <div className="flex items-center gap-3">
+                {p.look ? <AgentAvatar agent={{ ...p.look, paused: false, offline: null }} size={44} /> : <span className="grid size-11 shrink-0 place-items-center rounded-control bg-muted text-ink-3"><Store size={20} /></span>}
+                <span className="min-w-0 flex-1">
                   <span className="block truncate text-title font-semibold">{p.name}</span>
                   <span className="block truncate text-caption text-muted-foreground">{t("par")} {p.author}</span>
                 </span>
@@ -132,7 +133,7 @@ function Detail({ id, onClose, onInstalled }: { id: string; onClose: () => void;
             )}
 
             <p className="rounded-card bg-accent/50 px-4 py-3 text-caption text-muted-foreground">
-              {t("Il arrive en")} <strong>{t("mode prudent")}</strong> {t(": il ne voit ni tes connecteurs, ni Internet, ni tes autres Poks. Tu pourras lui faire confiance plus tard, dans ses réglages.")}
+              {t("Il arrive en")} <strong>{t("mode prudent")}</strong>{t(" : il ne voit ni tes connecteurs, ni Internet, ni tes autres Poks. Tu pourras lui faire confiance plus tard, dans ses réglages.")}
             </p>
             <div className="flex justify-end gap-3">
               <Button onClick={onClose} disabled={busy}>{t("Annuler")}</Button>

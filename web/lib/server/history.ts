@@ -55,6 +55,23 @@ export function searchMessages(userId: number, query: string, { agentId, limit =
   return found;
 }
 
+// Toute la conversation en Markdown, pour la garder ou la partager.
+export function transcript(userId: number, agentId: string) {
+  const rows = db().prepare(`SELECT * FROM activity WHERE user_id = ? AND agent_id = ? AND ${SPOKEN} ORDER BY id`).all(userId, agentId) as any[];
+  if (!rows.length) return null;
+  const agent: any = db().prepare("SELECT config FROM agents WHERE id = ?").get(agentId);
+  const user: any = db().prepare("SELECT name, lang FROM users WHERE id = ?").get(userId);
+  const name = agent ? JSON.parse(agent.config).name : "Pok";
+  const date = new Intl.DateTimeFormat(user.lang === "en" ? "en-GB" : "fr-FR", { dateStyle: "long", timeStyle: "short" });
+  const parts = rows.map((r) => {
+    const m = JSON.parse(r.data);
+    const who = r.kind === "reply" ? name : m.agent ?? user.name;
+    const files = [...(m.files ?? []), ...(m.tools ?? []).map((tool) => tool.file).filter(Boolean)].map((f) => `📎 ${f.name}`);
+    return [`**${who}** · ${date.format(r.created_at)}`, m.said ?? m.text, m.error && `> ⚠️ ${m.error}`, ...files].filter(Boolean).join("\n\n");
+  });
+  return { name, text: `# ${name}\n\n${parts.join("\n\n---\n\n")}\n` };
+}
+
 // La question que l'on réécrit : seulement la dernière de la conversation, et seulement la sienne.
 export function replaceable(userId: number, agentId: string, id: number) {
   const last: any = db().prepare("SELECT id, data FROM activity WHERE user_id = ? AND agent_id = ? AND kind = 'message' ORDER BY id DESC LIMIT 1").get(userId, agentId);

@@ -34,7 +34,7 @@ function RateLimits({ provider, onSave }: { provider?: any; onSave?: (...args: a
       <div className="flex items-center gap-3 max-sm:flex-col max-sm:items-stretch">
         <span className="text-caption text-muted-foreground sm:w-32">{t("Délai entre requêtes")}</span>
         <Combobox
-          className="flex-1"
+          className="sm:flex-1"
           value={String(gapMs)}
           onChange={(v) => onSave({ gapMs: Number(v) }, Number(v) ? t("Une requête toutes les {0} au plus", span(Number(v))) : t("Requêtes sans délai"))}
           options={[...new Set([...GAPS, gapMs])].sort((a, b) => a - b).map((ms) => ({ value: String(ms), label: ms ? span(ms) : t("Aucun"), hint: ms ? t("plus lent, moins de refus") : t("le plus rapide") }))}
@@ -43,7 +43,7 @@ function RateLimits({ provider, onSave }: { provider?: any; onSave?: (...args: a
       <div className="flex items-center gap-3 max-sm:flex-col max-sm:items-stretch">
         <span className="text-caption text-muted-foreground sm:w-32">{t("Si le fournisseur sature")}</span>
         <Combobox
-          className="flex-1"
+          className="sm:flex-1"
           value={String(maxWaitMs)}
           onChange={(v) => onSave({ maxWaitMs: Number(v) }, Number(v) ? t("Attente jusqu’à {0} en cas de limite", span(Number(v))) : t("Plus d’attente en cas de limite"))}
           options={[...new Set([...WAITS, maxWaitMs])].sort((a, b) => a - b).map((ms) => ({ value: String(ms), label: ms ? t("Attendre jusqu’à {0}", span(ms)) : t("Échouer tout de suite") }))}
@@ -132,7 +132,7 @@ export function ProvidersPanel({ data, onChange }: { data?: any; onChange?: (...
             <div className="mt-3 flex items-center gap-3 border-t border-border pt-3 max-sm:flex-col max-sm:items-stretch">
               <span className="text-caption text-muted-foreground sm:w-32">{t("Modèle par défaut")}</span>
               <Combobox
-                className="flex-1"
+                className="sm:flex-1"
                 value={p.defaultModel}
                 onChange={(m) => run(p.id, { defaultModel: m }, t("Modèle par défaut : {0}", m))}
                 options={p.models.map((m) => ({ value: m, label: m }))}
