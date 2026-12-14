@@ -7,10 +7,10 @@ import ssh2 from "ssh2";
 import { sanitizeConfig } from "@/lib/agents";
 import { CATALOG } from "@/lib/connectors";
 import { insertAgent } from "@/lib/server/agents";
-import { db } from "@/lib/server/db";
+import { db, setSetting } from "@/lib/server/db";
 import { addHook, editHook, HookError, listHooks, readPayload, receive } from "@/lib/server/hooks";
 import { addConnector, addHost, callTool, connectorTools, finishLogin, listConnectors, listHosts, removeHost } from "@/lib/server/mcp";
-import { authorizeCommand, KeyNeeded, readHost, sshKey } from "@/lib/server/servers";
+import { authorizeCommand, KeyNeeded, readHost, sshKey, validKey } from "@/lib/server/servers";
 import { SERVICES } from "@/lib/server/services";
 import { readCalendar } from "@/lib/server/services/ical";
 import { guessServers } from "@/lib/server/services/mail";
@@ -111,6 +111,10 @@ test("se connecter : accès refusé, et serveur qui veut une clé", async () => 
 });
 
 // Un serveur SSH : `accept` dit quelle clé ou quel mot de passe passe.
+const hostKey = (): string => {
+  const key = ssh2.utils.generateKeyPairSync("ed25519").private;
+  return validKey(key) ? key : hostKey();
+};
 function sshServer(hostKey: string, { password = "", keys = [] as string[] } = {}) {
   const ran: string[] = [];
   const server = new ssh2.Server({ hostKeys: [hostKey] }, (client) => {
@@ -139,7 +143,7 @@ function sshServer(hostKey: string, { password = "", keys = [] as string[] } = {
 
 test("serveurs : la clé, le mot de passe une seule fois, les outils", async () => {
   const user = account("ssh");
-  const identity = ssh2.utils.generateKeyPairSync("ed25519").private;
+  const identity = hostKey();
   const fake = sshServer(identity, { password: "sésame" });
   const port = await listen(fake.server);
   const input = { name: "maison", host: "127.0.0.1", user: "moi", port };
@@ -166,22 +170,34 @@ test("serveurs : la clé, le mot de passe une seule fois, les outils", async () 
   for (const name of ["nginx; rm -rf /", "$(id)", "-f", "a b", "`id`", ""]) await assert.rejects(() => callTool(row, "server_logs", { server: "maison", kind: "container", name }), /invalide/);
   await assert.rejects(() => callTool(row, "server_run", { server: "ailleurs", command: "ls" }), /Serveur inconnu/);
   await assert.rejects(() => addHost(user, input), /déjà un serveur/);
-  removeHost(user, "maison");
+  // Changer d'utilisateur ou de nom, sans perdre ni doubler le serveur.
+  await addHost(user, { ...input, name: "nas", user: "autre", replace: "maison" });
+  assert.deepEqual(listHosts(user), [{ ...host, name: "nas", user: "autre" }]);
+  await assert.rejects(() => addHost(user, { ...input, replace: "maison" }), /n’existe plus/);
+  removeHost(user, "nas");
   assert.equal(listConnectors(user).length, 0);
 });
 
 test("serveurs : une machine qui change d'identité est refusée", async () => {
   const user = account("ssh-identite");
   const keys = [sshKey(user).public];
-  const first = sshServer(ssh2.utils.generateKeyPairSync("ed25519").private, { keys });
+  const first = sshServer(hostKey(), { keys });
   const port = await listen(first.server);
   await addHost(user, { name: "web", host: "127.0.0.1", user: "moi", port });
   await new Promise((done) => first.server.close(done));
-  const impostor = sshServer(ssh2.utils.generateKeyPairSync("ed25519").private, { keys });
+  const impostor = sshServer(hostKey(), { keys });
   await new Promise<void>((done) => impostor.server.listen(port, "127.0.0.1", () => (opened.push(impostor.server), done())));
   const row: any = db().prepare("SELECT * FROM connectors WHERE user_id = ?").get(user);
   await assert.rejects(() => callTool(row, "server_run", { server: "web", command: "ls" }), /a changé/);
   assert.deepEqual(impostor.ran, []);
+});
+
+test("serveurs : une clé illisible est refaite, une bonne est gardée", () => {
+  const user = account("ssh-cle");
+  setSetting(`ssh-key-${user}`, { private: "abîmée", public: "ssh-ed25519 AAAA pokko" });
+  const key = sshKey(user);
+  assert.ok(validKey(key.private));
+  assert.deepEqual(sshKey(user), key);
 });
 
 test("serveurs : adresses lues, commande à coller", () => {

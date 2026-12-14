@@ -1520,6 +1520,7 @@ const en: Record<string, string> = {
   "Il manque l’utilisateur : celui avec lequel tu te connectes au serveur.": "The user is missing: the one you log in to the server with.",
   "Mot de passe refusé. La plupart des serveurs (Ubuntu, Debian…) n’acceptent jamais de mot de passe pour « root » : mets ton utilisateur habituel, ou colle la commande.": "Password refused. Most servers (Ubuntu, Debian…) never accept a password for “root”: use your usual user, or paste the command.",
   "Mot de passe refusé : vérifie l’utilisateur et le mot de passe.": "Password refused: check the user and the password.",
+  "Ce serveur n’existe plus.": "This server no longer exists.",
 };
 
 export default en;

@@ -15,12 +15,18 @@ const CHECK_MS = 5 * 60_000; // le temps de confirmer dans Tailscale
 
 export class KeyNeeded extends Error {}
 
-// La clé d'Open-Pokko, créée la première fois.
+// ssh2 fabrique parfois (1 fois sur 256) une clé qu'il ne sait pas relire.
+export const validKey = (key: string) => !(ssh2.utils.parseKey(key) instanceof Error);
+
+// La clé d'Open-Pokko, créée la première fois, ou refaite si elle est illisible.
 export function sshKey(userId: number): { private: string; public: string } {
   const name = `ssh-key-${userId}`;
   const saved = getSetting(name, null);
-  if (saved) return { private: decrypt(saved.private), public: saved.public };
-  const pair = ssh2.utils.generateKeyPairSync("ed25519", { comment: "pokko" });
+  const known = saved && { private: decrypt(saved.private), public: saved.public };
+  if (known && validKey(known.private)) return known;
+  let pair;
+  do pair = ssh2.utils.generateKeyPairSync("ed25519", { comment: "pokko" });
+  while (!validKey(pair.private));
   setSetting(name, { private: encrypt(pair.private), public: pair.public });
   return pair;
 }

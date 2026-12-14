@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, ExternalLink, Plus, Server, SlidersHorizontal, X } from "lucide-react";
+import { Copy, ExternalLink, Pencil, Plus, Server, SlidersHorizontal, X } from "lucide-react";
 import { ConnectorLogo } from "@/components/app/connector-logo";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -66,6 +66,7 @@ export function Servers({ onTools, onChange }: { onTools: () => void; onChange: 
                   <span className="block truncate text-ui font-medium">{h.name}</span>
                   <span className="block truncate text-caption text-muted-foreground">{h.user}@{h.host}{h.port !== 22 && `:${h.port}`}</span>
                 </span>
+                <Button variant="ghost" size="sm" icon aria-label={t("Modifier {0}", h.name)} onClick={() => setAdding({ ...h, replace: h.name })} className="text-ink-3"><Pencil size={14} /></Button>
                 <Button variant="ghost" size="sm" icon aria-label={t("Retirer {0}", h.name)} onClick={() => remove(h)} className="text-ink-3"><X size={15} /></Button>
               </li>
             ))}
@@ -172,7 +173,8 @@ function Tailscale({ status, onStatus }: { status: any; onStatus: (status: any) 
 }
 
 function AddServer({ start, onClose, onDone }: { start: any; onClose: () => void; onDone: (name: string) => Promise<void> }) {
-  const [form, setForm] = useState({ name: start.name ?? "", host: start.host ?? "", user: "", port: "22", password: "" });
+  const [form, setForm] = useState({ name: start.name ?? "", host: start.host ?? "", user: start.user ?? "", port: String(start.port ?? 22), password: "", replace: start.replace });
+  const title = start.replace ? t("Modifier {0}", start.replace) : t("Ajouter un serveur");
   const [help, setHelp] = useState<{ reason: string; command: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -197,8 +199,8 @@ function AddServer({ start, onClose, onDone }: { start: any; onClose: () => void
   }
 
   return (
-    <Modal label={t("Ajouter un serveur")} onClose={onClose} dismissable={false} className="max-w-[520px]">
-      <ModalHeader title={t("Ajouter un serveur")} onClose={busy ? undefined : onClose} />
+    <Modal label={title} onClose={onClose} dismissable={false} className="max-w-[520px]">
+      <ModalHeader title={title} onClose={busy ? undefined : onClose} />
       <form onSubmit={submit} className="flex max-h-[calc(92dvh-72px)] flex-col gap-4 overflow-y-auto px-6 pb-6 pt-2 max-sm:px-4">
         {!help ? (
           <>

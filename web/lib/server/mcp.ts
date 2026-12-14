@@ -380,10 +380,16 @@ export const keyCommand = (userId: number, input: any) => pasteCommand(sshKey(us
 
 export async function addHost(userId: number, input: any) {
   const host = readHost(input);
-  if (listHosts(userId).some((h) => h.name.toLowerCase() === host.name.toLowerCase())) throw new Error(`Tu as déjà un serveur « ${host.name} ».`);
+  // `replace` : le nom du serveur qu'on modifie. Même machine : son identité reste celle qu'on connaît.
+  const old = input.replace ? listHosts(userId).find((h) => h.name === input.replace) : undefined;
+  if (input.replace && !old) throw new Error("Ce serveur n’existe plus.");
+  if (old && old.host === host.host && old.port === host.port) host.fingerprint = old.fingerprint;
+  if (listHosts(userId).some((h) => h.name !== old?.name && h.name.toLowerCase() === host.name.toLowerCase())) throw new Error(`Tu as déjà un serveur « ${host.name} ».`);
   const checked = await checkHost(userId, host, String(input.password ?? "") || undefined);
   // Relu après la vérification, qui prend du temps.
-  const hosts = [...listHosts(userId).filter((h) => h.name !== checked.name), checked];
+  const now = listHosts(userId);
+  const at = now.findIndex((h) => h.name === (old?.name ?? checked.name));
+  const hosts = at < 0 ? [...now, checked] : now.with(at, checked);
   const config = { transport: "ssh", hosts };
   const row = serversRow(userId);
   if (row) replaceTools(row, config, serverTools(hosts));
