@@ -56,7 +56,7 @@ function get(url, signal): Promise<IncomingMessage> {
 }
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-const decode = (text) =>
+export const decodeEntities = (text: string): string =>
   text.replace(/&(#x?[0-9a-f]+|\w+);/gi, (match, code) => {
     if (code[0] !== "#") return ENTITIES[code.toLowerCase()] ?? match;
     const n = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : Number(code.slice(1));
@@ -64,8 +64,8 @@ const decode = (text) =>
   });
 
 export function htmlToText(html) {
-  const title = decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim();
-  const text = decode(
+  const title = decodeEntities(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim();
+  const text = decodeEntities(
     html
       .replace(/<!--[\s\S]*?-->/g, " ")
       .replace(/<(script|style|noscript|svg|head|nav|footer|form)\b[\s\S]*?<\/\1>/gi, " ")
@@ -78,7 +78,8 @@ export function htmlToText(html) {
   return { title, text };
 }
 
-export async function readPage(address) {
+// Le texte brut d'une adresse publique, redirections suivies.
+export async function fetchText(address: unknown) {
   const signal = AbortSignal.timeout(12_000);
   let url = String(address ?? "").trim();
   if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
@@ -101,11 +102,15 @@ export async function readPage(address) {
       chunks.push(chunk);
       if ((size += chunk.length) > MAX_BYTES) break;
     }
-    const raw = Buffer.concat(chunks).toString("utf8");
-    const { title, text } = type.includes("html") ? htmlToText(raw) : { title: "", text: raw };
-    return { url, title, text: text.slice(0, MAX_TEXT), truncated: text.length > MAX_TEXT };
+    return { url, type, raw: Buffer.concat(chunks).toString("utf8") };
   }
   throw new Error("Trop de redirections.");
+}
+
+export async function readPage(address) {
+  const { url, type, raw } = await fetchText(address);
+  const { title, text } = type.includes("html") ? htmlToText(raw) : { title: "", text: raw };
+  return { url, title, text: text.slice(0, MAX_TEXT), truncated: text.length > MAX_TEXT };
 }
 
 const string = (description) => ({ type: "string", description });

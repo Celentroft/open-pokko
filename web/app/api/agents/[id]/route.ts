@@ -1,8 +1,7 @@
-import { sanitizeConfig } from "@/lib/agents";
+import { removeAgent, saveConfig } from "@/lib/server/agent-ops";
 import { findAgent } from "@/lib/server/agents";
 import { authed, fail } from "@/lib/server/api";
 import { PLATFORMS, buildChannel } from "@/lib/server/bots";
-import { closeBrowser } from "@/lib/server/browser";
 import { db } from "@/lib/server/db";
 import { dropRole, refreshDiscord } from "@/lib/server/discord";
 import { decrypt } from "@/lib/server/secret";
@@ -23,10 +22,11 @@ export const PATCH = authed(async ({ user, body, params }) => {
   if (!row) return fail("Pok introuvable.", 404);
 
   if (body.config) {
-    const config = sanitizeConfig({ ...JSON.parse(row.config), ...body.config });
-    if (!config.name) return fail("Donne un nom à ton Pok.");
-    db().prepare("UPDATE agents SET config = ? WHERE id = ?").run(JSON.stringify(config), row.id);
-    if (!config.browser) await closeBrowser(row.id);
+    try {
+      await saveConfig(row, body.config);
+    } catch (error) {
+      return fail(error.message);
+    }
   }
   // Efface la conversation de ce Pok (messages et réponses), sans toucher au reste.
   if (body.clearMessages === true) clearMessages(user.id, row.id);
@@ -56,15 +56,12 @@ export const PATCH = authed(async ({ user, body, params }) => {
     if (platform === "discord" && old?.roleId && next?.roleId !== old.roleId) await dropRole(old);
     db().prepare(`UPDATE agents SET ${platform} = ? WHERE id = ?`).run(next ? JSON.stringify(next) : null, row.id);
   }
-  if (body.discord !== undefined || (body.config && row.discord)) refreshDiscord();
+  if (body.discord !== undefined) refreshDiscord();
   return Response.json({ ok: true });
 });
 
 export const DELETE = authed(async ({ user, params }) => {
   const row = findAgent(user.id, params.id);
-  if (row?.discord) await dropRole(JSON.parse(row.discord));
-  db().prepare("DELETE FROM agents WHERE id = ? AND user_id = ?").run(params.id, user.id);
-  if (row) db().prepare("DELETE FROM files WHERE agent_id = ?").run(row.id);
-  if (row?.discord) refreshDiscord();
+  if (row) await removeAgent(row);
   return Response.json({ ok: true });
 });

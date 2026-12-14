@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { CalendarClock, Check, Plus } from "lucide-react";
+import { GoogleAgenda } from "@/components/app/google-agenda";
+import { Todos } from "@/components/app/todos";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -36,7 +38,7 @@ function futureDay(time: number) {
 }
 
 // Les missions, les rappels et les réunions de la bande, au même endroit.
-export function Agenda({ agenda, agents, onOpen, onAdd, onMission, onChange }: { onMission: () => void; agenda: any; agents: any[]; onOpen: (id: string) => void; onAdd: () => void; onChange: () => Promise<void> }) {
+export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onComputers, onOpen, onAdd, onMission, onChange }: { computers: any[]; isAdmin: boolean; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onComputers: () => void; onMission: () => void; agenda: any; agents: any[]; onOpen: (id: string) => void; onAdd: () => void; onChange: () => Promise<void> }) {
   const [done, setDone] = useState<number[]>([]);
   const toast = useToast();
   const confirm = useConfirm();
@@ -99,6 +101,8 @@ export function Agenda({ agenda, agents, onOpen, onAdd, onMission, onChange }: {
       }
     >
       <div className="flex flex-col gap-8">
+        <GoogleAgenda agents={agents} computers={computers} isAdmin={isAdmin} onAsk={onAsk} onAllow={onAllow} onComputers={onComputers} />
+        <Todos todos={agenda.todos} onChange={onChange} />
         {agenda.missions.length > 0 && (
           <section>
             <SectionTitle action={notifications === "default" && <Button variant="ghost" size="sm" onClick={allowNotifications}>{t("Me prévenir quand c’est fait")}</Button>}>{t("Missions")}</SectionTitle>

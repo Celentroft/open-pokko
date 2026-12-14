@@ -426,7 +426,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
             ) : view === "computers" ? (
               <Computers computers={data.computers} onChange={reload} />
             ) : view === "agenda" ? (
-              <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} onOpen={go} onAdd={addToAgenda} onMission={addMission} />
+              <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} computers={data.computers} isAdmin={isAdmin} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onComputers={() => go("computers")} onOpen={go} onAdd={addToAgenda} onMission={addMission} />
             ) : (
               <Place
                 user={data.user}

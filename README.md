@@ -84,6 +84,9 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 🧠 **Remember** | Notes and reminders that carry across conversations |
 | 🕳️ **Have its own computer** | A virtual desktop on your server with [Pokko Burrow](https://github.com/open-pokko/burrow): it sees the screen, clicks and types, and you can take over |
 | 💻 **Work on yours** | With the [Pokko Nest](https://github.com/open-pokko/nest) desktop app, in plan, ask, auto or no-limit mode, mouse and keyboard included if you allow it |
+| 🐣 **Hatch other Poks** | "Make me a Pok that follows cycling": you check the card, it joins the crew |
+| 🧰 **Help every day** | To-do list, files to download, charts, exact maths, weather, currencies, news feeds |
+| 📅 **Set up Google Calendar** | One click in the Agenda, and a Pok does the configuration in front of you |
 | 📎 **Read your files** | Drop a PDF, a Word document, code or a picture into the chat |
 | 🌐 **Read the web** | Search, open pages and cite sources |
 | 🖥️ **Use a real browser** | Switch it on and watch the Pok's screen right in the chat. It asks before submitting, buying or signing in |
@@ -95,7 +98,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 
 ## Your data stays yours
 
-Everything lives in one SQLite file on your machine. API keys and bot tokens are encrypted. It talks to what you set up (your AI provider, web search, Discord or Telegram) and to GitHub when you check for updates.
+Everything lives in one SQLite file on your machine. API keys and bot tokens are encrypted. It talks to what you set up (your AI provider, web search, Discord or Telegram), to Open-Meteo and Frankfurter when a Pok looks up the weather or a currency, and to GitHub when you check for updates.
 
 ## Documentation
 

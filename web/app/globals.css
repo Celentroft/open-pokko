@@ -30,9 +30,17 @@
   --ink-3: #71717A;
   --brand-text: color-mix(in oklab, var(--brand), black 30%);
   --chart-1: #2F6BC4;
-  --chart-2: #1F7A55;
-  --chart-3: #C26A45;
-  --chart-4: #6E4BC4;
+  /* Cet ordre reste lisible pour les daltoniens : ne pas le changer sans revérifier. */
+  --chart-2: #C26A45;
+  --chart-3: #6E4BC4;
+  --chart-4: #1F7A55;
+  --code-comment: #6B6B76;
+  --code-keyword: #8A3FB8;
+  --code-string: #1B7045;
+  --code-number: #A34A12;
+  --code-title: #2359B0;
+  --code-type: #8A5A00;
+  --code-tag: #B32D4A;
 }
 
 .dark {
@@ -58,10 +66,17 @@
   /* Un cran plus clair que le gris des bordures : lisible en 12 px sur toutes les surfaces. */
   --ink-3: #85858F;
   --brand-text: color-mix(in oklab, var(--brand), white 12%);
-  --chart-1: #60A5FA;
-  --chart-2: #34D399;
-  --chart-3: #E0956F;
-  --chart-4: #AB8FF0;
+  --chart-1: #3B82F6;
+  --chart-2: #D97745;
+  --chart-3: #9085E9;
+  --chart-4: #199E70;
+  --code-comment: #8B8B96;
+  --code-keyword: #D3A4F5;
+  --code-string: #9BD8A8;
+  --code-number: #F2B183;
+  --code-title: #8FBDFF;
+  --code-type: #EBCB7F;
+  --code-tag: #F59AAB;
 }
 
 /* Jetons dérivés : suivent automatiquement le fond choisi. */
@@ -374,8 +389,19 @@ input[type="range"].range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 
 .markdown a { color: inherit; text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
 .markdown a:hover { text-decoration-color: currentColor; }
 .markdown code { font-family: var(--font-mono); font-size: 0.86em; background: var(--muted); border-radius: 5px; padding: 0.12em 0.36em; }
-.markdown pre { background: var(--muted); border-radius: var(--radius-card); padding: 12px 14px; overflow-x: auto; box-shadow: var(--shadow-hairline); }
+.markdown .code-block { background: var(--muted); border-radius: var(--radius-card); box-shadow: var(--shadow-hairline); overflow: hidden; }
+.markdown pre { padding: 0 14px 12px; overflow-x: auto; tab-size: 2; }
 .markdown pre code { background: none; padding: 0; font-size: 12.5px; line-height: 1.6; }
+/* Coloration du code : classes posées par highlight.js. */
+.hljs-comment, .hljs-quote { color: var(--code-comment); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-operator.hljs-keyword, .hljs-doctag { color: var(--code-keyword); }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-meta .hljs-string { color: var(--code-string); }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-link { color: var(--code-number); }
+.hljs-title, .hljs-section, .hljs-selector-id, .hljs-selector-class, .hljs-attr, .hljs-attribute { color: var(--code-title); }
+.hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-variable, .hljs-template-variable, .hljs-property { color: var(--code-type); }
+.hljs-tag, .hljs-name, .hljs-deletion, .hljs-meta, .hljs-selector-attr, .hljs-selector-pseudo { color: var(--code-tag); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 600; }
 .markdown blockquote { border-left: 2px solid var(--line); padding-left: 12px; color: var(--ink-2); }
 .markdown .table-wrap { overflow-x: auto; }
 .markdown table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }

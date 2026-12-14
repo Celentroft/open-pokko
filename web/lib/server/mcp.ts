@@ -172,6 +172,9 @@ export function connectorFor(userId: number, catalog: string, agentId: string) {
   return rowsOf(userId).find((r) => r.catalog === catalog && (!r.agents || JSON.parse(r.agents).includes(agentId)));
 }
 
+// Google Agenda, pour l'afficher à son propriétaire (quels que soient les Poks autorisés).
+export const googleCalendar = (userId: number) => rowsOf(userId).find((r) => r.catalog === "google-calendar");
+
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
 const fillAll = (object: Record<string, string> = {}, values: Record<string, string>) =>
   Object.fromEntries(Object.entries(object).map(([k, v]) => [k, fill(v, values)]));

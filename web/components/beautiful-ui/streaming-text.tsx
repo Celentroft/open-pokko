@@ -2,6 +2,7 @@
 
 import { Children, memo, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import { Check, Copy, RotateCcw } from "lucide-react";
 import { Mention, rehypeMentions } from "@/components/agents/mention";
@@ -22,24 +23,30 @@ function Cell({ node, children, ...props }: { node?: any; children?: React.React
   return <td {...props} className={tone ?? undefined}>{tone === "up" ? "▲ " : tone === "down" ? "▼ " : ""}{children}</td>;
 }
 
+// « language-ts » → « ts », écrit par le modèle en tête du bloc.
+const languageOf = (node) => String(node?.children?.[0]?.properties?.className ?? "").match(/language-([\w+#.-]+)/)?.[1] ?? "";
+
 function CodeBlock({ node, children, ...props }: { node?: any; children?: React.ReactNode; [key: string]: any }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="code-block group relative">
+    <div className="code-block">
+      <div className="flex h-9 items-center justify-between gap-2 pl-3.5 pr-1.5">
+        <span className="truncate font-mono text-micro text-ink-3">{languageOf(node) || t("texte")}</span>
+        <button
+          type="button"
+          aria-label={copied ? t("Copié") : t("Copier le code")}
+          onClick={async () => {
+            if (await copyText(text(children))) {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }
+          }}
+          className="flex h-7 items-center gap-1.5 rounded-chip px-2 text-micro text-ink-3 transition-colors duration-100 hover:bg-hover-2 hover:text-ink"
+        >
+          {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? t("Copié") : t("Copier")}
+        </button>
+      </div>
       <pre {...props}>{children}</pre>
-      <button
-        type="button"
-        aria-label={copied ? t("Copié") : t("Copier le code")}
-        onClick={async () => {
-          if (await copyText(text(children))) {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          }
-        }}
-        className="absolute right-2 top-2 grid size-7 place-items-center rounded-chip bg-surface text-ink-3 opacity-0 shadow-hairline transition-opacity duration-150 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
-      >
-        {copied ? <Check size={14} /> : <Copy size={14} />}
-      </button>
     </div>
   );
 }
@@ -57,7 +64,7 @@ const NOBODY: any[] = [];
 
 // `agents` : les Poks dont le nom devient une mention colorée.
 export const Markdown = memo(function Markdown({ text: source, streaming, agents = NOBODY }: { text?: string; streaming?: boolean; agents?: any[] }) {
-  const plugins = useMemo(() => [() => rehypeMentions(agents)], [agents]);
+  const plugins = useMemo(() => [rehypeHighlight, () => rehypeMentions(agents)], [agents]);
   const components = useMemo(
     () => ({
       ...COMPONENTS,

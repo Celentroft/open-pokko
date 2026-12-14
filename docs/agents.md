@@ -90,6 +90,38 @@ valeurs avant d'accepter.
 | `discord_components` | Encart, images, boutons, menu, formulaire dans la réponse (sur Discord seulement) | — |
 | `send_notification` | Envoyer un message sur les bots connectés | oui |
 
+### Créer et gérer des Poks
+
+| Outil | Fait | Validation |
+|---|---|---|
+| `list_poks` | Voir la bande et le réglage de chacun | — |
+| `create_pok` | Créer un Pok : nom, âme, consignes, couleur (40 Poks au plus) | oui |
+| `update_pok` | Changer son nom, ses consignes, son âme, sa couleur, ou le mettre en pause | oui |
+| `delete_pok` | Supprimer un Pok (jamais lui-même) | oui |
+
+Demande « Crée-moi un Pok qui suit le cyclisme », ou tape `/pok`. Tu peux corriger la carte avant
+d'accepter. Un Pok créé ainsi n'a ni navigateur, ni ordinateur, ni connecteur : toi seul les donnes,
+dans son Carnet.
+
+### Outils du quotidien
+
+| Outil | Fait | Exemple à demander |
+|---|---|---|
+| `todo` | Ta liste de choses à faire, visible dans l'Agenda | « Ajoute : rendre le livre avant vendredi » |
+| `create_file`, `list_files` | Écrit un fichier texte ou de code, à ouvrir ou télécharger dans le chat | « Mets-moi ça dans un CSV » |
+| `show_chart` | Barres ou courbes dans le chat, avec les chiffres en tableau | « Fais un graphique de mes dépenses » |
+| `suggest_replies` | Des réponses toutes prêtes, à cliquer | — |
+| `search_chats` | Retrouve un ancien message | « C'était quoi le restaurant dont on parlait ? » |
+| `calculate`, `date_calc` | Calcul exact, écart entre deux dates | « Combien de jours avant le 1er mars ? » |
+| `weather` | Météo et prévisions ([Open-Meteo](https://open-meteo.com)) | « Il fera beau samedi à Lyon ? » |
+| `convert_currency` | Change au cours de la Banque centrale européenne ([Frankfurter](https://frankfurter.dev)) | « 80 dollars en euros » |
+| `read_feed` | Les dernières nouvelles d'un site (RSS, Atom) | « Quoi de neuf sur ce blog ? » |
+
+Aucun ne demande de clé. La météo et le change envoient la ville ou les devises à ces services,
+rien d'autre. Ta liste, tes fichiers et tes anciens messages restent fermés aux invités ; un Pok en
+mode prudent n'a ni ta liste, ni tes anciens messages, ni les outils qui appellent un service ou gèrent
+les Poks.
+
 ### Mémoire, rappels et équipe
 
 | Outil | Fait | Exemple à demander |

@@ -1,0 +1,55 @@
+"use client";
+
+import { useState } from "react";
+import { Download, Eye, FileText } from "lucide-react";
+import { Markdown } from "@/components/beautiful-ui/streaming-text";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/feedback";
+import { Modal, ModalHeader } from "@/components/ui/modal";
+import { language, t } from "@/lib/i18n";
+
+const weight = (bytes: number) => (bytes < 1024 ? t("{0} octets", bytes) : t("{0} Ko", (bytes / 1024).toLocaleString(language(), { maximumFractionDigits: 1 })));
+
+// Un bloc de code que le contenu ne peut pas refermer : sa barrière est plus longue que les siennes.
+function fenced(text: string, name: string) {
+  const longest = Math.max(2, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  return `${fence}${name.split(".").at(-1)}\n${text.trimEnd()}\n${fence}`;
+}
+
+// Un fichier écrit par un Pok : à ouvrir ici, ou à télécharger.
+export function FileCard({ file }: { file: { id: string; name: string; size: number } }) {
+  const [content, setContent] = useState<string | null>(null);
+  const toast = useToast();
+  const url = `/api/files/${file.id}`;
+
+  async function preview() {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(t("Ce fichier a été effacé."));
+      setContent(await response.text());
+    } catch (e) {
+      toast(t("Impossible d’ouvrir le fichier"), { tone: "error", detail: e.message });
+    }
+  }
+
+  return (
+    <div className="mt-1.5 flex w-full max-w-md items-center gap-3 rounded-card border border-border bg-surface p-2.5" style={{ animation: "fade-up 260ms var(--ease-out) both" }}>
+      <span className="grid size-10 shrink-0 place-items-center rounded-control bg-muted text-muted-foreground"><FileText size={19} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-ui font-medium">{file.name}</span>
+        <span className="block text-caption tabular-nums text-ink-3">{weight(file.size)}</span>
+      </span>
+      <Button variant="ghost" icon aria-label={t("Aperçu de {0}", file.name)} onClick={preview}><Eye size={17} /></Button>
+      <Button asChild icon><a href={url} download={file.name} aria-label={t("Télécharger {0}", file.name)}><Download size={17} /></a></Button>
+      {content !== null && (
+        <Modal label={file.name} onClose={() => setContent(null)} className="max-w-3xl">
+          <ModalHeader title={file.name} onClose={() => setContent(null)} />
+          <div className="max-h-[70dvh] overflow-y-auto px-6 pb-6 max-sm:px-4">
+            <Markdown text={/\.md$/i.test(file.name) ? content : fenced(content, file.name)} />
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

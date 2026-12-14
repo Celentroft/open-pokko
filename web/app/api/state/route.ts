@@ -4,6 +4,7 @@ import { authed } from "@/lib/server/api";
 import { adminUser, badgesFor } from "@/lib/server/badges";
 import { db, getSetting } from "@/lib/server/db";
 import { listComputers } from "@/lib/server/devices";
+import { listTodos } from "@/lib/server/handy-tools";
 import { listMissions } from "@/lib/server/missions";
 import { dataDir } from "@/lib/server/secret";
 import { sharedAgents, teamState } from "@/lib/server/team";
@@ -64,6 +65,7 @@ export const GET = authed(({ user }) => {
     computers: listComputers(user.id),
     agenda: {
       missions: listMissions(user.id),
+      todos: listTodos(user.id),
       reminders: db()
         .prepare("SELECT id, agent_id AS agentId, text, due_at AS at FROM reminders WHERE user_id = ? ORDER BY due_at LIMIT 50")
         .all(user.id)

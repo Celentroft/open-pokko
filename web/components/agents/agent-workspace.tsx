@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, Lightbulb, MessagesSquare, Monitor, NotebookText, Package, Pause, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, Lightbulb, MessagesSquare, Monitor, NotebookText, Package, Pause, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
@@ -10,6 +10,8 @@ import { ExportPok } from "@/components/agents/pok-file";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { speakAloud, stopSpeaking, useVoiceStatus } from "@/components/agents/voice";
 import { setChatBusy, takeSpoken } from "@/components/agents/hands-free";
+import { ChartCard } from "@/components/agents/chart-card";
+import { FileCard } from "@/components/agents/file-card";
 import { Inspector, useInspector } from "@/components/agents/inspector";
 import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
 import { LoadingState } from "@/components/beautiful-ui/loading-state";
@@ -41,6 +43,7 @@ const COMMANDS = [
   { name: "/memoire", desc: t("Ce que tu sais de moi"), prompt: t("Qu’est-ce que tu as retenu sur moi ?"), icon: History, short: t("Ce que tu sais de moi") },
   { name: "/rappels", desc: t("Mes rappels en attente"), prompt: t("Quels sont mes rappels en attente ?"), icon: Hourglass, short: t("Mes rappels") },
   { name: "/capacites", desc: t("Ce que tu sais faire"), prompt: t("Qu’est-ce que tu sais faire ? Réponds en quelques points."), icon: Sparkles, short: t("Que sais-tu faire ?") },
+  { name: "/pok", desc: t("Créer un nouveau Pok"), prompt: t("Crée-moi un Pok qui "), icon: Egg },
   { name: "/debat", desc: t("Faire discuter les Poks entre eux"), prompt: t("Faites une discussion de groupe entre vous sur : "), icon: MessagesSquare },
 ];
 // Pok d'une équipe : pas de commandes qui touchent aux données du propriétaire.
@@ -91,6 +94,21 @@ const TOOL_LABELS = {
   cancel_reminder: t("Annuler un rappel"),
   team_vote: t("Vote des Poks"),
   get_pok_card: t("Fiche d’un Pok"),
+  list_poks: t("La bande"),
+  create_pok: t("Créer un Pok"),
+  update_pok: t("Régler un Pok"),
+  delete_pok: t("Supprimer un Pok"),
+  todo: t("Choses à faire"),
+  create_file: t("Écrire un fichier"),
+  list_files: t("Fichiers"),
+  show_chart: t("Graphique"),
+  suggest_replies: t("Réponses proposées"),
+  search_chats: t("Fouiller les conversations"),
+  calculate: t("Calcul"),
+  date_calc: t("Dates"),
+  weather: t("Météo"),
+  convert_currency: t("Devises"),
+  read_feed: t("Lire un flux"),
 };
 const EMPTY = { text: "", reasoning: "", tools: [], approvals: [] };
 const FOLLOW_PX = 80;
@@ -129,8 +147,12 @@ const mission = (agent) => AGENT_TYPES[agent.type]?.intro ?? AGENT_TYPES[agent.t
 
 const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: t("une mission") };
 
+// Un message qui contient des blocs ```…``` : le texte reste en bulles, le code prend son cadre.
+const FENCED = /(^```[^\n`]*\n[\s\S]*?^```[ \t]*$)/m;
+
 function UserMessage({ text, time, via, files, agents = [], above, below }: { agents?: any[]; files?: any[]; text?: any; time?: any; via?: any; above?: boolean; below?: boolean }) {
   const [copied, setCopied] = useState(false);
+  const parts = String(text ?? "").split(FENCED).map((part) => part.trim()).filter(Boolean);
   return (
     <div className={cn("flex max-w-[72%] flex-col items-end gap-1 self-end max-sm:max-w-[84%]", above ? "mt-[3px] joined-above" : "mt-3", below && "joined-below")}>
       {files?.length > 0 && <Attachments files={files} />}
@@ -151,7 +173,13 @@ function UserMessage({ text, time, via, files, agents = [], above, below }: { ag
           </button>
         </Tip>
         <Tip label={time ? clock(time) : undefined} side="left">
-          <p className="bubble-user min-w-0 whitespace-pre-wrap"><Mentioned text={text} agents={agents} /></p>
+          {FENCED.test(text) ? (
+            <div className="flex min-w-0 flex-col items-end gap-1">
+              {parts.map((part, i) => (FENCED.test(part) ? <div key={i} className="w-full min-w-0"><Markdown text={part} /></div> : <p key={i} className="bubble-user min-w-0 whitespace-pre-wrap"><Mentioned text={part} agents={agents} /></p>))}
+            </div>
+          ) : (
+            <p className="bubble-user min-w-0 whitespace-pre-wrap"><Mentioned text={text} agents={agents} /></p>
+          )}
         </Tip>
       </div>
       {VIA_LABEL[via] && (
@@ -301,7 +329,7 @@ function WaitNotice({ wait }: { wait?: any }) {
   );
 }
 
-function AgentMessage({ agent, agents = [], message, streaming, approvals, onDecide, onRetry, onScreen }: { agent?: any; agents?: any; message?: any; streaming?: any; approvals?: any; onDecide?: (...args: any[]) => any; onRetry?: (...args: any[]) => any; onScreen?: () => void }) {
+function AgentMessage({ agent, agents = [], message, streaming, approvals, onDecide, onRetry, onScreen, onPick }: { onPick?: (text: string) => void; agent?: any; agents?: any; message?: any; streaming?: any; approvals?: any; onDecide?: (...args: any[]) => any; onRetry?: (...args: any[]) => any; onScreen?: () => void }) {
   const tools = message.tools ?? [];
   const running = tools.some((t) => t.running);
   const thinking = streaming && !message.text && !!message.reasoning && !tools.length;
@@ -313,7 +341,8 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
   const asking = streaming && message.approvals?.some((id) => approvals.find((a) => a.id === id)?.status === "pending");
   const stopped = message.error === "Réponse arrêtée.";
   // Une discussion ou un collègue consulté ont leur propre affichage : pas besoin de la ligne d'outil en plus.
-  const chips = tools.filter((t) => !t.discussion && !eventOf(t));
+  const chips = tools.filter((t) => !t.discussion && !t.chart && !t.file && !t.choices && !eventOf(t));
+  const choices = onPick && !streaming ? tools.findLast((t) => t.choices)?.choices : null;
   const events = tools.map(eventOf).filter(Boolean);
   const people = [agent, ...agents.filter((a) => a.id !== agent.id)];
   return (
@@ -332,12 +361,19 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
           {label} <CalendarClock size={13} aria-hidden /> <span className="font-medium text-foreground">{detail}</span>
         </Separator>
       ))}
+      {tools.filter((t) => t.chart).map((t, i) => <ChartCard key={i} chart={t.chart} />)}
       {message.text ? (
         <StreamingText className={tools.some((t) => t.discussion) && "mt-2.5"} text={message.text} streaming={streaming} agents={people} joined={chips.length > 0} meta={meta(message)} metaDetail={metaDetail(message)} onRetry={onRetry}>
           {cards}
         </StreamingText>
       ) : (
         cards
+      )}
+      {tools.filter((t) => t.file).map((t) => <FileCard key={t.file.id} file={t.file} />)}
+      {choices && (
+        <div className="mt-1.5 flex flex-wrap gap-2" style={{ animation: "fade-up 260ms var(--ease-out) both" }}>
+          {choices.map((choice) => <Button key={choice} size="sm" onClick={() => onPick(choice)}>{choice}</Button>)}
+        </div>
       )}
       {/* La ligne d'outil ou de réflexion parle déjà : l'avatar suffit. */}
       {streaming && (asking || !message.text) && (
@@ -567,6 +603,7 @@ export function AgentWorkspace({
           approvals={known}
           onDecide={onDecide}
           onScreen={screen}
+          onPick={!pending && !offline && i === shown.length - 1 ? send : undefined}
           onRetry={!pending && !offline && i === shown.length - 1 && mine(before) && !before.files ? () => send(before.text) : undefined}
         />
       ),

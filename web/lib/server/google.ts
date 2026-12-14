@@ -183,7 +183,7 @@ export async function exchange(form: Record<string, string>) {
 }
 
 // Un appel d'outil sur un connecteur Google : renouvelle le jeton s'il a expiré.
-export async function callGoogle(row: any, name: string, args: any) {
+export async function askGoogle(row: any, name: string, args: any) {
   const config = JSON.parse(decrypt(row.config));
   const tool = GOOGLE[config.service]?.tools.find((t) => t.name === name);
   if (!tool) throw new Error("Outil inconnu.");
@@ -213,6 +213,11 @@ export async function callGoogle(row: any, name: string, args: any) {
     if (response.status === 204) return {};
     return raw ? (await response.text()).slice(0, MAX_RESULT) : response.json();
   };
-  const result = await tool.run(get, args ?? {});
+  return tool.run(get, args ?? {});
+}
+
+// Le même appel, en texte pour le modèle.
+export async function callGoogle(row: any, name: string, args: any) {
+  const result = await askGoogle(row, name, args);
   return (typeof result === "string" ? result : JSON.stringify(result)).slice(0, MAX_RESULT);
 }

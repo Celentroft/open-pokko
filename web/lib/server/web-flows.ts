@@ -90,7 +90,7 @@ export function wantedService(text: string) {
   for (const [id, name] of Object.entries(NAMES)) {
     if (!new RegExp(`(?<![\\p{L}])${name}(?![\\p{L}])`, "u").test(said)) continue;
     // « MCP » ou « connecteur » n'importe où, ou « branche… <service> » dans la même phrase.
-    const verb = new RegExp(`(?<![\\p{L}])(connecte[rz]?|branche[rz]?|relie[rz]?|configure[rz]?)(?![\\p{L}])[^.!?\\n]{0,40}${name}`, "u");
+    const verb = new RegExp(`(?<![\\p{L}])(connect(?:e[rz]?)?|branche[rz]?|relie[rz]?|configure[rz]?|link|plug in|set up)(?![\\p{L}])[^.!?\\n]{0,40}${name}`, "u");
     if (/(?<![\p{L}])(mcps?|connecteurs?)(?![\p{L}])/u.test(said) || verb.test(said)) return id;
   }
   return null;

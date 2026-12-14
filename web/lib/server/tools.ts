@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { PLATFORMS, sendMessage } from "./bots";
+import { CREW_TOOLS } from "./crew-tools";
 import { db, logActivity } from "./db";
 import { DISCUSSION_TOOLS } from "./discussion";
 import { extraTools } from "./extra-tools";
 import { FILE_TOOLS } from "./files";
+import { HANDY_TOOLS } from "./handy-tools";
 import { MISSION_TOOLS } from "./missions";
 import { POK_TOOLS } from "./pok-tools";
 import { ROUTINE_TOOLS } from "./routines";
@@ -18,13 +20,15 @@ const MAX_AGENT_DEPTH = 3;
 const string = (description) => ({ type: "string", description });
 const object = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
 
-export const TOOLS = {
+export const TOOLS: Record<string, any> = {
   ...WEB_TOOLS,
   ...FILE_TOOLS,
   ...DISCUSSION_TOOLS,
   ...ROUTINE_TOOLS,
   ...MISSION_TOOLS,
   ...POK_TOOLS,
+  ...CREW_TOOLS,
+  ...HANDY_TOOLS,
   discord_components: {
     label: "Mise en forme Discord",
     icon: "read",
@@ -204,7 +208,7 @@ export function publicApproval(row) {
 // Invité (membre d'une équipe sur le site, ou sur Discord toute personne qui n'est pas le propriétaire
 // du bot) : lecture publique seulement. Rien qui touche aux données du propriétaire, ni qui modifie
 // ou envoie quelque chose.
-const GUEST_TOOLS = new Set(["read_file", "web_search", "read_page", "ask_agent", "group_discussion", "discord_components", "team_vote"]);
+const GUEST_TOOLS = new Set(["read_file", "web_search", "read_page", "ask_agent", "group_discussion", "discord_components", "team_vote", "calculate", "date_calc", "weather", "convert_currency", "read_feed", "show_chart", "suggest_replies"]);
 const guestAllows = (id) => GUEST_TOOLS.has(id);
 export const isGuest = (user, row) => row.user_id !== undefined && row.user_id !== user.id;
 
@@ -213,7 +217,11 @@ export const isGuest = (user, row) => row.user_id !== undefined && row.user_id !
 const usable = (tool, via) => (!tool.only || tool.only === via) && (tool.available?.() ?? true);
 // `extra` : connecteurs et navigateur du Pok, jamais proposés à un invité.
 // Mode prudent : un Pok inconnu n'a pas de quoi sortir des données (Internet, collègues, connecteurs).
-const CAUTIOUS_BLOCKED = new Set(["web_search", "read_page", "ask_agent", "group_discussion", "team_vote", "discord_components"]);
+// Il ne touche pas non plus à la bande, ni à ce que les autres Poks liront (la liste de choses à faire).
+const CAUTIOUS_BLOCKED = new Set([
+  "web_search", "read_page", "ask_agent", "group_discussion", "team_vote", "discord_components",
+  "weather", "convert_currency", "read_feed", "search_chats", "todo", "list_poks", "create_pok", "update_pok", "delete_pok",
+]);
 export const toolDefinitions = (via = "web", guest = false, extra: Record<string, any> = {}, cautious = false) =>
   Object.entries({ ...TOOLS, ...(guest || cautious ? {} : extra) } as Record<string, any>)
     .filter(([id, t]) => usable(t, via) && (!guest || guestAllows(id)) && !(cautious && CAUTIOUS_BLOCKED.has(id)))

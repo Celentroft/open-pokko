@@ -157,7 +157,7 @@ type Props = {
 function Notes({ agent, memories, reminders, routines = [], computers, crew, isAdmin, onChange, onAgenda, onExport, onBrowser, onComputer, onPickComputer }: Props) {
   const tools = AGENT_TYPES[agent.type]?.tools !== "none";
   const [all, setAll] = useState(false);
-  const can = [t("Chercher sur le web"), t("Lire une page web"), t("Retenir"), t("Te rappeler"), t("Réunir la bande")];
+  const can = [t("Chercher sur le web"), t("Lire une page web"), t("Retenir"), t("Te rappeler"), t("Tenir ta liste"), t("Créer des fichiers"), t("Tracer un graphique"), t("Calculer"), t("Météo et devises"), t("Créer d’autres Poks"), t("Réunir la bande")];
   return (
     <div className="flex flex-col gap-6">
       {!agent.shared && (

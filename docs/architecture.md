@@ -40,6 +40,8 @@ web/
 │       ├── ai.ts          fournisseurs IA, streaming (texte, réflexion, appels d'outils)
 │       ├── conversation.ts boucle d'une réponse : prompt, historique, outils, journalisation
 │       ├── tools.ts       outils des agents et validations
+│       ├── crew-tools.ts  outils pour créer, modifier, supprimer un Pok
+│       ├── handy-tools.ts liste, fichiers, graphiques, calcul, météo, change, flux
 │       ├── scheduler.ts   réveil toutes les 30 s : rappels, réunions, discussions
 │       ├── bots.ts        envoi Telegram/Discord, vérification des tokens
 │       ├── discord.ts     Gateway, identité (nom, avatar, rôle), mentions, interactions
@@ -88,6 +90,8 @@ l'en-tête `Origin`.
 | `POST /api/agents`, `PATCH`/`DELETE /api/agents/[id]` | Agents et leurs bots |
 | `POST /api/agents/[id]/test` | Message de test sur un bot |
 | `POST /api/bots/verify` | Vérifier un token |
+| `POST /api/todos`, `PATCH`/`DELETE /api/todos/[id]` | Liste de choses à faire |
+| `GET /api/calendar` | Les 7 prochains jours de Google Agenda, s'il est branché |
 | `POST /api/approvals/[id]` | Accepter ou refuser une action |
 | `/api/providers…` | Fournisseurs IA (admin) |
 | `PATCH /api/instance` | Réglages de l'instance (admin) |

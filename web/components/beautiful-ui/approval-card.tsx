@@ -15,6 +15,8 @@ const RESULT = {
 // Champs modifiables avant validation, selon l'outil.
 const EDITABLE = {
   send_notification: [{ key: "message", label: t("Message"), type: "textarea" }],
+  create_pok: [{ key: "name", label: t("Nom"), type: "text" }, { key: "instructions", label: t("Consignes"), type: "textarea" }],
+  update_pok: [{ key: "instructions", label: t("Consignes"), type: "textarea", optional: true }],
 };
 
 // Demande de validation : ce que le Pok veut faire, avec quoi, et ce qui se passera.
@@ -22,7 +24,9 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(null);
-  const fields = EDITABLE[approval.tool];
+  // Un champ facultatif ne se modifie que si le Pok l’a rempli.
+  const editable = EDITABLE[approval.tool]?.filter((f) => !f.optional || approval.input?.[f.key]);
+  const fields = editable?.length ? editable : null;
   // Le Pok ne demande pas une permission mais un coup de main (captcha, mot de passe).
   const help = approval.tool === "computer_web_help";
 
@@ -72,7 +76,7 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
                     {f.type === "textarea" ? (
                       <textarea className="field resize-y" rows={3} value={draft[f.key] ?? ""} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
                     ) : (
-                      <input className="field" type="number" step={f.step} min={f.min} max={f.max} value={draft[f.key] ?? ""} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
+                      <input className="field" type={f.type} step={f.step} min={f.min} max={f.max} value={draft[f.key] ?? ""} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
                     )}
                   </label>
                 ))}
