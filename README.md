@@ -126,7 +126,7 @@ Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui and the SQLite built
 
 ## Contributing
 
-Ideas, issues and pull requests are welcome.
+Ideas, issues and pull requests are welcome: start with the [guide](https://github.com/open-pokko/.github/blob/main/CONTRIBUTING.md). A question? [Ask in Discussions](https://github.com/open-pokko/open-pokko/discussions). Found a security problem? [Report it privately](https://github.com/open-pokko/.github/blob/main/SECURITY.md).
 
 ```bash
 cd web
