@@ -6,7 +6,8 @@ import { BadgeIcon, UserBadges } from "@/components/settings/user-badges";
 import { UserAvatar } from "@/components/settings/user-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { copyText, useConfirm, useToast } from "@/components/ui/feedback";
-import { ContextMenu } from "@/components/ui/menu";
+import { Button } from "@/components/ui/button";
+import { ContextMenu, type MenuItem } from "@/components/ui/menu";
 import { SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { BADGES, MANUAL_BADGES } from "@/lib/badges";
@@ -55,7 +56,7 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
     }
   }
 
-  function menuItems(user) {
+  function menuItems(user): MenuItem[] {
     const self = user.id === me;
     const awarded = new Set(user.awarded);
     return [
@@ -139,18 +140,20 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
                   </span>
                 </span>
                 <span className={u.role === "admin" ? "badge border-brand/40 text-brand-text" : "badge"}>{u.role === "admin" ? t("Admin") : t("Membre")}</span>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  icon
+                  size="sm"
                   aria-label={t("Actions pour {0}", u.name)}
                   aria-haspopup="menu"
-                  className="btn btn-ghost btn-icon opacity-60 group-hover:opacity-100"
+                  className="opacity-60 group-hover:opacity-100"
                   onClick={(e) => {
                     const r = e.currentTarget.getBoundingClientRect();
                     open(u, r.left - 200, r.bottom + 4, e.currentTarget);
                   }}
                 >
                   <MoreHorizontal size={16} />
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

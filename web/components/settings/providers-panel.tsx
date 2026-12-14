@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
-import { PROVIDER_SERVICE, ServiceIcon } from "@/components/brand/services";
+import { ServiceIcon, providerService } from "@/components/brand/services";
 import { ProviderForm } from "@/components/settings/provider-form";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
@@ -37,7 +37,7 @@ function RateLimits({ provider, onSave }: { provider?: any; onSave?: (...args: a
           className="flex-1"
           value={String(gapMs)}
           onChange={(v) => onSave({ gapMs: Number(v) }, Number(v) ? t("Une requête toutes les {0} au plus", span(Number(v))) : t("Requêtes sans délai"))}
-          options={[...new Set([...GAPS, gapMs])].sort((a, b) => a - b).map((ms) => ({ value: String(ms), label: ms ? span(ms) : "Aucun", hint: ms ? t("plus lent, moins de refus") : t("le plus rapide") }))}
+          options={[...new Set([...GAPS, gapMs])].sort((a, b) => a - b).map((ms) => ({ value: String(ms), label: ms ? span(ms) : t("Aucun"), hint: ms ? t("plus lent, moins de refus") : t("le plus rapide") }))}
         />
       </div>
       <div className="flex items-center gap-3 max-sm:flex-col max-sm:items-stretch">
@@ -84,7 +84,7 @@ export function ProvidersPanel({ data, onChange }: { data?: any; onChange?: (...
         <div key={p.id} className={cn("rounded-card border border-border p-4", p.active && "border-brand/70 bg-accent-tint")}>
           <div className="flex flex-wrap items-center gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-control bg-muted ring-1 ring-border">
-              <ServiceIcon service={PROVIDER_SERVICE[p.name] ?? p.name.toLowerCase()} size={18} />
+              <ServiceIcon service={providerService(p)} size={18} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 font-medium">

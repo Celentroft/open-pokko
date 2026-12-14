@@ -1,17 +1,14 @@
 import { cn } from "@/lib/utils";
 
-// En-tête et largeur communs à toutes les pages : 672 px (lecture), 768 px (données).
-export function Page({ title, badge, subtitle, action, wide, children, className }: { title?: any; badge?: any; subtitle?: any; action?: any; wide?: any; children?: React.ReactNode; className?: string }) {
+// En-tête et largeur communs à toutes les pages : 680 px (lecture), 960 px (grilles).
+export function Page({ title, subtitle, action, wide, children, className }: { title?: React.ReactNode; subtitle?: React.ReactNode; action?: React.ReactNode; wide?: boolean; children?: React.ReactNode; className?: string }) {
   return (
-    <div className="animate-page h-full overflow-y-auto px-4 pb-10 pt-6 sm:px-6 sm:pt-10">
-      <div className={cn("mx-auto", wide ? "max-w-3xl" : "max-w-[672px]", className)}>
+    <div className="animate-page h-full overflow-y-auto px-4 pb-12 pt-5 sm:px-8 sm:pt-12">
+      <div className={cn("mx-auto", wide ? "max-w-[960px]" : "max-w-[680px]", className)}>
         {title && (
-          <div className="mb-6 flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="flex items-center gap-2.5 text-page font-bold">
-                {title}
-                {badge}
-              </h1>
+          <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1 basis-72">
+              <h1 className="text-page font-semibold max-md:sr-only">{title}</h1>
               {subtitle && <p className="mt-1 text-muted-foreground">{subtitle}</p>}
             </div>
             {action}

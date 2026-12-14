@@ -2,7 +2,7 @@
 
 import { Check, Monitor, Moon, RotateCcw, Sun, TriangleAlert } from "lucide-react";
 import { Segmented } from "@/components/ui/segmented";
-import { ACCENTS, ACCENT_NAMES, DEFAULT_THEME, SURFACES, contrast, isDark, readableOn } from "@/lib/theme";
+import { ACCENTS, ACCENT_NAMES, DEFAULT_THEME, MONO, SURFACES, contrast, isDark, readableOn } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -44,8 +44,9 @@ export function ThemePicker({ theme, onChange, compact }: { theme?: any; onChang
   const dark = isDark(theme);
   const custom = !ACCENTS.includes(theme.accent);
   // Contraste de l'accent comme texte sur le fond courant.
-  const bg = dark ? SURFACES[theme.surface].background : "#FBFAF8";
-  const weak = contrast(theme.accent, bg) < 3;
+  const bg = dark ? SURFACES[theme.surface].background : "#FFFFFF";
+  const hex = (accent) => (accent === MONO ? (dark ? "#F4F4F5" : "#0A0A0A") : accent);
+  const weak = contrast(hex(theme.accent), bg) < 3;
   const isDefault = JSON.stringify(theme) === JSON.stringify(DEFAULT_THEME);
 
   return (
@@ -66,7 +67,7 @@ export function ThemePicker({ theme, onChange, compact }: { theme?: any; onChang
               !dark && "opacity-70 hover:opacity-100",
             )}
           >
-            <Preview surface={s} accent={theme.accent} />
+            <Preview surface={s} accent={theme.accent === MONO ? "#F4F4F5" : theme.accent} />
             <span className="flex items-center justify-between border-t border-border px-2.5 py-1.5 text-caption font-medium">
               {s.label}
               {theme.surface === id && <Check size={13} className="text-brand-text" />}
@@ -84,7 +85,7 @@ export function ThemePicker({ theme, onChange, compact }: { theme?: any; onChang
             aria-pressed={theme.accent === color}
             onClick={() => set({ accent: color })}
             className={cn("grid size-8 place-items-center rounded-full ring-offset-2 ring-offset-background", theme.accent === color && "ring-2 ring-foreground/70")}
-            style={{ background: color, color: readableOn(color) }}
+            style={{ background: hex(color), color: readableOn(hex(color)) }}
           >
             {theme.accent === color && <Check size={15} strokeWidth={2.5} />}
           </button>
@@ -92,9 +93,9 @@ export function ThemePicker({ theme, onChange, compact }: { theme?: any; onChang
         <label
           className={cn("relative ml-1 flex h-8 cursor-pointer items-center gap-2 rounded-full border border-border-strong pl-1 pr-3 text-caption font-medium hover:bg-accent/50", custom && "border-brand bg-accent-tint")}
         >
-          <span className="size-6 rounded-full" style={{ background: custom ? theme.accent : "conic-gradient(#CB7D5E, #D69A42, #319B71, #2F6BC4, #9775E8, #D95484, #CB7D5E)" }} />
+          <span className="size-6 rounded-full" style={{ background: custom ? theme.accent : "conic-gradient(#FF6B4A, #F59E0B, #10B981, #3B82F6, #8B5CF6, #EC4899, #FF6B4A)" }} />
           {t("Personnalisée")}
-          <input type="color" value={theme.accent} onChange={(e) => set({ accent: e.target.value.toUpperCase() })} className="absolute inset-0 cursor-pointer opacity-0" aria-label={t("Couleur d’accent personnalisée")} />
+          <input type="color" value={hex(theme.accent)} onChange={(e) => set({ accent: e.target.value.toUpperCase() })} className="absolute inset-0 cursor-pointer opacity-0" aria-label={t("Couleur d’accent personnalisée")} />
         </label>
       </Group>
       {weak && (

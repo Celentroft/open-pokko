@@ -1,6 +1,6 @@
 # Le Shop
 
-Des Poks faits par d'autres, à installer en un clic (onglet **Shop**). Le catalogue est le dépôt `open-pokko/shop` (une liste, des fichiers `.pok`). Pour proposer un Pok : une pull request sur ce dépôt, relue avant d'entrer.
+Des Poks faits par d'autres, à installer en un clic (page **Shop**). Le catalogue est le dépôt `open-pokko/shop` (une liste, des fichiers `.pok`). Pour proposer un Pok : une pull request sur ce dépôt, relue avant d'entrer.
 
 ## Pourquoi on ne risque rien
 

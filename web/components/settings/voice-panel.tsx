@@ -6,7 +6,6 @@ import { speakAloud, refreshVoice } from "@/components/agents/voice";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
 import { Field, SecretInput } from "@/components/ui/field";
-import { SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { t } from "@/lib/i18n";
 
@@ -53,14 +52,13 @@ export function VoicePanel() {
 
   return (
     <div className="flex flex-col gap-6">
-      <SectionTitle>{t("Voix")}</SectionTitle>
       <p className="text-muted-foreground">
         {t("Tes Poks parlent à voix haute et t’entendent, gratuitement et chez toi. Il faut un petit serveur de voix,")} <strong>{t("Pokko Chirp")}</strong> {t(": il ne consomme presque rien tant que personne ne parle.")}
       </p>
-      <a href="https://github.com/open-pokko/chirp" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start text-ui font-medium text-brand hover:underline">
+      <a href="https://github.com/open-pokko/chirp" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start text-ui font-medium text-foreground underline-offset-2 hover:underline">
         {t("Installer Pokko Chirp")} <ExternalLink size={14} />
       </a>
-      <form onSubmit={save} className="flex max-w-[520px] flex-col gap-4">
+      <form onSubmit={save} className="flex flex-col gap-4">
         <Field label={t("Adresse du serveur de voix")} hint={t("Celle de Chirp, ou de tout serveur qui parle comme l’API audio d’OpenAI.")}>
           {(p) => <input {...p} required className="field" placeholder="http://127.0.0.1:8000/v1" value={url} onChange={(e) => setUrl(e.target.value)} />}
         </Field>

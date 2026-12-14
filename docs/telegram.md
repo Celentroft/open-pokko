@@ -11,7 +11,7 @@ Discord.
    message.
 3. Récupère l'ID de la conversation (par exemple avec **@userinfobot**, ou
    `https://api.telegram.org/bot<TOKEN>/getUpdates`). Les groupes ont un ID négatif ; une chaîne publique peut aussi être indiquée par `@nom`.
-4. Dans Open-Pokko : Réglages → Agents → ton Pok → Bot Telegram. Colle le token et l'ID, puis
+4. Dans Open-Pokko : Réglages → Poks → ton Pok → Bot Telegram. Colle le token et l'ID, puis
    **Connecter le bot**. **Tester** envoie un message de test.
 
 Pour changer de token ou de conversation : **Modifier** sur la carte du bot (token vide = token

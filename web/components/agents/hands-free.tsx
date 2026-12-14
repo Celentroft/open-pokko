@@ -5,7 +5,9 @@ import { createPortal } from "react-dom";
 import { Ear, EarOff } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { stopSpeaking, useVoiceStatus, voiceBusy } from "@/components/agents/voice";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
+import { Tip } from "@/components/ui/tip";
 import { isFarewell, isNoise, isUnfinished, matchWake } from "@/lib/wake";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -43,7 +45,7 @@ export function takeSpoken(id: string) {
   return text;
 }
 
-export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: string; onOpen: (id: string) => void }) {
+export function HandsFree({ agents, view, onOpen, slot }: { agents: any[]; view: string; onOpen: (id: string) => void; slot: HTMLElement | null }) {
   const voice = useVoiceStatus();
   const toast = useToast();
   const [on, setOn] = useState(false);
@@ -292,7 +294,7 @@ export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: strin
   return (
     <>
     {partner && !called && createPortal(
-      <div className="fixed left-1/2 top-3 z-[80] flex -translate-x-1/2 items-center gap-3 rounded-full border bg-surface py-1.5 pl-2 pr-2 shadow-lg motion-safe:animate-[onb-in_.3s_ease-out]" style={{ borderColor: partner.color }}>
+      <div className="fixed left-1/2 top-3 z-[80] flex -translate-x-1/2 items-center gap-3 rounded-full border bg-surface py-1.5 pl-2 pr-2 shadow-raised motion-safe:animate-[onb-in_.3s_ease-out]" style={{ borderColor: partner.color }}>
         <div ref={meter} className="relative grid size-10 place-items-center">
           {phase === "you" && <span aria-hidden className="absolute inset-0 rounded-full border-2 transition-transform duration-150" style={{ borderColor: partner.color, transform: "scale(calc(1 + var(--level, 0) * 0.5))" }} />}
           <AgentAvatar agent={partner} size={30} mood={phase === "thinking" ? "thinking" : "available"} />
@@ -323,16 +325,15 @@ export function HandsFree({ agents, view, onOpen }: { agents: any[]; view: strin
       </div>,
       document.body,
     )}
-    <button
-      type="button"
-      aria-pressed={on}
-      aria-label={on ? t("Couper les mains libres") : t("Activer les mains libres")}
-      title={on ? t("Mains libres : dis {0}", phrases) : t("Activer les mains libres")}
-      onClick={() => toggle(!on)}
-      className={cn("fixed bottom-28 left-4 z-40 grid size-11 place-items-center rounded-full border bg-surface shadow-lg", on ? "border-[#FF7A59] text-[#FF7A59]" : "border-line text-ink-3 hover:text-ink")}
-    >
-      {on ? <Ear size={20} /> : <EarOff size={20} />}
-    </button>
+    {/* Le bouton vit dans le pied du roster. */}
+    {slot && createPortal(
+      <Tip label={on ? t("Mains libres : dis {0}", phrases) : t("Activer les mains libres")}>
+        <Button variant="ghost" icon size="sm" aria-pressed={on} aria-label={on ? t("Couper les mains libres") : t("Activer les mains libres")} onClick={() => toggle(!on)} className={cn(on && "bg-active text-foreground")}>
+          {on ? <Ear size={17} /> : <EarOff size={17} />}
+        </Button>
+      </Tip>,
+      slot,
+    )}
     </>
   );
 }

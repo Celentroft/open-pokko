@@ -4,13 +4,12 @@ import { useState } from "react";
 import { Check, Hand, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { clock } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
 const RESULT = {
-  approved: { tone: "bg-green-tint text-green", dot: "bg-green text-white", label: t("Approuvé"), icon: Check },
-  rejected: { tone: "bg-accent text-ink-2", dot: "bg-ink-3 text-background", label: t("Refusé"), icon: X },
-  failed: { tone: "bg-red-tint text-red", dot: "bg-red text-white", label: t("Échec"), icon: X },
+  approved: { tone: "text-green", label: t("Approuvé"), icon: Check },
+  rejected: { tone: "text-ink-3", label: t("Refusé"), icon: X },
+  failed: { tone: "text-red", label: t("Échec"), icon: X },
 };
 
 // Champs modifiables avant validation, selon l'outil.
@@ -43,22 +42,18 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
   if (done) {
     const Icon = done.icon;
     return (
-      <div className="bui flex flex-wrap items-center gap-2" style={{ animation: "pop-in 260ms var(--ease-out) both" }}>
-        <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-full pl-1 pr-2.5 text-caption font-medium", done.tone)}>
-          <span className={cn("grid size-4 place-items-center rounded-full", done.dot)}>
-            <Icon size={11} strokeWidth={3} aria-hidden />
-          </span>
-          {help ? { approved: t("C’est fait"), rejected: t("Passé"), failed: t("Échec") }[approval.status] : done.label}
-        </span>
-        <span className="text-caption text-ink-2">{approval.result || approval.title}</span>
-      </div>
+      <p className="bui flex flex-wrap items-center gap-x-1.5 px-1 text-caption text-muted-foreground" style={{ animation: "pop-in 260ms var(--ease-out) both" }}>
+        <Icon size={14} strokeWidth={2.4} className={done.tone} aria-hidden />
+        <span className="font-medium text-foreground">{help ? { approved: t("C’est fait"), rejected: t("Passé"), failed: t("Échec") }[approval.status] : done.label}</span>
+        <span>· {approval.result || approval.title}</span>
+      </p>
     );
   }
 
   return (
     <section
       aria-label={help ? approval.title : t("Validation demandée : {0}", approval.title)}
-      className="bui w-full max-w-md overflow-hidden rounded-card border-l-2 border-warning bg-surface shadow-card"
+      className="bui w-full max-w-md overflow-hidden rounded-card border border-warning/30 bg-surface"
       style={{ animation: "fade-up 320ms var(--ease-out) both" }}
     >
       <div className="p-4 pb-3">
@@ -66,7 +61,7 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
           {help ? <Hand size={18} className="mt-0.5 shrink-0 text-warning" /> : <ShieldCheck size={18} className="mt-0.5 shrink-0 text-warning" />}
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-body font-medium text-ink">{approval.title}{help ? "" : " ?"}</h3>
+              <h3 className="text-body font-semibold">{approval.title}{help ? "" : " ?"}</h3>
               {approval.createdAt && <time className="shrink-0 text-micro tabular-nums text-ink-3">{clock(approval.createdAt)}</time>}
             </div>
             {draft ? (
@@ -97,17 +92,16 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-t border-border bg-inset/60 px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2 px-4 pb-4 pt-1">
         {fields &&
           (draft ? (
-            <Button variant="ghost" size="sm" onClick={() => setDraft(null)} disabled={!!busy}>{t("Annuler la modification")}</Button>
+            <Button variant="ghost" size="sm" className="mr-auto" onClick={() => setDraft(null)} disabled={!!busy}>{t("Annuler la modification")}</Button>
           ) : (
-            <Button variant="ghost" size="sm" onClick={() => setDraft({ ...approval.input })} disabled={!!busy}>{t("Modifier")}</Button>
+            <Button variant="ghost" size="sm" className="mr-auto" onClick={() => setDraft({ ...approval.input })} disabled={!!busy}>{t("Modifier")}</Button>
           ))}
-        <span className="flex-1" />
-        <Button onClick={() => decide(false)} busy={busy === "reject"} disabled={!!busy}>{help ? t("Laisse tomber") : t("Refuser")}</Button>
+        <Button variant="ghost" onClick={() => decide(false)} busy={busy === "reject"} disabled={!!busy}>{help ? t("Laisse tomber") : t("Refuser")}</Button>
         <Button variant="primary" onClick={() => decide(true)} busy={busy === "approve"} disabled={!!busy}>
-          {approval.action ?? t("Approuver")}
+          {approval.action ?? t("Autoriser")}
         </Button>
       </div>
     </section>

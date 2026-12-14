@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
+import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
 // Noms des touches pour le terrier (ceux de xdotool).
@@ -11,7 +12,8 @@ const KEYS: Record<string, string> = {
 };
 
 // Le bureau d'un terrier en direct : une image rafraîchie en continu, sur laquelle on clique et on tape.
-export function LiveScreen({ id, name }: { id: string; name: string }) {
+// `control` : souris et clavier partent vers le terrier ; sinon, on regarde seulement.
+export function LiveScreen({ id, name, control = true }: { id: string; name: string; control?: boolean }) {
   const [image, setImage] = useState("");
   const [error, setError] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -85,10 +87,10 @@ export function LiveScreen({ id, name }: { id: string; name: string }) {
     <div className="flex flex-col gap-2">
       <div
         ref={box}
-        tabIndex={0}
-        role="application"
+        tabIndex={control ? 0 : undefined}
+        role={control ? "application" : "img"}
         aria-label={t("Bureau de {0}", name)}
-        className="relative aspect-[8/5] w-full cursor-default overflow-hidden rounded-card border-2 border-border bg-muted outline-none focus:border-brand"
+        className={cn("relative aspect-[8/5] w-full cursor-default overflow-hidden rounded-card border border-border bg-muted outline-none focus:border-ring", !control && "pointer-events-none")}
         onClick={(e) => {
           box.current!.focus();
           flush();
@@ -117,7 +119,7 @@ export function LiveScreen({ id, name }: { id: string; name: string }) {
           <span className="grid size-full place-items-center text-ui text-muted-foreground">{t("Ouverture du bureau…")}</span>
         )}
       </div>
-      <p className="text-caption text-muted-foreground" role="status">{error || t("Clique dans l’écran pour prendre la main : souris, clavier et coller fonctionnent.")}</p>
+      <p className="text-caption text-muted-foreground" role="status">{error || (control && t("Clique dans l’écran pour prendre la main : souris, clavier et coller fonctionnent."))}</p>
     </div>
   );
 }

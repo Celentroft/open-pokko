@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Check, Minus } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { BehaviourFields, IdentityFields } from "@/components/agents/agent-form";
 import { LivePok } from "@/components/brand/live-pok";
-import { CozyBackdrop, POK_COLORS, Pok, Wordmark, type PokMood } from "@/components/brand/pok";
+import { POK_COLORS, Pok, Wordmark, type PokMood } from "@/components/brand/pok";
 import { Channel } from "@/components/settings/agents-panel";
 import { RegistrationToggle } from "@/components/settings/instance-panel";
 import { ProvidersPanel } from "@/components/settings/providers-panel";
@@ -100,14 +100,12 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
   }
 
   return (
-    <div className="cozy relative flex h-dvh flex-col overflow-hidden bg-background text-foreground" style={leaving ? { animation: "onb-out 650ms var(--ease-out) both" } : { animation: "fade-in 600ms ease-out both" }}>
-      <CozyBackdrop />
-
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-background text-foreground" style={leaving ? { animation: "onb-out 650ms var(--ease-out) both" } : { animation: "fade-in 600ms ease-out both" }}>
       {/* En-tête : logo et fil des étapes */}
       <header className="relative z-10 flex shrink-0 items-center justify-between gap-4 px-6 py-5 sm:px-10">
         <div className="flex items-center gap-2.5">
-          <Pok size={30} />
-          <Wordmark className="text-[22px] max-sm:hidden" />
+          <Pok size={24} />
+          <Wordmark className="text-title max-sm:hidden" />
         </div>
         <ol className="flex items-center gap-1.5" aria-label={t("Étape {0} sur {1}", index + 1, STEPS.length)}>
           {STEPS.map((s, i) => (
@@ -121,8 +119,7 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
                 className="grid h-6 place-items-center px-0.5"
               >
                 <span
-                  className={cn("block h-2.5 rounded-full transition-all duration-500", i === index ? "w-8" : "w-2.5", i > index && "bg-border-strong")}
-                  style={i <= index ? { background: s.color } : undefined}
+                  className={cn("block h-1.5 rounded-full transition-all duration-500", i === index ? "w-6" : "w-1.5", i <= index ? "bg-foreground" : "bg-border-strong")}
                 />
               </button>
             </li>
@@ -134,13 +131,13 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
         <div key={step.id} className="m-auto flex w-full max-w-2xl shrink-0 flex-col items-center py-6">
           {/* Le Pok de l'étape */}
           <div style={{ animation: "hop 600ms var(--ease-out) both" }}>
-            <LivePok color={step.color} mood={step.mood} size={104} />
+            <LivePok color={step.color} mood={step.mood} size={84} />
           </div>
-          <h1 className="mt-4 text-center font-display text-[30px] font-bold leading-tight sm:text-[40px]" style={enter(1)}>{step.title}</h1>
-          <p className="mt-2 max-w-md text-center text-title font-normal text-muted-foreground" style={enter(2)}>{step.text}</p>
+          <h1 className="mt-4 text-center text-hero font-semibold tracking-[-0.025em]" style={enter(1)}>{step.title}</h1>
+          <p className="mt-1.5 max-w-md text-center text-muted-foreground" style={enter(2)}>{step.text}</p>
 
           <section className="mt-8 w-full" style={enter(3)}>
-            <div className="cozy-panel rounded-panel p-5 sm:p-8">
+            <div className="rounded-panel border border-border bg-sidebar p-5 sm:p-7">
               {step.id === "instance" && (
                 <form onSubmit={next} className="flex flex-col gap-6">
                   <Field label={t("Ton prénom ou pseudo")}>
@@ -172,7 +169,7 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
                   <div className="flex flex-col items-center gap-3 text-center" style={enter(1)}>
                     <div className="flex -space-x-3">
                       {data.agents.map((a, i) => (
-                        <span key={a.id} className="rounded-full ring-[3px] ring-surface" style={{ animation: `pop-in 500ms var(--ease-out) ${300 + i * 120}ms both` }}>
+                        <span key={a.id} className="rounded-full ring-2 ring-sidebar" style={{ animation: `pop-in 500ms var(--ease-out) ${300 + i * 120}ms both` }}>
                           <AgentAvatar agent={a} size={48} />
                         </span>
                       ))}
@@ -206,14 +203,14 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
         <p role="alert" className="text-caption text-destructive empty:hidden">{error}</p>
         <div className="flex items-center gap-3">
           {index > 0 && (
-            <Button variant="ghost" onClick={() => goTo(index - 1)} className="btn-big">
+            <Button variant="ghost" onClick={() => goTo(index - 1)} size="lg">
               <ArrowLeft size={18} /> {t("Retour")}
             </Button>
           )}
           {optional ? (
-            <Button onClick={() => goTo(index + 1)} className="btn-big bg-surface">{t("Passer cette étape")}</Button>
+            <Button onClick={() => goTo(index + 1)} size="lg">{t("Passer cette étape")}</Button>
           ) : (
-            <Button variant="primary" busy={busy} onClick={next} className="btn-big group min-w-44">
+            <Button variant="primary" busy={busy} onClick={next} size="lg" className="group min-w-40">
               {last ? t("Lancer Open-Pokko") : t("Continuer")}
               <ArrowRight size={18} className="transition-transform duration-200 group-hover:translate-x-0.5" />
             </Button>

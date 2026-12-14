@@ -5,7 +5,7 @@ import NumberFlow from "@number-flow/react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { SectionTitle } from "@/components/ui/page";
 import { Segmented } from "@/components/ui/segmented";
-import { useTooltip } from "@/components/ui/tooltip";
+import { useTooltip } from "@/components/ui/chart-tip";
 import { compact, integer, shortDate } from "@/lib/format";
 import { KINDS, computeStats, dayKey, tokenLabel, tokenStats } from "@/lib/stats";
 import { t } from "@/lib/i18n";
@@ -65,8 +65,8 @@ export function UsagePanel({ data }: { data?: any }) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4">
-        <Segmented label={t("Période")} size="sm" value={days} onChange={setDays} options={[{ id: 7, label: "7 jours" }, { id: 30, label: "30 jours" }]} className="self-start" />
-        <Cards items={[["Tokens", tokens.total], [t("Entrée"), tokens.input], ["Sortie", tokens.output], [t("Appels à l’IA"), tokens.calls]]} />
+        <Segmented label={t("Période")} size="sm" value={days} onChange={setDays} options={[{ id: 7, label: t("7 jours") }, { id: 30, label: t("30 jours") }]} className="self-start" />
+        <Cards items={[["Tokens", tokens.total], [t("Entrée"), tokens.input], [t("Sortie"), tokens.output], [t("Appels à l’IA"), tokens.calls]]} />
       </div>
 
       <section>
@@ -121,7 +121,7 @@ export function UsagePanel({ data }: { data?: any }) {
 
       <section>
         <SectionTitle>{t("Activité")}</SectionTitle>
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border sm:grid-cols-3">
           {Object.entries(KINDS).map(([kind, k]) => (
             <div key={kind} className="flex flex-col-reverse bg-background px-4 py-3">
               <dt className="mt-0.5 text-caption text-muted-foreground">{k.label}</dt>

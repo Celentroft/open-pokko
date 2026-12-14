@@ -1,24 +1,25 @@
 import { t } from "@/lib/i18n";
-export const ACCENTS = ["#FF7A59", "#CB7D5E", "#2F6BC4", "#319B71", "#9775E8", "#D69A42", "#D95484"];
-export const ACCENT_NAMES = { "#FF7A59": "Corail", "#CB7D5E": "Terracotta", "#2F6BC4": "Bleu", "#319B71": "Vert", "#9775E8": "Violet", "#D69A42": "Ambre", "#D95484": "Rose" };
+// L'accent « mono » suit le mode : blanc sur le sombre, noir sur le clair (valeurs dans globals.css).
+export const MONO = "mono";
+export const ACCENTS = [MONO, "#FF6B4A", "#3B82F6", "#10B981", "#8B5CF6", "#F59E0B", "#EC4899", "#06B6D4"];
+export const ACCENT_NAMES = { [MONO]: t("Monochrome"), "#FF6B4A": t("Corail"), "#3B82F6": t("Bleu"), "#10B981": t("Menthe"), "#8B5CF6": t("Violet"), "#F59E0B": t("Ambre"), "#EC4899": t("Rose"), "#06B6D4": t("Cyan") };
 
 // Fonds du mode sombre.
 export const SURFACES = {
-  galet: { label: t("Galet de nuit"), background: "#17110F", surface: "#221A17", muted: "#2E231F", border: "#3A2D28", accent: "#33261F" },
-  studio: { label: t("Studio"), background: "#18191B", surface: "#222327", muted: "#292A2E", border: "#303236", accent: "#2B2D31" },
-  charcoal: { label: t("Charbon"), background: "#2B2B29", surface: "#31312F", muted: "#383835", border: "#42423E", accent: "#3D3D39" },
-  black: { label: t("Noir"), background: "#0E0E0F", surface: "#161618", muted: "#1E1E21", border: "#2A2A2E", accent: "#232327" },
-  slate: { label: t("Ardoise"), background: "#1A202B", surface: "#212936", muted: "#293241", border: "#354052", accent: "#2D3748" },
+  obsidian: { label: t("Obsidienne"), background: "#0B0B0D", surface: "#18181C", muted: "#1D1D22", border: "#222226", input: "#2C2C32", accent: "#222227" },
+  black: { label: t("Noir"), background: "#000000", surface: "#111113", muted: "#17171A", border: "#1F1F23", input: "#29292E", accent: "#1C1C20" },
+  charcoal: { label: t("Charbon"), background: "#1A1A1C", surface: "#242427", muted: "#2A2A2E", border: "#313135", input: "#3A3A3F", accent: "#2E2E32" },
+  slate: { label: t("Ardoise"), background: "#12161D", surface: "#1B212B", muted: "#212834", border: "#28303D", input: "#333D4C", accent: "#262E3B" },
 };
 
-export const DEFAULT_THEME = { mode: "dark", surface: "galet", accent: ACCENTS[0] };
-const STORAGE_KEY = "pokko-theme";
-// Ancien bleu, trop peu contrasté : remplacé à la lecture.
-const RENAMED = { "#3678D6": "#2F6BC4" };
+export const DEFAULT_THEME = { mode: "dark", surface: "obsidian", accent: MONO };
+const STORAGE_KEY = "pokko-theme-2";
+// L'ancien corail par défaut n'était pas un choix : il devient monochrome. L'ancien bleu manquait de contraste.
+const RENAMED = { "#FF7A59": MONO, "#3678D6": "#3B82F6" };
 
 export function sanitizeTheme(input) {
   const t = { ...DEFAULT_THEME, ...input };
-  const accent = /^#[0-9a-fA-F]{6}$/.test(t.accent) ? (RENAMED[t.accent.toUpperCase()] ?? t.accent) : DEFAULT_THEME.accent;
+  const accent = /^#[0-9a-fA-F]{6}$/.test(t.accent) ? (RENAMED[t.accent.toUpperCase()] ?? t.accent.toUpperCase()) : DEFAULT_THEME.accent;
   return {
     mode: ["dark", "light", "system"].includes(t.mode) ? t.mode : DEFAULT_THEME.mode,
     surface: Object.hasOwn(SURFACES, t.surface) ? t.surface : DEFAULT_THEME.surface,
@@ -51,8 +52,8 @@ export function themeVars(input) {
   const s = SURFACES[theme.surface];
   return {
     mode: theme.mode,
-    brand: { "--brand": theme.accent, "--ring": theme.accent, "--brand-foreground": readableOn(theme.accent) },
-    dark: { "--background": s.background, "--surface": s.surface, "--muted": s.muted, "--border": s.border, "--input": s.border, "--accent": s.accent },
+    brand: theme.accent === MONO ? {} : { "--brand": theme.accent, "--ring": theme.accent, "--brand-foreground": readableOn(theme.accent) },
+    dark: { "--background": s.background, "--surface": s.surface, "--muted": s.muted, "--border": s.border, "--input": s.input, "--accent": s.accent },
   };
 }
 
@@ -61,7 +62,10 @@ export function applyTheme(input) {
   const root = document.documentElement;
   const dark = isDark(vars);
   root.classList.toggle("dark", dark);
-  for (const [k, v] of Object.entries(vars.brand)) root.style.setProperty(k, v);
+  for (const k of ["--brand", "--ring", "--brand-foreground"]) {
+    if (vars.brand[k]) root.style.setProperty(k, vars.brand[k]);
+    else root.style.removeProperty(k);
+  }
   for (const [k, v] of Object.entries(vars.dark)) {
     if (dark) root.style.setProperty(k, v);
     else root.style.removeProperty(k);
@@ -71,5 +75,5 @@ export function applyTheme(input) {
   } catch {}
 }
 
-// Exécuté avant le premier rendu (voir app/layout.js) : pas de flash de couleur.
+// Exécuté avant le premier rendu (voir app/layout.tsx) : pas de flash de couleur.
 export const THEME_SCRIPT = `(function(){try{var t=JSON.parse(localStorage.getItem("${STORAGE_KEY}"));if(!t)return;var r=document.documentElement,d=t.mode==="dark"||(t.mode==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);r.classList.toggle("dark",d);var k;for(k in t.brand)r.style.setProperty(k,t.brand[k]);if(d)for(k in t.dark)r.style.setProperty(k,t.dark[k])}catch(e){}})()`;

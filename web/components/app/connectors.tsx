@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirm, useToast } from "@/components/ui/feedback";
 import { Field, SecretInput } from "@/components/ui/field";
 import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Page, SectionTitle } from "@/components/ui/page";
 import { Segmented } from "@/components/ui/segmented";
 import { CATALOG, type Connector } from "@/lib/connectors";
 import { api } from "@/lib/client";
@@ -24,7 +25,7 @@ import microsoft from "./logos/microsoft-learn.png";
 import notion from "./logos/notion.png";
 import { t } from "@/lib/i18n";
 
-const CARD = "rounded-[26px] border-2 border-border bg-surface shadow-[0_6px_0_var(--edge)]";
+const CARD = "rounded-card border border-border";
 const MODES = [
   { id: "auto", label: t("Libre") },
   { id: "ask", label: t("Me demander") },
@@ -48,11 +49,11 @@ const LOGOS: Record<string, { image: { src: string }; full?: boolean }> = {
 };
 
 // Le logo du service ; une icône pour les fichiers et les serveurs personnalisés.
-function Logo({ id, size = 48 }: { id?: string | null; size?: number }) {
+function Logo({ id, size = 40 }: { id?: string | null; size?: number }) {
   const logo = id ? LOGOS[id] : null;
   const Icon = id === "files" ? FolderOpen : Plug;
   return (
-    <span aria-hidden className="grid shrink-0 place-items-center overflow-hidden rounded-[16px] bg-[#F8ECE2] text-[#2B1D16]" style={{ width: size, height: size }}>
+    <span aria-hidden className="grid shrink-0 place-items-center overflow-hidden rounded-control bg-[#F4F4F5] text-[#18181B]" style={{ width: size, height: size }}>
       {logo ? <img src={logo.image.src} alt="" className={cn("size-full object-contain", !logo.full && "p-[7px]")} /> : <Icon size={size * 0.5} />}
     </span>
   );
@@ -83,28 +84,24 @@ export function Connectors({ agents }: { agents: any[] }) {
   const installed = new Set(list?.map((c) => c.catalog));
 
   return (
-    <div className="animate-page h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-[900px] flex-col gap-4 px-4 pb-12 pt-4 sm:px-6">
-        <div>
-          <h1 className="text-[30px] font-bold leading-tight sm:text-[36px]">{t("Donne des pouvoirs à ta bande")}</h1>
-          <p className="mt-1 text-body text-muted-foreground">{t("Branche un service, et tes Poks savent s’en servir.")}</p>
-        </div>
+    <Page wide title={t("Connecteurs")} subtitle={t("Branche un service, et tes Poks savent s’en servir.")} action={<Button onClick={() => setInstalling("custom")}><Plus size={15} /> {t("Mon serveur MCP")}</Button>}>
+      <div className="flex flex-col gap-8">
         {error && <p role="alert" className="text-ui text-destructive">{error}</p>}
 
         {!!list?.length && (
-          <section className="flex flex-col gap-3">
-            <h2 className="mt-2.5 text-[17px] font-semibold text-muted-foreground">{t("Branchés")}</h2>
-            <ul className="flex flex-col gap-4">
+          <section>
+            <SectionTitle>{t("Branchés")}</SectionTitle>
+            <ul className={cn(CARD, "divide-y divide-border")}>
               {list.map((c) => (
-                <li key={c.id} className={cn(CARD, "flex items-center gap-4 px-5 py-4")}>
-                  <Logo id={c.catalog} />
+                <li key={c.id} className="flex items-center gap-3 px-3.5 py-3">
+                  <Logo id={c.catalog} size={32} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[18px] font-semibold leading-6">{c.name}</span>
-                    <span className="block truncate text-ui text-muted-foreground">
+                    <span className="block truncate text-ui font-medium">{c.name}</span>
+                    <span className="block truncate text-caption text-muted-foreground">
                       {plural(c.tools.filter((t) => t.mode !== "off").length, "outil")} · {c.agents ? (c.agents.length ? plural(c.agents.length, "Pok") : t("aucun Pok")) : t("toute la bande")}
                     </span>
                   </span>
-                  <Button onClick={() => setOpenId(c.id)}>{t("Gérer")}</Button>
+                  <Button size="sm" onClick={() => setOpenId(c.id)}>{t("Gérer")}</Button>
                 </li>
               ))}
             </ul>
@@ -112,30 +109,27 @@ export function Connectors({ agents }: { agents: any[] }) {
         )}
 
         {CATEGORIES.map((category) => (
-          <section key={category} className="flex flex-col gap-3">
-            <h2 className="mt-2.5 text-[17px] font-semibold text-muted-foreground">{category}</h2>
-            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <section key={category}>
+            <SectionTitle>{t(category)}</SectionTitle>
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {CATALOG.filter((c) => c.category === category).map((c) => (
-                <li key={c.id} className={cn(CARD, "flex flex-col items-start gap-3 p-5")}>
+                <li key={c.id} className={cn(CARD, "flex items-start gap-3 p-4")}>
                   <Logo id={c.id} />
-                  <span className="flex-1">
-                    <span className="block text-[18px] font-semibold leading-6">{c.name}</span>
-                    <span className="mt-1 block text-ui text-muted-foreground">{c.tagline}</span>
-                  </span>
-                  {installed.has(c.id) ? (
-                    <Button onClick={() => setOpenId(list.find((x) => x.catalog === c.id).id)}>{t("Branché ✓")}</Button>
+                  <span className="flex min-w-0 flex-1 flex-col items-start self-stretch">
+                    <span className="text-ui font-medium">{c.name}</span>
+                    <span className="mb-3 mt-0.5 text-caption text-muted-foreground">{c.tagline}</span>
+                    <span className="mt-auto">{installed.has(c.id) ? (
+                    <Button size="sm" variant="ghost" onClick={() => setOpenId(list.find((x) => x.catalog === c.id).id)}>{t("Branché ✓")}</Button>
                   ) : (
-                    <Button variant="primary" disabled={!list} onClick={() => setInstalling(c)}>{t("Brancher")}</Button>
-                  )}
+                    <Button size="sm" disabled={!list} onClick={() => setInstalling(c)}>{t("Brancher")}</Button>
+                  )}</span>
+                  </span>
                 </li>
               ))}
             </ul>
           </section>
         ))}
 
-        <button onClick={() => setInstalling("custom")} className="mt-3.5 flex w-full items-center justify-center gap-2 rounded-[26px] border-[3px] border-dashed border-border-strong p-5 text-[17px] font-medium hover:border-brand">
-          <Plus size={20} /> {t("Brancher mon propre serveur MCP")}
-        </button>
       </div>
 
       {installing && (
@@ -150,7 +144,7 @@ export function Connectors({ agents }: { agents: any[] }) {
         />
       )}
       {open && <Manage connector={open} agents={agents} onClose={() => setOpenId(null)} onChange={load} />}
-    </div>
+    </Page>
   );
 }
 
@@ -196,7 +190,7 @@ function Install({ entry, onClose, onDone }: { entry: Connector | null; onClose:
               </Field>
             ))}
             {entry.help && (
-              <a href={entry.help.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start text-ui font-medium text-brand hover:underline">
+              <a href={entry.help.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start text-ui font-medium underline underline-offset-2">
                 {entry.help.text} <ExternalLink size={14} />
               </a>
             )}
@@ -219,7 +213,7 @@ function Install({ entry, onClose, onDone }: { entry: Connector | null; onClose:
           </>
         )}
         {local && (
-          <p className="rounded-card border-2 border-warning/40 bg-warning-tint px-4 py-3 text-caption text-warning">
+          <p className="rounded-card border border-warning/30 bg-warning-tint px-4 py-3 text-caption text-warning">
             {t("Ce connecteur lance un programme sur ton serveur. N’en branche que si tu fais confiance à son auteur.")}
           </p>
         )}
@@ -270,8 +264,8 @@ function Manage({ connector, agents, onClose, onChange }: { connector: any; agen
           <h3 className="mb-2 font-semibold">{t("Qui peut s’en servir ?")}</h3>
           <div className="flex flex-wrap gap-2">
             {agents.map((a) => (
-              <button key={a.id} onClick={() => toggle(a.id)} aria-pressed={allowed.includes(a.id)} className={cn("flex items-center gap-2 rounded-full border-2 py-1 pl-1 pr-3.5 font-medium", allowed.includes(a.id) ? "border-brand bg-brand/10" : "border-border text-muted-foreground opacity-60 hover:opacity-100")}>
-                <AgentAvatar agent={{ ...a, paused: false, offline: null }} size={30} />
+              <button key={a.id} onClick={() => toggle(a.id)} aria-pressed={allowed.includes(a.id)} className={cn("flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-ui font-medium", allowed.includes(a.id) ? "border-border-strong bg-active" : "border-border text-muted-foreground opacity-60 hover:opacity-100")}>
+                <AgentAvatar agent={{ ...a, paused: false, offline: null }} size={24} />
                 {a.name}
               </button>
             ))}
@@ -280,7 +274,7 @@ function Manage({ connector, agents, onClose, onChange }: { connector: any; agen
         <section>
           <h3 className="font-semibold">{t("Ses outils")}</h3>
           <p className="mb-2 text-caption text-muted-foreground">{t("« Me demander » affiche une carte à valider avant chaque utilisation.")}</p>
-          <ul className="flex flex-col divide-y-2 divide-border">
+          <ul className="flex flex-col divide-y divide-border">
             {connector.tools.map((tool) => (
               <li key={tool.name} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                 <span className="min-w-0 flex-1 basis-52">

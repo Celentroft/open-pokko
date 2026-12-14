@@ -1,8 +1,7 @@
 "use client";
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, Home, LogOut, Plus, Settings, UserRound, UsersRound, WifiOff, Plug, Laptop, Store } from "lucide-react";
-import { AgentScreen } from "@/components/agents/agent-screen";
+import { ArrowLeft, Home, LogOut, Plus, Settings, UsersRound, WifiOff } from "lucide-react";
 import { AgentWorkspace } from "@/components/agents/agent-workspace";
 import { Hatch } from "@/components/agents/hatch";
 import { CommandPalette } from "@/components/app/command-palette";
@@ -11,7 +10,7 @@ import { Shop } from "@/components/app/shop";
 import { Computers } from "@/components/app/computers";
 import { Connectors } from "@/components/app/connectors";
 import { Place, pickPok } from "@/components/app/place";
-import { THEME_MODES, TopBar } from "@/components/app/top-bar";
+import { QUICK, Roster, THEME_MODES } from "@/components/app/roster";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { LogoMark } from "@/components/brand/logo";
 import { Onboarding } from "@/components/onboarding/onboarding";
@@ -20,73 +19,22 @@ import { Button } from "@/components/ui/button";
 import { HandsFree } from "@/components/agents/hands-free";
 import { FeedbackProvider, useConfirm, useToast } from "@/components/ui/feedback";
 import { IconDefaults } from "@/components/ui/icon-provider";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { AGENT_TYPES } from "@/lib/agents";
 import { api } from "@/lib/client";
-import { applyTheme, isDark } from "@/lib/theme";
+import { useShortcut } from "@/lib/hooks";
+import { isPage, joinFromHash, useRoute } from "@/lib/routes";
+import { applyTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { language, t } from "@/lib/i18n";
 
 const SettingsDialog = lazy(() => import("@/components/settings/settings-dialog").then((m) => ({ default: m.SettingsDialog })));
 
-const NAV = [
-  { id: "overview", label: t("La place"), icon: Home },
-  { id: "agenda", label: t("Agenda"), icon: CalendarClock },
-  { id: "shop", label: t("Shop"), icon: Store },
-  { id: "connectors", label: t("Connecteurs"), icon: Plug },
-  { id: "computers", label: t("Mes ordinateurs"), icon: Laptop },
+const NAV: { id: string; label: string; icon: any; admin?: boolean }[] = [
+  { id: "band", label: t("La bande"), icon: Home },
+  ...QUICK,
   { id: "team", label: t("Équipe"), icon: UsersRound },
 ];
-const PAGES = new Set(NAV.map((n) => n.id));
-const store = {
-  get: (key, fallback) => {
-    try {
-      const v = localStorage.getItem(key);
-      return v === null ? fallback : JSON.parse(v);
-    } catch {
-      return fallback;
-    }
-  },
-  set: (key, value) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch {}
-  },
-};
-
-// Vue courante dans l'URL : #/team, #/agent/<id>… Le rechargement et « Précédent » fonctionnent.
-const parseRoute = (hash) => {
-  const [page, id] = hash.replace(/^#\/?/, "").split("/");
-  if (page === "agent" && id) return id;
-  return PAGES.has(page) ? page : "overview";
-};
-const routeHash = (view) => (view === "overview" ? "#/" : PAGES.has(view) ? `#/${view}` : `#/agent/${view}`);
-
-function useRoute() {
-  const [view, setView] = useState(() => (typeof window === "undefined" ? "overview" : parseRoute(window.location.hash)));
-  useEffect(() => {
-    const sync = () => setView(parseRoute(window.location.hash));
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
-  }, []);
-  const go = useCallback((next) => {
-    if (window.location.hash !== routeHash(next)) window.location.hash = routeHash(next);
-    setView(next);
-  }, []);
-  return [view, go];
-}
-
-// Lien d'invitation ouvert : #/join/<jeton>.
-const joinFromHash = () => (typeof window === "undefined" ? null : (window.location.hash.match(/^#\/join\/([\w-]+)/)?.[1] ?? null));
-
-function useSystemDark() {
-  const [dark, setDark] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const change = () => setDark(media.matches);
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
-  }, []);
-  return dark;
-}
 
 function Boot({ error, onRetry }: { error?: any; onRetry?: (...args: any[]) => any }) {
   const [slow, setSlow] = useState(false);
@@ -135,9 +83,11 @@ function Boot({ error, onRetry }: { error?: any; onRetry?: (...args: any[]) => a
 export default function PokkoApp() {
   return (
     <IconDefaults>
-      <FeedbackProvider>
-        <App />
-      </FeedbackProvider>
+      <TooltipProvider>
+        <FeedbackProvider>
+          <App />
+        </FeedbackProvider>
+      </TooltipProvider>
     </IconDefaults>
   );
 }
@@ -266,16 +216,16 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
     if (data.user.lang !== language()) api("account", "PATCH", { lang: language() }).catch(() => {});
   }, [data.user.lang]);
   const [view, go] = useRoute();
-  const [panelOpen, setPanelState] = useState(() => store.get("pokko-panel", false));
   const [settings, setSettings] = useState(null); // { tab, agentId }
   const [creating, setCreating] = useState(false);
   const [palette, setPalette] = useState(false);
   const [drafts, setDrafts] = useState(() => (typeof window === "undefined" ? {} : JSON.parse(sessionStorage.getItem("pokko-drafts") ?? "{}")));
   const [activity, setActivity] = useState({}); // agentId → thinking | working | done
-  const [outbox, setOutbox] = useState(null); // message tapé sur la place, envoyé à l'ouverture du chat
+  const [outbox, setOutbox] = useState(null); // message tapé à la bande, envoyé à l'ouverture du chat
   const toast = useToast();
   const confirm = useConfirm();
   const invitations = useInvitations(reload);
+  const [handsFreeSlot, setHandsFreeSlot] = useState<HTMLElement | null>(null);
   const [joinToken, setJoinToken] = useState(joinFromHash);
   const joinDone = useCallback(() => setJoinToken(null), []);
   useEffect(() => {
@@ -291,19 +241,13 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   const agent = data.agents.find((a) => a.id === view) ?? data.shared.find((a) => a.id === view);
   const isAdmin = data.user.role === "admin";
 
-  const setPanel = useCallback((v) => {
-    setPanelState(v);
-    store.set("pokko-panel", v);
-  }, []);
-  const closePanel = useCallback(() => setPanel(false), [setPanel]);
-
   useEffect(() => {
     sessionStorage.setItem("pokko-drafts", JSON.stringify(drafts));
   }, [drafts]);
 
-  // Un Pok supprimé ou inconnu dans l'URL : retour à la place.
+  // Un Pok supprimé ou inconnu dans l'URL : retour à l'accueil.
   useEffect(() => {
-    if (!PAGES.has(view) && !agent) go("overview");
+    if (!isPage(view) && !agent) go("overview");
   }, [view, agent, go]);
 
   const pendingFor = useCallback((id) => data.approvals.filter((a) => a.agentId === id && a.status === "pending").length, [data.approvals]);
@@ -312,30 +256,10 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   useEffect(() => {
     const page = agent?.name ?? NAV.find((n) => n.id === view)?.label ?? "Open-Pokko";
     const instance = data.instance.name !== "Open-Pokko" ? ` · ${data.instance.name}` : "";
-    document.title = `${view === "overview" ? "Open-Pokko" : `${page} · Open-Pokko`}${instance}`;
+    document.title = `${view === "overview" || view === "band" ? "Open-Pokko" : `${page} · Open-Pokko`}${instance}`;
   }, [agent, view, data.instance.name]);
 
-  // Palette de commandes : Ctrl/⌘ K.
-  useEffect(() => {
-    const key = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setPalette((p) => !p);
-      }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
-
-  async function switchProvider(id) {
-    try {
-      const result = await api(`providers/${id}`, "PATCH", { activate: true });
-      if (result.warning) toast(t("Fournisseur activé"), { tone: "info", detail: result.warning });
-    } catch (e) {
-      toast(t("Changement de fournisseur impossible"), { tone: "error", detail: e.message });
-    }
-    await reload();
-  }
+  useShortcut("k", useCallback(() => setPalette((p) => !p), []));
 
   const patchAgent = useCallback(
     async (target, config, message?) => {
@@ -372,11 +296,10 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   const openSettings = useCallback((tab, agentId?) => setSettings({ tab, agentId }), []);
   const commands = useMemo(
     () => [
-      ...NAV.filter((n) => n.id !== "connectors" || isAdmin).map((n) => ({ group: t("Aller à"), label: n.label, icon: n.icon, run: () => go(n.id) })),
-      ...[...data.agents, ...data.shared].map((a) => ({ group: t("Poks"), label: a.name, hint: t("Discuter"), avatar: a, run: () => go(a.id) })),
+      ...[...data.agents, ...data.shared].map((a) => ({ group: t("Poks"), label: a.name, hint: a.shared ? t("chez {0}", a.shared.ownerName) : AGENT_TYPES[a.type]?.label, avatar: a, run: () => go(a.id) })),
+      ...NAV.filter((n) => !n.admin || isAdmin).map((n) => ({ group: t("Aller à"), label: n.label, icon: n.icon, run: () => go(n.id) })),
       { group: t("Actions"), label: t("Nouveau Pok"), icon: Plus, run: () => setCreating(true) },
-      { group: t("Actions"), label: t("Réglages"), icon: Settings, run: () => openSettings("agents") },
-      { group: t("Actions"), label: t("Mon compte"), icon: UserRound, run: () => openSettings("account") },
+      { group: t("Actions"), label: t("Réglages"), icon: Settings, run: () => openSettings("account") },
       ...THEME_MODES.map((m) => ({ group: t("Thème"), label: t("Thème {0}", m.label.toLowerCase()), icon: m.icon, run: () => onTheme({ ...data.user.theme, mode: m.id }) })),
       { group: t("Actions"), label: t("Se déconnecter"), icon: LogOut, run: logout },
     ],
@@ -412,9 +335,26 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         {t("Aller au contenu")}
       </a>
 
-      <div className="dots relative flex min-w-0 flex-1 flex-col">
+      <Roster
+        // Sur mobile, la liste des Poks est l'accueil : elle laisse la place à ce qu'on ouvre.
+        className={cn(view !== "overview" && "max-md:hidden")}
+        data={data}
+        view={view}
+        activity={activity}
+        pendingFor={pendingFor}
+        onGo={go}
+        onNew={() => setCreating(true)}
+        onSearch={() => setPalette(true)}
+        onSettings={openSettings}
+        onTheme={(mode) => onTheme({ ...data.user.theme, mode })}
+        onLogout={logout}
+        handsFreeSlot={setHandsFreeSlot}
+      />
+      <HandsFree agents={data.agents} view={view} onOpen={go} slot={handsFreeSlot} />
+
+      <div className={cn("relative flex min-w-0 flex-1 flex-col", view === "overview" && "max-md:hidden")}>
         {lost && (
-          <div role="status" className="flex shrink-0 items-center justify-center gap-2 bg-warning-tint px-4 py-2 text-caption font-medium text-warning">
+          <div role="status" className="flex shrink-0 items-center justify-center gap-2 bg-warning-tint px-4 py-1.5 text-caption font-medium text-warning">
             <WifiOff size={14} /> {t("Connexion au serveur perdue, nouvelle tentative…")}
           </div>
         )}
@@ -423,27 +363,22 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
             <Invitation key={i.id} className="mx-3 mt-3 shrink-0" from={i.from} onAccept={() => invitations.accept(i)} onDecline={() => invitations.decline(i)} />
           ))}
         {!agent && (
-          <TopBar
-            view={view}
-            hasComputers={data.computers.length > 0}
-            user={data.user}
-            invitations={data.team.invitations.length}
-            onGo={go}
-            onSearch={() => setPalette(true)}
-            onSettings={openSettings}
-            onTheme={(mode) => onTheme({ ...data.user.theme, mode })}
-            onLogout={logout}
-          />
+          <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-2 md:hidden">
+            <Button variant="ghost" icon onClick={() => go("overview")} aria-label={t("Retour aux Poks")}><ArrowLeft size={19} /></Button>
+            <span className="font-medium">{NAV.find((n) => n.id === view)?.label}</span>
+          </header>
         )}
-        <HandsFree agents={data.agents} view={view} onOpen={go} />
-        <div className="relative flex min-h-0 flex-1">
-          <main id="contenu" tabIndex={-1} key={page ?? "agent"} className="min-w-0 flex-1 outline-none">
+        <main id="contenu" tabIndex={-1} key={page ?? "agent"} className="min-h-0 flex-1 outline-none">
             {agent ? (
               <AgentWorkspace
                 key={agent.id}
                 agent={agent}
                 memories={data.memories.filter((m) => m.agentId === agent.id)}
                 reminders={data.agenda.reminders.filter((r) => r.agentId === agent.id)}
+                routines={[
+                  ...data.agenda.missions.filter((m) => m.agentId === agent.id).map((m) => ({ key: m.id, title: m.title, detail: m.when })),
+                  ...data.agenda.meetings.filter((m) => m.agentId === agent.id).map((m) => ({ key: "meeting", title: t("Réunion de la bande"), detail: t("Tous les jours à {0}", m.time) })),
+                ]}
                 onAgenda={() => go("agenda")}
                 onBack={() => go("overview")}
                 initial={outbox?.agentId === agent.id ? outbox.text : null}
@@ -471,8 +406,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                   await reload();
                 }}
                 onSent={reload}
-                panelOpen={panelOpen}
-                onTogglePanel={() => setPanel(!panelOpen)}
+                isAdmin={isAdmin}
+                onChange={reload}
                 onConfigure={() => openSettings("agents", agent.id)}
                 onPause={agent.shared ? null : () => togglePause(agent)}
                 onClear={() => clearConversation(agent)}
@@ -496,7 +431,6 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               <Place
                 user={data.user}
                 agents={everyone}
-                messages={data.messages}
                 agenda={data.agenda}
                 activity={activity}
                 pendingFor={pendingFor}
@@ -508,18 +442,13 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onProviders={isAdmin ? () => openSettings("providers") : null}
               />
             )}
-          </main>
-          {agent && !agent.shared && panelOpen && (
-            <AgentScreen agent={agent} approvals={data.approvals} messages={data.messages.filter((m) => m.agentId === agent.id)} onClose={closePanel} />
-          )}
-        </div>
+        </main>
       </div>
 
       {settings && (
         <Suspense fallback={null}>
           <SettingsDialog
             tab={settings.tab}
-            onTab={(tab) => setSettings({ ...settings, tab })}
             initialId={settings.agentId}
             onClose={() => setSettings(null)}
             onLogout={logout}

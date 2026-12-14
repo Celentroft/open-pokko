@@ -42,8 +42,8 @@ export function Attachments({ files, onRemove }: { files: { id?: string; name: s
         const image = f.kind === "image" || f.type?.startsWith("image/");
         const src = f.id ? `/api/files/${f.id}` : `data:${f.type};base64,${f.data}`;
         return (
-          <li key={i} className="flex max-w-full items-center gap-2 rounded-[16px] border-2 border-border bg-surface py-1.5 pl-1.5 pr-3 text-ui">
-            {image ? <img src={src} alt="" className="size-9 shrink-0 rounded-[10px] object-cover" /> : <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-muted"><FileText size={18} /></span>}
+          <li key={i} className="flex max-w-full items-center gap-2 rounded-control border border-border bg-surface py-1.5 pl-1.5 pr-3 text-ui text-foreground">
+            {image ? <img src={src} alt="" className="size-9 shrink-0 rounded-chip object-cover" /> : <span className="grid size-9 shrink-0 place-items-center rounded-chip bg-muted"><FileText size={18} /></span>}
             <span className="max-w-[200px] truncate font-medium">{f.name}</span>
             {onRemove && (
               <button type="button" aria-label={t("Retirer {0}", f.name)} onClick={() => onRemove(i)} className="grid size-6 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-accent hover:text-foreground">

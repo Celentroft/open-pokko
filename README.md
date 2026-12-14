@@ -3,10 +3,10 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ff7a59?style=flat-square" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/node-%E2%89%A524-5fd6a0?style=flat-square" alt="Node 24 or later">
-  <img src="https://img.shields.io/badge/TypeScript-5.9-ffc05c?style=flat-square" alt="TypeScript">
-  <img src="https://img.shields.io/badge/status-early-8aa4ff?style=flat-square" alt="Early stage">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-18181c?style=flat-square&labelColor=35353b" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A524-18181c?style=flat-square&labelColor=35353b" alt="Node 24 or later">
+  <img src="https://img.shields.io/badge/TypeScript-5.9-18181c?style=flat-square&labelColor=35353b" alt="TypeScript">
+  <img src="https://img.shields.io/badge/status-early-18181c?style=flat-square&labelColor=35353b" alt="Early stage">
 </p>
 
 <p align="center">
@@ -23,29 +23,29 @@
 Bring your own model: any OpenAI-compatible provider, local or hosted.
 
 > [!NOTE]
-> Early days. The interface is currently in French.
+> Early days. The interface is in English and French, dark by default.
 
 ## Meet the crew
 
 <p align="center">
-  <img src="assets/screenshots/home.png" alt="The home screen: one input for the whole crew, and each Pok with a speech bubble" width="100%">
+  <img src="assets/screenshots/home.png" alt="The home screen in dark mode: the list of Poks on the left, one input for the whole crew" width="100%">
 </p>
 
-**One box for everyone.** Type what you need. The Pok you name answers, otherwise the one whose job fits. Their bubbles tell you what's on their mind.
+**One box for everyone.** Type what you need. The Pok you name answers, otherwise the one whose job fits. The list on the left shows who is working, and who is waiting for you.
 
 <p align="center">
-  <img src="assets/screenshots/chat.png" alt="A chat where three Poks debate, next to the notebook of what this Pok knows" width="100%">
+  <img src="assets/screenshots/chat.png" alt="A chat where Poks discuss like in a group chat, next to the notebook of what this Pok knows" width="100%">
 </p>
 
 **They talk to each other.** Ask for a debate or a vote and watch them disagree. Each Pok keeps a notebook: what it remembers about you, what it has to remind you of, what it can do.
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/screenshots/hatch.png" alt="Choosing one of four eggs to hatch a new Pok"></td>
+    <td width="50%"><img src="assets/screenshots/hatch.png" alt="Picking a role and a name to hatch a new Pok"></td>
     <td width="50%"><img src="assets/screenshots/agenda.png" alt="The agenda, listing reminders and the daily crew meeting"></td>
   </tr>
   <tr>
-    <td valign="top"><b>Hatch a new one.</b> Pick what you need, crack the egg, give it a name. Looks can be changed later.</td>
+    <td valign="top"><b>Hatch a new one.</b> Pick a role, give it a name, watch it hatch. Looks can be changed later.</td>
     <td valign="top"><b>One agenda.</b> Reminders and daily meetings in one place. Just tell a Pok, it writes it down.</td>
   </tr>
 </table>
@@ -103,14 +103,13 @@ In French for now: [installation](docs/installation.md) · [configuration](docs/
 
 ## Stack
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4 and the SQLite built into Node. One app, no external database.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui and the SQLite built into Node. One app, no external database.
 
 ## Roadmap
 
 - [ ] More connectors, including OAuth sign-in for services like Gmail
 - [ ] Windows and macOS builds of Pokko Nest
 - [ ] Voice, and Poks on your phone
-- [ ] English interface
 
 ## Contributing
 
@@ -122,7 +121,7 @@ npm run typecheck
 npm run build
 ```
 
-Chat interface adapted from [Beautiful UI](https://www.beautifului.dev) (MIT, see `web/components/beautiful-ui/LICENSE`).
+Chat interface adapted from [Beautiful UI](https://www.beautifului.dev) (MIT, see `web/components/beautiful-ui/LICENSE`), on [shadcn/ui](https://ui.shadcn.com). Service logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT).
 
 ## License
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, Pause, Pencil, Play, Plus, Send, Trash2, Unplug } from "lucide-react";
+import { Bot, ChevronDown, Pause, Pencil, Play, Plus, Send, Trash2, Unplug } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { BehaviourFields, ChannelFields, IdentityFields, PLATFORM } from "@/components/agents/agent-form";
 import { SERVICE_COLORS, ServiceIcon } from "@/components/brand/services";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useConfirm, useToast } from "@/components/ui/feedback";
 import { SectionTitle } from "@/components/ui/page";
+import { AGENT_TYPES } from "@/lib/agents";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -245,18 +246,18 @@ export function AgentsPanel({ data, onChange, initialId, onNewAgent, onDirty = (
   const [selected, setSelected] = useState(initialId);
   const [dirty, setDirty] = useState(false);
   const confirm = useConfirm();
-  const agent = data.agents.find((a) => a.id === selected) ?? data.agents[0];
+  const agent = data.agents.find((a) => a.id === selected);
 
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
+  // Un second clic replie le Pok.
   async function choose(id) {
-    if (id === agent?.id) return;
-    if (dirty && !(await confirm({ title: t("Abandonner les modifications ?"), body: t("Les changements apportés à {0} ne sont pas enregistrés.", agent.name), action: "Abandonner", danger: true }))) return;
+    if (dirty && agent && !(await confirm({ title: t("Abandonner les modifications ?"), body: t("Les changements apportés à {0} ne sont pas enregistrés.", agent.name), action: t("Abandonner"), danger: true }))) return;
     setDirty(false);
-    setSelected(id);
+    setSelected(id === selected ? null : id);
   }
 
-  if (!agent) {
+  if (!data.agents.length) {
     return (
       <EmptyState icon={Bot} title={t("Aucun Pok")} action={<Button variant="primary" onClick={onNewAgent}><Plus size={16} /> {t("Créer un Pok")}</Button>}>
         {t("Crée ton premier Pok pour le configurer ici.")}
@@ -265,22 +266,31 @@ export function AgentsPanel({ data, onChange, initialId, onNewAgent, onDirty = (
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div role="tablist" aria-label={t("Poks")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        {data.agents.map((a) => (
-          <button
-            key={a.id}
-            role="tab"
-            aria-selected={a.id === agent.id}
-            onClick={() => choose(a.id)}
-            className={cn("btn shrink-0 pl-2", a.id === agent.id && "border-brand bg-accent-tint")}
-          >
-            <AgentAvatar agent={a} size={20} /> {a.name}
-          </button>
-        ))}
-        <button className="btn btn-ghost shrink-0" onClick={onNewAgent}><Plus size={14} /> {t("Nouveau Pok")}</button>
-      </div>
-      <Editor key={agent.id} agent={agent} ai={data.ai} onChange={onChange} onDirty={setDirty} />
+    <div className="flex flex-col gap-3">
+      <ul className="divide-y divide-border rounded-card border border-border">
+        {data.agents.map((a) => {
+          const open = a.id === agent?.id;
+          return (
+            <li key={a.id} id={`settings-pok-${a.id}`} className="scroll-mt-4">
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => choose(a.id)}
+                className="flex w-full items-center gap-3 rounded-card px-4 py-3 text-left transition-colors duration-120 hover:bg-accent/40"
+              >
+                <AgentAvatar agent={a} size={32} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{a.name}</span>
+                  <span className="block truncate text-caption text-muted-foreground">{AGENT_TYPES[a.type]?.label}{a.paused ? ` · ${t("En pause")}` : ""}</span>
+                </span>
+                <ChevronDown size={16} className={cn("shrink-0 text-ink-3 transition-transform duration-200", open && "rotate-180")} />
+              </button>
+              {open && <div className="px-4 pt-4"><Editor key={a.id} agent={a} ai={data.ai} onChange={onChange} onDirty={setDirty} /></div>}
+            </li>
+          );
+        })}
+      </ul>
+      <Button className="self-start" onClick={onNewAgent}><Plus size={14} /> {t("Nouveau Pok")}</Button>
     </div>
   );
 }

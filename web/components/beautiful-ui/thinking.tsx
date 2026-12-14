@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Brain, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Shimmer } from "./shimmer";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -18,15 +18,14 @@ export function Thinking({ text, working, ms }: { text?: any; working?: any; ms?
         type="button"
         aria-expanded={expanded}
         onClick={() => setManual(!expanded)}
-        className="-mx-1.5 flex min-h-8 w-fit items-center gap-2 rounded-control px-1.5 transition-colors duration-100 hover:bg-hover-2"
+        className="flex min-h-7 w-fit items-center gap-1.5 rounded-chip px-1 text-ink-3 transition-colors duration-100 hover:text-foreground"
       >
-        <Brain size={16} className={working ? "text-ink-2" : "text-ink-3"} />
         {working ? (
           <Shimmer className="text-ui font-medium">{t("Réflexion")}</Shimmer>
         ) : (
-          <span className="text-ui font-medium text-ink-2">{seconds ? t("A réfléchi pendant {0} s", seconds) : t("Réflexion")}</span>
+          <span className="text-caption">{seconds ? t("A réfléchi pendant {0} s", seconds) : t("Réflexion")}</span>
         )}
-        <ChevronDown size={14} className={cn("text-ink-3 transition-transform duration-300", expanded && "rotate-180")} />
+        <ChevronDown size={14} className={cn("transition-transform duration-300", expanded && "rotate-180")} />
       </button>
       <div className="grid transition-[grid-template-rows,opacity] duration-300 ease-[var(--ease-out)]" style={{ gridTemplateRows: expanded ? "1fr" : "0fr", opacity: expanded ? 1 : 0 }}>
         <div className="overflow-hidden">

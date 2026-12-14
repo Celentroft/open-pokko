@@ -5,34 +5,31 @@ import { Camera, Monitor, MonitorPlay, Terminal, Wrench, X } from "lucide-react"
 import { LiveScreen } from "@/components/app/live-screen";
 import { Button } from "@/components/ui/button";
 import { useConfirm, useToast } from "@/components/ui/feedback";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Page, SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
-const CARD = "rounded-[26px] border-2 border-border bg-surface p-5 shadow-[0_6px_0_var(--edge)]";
-const MODES = { plan: "Plan", ask: "Demander", auto: "Auto", bypass: "Sans limite" };
+const CARD = "rounded-card border border-border p-4";
+const MODES = { plan: t("Plan"), ask: t("Demander"), auto: t("Auto"), bypass: t("Sans limite") };
 
 // Les ordinateurs reliés (Pokko Nest et Pokko Burrow), et de quoi les piloter à distance.
 export function Computers({ computers, onChange }: { computers: any[]; onChange: () => Promise<void> }) {
   return (
-    <div className="animate-page h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-[760px] flex-col gap-5 px-4 pb-12 pt-4 sm:px-6">
-        <div>
-          <h1 className="text-[30px] font-bold leading-tight sm:text-[36px]">{t("Les nids de ta bande")}</h1>
-          <p className="mt-1 text-body text-muted-foreground">{t("Les ordinateurs où tes Poks peuvent travailler : le tien, ou leur propre terrier.")}</p>
-        </div>
+    <Page title={t("Ordinateurs")} subtitle={t("Là où tes Poks peuvent travailler : ton ordinateur, ou leur propre terrier.")}>
+      <div className="flex flex-col gap-3">
         {computers.map((c) => (
           <Computer key={c.id} computer={c} onChange={onChange} />
         ))}
         <Recipes />
         {!computers.length && (
-          <div className={cn(CARD, "text-center")}>
-            <p className="text-[18px] font-semibold">{t("Aucun ordinateur pour l’instant")}</p>
-            <p className="mt-1 text-muted-foreground">{t("Installe Pokko Nest sur ton ordinateur, ou crée un terrier avec Pokko Burrow sur ton serveur.")}</p>
-          </div>
+          <EmptyState icon={Monitor} title={t("Aucun ordinateur pour l’instant")}>
+            {t("Installe Pokko Nest sur ton ordinateur, ou crée un terrier avec Pokko Burrow sur ton serveur.")}
+          </EmptyState>
         )}
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -58,15 +55,16 @@ function Recipes() {
 
   if (!recipes.length) return null;
   return (
-    <section className={cn(CARD, "order-last flex flex-col gap-3")}>
-      <h2 className="text-[20px] font-semibold">{t("Les outils fabriqués par ta bande")}</h2>
+    <section className="order-last mt-6">
+      <SectionTitle>{t("Outils fabriqués par ta bande")}</SectionTitle>
+      <div className="divide-y divide-border rounded-card border border-border">
       {recipes.map((r) => (
-        <div key={r.id} className="flex items-start gap-3 border-t border-border pt-3">
-          <Wrench size={18} className="mt-1 shrink-0 text-muted-foreground" />
+        <div key={r.id} className="flex items-start gap-3 px-3.5 py-3">
+          <Wrench size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
           <details className="min-w-0 flex-1">
             <summary className="cursor-pointer">
-              <span className="font-semibold">{r.name}</span>
-              <span className="block text-ui text-muted-foreground">{r.description}</span>
+              <span className="text-ui font-medium">{r.name}</span>
+              <span className="block text-caption text-muted-foreground">{r.description}</span>
             </summary>
             <ol className="mt-2 list-decimal pl-5 text-caption text-muted-foreground">
               {r.steps.map((step: string, i: number) => (
@@ -77,6 +75,7 @@ function Recipes() {
           <Button variant="ghost" size="sm" onClick={() => remove(r)}>{t("Supprimer")}</Button>
         </div>
       ))}
+      </div>
     </section>
   );
 }
@@ -116,25 +115,25 @@ function Computer({ computer: c, onChange }: { computer: any; onChange: () => Pr
   return (
     <section className={cn(CARD, "flex flex-col gap-4")}>
       <div className="flex flex-wrap items-center gap-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-[16px] bg-muted"><Monitor size={24} /></span>
+        <span className="grid size-9 shrink-0 place-items-center rounded-control bg-muted text-muted-foreground"><Monitor size={18} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[20px] font-semibold leading-6">{c.name}</h2>
-          <p className="flex items-center gap-1.5 text-ui text-muted-foreground">
-            <span className={cn("size-2.5 rounded-full", usable ? "bg-[#5FD6A0]" : "bg-border-strong")} />
+          <h2 className="truncate text-ui font-semibold">{c.name}</h2>
+          <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
+            <span className={cn("size-1.5 rounded-full", usable ? "bg-success" : "bg-border-strong")} />
             {c.burrow && t("Terrier · ")}{!c.online ? t("Éteint") : c.paused ? t("En pause") : t("Connecté · mode {0}", MODES[c.mode] ?? c.mode)}
           </p>
         </div>
         {c.burrow ? (
-          <Button variant={live ? "secondary" : "primary"} disabled={!usable} onClick={() => setLive(!live)}>
+          <Button size="sm" disabled={!usable} onClick={() => setLive(!live)}>
             {live ? <><X size={16} /> {t("Fermer le bureau")}</> : <><MonitorPlay size={16} /> {t("Ouvrir le bureau")}</>}
           </Button>
         ) : (
-          <Button disabled={!usable} busy={busy === "screen"} onClick={() => ask("screen")}><Camera size={16} /> {t("Voir l’écran")}</Button>
+          <Button size="sm" disabled={!usable} busy={busy === "screen"} onClick={() => ask("screen")}><Camera size={16} /> {t("Voir l’écran")}</Button>
         )}
-        <Button variant="ghost" onClick={remove}>{t("Retirer")}</Button>
+        <Button variant="ghost" size="sm" onClick={remove}>{t("Retirer")}</Button>
       </div>
       {live && usable && <LiveScreen id={c.id} name={c.name} />}
-      {screen && <img src={screen} alt={t("Écran de {0}", c.name)} className="w-full rounded-card border-2 border-border" />}
+      {screen && <img src={screen} alt={t("Écran de {0}", c.name)} className="w-full rounded-card border border-border" />}
       {usable && c.remote ? (
         <form
           className="flex gap-2"

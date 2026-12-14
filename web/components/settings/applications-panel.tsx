@@ -1,8 +1,7 @@
 "use client";
 
-import { PROVIDER_SERVICE, SERVICE_COLORS, ServiceIcon } from "@/components/brand/services";
+import { SERVICE_COLORS, ServiceIcon, providerService } from "@/components/brand/services";
 import { Button } from "@/components/ui/button";
-import { SectionTitle } from "@/components/ui/page";
 import { list } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -54,14 +53,11 @@ export function ApplicationsPanel({ data, onTab }: { data?: any; onTab?: (...arg
   };
 
   return (
-    <div className="flex flex-col gap-8">
-      <section>
-        <SectionTitle>{t("Services")}</SectionTitle>
-        <ul className="divide-y divide-border border-y border-border">
+        <ul className="divide-y divide-border rounded-card border border-border px-4">
           <Source service="telegram" name="Telegram" {...bot("telegram")} />
           <Source service="discord" name="Discord" {...bot("discord")} />
           <Source
-            service={PROVIDER_SERVICE[data.ai.name] ?? "ai"}
+            service={providerService(data.providers?.find((p) => p.active) ?? data.ai)}
             name={data.ai.ready ? data.ai.name : "Fournisseur IA"}
             detail={data.ai.ready ? t("Modèle par défaut : {0}", data.ai.defaultModel) : t("Tout service compatible OpenAI")}
             state={data.ai.ready ? "on" : "off"}
@@ -69,7 +65,5 @@ export function ApplicationsPanel({ data, onTab }: { data?: any; onTab?: (...arg
             action={!data.ai.ready && data.user.role === "admin" ? <Button size="sm" onClick={() => onTab?.("providers")}>{t("Configurer")}</Button> : undefined}
           />
         </ul>
-      </section>
-    </div>
   );
 }

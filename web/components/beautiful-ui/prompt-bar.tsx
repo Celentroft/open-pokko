@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Command, Paperclip, Square } from "lucide-react";
+import { ArrowUp, Command, Paperclip, Plus, Square } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Attachments } from "@/components/agents/attachments";
-import { MicButton, SpeakerToggle } from "@/components/agents/voice";
+import { MicButton } from "@/components/agents/voice";
 import { MentionMirror, splitMentions } from "@/components/agents/mention";
+import { Button } from "@/components/ui/button";
+import { Menu, type MenuItem } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -18,9 +20,10 @@ function parseToken(draft) {
 const MENU = "absolute z-20 rounded-card bg-surface p-1 shadow-raised";
 const POP = { animation: "pop-in 160ms var(--ease-out) both" };
 
-// Zone de saisie : « @ » pour citer un Pok, « / » pour une commande.
+// Zone de saisie : « + » pour joindre ou lancer quelque chose, « @ » pour citer un Pok, « / » pour une commande.
+// À droite, le micro quand elle est vide, l'envoi dès qu'on tape.
 // Le brouillon est contrôlé par le parent : il survit à une erreur d'envoi et au changement d'agent.
-export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop, draft, onDraft, autoFocus, files = [], onFiles, onRemoveFile, onVoice, reading, onReading }: { onVoice?: (text: string) => void; reading?: boolean; onReading?: (on: boolean) => void; files?: any[]; onFiles?: (files: File[]) => void; onRemoveFile?: (index: number) => void; placeholder?: any; sources?: any; commands?: any; busy?: any; onSend?: (...args: any[]) => any; onStop?: (...args: any[]) => any; draft?: any; onDraft?: (...args: any[]) => any; autoFocus?: any }) {
+export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop, draft, onDraft, autoFocus, files = [], onFiles, onRemoveFile, onVoice, actions = [] }: { onVoice?: (text: string) => void; actions?: MenuItem[]; files?: any[]; onFiles?: (files: File[]) => void; onRemoveFile?: (index: number) => void; placeholder?: any; sources?: any; commands?: any; busy?: any; onSend?: (...args: any[]) => any; onStop?: (...args: any[]) => any; draft?: any; onDraft?: (...args: any[]) => any; autoFocus?: any }) {
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef(null);
@@ -43,7 +46,7 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
     const el = input.current;
     el.style.height = "0px";
     const height = el.scrollHeight;
-    el.style.height = `${Math.min(Math.max(height, 44), 200)}px`;
+    el.style.height = `${Math.min(Math.max(height, 36), 200)}px`;
     el.style.overflowY = height > 200 ? "auto" : "hidden";
   }, [draft]);
 
@@ -87,7 +90,7 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
     }
   }
 
-  const button = "grid size-[46px] shrink-0 place-items-center rounded-full bg-brand text-brand-foreground transition-transform duration-150 active:scale-[0.94]";
+  const button = "grid size-9 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground transition-[transform,opacity] duration-150 active:scale-95";
   const peers = menu === "at" ? rows.filter((r) => r.peer) : [];
   const data = menu === "at" ? rows.filter((r) => !r.peer) : rows;
   const optionId = (i) => `${listId}-${i}`;
@@ -133,7 +136,7 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
         </div>
       )}
       {files.length > 0 && <div className="mb-2"><Attachments files={files} onRemove={onRemoveFile} /></div>}
-      <div className="flex items-end gap-2.5 rounded-[32px] border-[3px] border-line bg-surface py-2 pl-2 pr-2 transition-colors focus-within:border-line-strong">
+      <div className="flex items-end gap-1.5 rounded-composer border border-input bg-surface p-[5px] transition-colors focus-within:border-border-strong">
         {onFiles && (
           <>
             <input
@@ -147,14 +150,19 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
                 input.current.focus();
               }}
             />
-            <button type="button" aria-label={t("Joindre un fichier")} onClick={() => picker.current.click()} className="grid size-[46px] shrink-0 place-items-center rounded-full text-ink-3 hover:bg-hover hover:text-ink">
-              <Paperclip size={20} />
-            </button>
+            <Menu
+              label={t("Ajouter")}
+              side="top"
+              align="start"
+              width={250}
+              items={[{ label: t("Joindre un fichier"), icon: Paperclip, onSelect: () => picker.current.click() }, ...actions]}
+              trigger={<Button variant="ghost" icon aria-label={t("Ajouter")} className="bg-muted pointer-coarse:size-9"><Plus size={18} /></Button>}
+            />
           </>
         )}
         <div className="relative min-w-0 flex-1">
         {colored && (
-          <div ref={mirror} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap py-[10px] text-[17px] leading-6 text-ink [overflow-wrap:anywhere]">
+          <div ref={mirror} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap px-1.5 py-[7px] text-body max-sm:text-[16px] text-ink [overflow-wrap:anywhere]">
             <MentionMirror text={draft} agents={peerList} />
           </div>
         )}
@@ -181,18 +189,18 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
           aria-expanded={menu ? true : undefined}
           aria-controls={menu ? listId : undefined}
           aria-activedescendant={menu && rows.length ? optionId(index) : undefined}
-          className={cn("relative block w-full resize-none bg-transparent py-[10px] text-[17px] leading-6 text-ink outline-none [overflow-wrap:anywhere] placeholder:text-ink-3", colored && "text-transparent caret-ink")}
+          className={cn("relative block w-full resize-none bg-transparent px-1.5 py-[7px] text-body max-sm:text-[16px] text-ink outline-none [overflow-wrap:anywhere] placeholder:text-ink-3", colored && "text-transparent caret-ink")}
         />
         </div>
-        {onReading && <SpeakerToggle on={!!reading} onChange={onReading} />}
-        {onVoice && <MicButton onText={onVoice} disabled={!!busy} />}
         {busy ? (
           <button type="button" aria-label={t("Arrêter la réponse")} onClick={onStop} className={button}>
-            <Square size={14} fill="currentColor" strokeWidth={0} />
+            <Square size={12} fill="currentColor" strokeWidth={0} />
           </button>
+        ) : onVoice && !canSend ? (
+          <MicButton onText={onVoice} />
         ) : (
-          <button type="button" aria-label={t("Envoyer")} aria-disabled={!canSend} onClick={send} className={button}>
-            <ArrowUp size={20} strokeWidth={2.8} />
+          <button type="button" aria-label={t("Envoyer")} aria-disabled={!canSend} onClick={send} className={cn(button, !canSend && "opacity-25")}>
+            <ArrowUp size={18} strokeWidth={2.4} />
           </button>
         )}
       </div>

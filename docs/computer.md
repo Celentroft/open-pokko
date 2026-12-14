@@ -18,7 +18,7 @@ cd burrow
 ./burrow new pip http://localhost:3000
 ```
 
-Dans l'onglet **Ordis**, « Ouvrir le bureau » montre l'écran en direct. Tu peux y cliquer et taper pour prendre la main.
+Dans **Ordinateurs**, « Ouvrir le bureau » montre l'écran en direct. Tu peux y cliquer et taper pour prendre la main.
 
 Pour que le Pok voie l'écran, choisis un modèle qui lit les images.
 
@@ -27,7 +27,7 @@ Pour que le Pok voie l'écran, choisis un modèle qui lit les images.
 1. Ouvre Pokko Nest, indique l'adresse de ton instance, ton e-mail et ton mot de passe.
 2. Choisis le mode **dans l'application** : Plan, Demander, Auto ou Sans limite.
 
-L'onglet **Ordis** permet de voir l'écran et, si tu l'actives dans l'application, de taper des commandes à distance.
+La page **Ordinateurs** permet de voir l'écran et, si tu l'actives dans l'application, de taper des commandes à distance.
 
 ### Navigateur
 

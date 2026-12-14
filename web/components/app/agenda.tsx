@@ -1,34 +1,37 @@
 "use client";
 
 import { useState } from "react";
+import { CalendarClock, Check, Plus } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useConfirm, useToast } from "@/components/ui/feedback";
+import { Page, SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { clock, dayLabel, longDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
-
-const PILL = "flex h-11 shrink-0 items-center rounded-full border-2 px-5 text-body font-semibold";
+import { language, t } from "@/lib/i18n";
 
 function Entry({ time, title, detail, agent, children }: { time: string; title: string; detail: string; agent?: any; children?: React.ReactNode }) {
   return (
-    <li className="flex items-center gap-4 rounded-[26px] border-2 border-border bg-surface px-5 py-4 shadow-[0_6px_0_var(--edge)]">
-      <span className="w-[66px] shrink-0 text-[22px] font-bold tabular-nums">{time}</span>
-      {agent && <AgentAvatar agent={{ ...agent, paused: false, offline: null }} size={44} className="max-sm:hidden" />}
+    <li className="flex items-center gap-3 px-4 py-3">
+      <span className="w-11 shrink-0 text-ui tabular-nums text-muted-foreground">{time}</span>
+      {agent && <AgentAvatar agent={{ ...agent, paused: false, offline: null }} size={28} className="max-sm:hidden" />}
       <span className="min-w-0 flex-1">
-        <span className="block text-[18px] font-semibold leading-6">{title}</span>
-        <span className="block text-ui text-muted-foreground">{detail}</span>
+        <span className="block text-ui font-medium [overflow-wrap:anywhere]">{title}</span>
+        <span className="block text-caption text-muted-foreground">{detail}</span>
       </span>
       {children}
     </li>
   );
 }
 
+const LIST = "divide-y divide-border rounded-card border border-border";
+
 // « Aujourd’hui », « Vendredi » dans la semaine, la date au-delà.
 function futureDay(time: number) {
-  if (dayLabel(time) === "Aujourd’hui") return t("Aujourd’hui");
+  if (dayLabel(time) === t("Aujourd’hui")) return t("Aujourd’hui");
   if (time - Date.now() > 6 * 864e5) return longDate(time);
-  const name = new Date(time).toLocaleDateString("fr-FR", { weekday: "long" });
+  const name = new Date(time).toLocaleDateString(language(), { weekday: "long" });
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
@@ -73,35 +76,38 @@ export function Agenda({ agenda, agents, onOpen, onAdd, onMission, onChange }: {
   }
 
   const today = [
-    ...agenda.reminders.filter((r) => futureDay(r.at) === "Aujourd’hui").map((r) => ({ reminder: r, time: clock(r.at) })),
+    ...agenda.reminders.filter((r) => futureDay(r.at) === t("Aujourd’hui")).map((r) => ({ reminder: r, time: clock(r.at) })),
     ...agenda.meetings.map((m) => ({ meeting: m, time: m.time })),
   ].sort((a, b) => a.time.localeCompare(b.time));
   const days: { label: string; items: any[] }[] = today.length ? [{ label: t("Aujourd’hui"), items: today }] : [];
   for (const r of agenda.reminders) {
     const label = futureDay(r.at);
-    if (label === "Aujourd’hui") continue;
+    if (label === t("Aujourd’hui")) continue;
     if (days.at(-1)?.label !== label) days.push({ label, items: [] });
     days.at(-1).items.push({ reminder: r, time: clock(r.at) });
   }
 
   return (
-    <div className="animate-page h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-[760px] flex-col gap-4 px-4 pb-10 pt-4 sm:px-6">
-        <h1 className="text-[30px] font-bold leading-tight sm:text-[36px]">{t("Ce que la bande a prévu")}</h1>
+    <Page
+      title={t("Agenda")}
+      subtitle={t("Missions, rappels et réunions. Pour en ajouter, dis-le simplement à un Pok.")}
+      action={
+        <div className="flex gap-2">
+          <Button onClick={onAdd}><Plus size={15} /> {t("Rappel")}</Button>
+          <Button onClick={onMission}><Plus size={15} /> {t("Mission")}</Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-8">
         {agenda.missions.length > 0 && (
-          <section className="flex flex-col gap-4">
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[17px] font-semibold text-muted-foreground">{t("Missions")}</h2>
-              {notifications === "default" && (
-                <button onClick={allowNotifications} className="text-ui font-semibold text-brand hover:underline">{t("Me prévenir quand c’est fait")}</button>
-              )}
-            </div>
-            <ul className="flex flex-col gap-4">
+          <section>
+            <SectionTitle action={notifications === "default" && <Button variant="ghost" size="sm" onClick={allowNotifications}>{t("Me prévenir quand c’est fait")}</Button>}>{t("Missions")}</SectionTitle>
+            <ul className={LIST}>
               {agenda.missions.map((m) => (
-                <Entry key={m.id} time={clock(m.nextAt)} title={m.title} detail={t("{0} · {1} · prochaine : {2}", m.when, m.team?.length ? m.team.join(" → ") : (owner(m.agentId)?.name ?? "un Pok"), futureDay(m.nextAt).toLowerCase())} agent={owner(m.agentId)}>
-                  <span className="flex gap-2 max-sm:flex-col">
-                    <button onClick={() => mission(m.id, "POST")} className={cn(PILL, "border-[#5FD6A0] hover:bg-accent")}>{t("Lancer")}</button>
-                    <button onClick={() => mission(m.id, "DELETE")} className={cn(PILL, "border-border-strong hover:bg-accent")}>{t("Arrêter")}</button>
+                <Entry key={m.id} time={clock(m.nextAt)} title={m.title} detail={t("{0} · {1} · prochaine : {2}", m.when, m.team?.length ? m.team.join(" → ") : (owner(m.agentId)?.name ?? t("un Pok")), futureDay(m.nextAt).toLowerCase())} agent={owner(m.agentId)}>
+                  <span className="flex shrink-0 gap-1 max-sm:flex-col">
+                    <Button size="sm" onClick={() => mission(m.id, "POST")}>{t("Lancer")}</Button>
+                    <Button size="sm" variant="ghost" onClick={() => mission(m.id, "DELETE")}>{t("Arrêter")}</Button>
                   </span>
                 </Entry>
               ))}
@@ -109,32 +115,29 @@ export function Agenda({ agenda, agents, onOpen, onAdd, onMission, onChange }: {
           </section>
         )}
         {days.map((day) => (
-          <section key={day.label} className="flex flex-col gap-4">
-            <h2 className="mt-2.5 text-[17px] font-semibold text-muted-foreground">{day.label}</h2>
-            <ul className="flex flex-col gap-4">
+          <section key={day.label}>
+            <SectionTitle>{day.label}</SectionTitle>
+            <ul className={LIST}>
               {day.items.map(({ reminder: r, meeting: m, time }) =>
                 m ? (
-                  <Entry key={`m${m.agentId}`} time={time} title={t("Réunion de la bande")} detail={t("Tous les jours, animée par {0}", owner(m.agentId)?.name ?? "un Pok")} agent={owner(m.agentId)}>
-                    <button onClick={() => onOpen(m.agentId)} className={cn(PILL, "border-border-strong hover:bg-accent")}>{t("Ouvrir")}</button>
+                  <Entry key={`m${m.agentId}`} time={time} title={t("Réunion de la bande")} detail={t("Tous les jours, animée par {0}", owner(m.agentId)?.name ?? t("un Pok"))} agent={owner(m.agentId)}>
+                    <Button size="sm" variant="ghost" onClick={() => onOpen(m.agentId)}>{t("Ouvrir")}</Button>
                   </Entry>
                 ) : (
-                  <Entry key={r.id} time={time} title={r.text} detail={t("Rappel de {0}", owner(r.agentId)?.name ?? "un Pok")} agent={owner(r.agentId)}>
-                    <button onClick={() => tick(r.id)} disabled={done.includes(r.id)} className={cn(PILL, "border-[#5FD6A0]", done.includes(r.id) ? "bg-[#5FD6A0] text-[#2B1D16]" : "hover:bg-accent")}>
-                      {done.includes(r.id) ? t("Fait !") : t("C’est fait")}
-                    </button>
+                  <Entry key={r.id} time={time} title={r.text} detail={t("Rappel de {0}", owner(r.agentId)?.name ?? t("un Pok"))} agent={owner(r.agentId)}>
+                    <Button size="sm" onClick={() => tick(r.id)} disabled={done.includes(r.id)}><Check size={14} /> {done.includes(r.id) ? t("Fait !") : t("C’est fait")}</Button>
                   </Entry>
                 ),
               )}
             </ul>
           </section>
         ))}
-        <button onClick={onMission} className="mt-3.5 w-full rounded-[26px] border-[3px] border-dashed border-border-strong p-5 text-center text-[17px] font-medium hover:border-brand">
-          {t("Donner une mission : un Pok la fait tout seul, à l’heure que tu veux")}
-        </button>
-        <button onClick={onAdd} className="w-full rounded-[26px] border-[3px] border-dashed border-border-strong p-5 text-center text-[17px] font-medium hover:border-brand">
-          {days.length || agenda.missions.length ? t("Ajouter un rappel") : t("Rien de prévu pour l’instant")} {t(": dis-le simplement à un Pok")}
-        </button>
+        {!days.length && !agenda.missions.length && (
+          <EmptyState icon={CalendarClock} title={t("Rien de prévu pour l’instant")}>
+            {t("« Rappelle-moi d’appeler Léa demain à 9 h » : un Pok s’en occupe.")}
+          </EmptyState>
+        )}
       </div>
-    </div>
+    </Page>
   );
 }

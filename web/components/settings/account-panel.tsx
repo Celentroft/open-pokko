@@ -12,7 +12,7 @@ import { Field, SecretInput } from "@/components/ui/field";
 import { SectionTitle } from "@/components/ui/page";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tip";
-import { useTooltip } from "@/components/ui/tooltip";
+import { useTooltip } from "@/components/ui/chart-tip";
 import { api } from "@/lib/client";
 import { compact, integer, longDate, plural } from "@/lib/format";
 import { dayKey, tokenLabel, tokenStats } from "@/lib/stats";
@@ -47,7 +47,7 @@ function Heatmap({ byDay }: { byDay?: any }) {
     <div ref={tooltip.box} className="relative">
       <div className="flex gap-2">
         <div className="mt-4 flex shrink-0 flex-col gap-[3px] text-[10px] leading-[10px] text-ink-3" aria-hidden>
-          {["lun.", "", "mer.", "", "ven.", "", ""].map((d, i) => <span key={i} className="h-[10px]">{d}</span>)}
+          {[t("lun."), "", t("mer."), "", t("ven."), "", ""].map((d, i) => <span key={i} className="h-[10px]">{d}</span>)}
         </div>
         <div className="overflow-x-auto pb-1" dir="rtl">
           <div className="flex w-max gap-[3px] pr-4" dir="ltr">
@@ -130,14 +130,12 @@ function PasswordForm({ onDone }: { onDone?: (...args: any[]) => any }) {
 
 export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...args: any[]) => any }) {
   const { user } = data;
-  const stats = tokenStats(data.log, user.createdAt);
   const [editing, setEditing] = useState(false);
   const [password, setPassword] = useState(false);
   const [name, setName] = useState(user.name);
   const [error, setError] = useState("");
   const file = useRef(null);
   const toast = useToast();
-  const topAgent = data.agents.toSorted((a, b) => (stats.byAgent[b.id] ?? 0) - (stats.byAgent[a.id] ?? 0))[0];
 
   async function save(patch, message) {
     setError("");
@@ -162,27 +160,13 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
     }
   }
 
-  async function share() {
-    const text = t("Mon activité Open-Pokko : {0}, {1}, pic à {2} par jour.", plural(stats.total, "token"), plural(stats.activeDays, "jour actif", "jours actifs"), integer(stats.peak));
-    if (await copyText(text)) toast(t("Résumé copié"), { detail: text });
-    else toast(t("Copie impossible"), { tone: "error" });
-  }
-
-  const cards = [
-    ["Tokens totaux", stats.total],
-    ["Pic journalier", stats.peak],
-    ["Jours actifs", stats.activeDays],
-    ["Moyenne par jour", Math.round(stats.average)],
-  ];
-  const io = stats.input + stats.output;
-
   return (
     <div className="flex flex-col">
-      <div className="flex items-center gap-5 max-sm:flex-col max-sm:text-center">
+      <div className="flex items-center gap-4">
         <div className="relative shrink-0">
           <Tip label={t("Changer la photo")}>
             <button onClick={() => file.current.click()} aria-label={t("Changer la photo de profil")} className="group relative block rounded-full">
-              <UserAvatar user={user} size={88} />
+              <UserAvatar user={user} size={64} />
               <span className="absolute inset-0 grid place-items-center rounded-full bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                 <Camera size={20} />
               </span>
@@ -204,11 +188,11 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
               <Button icon variant="ghost" aria-label={t("Annuler")} onClick={() => { setEditing(false); setName(user.name); }}><X size={16} /></Button>
             </form>
           ) : (
-            <div className="flex items-center gap-2 max-sm:justify-center">
-              <h3 className="truncate text-page font-semibold tracking-[-0.02em]">{user.name}</h3>
+            <div className="flex items-center gap-2">
+              <h3 className="truncate text-heading font-semibold">{user.name}</h3>
               <UserBadges ids={user.badges} size={18} max={6} />
               <Tip label={t("Modifier le nom")}>
-                <button onClick={() => setEditing(true)} aria-label={t("Modifier le nom")} className="btn btn-ghost btn-icon"><Pencil size={15} /></button>
+                <Button variant="ghost" icon size="sm" onClick={() => setEditing(true)} aria-label={t("Modifier le nom")}><Pencil size={14} /></Button>
               </Tip>
             </div>
           )}
@@ -221,7 +205,45 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border sm:grid-cols-4">
+      <div className="mt-6">
+        {password ? (
+          <PasswordForm onDone={() => setPassword(false)} />
+        ) : (
+          <div className="flex items-center gap-3 rounded-card border border-border p-4">
+            <KeyRound size={18} className="text-muted-foreground" />
+            <span className="flex-1 text-ui">{t("Mot de passe")}</span>
+            <Button size="sm" onClick={() => setPassword(true)}>{t("Modifier")}</Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Ce que les Poks ont consommé depuis le début, et les badges.
+export function ActivityPanel({ data }: { data?: any }) {
+  const { user } = data;
+  const stats = tokenStats(data.log, user.createdAt);
+  const toast = useToast();
+  const topAgent = data.agents.toSorted((a, b) => (stats.byAgent[b.id] ?? 0) - (stats.byAgent[a.id] ?? 0))[0];
+
+  async function share() {
+    const text = t("Mon activité Open-Pokko : {0}, {1}, pic à {2} par jour.", plural(stats.total, "token"), plural(stats.activeDays, "jour actif", "jours actifs"), integer(stats.peak));
+    if (await copyText(text)) toast(t("Résumé copié"), { detail: text });
+    else toast(t("Copie impossible"), { tone: "error" });
+  }
+
+  const cards = [
+    [t("Tokens totaux"), stats.total],
+    [t("Pic journalier"), stats.peak],
+    [t("Jours actifs"), stats.activeDays],
+    [t("Moyenne par jour"), Math.round(stats.average)],
+  ];
+  const io = stats.input + stats.output;
+
+  return (
+    <div className="flex flex-col">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border sm:grid-cols-4">
         {cards.map(([label, value]) => (
           <div key={label} className="bg-background px-4 py-3.5">
             <div className="text-heading font-semibold tabular-nums">
@@ -283,18 +305,6 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
         </section>
       </div>
 
-      <section className="mt-8">
-        <SectionTitle>{t("Sécurité")}</SectionTitle>
-        {password ? (
-          <PasswordForm onDone={() => setPassword(false)} />
-        ) : (
-          <div className="flex items-center gap-3 rounded-card border border-border p-4">
-            <KeyRound size={18} className="text-muted-foreground" />
-            <span className="flex-1 text-ui">{t("Mot de passe")}</span>
-            <Button size="sm" onClick={() => setPassword(true)}>{t("Modifier")}</Button>
-          </div>
-        )}
-      </section>
     </div>
   );
 }

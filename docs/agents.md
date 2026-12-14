@@ -202,4 +202,4 @@ Un Pok entier tient dans un fichier. Menu du Pok → **Exporter en .pok** :
 
 Les clés, les bots Discord et Telegram et les connecteurs ne sont jamais dans le fichier : rebranche-les après le déménagement.
 
-Pour l'accueillir : crée un nouveau Pok (l'œuf), puis **J'ai déjà un fichier .pok**. Tu vois qui c'est avant de l'accepter. Son navigateur est désactivé à l'arrivée. Un .pok reçu de quelqu'un contient ses consignes : lis-les avant de l'accueillir.
+Pour l'accueillir : clique sur **+**, **Nouveau Pok**, puis **J'ai déjà un fichier .pok**. Tu vois qui c'est avant de l'accepter. Son navigateur est désactivé à l'arrivée. Un .pok reçu de quelqu'un contient ses consignes : lis-les avant de l'accueillir.

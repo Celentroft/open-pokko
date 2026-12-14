@@ -1,36 +1,55 @@
-"use client";
+"use client"
 
-import { useRef, useState } from "react";
+import * as React from "react"
+import { cn } from "@/lib/utils"
+import { Tooltip as TooltipPrimitive } from "radix-ui"
 
-// Petite bulle au survol d'un graphique. `bind(texte)` se pose sur chaque élément.
-export function useTooltip() {
-  const box = useRef(null);
-  const [tip, setTip] = useState(null);
-
-  function show(event, text) {
-    const frame = box.current.getBoundingClientRect();
-    const target = event.currentTarget.getBoundingClientRect();
-    const x = target.left - frame.left + target.width / 2;
-    setTip({ text, x: Math.max(90, Math.min(frame.width - 90, x)), y: target.top - frame.top });
-  }
-
-  const bind = (text) => ({
-    "aria-label": text,
-    onPointerEnter: (e) => show(e, text),
-    onPointerLeave: () => setTip(null),
-    onFocus: (e) => show(e, text),
-    onBlur: () => setTip(null),
-  });
-
-  const node = tip && (
-    <span
-      role="tooltip"
-      className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-chip px-2.5 py-1 text-caption font-medium shadow-raised"
-      style={{ left: tip.x, top: tip.y - 6, background: "var(--tooltip-bg)", color: "var(--tooltip-fg)" }}
-    >
-      {tip.text}
-    </span>
-  );
-
-  return { box, bind, node };
+function TooltipProvider({
+  delayDuration = 350,
+  ...props
+}: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
+  return (
+    <TooltipPrimitive.Provider
+      data-slot="tooltip-provider"
+      delayDuration={delayDuration}
+      {...props}
+    />
+  )
 }
+
+function Tooltip({
+  ...props
+}: React.ComponentProps<typeof TooltipPrimitive.Root>) {
+  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+}
+
+function TooltipTrigger({
+  ...props
+}: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
+  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
+}
+
+function TooltipContent({
+  className,
+  sideOffset = 6,
+  children,
+  ...props
+}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+  return (
+    <TooltipPrimitive.Portal>
+      <TooltipPrimitive.Content
+        data-slot="tooltip-content"
+        sideOffset={sideOffset}
+        className={cn(
+          "z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in pointer-events-none max-w-64 rounded-[8px] bg-foreground px-2.5 py-1 text-caption font-medium text-balance text-background fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </TooltipPrimitive.Content>
+    </TooltipPrimitive.Portal>
+  )
+}
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }

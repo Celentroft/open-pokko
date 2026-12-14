@@ -52,7 +52,8 @@ export function FeedbackProvider({ children }: { children?: React.ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-3 bottom-[calc(76px+var(--safe-bottom))] z-40 flex flex-col items-center gap-2 md:inset-x-auto md:bottom-5 md:right-5 md:items-end"
+        data-toasts
+        className="pointer-events-none fixed inset-x-3 bottom-[calc(76px+var(--safe-bottom))] z-[100] flex flex-col items-center gap-2 md:inset-x-auto md:bottom-5 md:right-5 md:items-end"
       >
         {toasts.map((item) => {
           const { icon: Icon, className } = TONES[item.tone] ?? TONES.info;

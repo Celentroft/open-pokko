@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, RefreshCw } from "lucide-react";
-import { PROVIDER_SERVICE, ServiceIcon } from "@/components/brand/services";
+import { ServiceIcon, providerService } from "@/components/brand/services";
 import { Button, Spinner } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Field, SecretInput } from "@/components/ui/field";
@@ -52,7 +52,7 @@ export function ProviderForm({ onSaved, onCancel, submitLabel = t("Enregistrer e
 
   function choose(p) {
     setPreset(p);
-    setName(p.name === "Autre" ? "" : p.name);
+    setName(!p.baseUrl ? "" : p.name);
     setBaseUrl(p.baseUrl);
     setApiKey("");
     setModel("");
@@ -92,8 +92,8 @@ export function ProviderForm({ onSaved, onCancel, submitLabel = t("Enregistrer e
                 preset?.name === p.name && "border-brand bg-accent-tint hover:bg-accent-tint",
               )}
             >
-              <ServiceIcon service={PROVIDER_SERVICE[p.name] ?? p.name.toLowerCase()} size={16} className="shrink-0" />
-              <span className="truncate">{p.name}</span>
+              <ServiceIcon service={providerService(p)} size={18} className="shrink-0" />
+              <span className="truncate">{p.baseUrl ? p.name : t("Autre")}</span>
             </button>
           ))}
         </div>

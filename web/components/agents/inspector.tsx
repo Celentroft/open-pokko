@@ -1,0 +1,339 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Camera, Check, Globe, Laptop, Monitor, MousePointerClick, Pencil, Plug, Share2, Trash2, X } from "lucide-react";
+import { BrowserView } from "@/components/agents/browser-view";
+import { LiveScreen } from "@/components/app/live-screen";
+import { TaskRows } from "@/components/beautiful-ui/task-rows";
+import { toolState } from "@/components/beautiful-ui/tool-chips";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/feedback";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { SwitchRow } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AGENT_TYPES, offlineReason } from "@/lib/agents";
+import { api } from "@/lib/client";
+import { clock, dayLabel, of, seconds, shortDate } from "@/lib/format";
+import { store, useMedia } from "@/lib/hooks";
+import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
+
+export type InspectorTab = "notes" | "screen";
+const KEY = "pokko-inspector";
+const WIDE = "(min-width: 1024px)";
+
+// L'onglet ouvert, retenu sur grand écran. Sur petit écran, le panneau couvre la conversation : il reste fermé tant qu'on ne le demande pas.
+export function useInspector(): [InspectorTab | null, (tab: InspectorTab | null) => void] {
+  const [tab, setTab] = useState<InspectorTab | null>(() => {
+    if (typeof window === "undefined" || !window.matchMedia(WIDE).matches) return null;
+    return store.get(KEY, window.innerWidth >= 1280 ? "notes" : null);
+  });
+  const change = useCallback((next: InspectorTab | null) => {
+    setTab(next);
+    if (window.matchMedia(WIDE).matches) store.set(KEY, next);
+  }, []);
+  return [tab, change];
+}
+
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section>
+      <div className="mb-1.5 flex min-h-6 items-center justify-between">
+        <h3 className="section-title">{title}</h3>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const LIST = "divide-y divide-border overflow-hidden rounded-card border border-border";
+const Nothing = ({ children }) => <p className="text-caption text-ink-3">{children}</p>;
+
+// Un souvenir : on le corrige ou on l'efface sur place.
+function Memory({ memory, onChange }: { memory: any; onChange: () => Promise<any> }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+
+  async function save(method: "PATCH" | "DELETE") {
+    setBusy(true);
+    try {
+      await api(`memories/${memory.id}`, method, method === "PATCH" ? { text: draft } : undefined);
+      await onChange();
+      setDraft(null);
+    } catch (e) {
+      toast(method === "PATCH" ? t("Souvenir non modifié") : t("Souvenir non effacé"), { tone: "error", detail: e.message });
+    }
+    setBusy(false);
+  }
+
+  if (draft !== null)
+    return (
+      <li className="p-2">
+        <textarea
+          autoFocus
+          rows={3}
+          maxLength={240}
+          className="field resize-none"
+          aria-label={t("Modifier ce souvenir")}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              setDraft(null);
+            }
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              if (draft.trim()) save("PATCH");
+            }
+          }}
+        />
+        <div className="mt-2 flex justify-end gap-1.5">
+          <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>{t("Annuler")}</Button>
+          <Button size="sm" variant="primary" busy={busy} disabled={!draft.trim()} onClick={() => save("PATCH")}>{t("Enregistrer")}</Button>
+        </div>
+      </li>
+    );
+  return (
+    <li className="group flex items-start gap-1 py-2 pl-3.5 pr-1.5 text-ui">
+      <span className="min-w-0 flex-1 py-0.5 [overflow-wrap:anywhere]">{memory.text}</span>
+      <span className="flex shrink-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
+        <button type="button" aria-label={t("Modifier ce souvenir")} onClick={() => setDraft(memory.text)} className="grid size-7 place-items-center rounded-chip text-ink-3 hover:bg-accent hover:text-foreground"><Pencil size={13} /></button>
+        <button type="button" aria-label={t("Effacer ce souvenir")} disabled={busy} onClick={() => save("DELETE")} className="grid size-7 place-items-center rounded-chip text-ink-3 hover:bg-accent hover:text-destructive"><Trash2 size={13} /></button>
+      </span>
+    </li>
+  );
+}
+
+// Les services branchés, à ouvrir ou fermer pour ce Pok (réservé à l'administrateur).
+function ConnectorSwitches({ agent, crew }: { agent: any; crew: any[] }) {
+  const [list, setList] = useState<any[] | null>(null);
+  const toast = useToast();
+  const load = useCallback(() => api("connectors").then((r) => setList(r.connectors), () => setList([])), []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function toggle(connector: any) {
+    const allowed: string[] = connector.agents ?? crew.map((a) => a.id);
+    const next = allowed.includes(agent.id) ? allowed.filter((id) => id !== agent.id) : [...allowed, agent.id];
+    // Toute la bande cochée : les futurs Poks l'auront aussi.
+    const agents = crew.every((a) => next.includes(a.id)) ? null : next;
+    setList((all) => all.map((c) => (c.id === connector.id ? { ...c, agents } : c)));
+    try {
+      await api(`connectors/${connector.id}`, "PATCH", { agents });
+    } catch (e) {
+      toast(t("Réglage non enregistré"), { tone: "error", detail: e.message });
+      load();
+    }
+  }
+
+  return (list ?? []).map((c) => (
+    <SwitchRow key={c.id} plain icon={<Plug size={16} className="shrink-0 text-ink-3" />} title={c.name} checked={!c.agents || c.agents.includes(agent.id)} onChange={() => toggle(c)} />
+  ));
+}
+
+type Props = {
+  agent: any;
+  messages: any[];
+  approvals: any[];
+  live?: boolean;
+  memories: any[];
+  reminders: any[];
+  routines?: { key: string; title: string; detail: string }[];
+  computers: any[];
+  crew: any[];
+  isAdmin?: boolean;
+  onChange: () => Promise<any>;
+  onAgenda: () => void;
+  onExport: () => void;
+  onBrowser?: () => void;
+  onComputer?: () => void;
+  onPickComputer?: (id: string) => void;
+};
+
+function Notes({ agent, memories, reminders, routines = [], computers, crew, isAdmin, onChange, onAgenda, onExport, onBrowser, onComputer, onPickComputer }: Props) {
+  const tools = AGENT_TYPES[agent.type]?.tools !== "none";
+  const [all, setAll] = useState(false);
+  const can = [t("Chercher sur le web"), t("Lire une page web"), t("Retenir"), t("Te rappeler"), t("Réunir la bande")];
+  return (
+    <div className="flex flex-col gap-6">
+      {!agent.shared && (
+        <>
+          <Section title={t("Ce qu’il sait")}>
+            {memories.length ? (
+              <ul className={LIST}>
+                {memories.slice(0, all ? undefined : 6).map((m) => <Memory key={m.id} memory={m} onChange={onChange} />)}
+              </ul>
+            ) : (
+              <Nothing>{tools ? t("Rien pour l’instant. Dis-lui « retiens que… »") : t("Il ne prend pas de notes.")}</Nothing>
+            )}
+            {memories.length > 6 && !all && <Button size="sm" variant="ghost" className="mt-1.5" onClick={() => setAll(true)}>{t("Tout voir ({0})", memories.length)}</Button>}
+          </Section>
+          <Section title={t("Rappels et routines")} action={<button type="button" onClick={onAgenda} className="rounded-chip text-caption text-ink-3 hover:text-foreground">{t("Agenda")}</button>}>
+            {reminders.length || routines.length ? (
+              <ul className={LIST}>
+                {routines.map((r) => (
+                  <li key={r.key} className="px-3.5 py-2.5">
+                    <p className="text-ui">{r.title}</p>
+                    <p className="text-caption text-ink-3">{r.detail}</p>
+                  </li>
+                ))}
+                {reminders.slice(0, 6).map((r) => (
+                  <li key={r.id} className="px-3.5 py-2.5">
+                    <p className="text-ui [overflow-wrap:anywhere]">{r.text}</p>
+                    <p className="text-caption tabular-nums text-ink-3">{dayLabel(r.at) === t("Aujourd’hui") ? t("Aujourd’hui") : shortDate(r.at)} · {clock(r.at)}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Nothing>{t("Rien de prévu.")}</Nothing>
+            )}
+          </Section>
+        </>
+      )}
+      <Section title={t("Ce qu’il peut faire")}>
+        {tools && !agent.shared && (
+          <div className={cn(LIST, "mb-2.5")}>
+            <SwitchRow plain icon={<Globe size={16} className="shrink-0 text-ink-3" />} title={t("Navigateur")} checked={agent.browser} onChange={onBrowser} />
+            {onComputer && <SwitchRow plain icon={<Laptop size={16} className="shrink-0 text-ink-3" />} title={t("Ordinateur")} checked={agent.computer} onChange={onComputer} />}
+            {onComputer && agent.computer && computers.length > 1 && (
+              <div className="p-2">
+                <select className="field" aria-label={t("Quel ordinateur ?")} value={agent.computerId ?? ""} onChange={(e) => onPickComputer(e.target.value)}>
+                  <option value="">{t("Tous les ordinateurs")}</option>
+                  {computers.map((c) => <option key={c.id} value={c.id}>{c.name}{c.burrow ? t(" (terrier)") : ""}</option>)}
+                </select>
+              </div>
+            )}
+            {isAdmin && <ConnectorSwitches agent={agent} crew={crew} />}
+          </div>
+        )}
+        <p className="text-caption text-muted-foreground">{(tools ? can : [t("Discuter")]).join(" · ")}</p>
+      </Section>
+      {!agent.shared && (
+        <Section title={t("Partager")}>
+          <Button className="w-full" onClick={onExport}><Share2 size={15} /> {t("Exporter en .pok")}</Button>
+        </Section>
+      )}
+    </div>
+  );
+}
+
+const MODES = { plan: t("Plan"), ask: t("Demander"), auto: t("Auto"), bypass: t("Sans limite") };
+
+// Un ordinateur du Pok : le bureau d'un terrier en direct, ou l'état d'un ordinateur relié par Pokko Nest.
+function Computer({ computer: c }: { computer: any }) {
+  const [control, setControl] = useState(false);
+  const [shot, setShot] = useState("");
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const usable = c.online && !c.paused;
+
+  async function look() {
+    setBusy(true);
+    try {
+      setShot(`data:image/png;base64,${(await api(`computers/${c.id}`, "POST", { kind: "screen" })).image}`);
+    } catch (e) {
+      toast(t("Pas de capture"), { tone: "error", detail: e.message });
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-2.5">
+        <Monitor size={17} className="shrink-0 text-ink-3" />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-ui font-medium">{c.name}</h3>
+          <p className="flex items-center gap-1.5 text-micro text-ink-3">
+            <span className={cn("size-1.5 rounded-full", usable ? "bg-success" : "bg-ink-3")} />
+            {c.burrow ? t("Terrier") : "Pokko Nest"} · {!c.online ? t("Éteint") : c.paused ? t("En pause") : MODES[c.mode] ?? c.mode}
+          </p>
+        </div>
+        {usable && (c.burrow ? (
+          <Button size="sm" variant={control ? "primary" : "secondary"} aria-pressed={control} onClick={() => setControl(!control)}>
+            {control ? <><Check size={14} /> {t("Rendre la main")}</> : <><MousePointerClick size={14} /> {t("Prendre la main")}</>}
+          </Button>
+        ) : (
+          <Button size="sm" busy={busy} onClick={look}><Camera size={14} /> {t("Voir l’écran")}</Button>
+        ))}
+      </div>
+      {usable && c.burrow && <LiveScreen id={c.id} name={c.name} control={control} />}
+      {shot && <img src={shot} alt={t("Écran de {0}", c.name)} className="w-full rounded-card border border-border" />}
+    </section>
+  );
+}
+
+function Screen({ agent, messages, approvals, live, computers }: Props) {
+  const lastRun = messages.findLast((m) => m.tools?.length);
+  const seen = messages.findLast((m) => m.tools?.some((x) => x.browser));
+  const offline = offlineReason(agent);
+  const reachable = agent.computer ? computers.filter((c) => !agent.computerId || c.id === agent.computerId) : [];
+  if (offline) return <Nothing>{t("Rien à afficher.")} {offline}</Nothing>;
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Les terriers d'abord : ce sont eux qu'on regarde travailler. */}
+      {reachable.toSorted((a, b) => Number(b.burrow) - Number(a.burrow)).map((c) => <Computer key={c.id} computer={c} />)}
+      {seen && (
+        <Section title={t("Navigateur")}>
+          <BrowserView key={seen.id} agent={agent} steps={seen.tools.filter((x) => x.browser).map((x) => x.browser)} live={live && seen === messages.at(-1)} />
+        </Section>
+      )}
+      {lastRun && (
+        <Section title={t("Dernière exécution")}>
+          <TaskRows
+            key={lastRun.id}
+            rows={lastRun.tools.map((x, i) => ({ key: i, label: t(x.label), amount: x.pending ? null : seconds(x.ms ?? 0), status: toolState(x, approvals), details: x.lines }))}
+          />
+        </Section>
+      )}
+      {!reachable.length && !seen && !lastRun && (
+        <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+          <Monitor size={26} strokeWidth={1.5} className="text-ink-3" />
+          <p className="text-ui font-medium">{t("Son écran est vide")}</p>
+          <p className="text-caption text-muted-foreground">{t("Quand {0} navigue ou travaille sur un ordinateur, tu le vois ici.", agent.name)}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Le panneau de droite : le carnet du Pok et son écran. À côté de la conversation sur grand écran, par-dessus ailleurs.
+export function Inspector({ tab, onTab, ...props }: Props & { tab: InspectorTab | null; onTab: (tab: InspectorTab | null) => void }) {
+  const wide = useMedia(WIDE);
+  const { agent } = props;
+  if (!tab) return null;
+  const shown = agent.shared ? "notes" : tab;
+  const title = shown === "notes" ? t("Carnet {0}", of(agent.name)) : t("Écran {0}", of(agent.name));
+  const content = (
+    <Tabs value={shown} onValueChange={(v) => onTab(v as InspectorTab)} className="min-h-0 flex-1 gap-0">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border pl-4 pr-2.5">
+        {agent.shared ? (
+          <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{title}</h2>
+        ) : (
+          <>
+            <TabsList className="h-8">
+              <TabsTrigger value="notes">{t("Carnet")}</TabsTrigger>
+              <TabsTrigger value="screen">{t("Écran")}</TabsTrigger>
+            </TabsList>
+            <span className="flex-1" />
+          </>
+        )}
+        <Button variant="ghost" icon aria-label={t("Fermer le panneau")} onClick={() => onTab(null)}><X size={18} /></Button>
+      </header>
+      <TabsContent value="notes" className="min-h-0 overflow-y-auto p-4 pb-[calc(24px+var(--safe-bottom))]"><Notes {...props} /></TabsContent>
+      <TabsContent value="screen" className="min-h-0 overflow-y-auto p-4 pb-[calc(24px+var(--safe-bottom))]"><Screen {...props} /></TabsContent>
+    </Tabs>
+  );
+  if (wide) return <aside aria-label={title} className="flex w-[360px] shrink-0 flex-col border-l border-border bg-sidebar xl:w-[380px]">{content}</aside>;
+  return (
+    <Sheet open onOpenChange={(open) => !open && onTab(null)}>
+      <SheetContent aria-describedby={undefined} onOpenAutoFocus={(e) => e.preventDefault()}>
+        <SheetTitle className="sr-only">{title}</SheetTitle>
+        {content}
+      </SheetContent>
+    </Sheet>
+  );
+}

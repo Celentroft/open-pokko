@@ -91,17 +91,17 @@ export { ACCESSORIES, ACCESSORY_NAMES, BANNERS, BANNER_NAMES, EYES, EYES_NAMES, 
 
 // Palette proposée ; n'importe quelle couleur #RRGGBB est aussi acceptée (sélecteur libre).
 export const COLORS = [
-  "#D69A42", "#E0B33A", "#CB7D5E", "#E0794A", "#D95454", "#D95484", "#C25BB8", "#9775E8",
-  "#6466E0", "#2F6BC4", "#2A93C9", "#2BA3A3", "#319B71", "#6FA53A", "#7A8794", "#3B4250",
+  "#FF6B4A", "#3B82F6", "#10B981", "#8B5CF6", "#F59E0B", "#EC4899", "#06B6D4", "#EF4444",
+  "#F97316", "#EAB308", "#84CC16", "#14B8A6", "#6366F1", "#D946EF", "#64748B", "#52525B",
 ];
 export const COLOR_NAMES = {
-  "#D69A42": "Ambre", "#E0B33A": "Or", "#CB7D5E": "Terracotta", "#E0794A": "Orange", "#D95454": "Rouge",
-  "#D95484": "Rose", "#C25BB8": "Magenta", "#9775E8": "Violet", "#6466E0": "Indigo", "#2F6BC4": "Bleu",
-  "#2A93C9": "Azur", "#2BA3A3": "Sarcelle", "#319B71": "Vert", "#6FA53A": "Lime", "#7A8794": "Ardoise", "#3B4250": "Encre",
+  "#FF6B4A": t("Corail"), "#3B82F6": t("Bleu"), "#10B981": t("Menthe"), "#8B5CF6": t("Violet"), "#F59E0B": t("Ambre"),
+  "#EC4899": t("Rose"), "#06B6D4": t("Cyan"), "#EF4444": t("Rouge"), "#F97316": t("Orange"), "#EAB308": t("Jaune"),
+  "#84CC16": t("Lime"), "#14B8A6": t("Sarcelle"), "#6366F1": t("Indigo"), "#D946EF": t("Magenta"), "#64748B": t("Ardoise"), "#52525B": t("Graphite"),
 };
 const HEX = /^#[0-9A-F]{6}$/;
 // Ancien bleu, trop peu contrasté.
-const RENAMED = { "#3678D6": "#2F6BC4" };
+const RENAMED = { "#3678D6": "#3B82F6" };
 
 export const DEFAULT_CONFIG = {
   name: "",

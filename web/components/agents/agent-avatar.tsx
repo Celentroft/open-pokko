@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { accessoryLayers, eyeShapes, mouthShape, patternLayer, shapeOutline } from "@/lib/avatar";
 import { readableOn } from "@/lib/theme";
-import { TONE_DOT, agentStatus } from "@/lib/status";
+import { TONE_DOT } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 // Décalage propre à chaque Pok : ils ne clignent pas tous en même temps.
@@ -38,7 +38,7 @@ function Eyes({ mood, ink, delay, style }: { mood?: any; ink?: any; delay?: any;
 }
 
 // Visage géométrique : forme, motif, yeux, bouche et accessoire (banque de lib/avatar.js) ;
-// les yeux reflètent l'état. `mood` : available | thinking | working | waiting | blocked | done | offline
+// le corps et les yeux portent l'état (animations `pok-*` de globals.css). `mood` : available | thinking | working | waiting | blocked | done | offline
 export function AgentAvatar({ agent, size = 40, mood, tone, className }: { agent?: any; size?: any; mood?: any; tone?: any; className?: string }) {
   const uid = useId().replace(/:/g, "");
   const state = mood ?? (agent.paused || agent.offline ? "offline" : "available");
@@ -49,7 +49,7 @@ export function AgentAvatar({ agent, size = 40, mood, tone, className }: { agent
 
   return (
     <span className={cn("relative inline-grid shrink-0", className)} style={{ width: size, height: size }}>
-      <svg aria-hidden width={size} height={size} viewBox="0 0 40 40" className={cn(offline && "opacity-70 saturate-0")}>
+      <svg aria-hidden width={size} height={size} viewBox="0 0 40 40" className={cn("pok-body overflow-visible", `pok-${state}`, offline && "opacity-60 saturate-0")} style={{ animationDelay: state === "available" ? `-${delay}ms` : undefined }}>
         <clipPath id={`${uid}c`} {...svg(shapeOutline(agent.shape))} />
         <g clipPath={`url(#${uid}c)`}>
           <rect width="40" height="40" fill={agent.color} />
@@ -60,6 +60,9 @@ export function AgentAvatar({ agent, size = 40, mood, tone, className }: { agent
         {agent.mouth && agent.mouth !== "none" && <g {...svg(mouthShape(agent.mouth, ink))} />}
         {acc.front && <g {...svg(acc.front)} />}
       </svg>
+      {state === "blocked" && !tone && (
+        <span aria-hidden className="absolute -right-0.5 -top-0.5 rounded-full bg-[#F59E0B] ring-2 ring-background" style={{ width: Math.max(6, Math.round(size * 0.22)), height: Math.max(6, Math.round(size * 0.22)) }} />
+      )}
       {tone && (
         <span
           aria-hidden
@@ -71,12 +74,25 @@ export function AgentAvatar({ agent, size = 40, mood, tone, className }: { agent
   );
 }
 
-export function Status({ agent, activity, pending, className }: { agent?: any; activity?: any; pending?: any; className?: string }) {
-  const { label, tone } = agentStatus(agent, { activity, pending });
+// Deux ou trois Poks serrés dans un même rond : la bande, un groupe.
+const CLUSTERS = {
+  1: [{ left: "14%", top: "14%", size: 0.72 }],
+  2: [{ left: "0%", top: "6%", size: 0.6 }, { left: "40%", top: "36%", size: 0.6 }],
+  3: [{ left: "24%", top: "-2%", size: 0.52 }, { left: "-2%", top: "46%", size: 0.52 }, { left: "50%", top: "46%", size: 0.52 }],
+};
+
+export function AvatarCluster({ agents, size = 36, className }: { agents: any[]; size?: number; className?: string }) {
+  const shown = agents.slice(0, 3);
   return (
-    <span className={cn("inline-flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground", className)}>
-      <span className={cn("size-1.5 shrink-0 rounded-full", TONE_DOT[tone], tone === "computer" && "motion-safe:animate-pulse")} />
-      <span className="truncate">{label}</span>
+    <span aria-hidden className={cn("relative inline-block shrink-0", className)} style={{ width: size, height: size }}>
+      {shown.map((a, i) => {
+        const at = CLUSTERS[shown.length][i];
+        return (
+          <span key={a.id} className="absolute" style={{ left: at.left, top: at.top }}>
+            <AgentAvatar agent={{ ...a, paused: false, offline: null }} size={Math.round(size * at.size)} />
+          </span>
+        );
+      })}
     </span>
   );
 }

@@ -41,7 +41,7 @@ Permissions incluses :
 
 1. Active le **mode développeur** de Discord (Paramètres → Avancés), puis clic droit sur le salon
    du Pok → **Copier l'identifiant du salon**.
-2. Dans Open-Pokko : Réglages → Agents → ton Pok → Bot Discord. Colle le token et l'ID du salon,
+2. Dans Open-Pokko : Réglages → Poks → ton Pok → Bot Discord. Colle le token et l'ID du salon,
    puis **Connecter le bot**.
 
 Le bot se connecte dans la seconde. La carte du bot affiche son état : **En ligne**,

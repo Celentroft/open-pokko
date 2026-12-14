@@ -10,16 +10,16 @@ import { AGENT_TYPES } from "@/lib/agents";
 import { api } from "@/lib/client";
 import { t } from "@/lib/i18n";
 
-const CHOICE = "flex items-start gap-3.5 rounded-[22px] border-2 border-border bg-surface p-4 text-left shadow-[0_5px_0_var(--edge)] hover:border-brand";
+const CHOICE = "flex items-start gap-3.5 rounded-card border border-border p-4 text-left transition-colors hover:border-border-strong hover:bg-accent/50";
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 // Emporter un Pok : tout, pour le déménager ; ou seulement qui il est, pour le partager.
 export function ExportPok({ agent, onClose }: { agent: any; onClose: () => void }) {
   const choice = (mode: string, Icon: any, title: string, detail: string) => (
     <a href={`/api/agents/${agent.id}/export/${mode}`} download onClick={() => setTimeout(onClose, 300)} className={CHOICE}>
-      <Icon size={22} className="mt-0.5 shrink-0 text-brand" />
+      <Icon size={18} className="mt-0.5 shrink-0 text-muted-foreground" />
       <span>
-        <span className="block font-semibold">{title}</span>
+        <span className="block font-medium">{title}</span>
         <span className="mt-0.5 block text-ui text-muted-foreground">{detail}</span>
       </span>
     </a>
@@ -27,7 +27,7 @@ export function ExportPok({ agent, onClose }: { agent: any; onClose: () => void 
   return (
     <Modal label={t("Exporter {0}", agent.name)} onClose={onClose} className="max-w-[480px]">
       <ModalHeader title={t("Mettre {0} dans un .pok", agent.name)} onClose={onClose} />
-      <div className="flex flex-col gap-4 px-6 pb-6 pt-2 max-sm:px-4">
+      <div className="flex flex-col gap-2.5 px-6 pb-6 pt-2 max-sm:px-4">
         {choice("soul", Share2, t("Pour le partager"), t("Son nom, son look et son caractère. Rien sur toi."))}
         {choice("full", Package, t("Pour le déménager"), t("Tout : aussi ses souvenirs, ses rappels, votre conversation et tes fichiers. Garde ce fichier pour toi."))}
       </div>
@@ -85,15 +85,15 @@ export function ImportPok({ onImported }: { onImported: (id: string) => Promise<
           e.target.value = "";
         }}
       />
-      <button type="button" onClick={() => input.current.click()} className="flex h-11 items-center gap-2 rounded-full px-4 text-[16px] text-muted-foreground hover:text-foreground">
-        <Upload size={17} /> {t("J’ai déjà un fichier .pok")}
-      </button>
+      <Button variant="ghost" onClick={() => input.current.click()}>
+        <Upload size={15} /> {t("J’ai déjà un fichier .pok")}
+      </Button>
       {found && (
         <Modal label={t("Accueillir {0}", found.config.name)} onClose={() => setFound(null)} className="max-w-[440px]">
           <ModalHeader title={t("Quelqu’un frappe à la porte")} onClose={() => setFound(null)} />
           <div className="flex flex-col items-center gap-3 px-6 pb-6 pt-2 text-center">
-            <AgentAvatar agent={{ ...found.config, paused: false, offline: null }} size={110} />
-            <p className="text-[24px] font-bold">{found.config.name}</p>
+            <AgentAvatar agent={{ ...found.config, paused: false, offline: null }} size={88} />
+            <p className="text-page font-semibold">{found.config.name}</p>
             <p className="text-muted-foreground">
               {AGENT_TYPES[found.config.type]?.label}
               {inside.length ? t(" · avec {0}", inside.join(", ")) : ""}

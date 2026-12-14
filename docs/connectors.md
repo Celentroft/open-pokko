@@ -2,7 +2,7 @@
 
 Un connecteur branche un service sur tes Poks : ils reçoivent ses outils et s'en servent pendant la conversation. Les connecteurs suivent le standard [MCP](https://modelcontextprotocol.io).
 
-L'onglet **Connecteurs** est réservé à l'administrateur.
+La page **Connecteurs** est réservé à l'administrateur.
 
 ## La marketplace
 

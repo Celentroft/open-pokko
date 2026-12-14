@@ -1,9 +1,9 @@
-import { Fredoka, JetBrains_Mono } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-const display = Fredoka({ variable: "--font-fredoka", subsets: ["latin"] });
-const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
+const sans = Geist({ variable: "--font-geist", subsets: ["latin"] });
+const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata = {
   title: "Open-Pokko",
@@ -17,14 +17,14 @@ export const viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FBF3E4" },
-    { media: "(prefers-color-scheme: dark)", color: "#17110F" },
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0B0D" },
   ],
 };
 
 export default function RootLayout({ children }: { children?: React.ReactNode }) {
   return (
-    <html lang="fr" className={`${mono.variable} ${display.variable} dark h-full antialiased`} suppressHydrationWarning>
+    <html lang="fr" className={`${mono.variable} ${sans.variable} dark h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Applique le thème enregistré avant le premier rendu : pas de flash de couleur. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

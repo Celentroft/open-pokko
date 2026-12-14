@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, Mic, Square, Volume2, VolumeX } from "lucide-react";
+import { LoaderCircle, Mic, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -181,31 +181,12 @@ export function MicButton({ onText, disabled }: { onText: (text: string) => void
         title={error || label}
         disabled={disabled || !secure || state === "thinking"}
         onClick={() => (state === "listening" ? recorder.current?.stop() : start())}
-        className={cn("relative grid size-[46px] shrink-0 place-items-center rounded-full text-ink-3 hover:bg-hover hover:text-ink disabled:opacity-40", state === "listening" && "bg-[#FF7A59]/20 text-[#FF7A59]", error && "text-destructive")}
+        className={cn("relative grid size-9 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground transition-transform active:scale-95 disabled:opacity-35", error && "bg-destructive/15 text-destructive")}
       >
-        {state === "thinking" ? <LoaderCircle size={20} className="animate-spin" /> : state === "listening" ? <Square size={16} fill="currentColor" strokeWidth={0} /> : <Mic size={20} />}
-        {state === "listening" && <span aria-hidden className="absolute inset-1 animate-ping rounded-full border-2 border-[#FF7A59]/60" />}
+        {state === "thinking" ? <LoaderCircle size={17} className="animate-spin" /> : state === "listening" ? <Square size={13} fill="currentColor" strokeWidth={0} /> : <Mic size={17} />}
+        {state === "listening" && <span aria-hidden className="absolute inset-0 animate-ping rounded-full border border-brand/60" />}
       </button>
       {error && <span role="alert" className="sr-only">{error}</span>}
     </>
-  );
-}
-
-// Lire les réponses à voix haute, pour ce Pok.
-export function SpeakerToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={on ? t("Ne plus lire les réponses à voix haute") : t("Lire les réponses à voix haute")}
-      aria-pressed={on}
-      title={on ? t("Les réponses sont lues à voix haute") : t("Lire les réponses à voix haute")}
-      onClick={() => {
-        if (on) stopSpeaking();
-        onChange(!on);
-      }}
-      className={cn("grid size-[46px] shrink-0 place-items-center rounded-full hover:bg-hover", on ? "text-[#FF7A59]" : "text-ink-3 hover:text-ink")}
-    >
-      {on ? <Volume2 size={20} /> : <VolumeX size={20} />}
-    </button>
   );
 }

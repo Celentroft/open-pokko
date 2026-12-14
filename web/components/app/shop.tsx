@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeCheck, ShieldAlert, TriangleAlert } from "lucide-react";
+import { BadgeCheck, ShieldAlert, Store, TriangleAlert } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
 import { Modal, ModalHeader } from "@/components/ui/modal";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Page } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
-const CARD = "rounded-[26px] border-2 border-border bg-surface shadow-[0_6px_0_var(--edge)]";
+const CARD = "rounded-card border border-border";
 
 // Le Shop : des Poks faits par d'autres, à installer en un clic. Ils arrivent en mode prudent.
 export function Shop({ onInstalled }: { onInstalled: (agentId: string) => Promise<void> | void }) {
@@ -23,38 +25,36 @@ export function Shop({ onInstalled }: { onInstalled: (agentId: string) => Promis
   }, []);
 
   return (
-    <div className="animate-page h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-[960px] flex-col gap-5 px-4 pb-10 pt-4 sm:px-6">
-        <div>
-          <h1 className="text-[30px] font-bold leading-tight sm:text-[36px]">{t("Le Shop")}</h1>
-          <p className="mt-1 text-muted-foreground">{t("Des Poks faits par d’autres. Chacun arrive en")} <strong>{t("mode prudent")}</strong> {t(": sans accès à tes services, à Internet ni à tes autres Poks, tant que tu ne lui fais pas confiance.")}</p>
-        </div>
-        {error && <p role="alert" className="rounded-card border-2 border-destructive/40 px-4 py-3 text-destructive">{error}</p>}
+    <Page
+      wide
+      title={t("Shop")}
+      subtitle={<span className="block max-w-2xl">{t("Des Poks faits par d’autres. Chacun arrive en")} <strong className="font-medium text-foreground">{t("mode prudent")}</strong> {t(": sans accès à tes services, à Internet ni à tes autres Poks, tant que tu ne lui fais pas confiance.")}</span>}
+    >
+        {error && <p role="alert" className="rounded-card border border-destructive/30 px-4 py-3 text-destructive">{error}</p>}
         {!poks && !error && <p className="text-muted-foreground">{t("Chargement…")}</p>}
-        {poks && !poks.length && <p className="text-muted-foreground">{t("Le catalogue est vide pour l’instant.")}</p>}
-        <ul className="grid gap-4 sm:grid-cols-2">
+        {poks && !poks.length && <EmptyState icon={Store} title={t("Le catalogue est vide pour l’instant.")} />}
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {poks?.map((p) => (
-            <li key={p.id} className={cn(CARD, "flex flex-col gap-3 p-5")}>
+            <li key={p.id} className={cn(CARD, "flex flex-col gap-3 p-4")}>
               <div className="flex items-start justify-between gap-3">
                 <span className="min-w-0">
-                  <span className="block truncate text-[19px] font-semibold leading-6">{p.name}</span>
+                  <span className="block truncate text-title font-semibold">{p.name}</span>
                   <span className="block truncate text-caption text-muted-foreground">{t("par")} {p.author}</span>
                 </span>
                 {p.reviewed && (
-                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#5FD6A0]/15 px-2.5 py-1 text-caption font-semibold text-[#5FD6A0]" title={t("Relu par l’équipe Open-Pokko avant d’entrer au catalogue")}>
+                  <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground" title={t("Relu par l’équipe Open-Pokko avant d’entrer au catalogue")}>
                     <BadgeCheck size={14} /> {t("Relu")}
                   </span>
                 )}
               </div>
               <p className="flex-1 text-ui text-muted-foreground">{p.description}</p>
               {p.needs.length > 0 && <p className="text-caption text-muted-foreground">{t("Pour en profiter :")} {p.needs.join(", ")}</p>}
-              <Button onClick={() => setOpen(p.id)}>{t("Voir")}</Button>
+              <Button size="sm" className="self-start" onClick={() => setOpen(p.id)}>{t("Voir")}</Button>
             </li>
           ))}
         </ul>
-      </div>
       {open && <Detail id={open} onClose={() => setOpen(null)} onInstalled={async (id) => { setOpen(null); await onInstalled(id); }} />}
-    </div>
+    </Page>
   );
 }
 
@@ -97,13 +97,13 @@ function Detail({ id, onClose, onInstalled }: { id: string; onClose: () => void;
             </div>
 
             {blocks.length > 0 && (
-              <div role="alert" className="rounded-card border-2 border-destructive/50 bg-destructive/10 p-4">
+              <div role="alert" className="rounded-card border border-destructive/30 p-4">
                 <p className="flex items-center gap-2 font-semibold text-destructive"><ShieldAlert size={18} /> {t("Je ne l’installe pas")}</p>
                 {blocks.map((f, i) => <p key={i} className="mt-2 text-ui"><strong>{f.why}</strong><span className="block text-caption text-muted-foreground [overflow-wrap:anywhere]">« {f.excerpt} »</span></p>)}
               </div>
             )}
             {warns.length > 0 && (
-              <div className="rounded-card border-2 border-warning/40 bg-warning-tint p-4">
+              <div className="rounded-card border border-warning/30 p-4">
                 <p className="flex items-center gap-2 font-semibold text-warning"><TriangleAlert size={18} /> {t("À regarder avant d’installer")}</p>
                 {warns.map((f, i) => <p key={i} className="mt-2 text-ui"><strong>{f.why}</strong><span className="block text-caption text-muted-foreground [overflow-wrap:anywhere]">« {f.excerpt} »</span></p>)}
               </div>

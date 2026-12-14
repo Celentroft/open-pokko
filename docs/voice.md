@@ -18,7 +18,7 @@ La voix est un service à part, **Pokko Chirp** (`open-pokko/chirp`) : il lit le
 ## Utiliser
 
 - Le bouton **micro** dans la barre de message : parle, il s'arrête tout seul après un silence, ton message part transcrit.
-- Le bouton **haut-parleur** : le Pok lit ses réponses. Si tu lui as parlé à voix haute, il répond toujours à voix haute.
+- **Lire les réponses à voix haute**, dans le menu **…** du chat : le Pok lit ses réponses. Si tu lui as parlé à voix haute, il répond toujours à voix haute.
 - Chaque Pok a **sa voix** (réglable dans sa fiche, avec « Écouter »). Sans choix, elle est tirée de son nom.
 
 Le micro demande une page sécurisée (`https://` ou `localhost`), comme tout navigateur. Sans Chirp, la lecture retombe sur la voix du navigateur.

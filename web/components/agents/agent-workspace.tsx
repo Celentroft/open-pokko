@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CalendarClock, ArrowDown, ArrowLeft, Brain, Check, ChevronDown, Copy, Hourglass, Ellipsis, Eraser, History, PanelRight, Pause, Play, Settings2, Sparkles, TriangleAlert, Lightbulb, Globe, MessagesSquare, Package, Laptop } from "lucide-react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, Lightbulb, MessagesSquare, Monitor, NotebookText, Package, Pause, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
@@ -10,7 +10,7 @@ import { ExportPok } from "@/components/agents/pok-file";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { speakAloud, stopSpeaking, useVoiceStatus } from "@/components/agents/voice";
 import { setChatBusy, takeSpoken } from "@/components/agents/hands-free";
-import { Notebook } from "@/components/agents/notebook";
+import { Inspector, useInspector } from "@/components/agents/inspector";
 import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
 import { LoadingState } from "@/components/beautiful-ui/loading-state";
 import { PromptBar } from "@/components/beautiful-ui/prompt-bar";
@@ -20,12 +20,12 @@ import { Thinking } from "@/components/beautiful-ui/thinking";
 import { ToolChips } from "@/components/beautiful-ui/tool-chips";
 import { Button } from "@/components/ui/button";
 import { copyText } from "@/components/ui/feedback";
-import { Menu } from "@/components/ui/menu";
+import { Menu, type MenuItem } from "@/components/ui/menu";
 import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
 import { streamChat } from "@/lib/client";
-import { clock, integer, of, plural, seconds } from "@/lib/format";
-import { agentStatus } from "@/lib/status";
+import { clock, dayLabel, integer, of, plural, seconds } from "@/lib/format";
+import { agentStatus, lastFailed } from "@/lib/status";
 import { GuestStage, Mentioned, splitMentions, type Guest } from "@/components/agents/mention";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -43,26 +43,25 @@ const COMMANDS = [
   { name: "/capacites", desc: t("Ce que tu sais faire"), prompt: t("Qu’est-ce que tu sais faire ? Réponds en quelques points."), icon: Sparkles, short: t("Que sais-tu faire ?") },
   { name: "/debat", desc: t("Faire discuter les Poks entre eux"), prompt: t("Faites une discussion de groupe entre vous sur : "), icon: MessagesSquare },
 ];
-const SUGGESTIONS = COMMANDS.filter((c) => c.short);
 // Pok d'une équipe : pas de commandes qui touchent aux données du propriétaire.
 const SHARED_COMMANDS = COMMANDS.filter((c) => ["/idees", "/recherche", "/capacites", "/debat"].includes(c.name));
 const TOOL_LABELS = {
-  create_mission: "Nouvelle mission",
-  list_missions: "Missions",
+  create_mission: t("Nouvelle mission"),
+  list_missions: t("Missions"),
   stop_mission: t("Arrêter une mission"),
-  computer_run: "Commande",
+  computer_run: t("Commande"),
   computer_list: t("Parcourir un dossier"),
   computer_read: t("Lire sur l'ordi"),
   computer_write: t("Écrire sur l'ordi"),
   computer_open: t("Ouvrir sur l'ordi"),
   computer_screenshot: t("Capture d'écran"),
-  computer_click: "Clic",
-  computer_type: "Saisie",
-  computer_key: "Touche",
+  computer_click: t("Clic"),
+  computer_type: t("Saisie"),
+  computer_key: t("Touche"),
   computer_scroll: t("Défilement"),
   computer_web_open: t("Ouvrir une page"),
   computer_web_read: t("Lire la page"),
-  computer_web_click: "Cliquer",
+  computer_web_click: t("Cliquer"),
   computer_web_type: t("Écrire"),
   computer_web_back: t("Page précédente"),
   computer_web_help: t("Demander ton aide"),
@@ -73,21 +72,21 @@ const TOOL_LABELS = {
   read_file: t("Lire un fichier"),
   browser_open: t("Ouvrir une page"),
   browser_read: t("Lire l'écran"),
-  browser_click: "Cliquer",
+  browser_click: t("Cliquer"),
   browser_type: t("Écrire"),
   browser_back: t("Page précédente"),
-  web_search: "Recherche web",
+  web_search: t("Recherche web"),
   read_page: t("Lecture d’une page"),
   discord_components: t("Mise en forme Discord"),
   ask_agent: t("Consultation d’un Pok"),
-  group_discussion: "Discussion entre Poks",
+  group_discussion: t("Discussion entre Poks"),
   set_daily_meeting: t("Réunion quotidienne"),
-  set_random_chat: "Vie entre Poks",
+  set_random_chat: t("Vie entre Poks"),
   send_notification: t("Envoyer une notification"),
   remember: t("Mémoriser"),
   list_memories: t("Mémoire"),
-  forget: "Oublier",
-  set_reminder: "Rappel",
+  forget: t("Oublier"),
+  set_reminder: t("Rappel"),
   list_reminders: t("Rappels en attente"),
   cancel_reminder: t("Annuler un rappel"),
   team_vote: t("Vote des Poks"),
@@ -130,36 +129,36 @@ const mission = (agent) => AGENT_TYPES[agent.type]?.intro ?? AGENT_TYPES[agent.t
 
 const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: t("une mission") };
 
-function UserMessage({ text, time, via, files, agents = [] }: { agents?: any[]; files?: any[]; text?: any; time?: any; via?: any }) {
+function UserMessage({ text, time, via, files, agents = [], above, below }: { agents?: any[]; files?: any[]; text?: any; time?: any; via?: any; above?: boolean; below?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="flex flex-col items-end gap-1 self-end" style={{ maxWidth: "80%" }}>
-    {files?.length > 0 && <Attachments files={files} />}
-    <div className="group flex items-center justify-end gap-1">
-      <Tip label={copied ? t("Copié") : t("Copier le message")}>
-        <button
-          type="button"
-          aria-label={t("Copier le message")}
-          onClick={async () => {
-            if (await copyText(text)) {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            }
-          }}
-          className="grid size-8 shrink-0 place-items-center rounded-control text-ink-3 opacity-0 transition-opacity hover:bg-hover-2 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
-        >
-          {copied ? <Check size={14} /> : <Copy size={14} />}
-        </button>
-      </Tip>
-      <Tip label={time ? clock(time) : undefined} side="left">
-        <p className="bubble-user min-w-0 whitespace-pre-wrap break-words"><Mentioned text={text} agents={agents} /></p>
-      </Tip>
-    </div>
-    {VIA_LABEL[via] && (
-      <span className="flex items-center gap-1 pr-1 text-micro text-ink-3">
-        {via === "mission" ? <CalendarClock size={11} aria-hidden /> : <ServiceIcon service={via} size={11} />} {t("Depuis")} {VIA_LABEL[via]}
-      </span>
-    )}
+    <div className={cn("flex max-w-[72%] flex-col items-end gap-1 self-end max-sm:max-w-[84%]", above ? "mt-[3px] joined-above" : "mt-3", below && "joined-below")}>
+      {files?.length > 0 && <Attachments files={files} />}
+      <div className={cn("group flex items-center justify-end gap-1", above && "joined-above", below && "joined-below")}>
+        <Tip label={copied ? t("Copié") : t("Copier le message")}>
+          <button
+            type="button"
+            aria-label={t("Copier le message")}
+            onClick={async () => {
+              if (await copyText(text)) {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }
+            }}
+            className="grid size-7 shrink-0 place-items-center rounded-full text-ink-3 opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:hidden"
+          >
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+          </button>
+        </Tip>
+        <Tip label={time ? clock(time) : undefined} side="left">
+          <p className="bubble-user min-w-0 whitespace-pre-wrap"><Mentioned text={text} agents={agents} /></p>
+        </Tip>
+      </div>
+      {VIA_LABEL[via] && (
+        <span className="flex items-center gap-1 pr-1 text-micro text-ink-3">
+          {via === "mission" ? <CalendarClock size={11} aria-hidden /> : <ServiceIcon service={via} size={11} />} {t("Depuis")} {VIA_LABEL[via]}
+        </span>
+      )}
     </div>
   );
 }
@@ -168,23 +167,31 @@ function UserMessage({ text, time, via, files, agents = [] }: { agents?: any[]; 
 const peerOf = (agents, id, name) => agents.find((a) => a.id === id) ?? agents.find((a) => a.name === name) ?? { name: name ?? "Pok", color: "#8A8A8A", shape: "circle", accessory: "none" };
 const calm = (a) => ({ ...a, paused: false, offline: null });
 
-// Message reçu d'un autre agent (consultation) : à gauche, avec son avatar.
-function PeerMessage({ message, agent, agents }: { message?: any; agent?: any; agents?: any }) {
+// Ligne centrée sans boîte : une date, une discussion, une routine créée.
+function Separator({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <p className={cn("my-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 self-center px-4 text-center text-caption text-ink-3", className)}>{children}</p>;
+}
+
+function Who({ agent }: { agent: any }) {
+  return (
+    <span className="inline-flex items-center gap-1 font-medium text-foreground">
+      <AgentAvatar agent={calm(agent)} size={16} /> {agent.name}
+    </span>
+  );
+}
+
+// Message reçu d'un autre agent (consultation).
+function PeerMessage({ message, agents }: { message?: any; agents?: any }) {
   const peer = peerOf(agents, message.agentRef, message.agent);
   return (
-    <div className="flex items-start gap-3" style={{ maxWidth: "min(92%, 640px)" }}>
-      <AgentAvatar agent={calm(peer)} size={28} className="mt-0.5 shrink-0" />
-      <div className="min-w-0">
-        <div className="mb-1 flex flex-wrap items-center gap-x-1.5 text-caption text-ink-3">
-          <span className="font-medium text-ink">{peer.name}</span>
-          <span>{t("consulte")} {agent.name}</span>
-          {VIA_LABEL[message.via] && <><span aria-hidden>·</span><ServiceIcon service={message.via} size={11} /> {VIA_LABEL[message.via]}</>}
-          {message.time && <><span aria-hidden>·</span>{clock(message.time)}</>}
-        </div>
-        <p className="whitespace-pre-wrap break-words rounded-[8px_22px_22px_22px] border-2 bg-surface px-4 py-2.5 text-ink" style={{ borderColor: peer.color }}>
-          {message.said ?? message.text}
-        </p>
-      </div>
+    <div className="flex flex-col items-start">
+      <Separator className="w-full">
+        {t("Message de")} <Who agent={peer} />
+        {VIA_LABEL[message.via] && <>· <ServiceIcon service={message.via} size={12} /> {VIA_LABEL[message.via]}</>}
+      </Separator>
+      <p className="max-w-[85%] whitespace-pre-wrap rounded-[20px] border border-border-strong px-3.5 py-2 [overflow-wrap:anywhere]" title={message.time ? clock(message.time) : undefined}>
+        <Mentioned text={message.said ?? message.text} agents={agents} />
+      </p>
     </div>
   );
 }
@@ -195,24 +202,24 @@ function ConsultCard({ consult, agents }: { consult?: any; agents?: any }) {
   const long = consult.reply.length > 600;
   const [open, setOpen] = useState(!long);
   return (
-    <div className="w-full overflow-hidden rounded-[26px] border-2 border-border bg-surface" style={{ borderColor: peer.color }}>
+    <div className="w-full max-w-[85%] overflow-hidden rounded-card border border-border">
       <div className="flex items-start gap-2.5 px-3.5 pt-3">
-        <AgentAvatar agent={calm(peer)} size={22} className="shrink-0" />
+        <AgentAvatar agent={calm(peer)} size={22} className="mt-px shrink-0" />
         <div className="min-w-0 flex-1">
-          <div className="text-ui font-medium text-ink">{peer.name}</div>
+          <div className="text-ui font-medium">{peer.name}</div>
           <p className="line-clamp-2 text-caption text-ink-3">« {consult.question} »</p>
         </div>
       </div>
       <div className={cn("relative px-3.5 pb-3 pt-2 text-ui", !open && "max-h-40 overflow-hidden")}>
-        <Markdown text={consult.reply || t("(pas de réponse)")} />
-        {!open && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-surface to-transparent" />}
+        <Markdown text={consult.reply || t("(pas de réponse)")} agents={agents} />
+        {!open && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-background to-transparent" />}
       </div>
       {long && (
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="flex w-full items-center justify-center gap-1 border-t border-border py-1.5 text-caption font-medium text-ink-2 hover:bg-hover-2 hover:text-ink"
+          className="flex w-full items-center justify-center gap-1 border-t border-border py-1.5 text-caption font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <ChevronDown size={13} className={cn("transition-transform", open && "rotate-180")} />
           {open ? t("Réduire") : t("Lire toute la réponse de {0}", peer.name)}
@@ -222,21 +229,32 @@ function ConsultCard({ consult, agents }: { consult?: any; agents?: any }) {
   );
 }
 
-// Discussion de groupe entre Poks, message par message.
-function DiscussionCard({ discussion, agents }: { discussion?: any; agents?: any }) {
+// Discussion de groupe entre Poks, message par message, comme une conversation à plusieurs.
+function Discussion({ discussion, agents, self }: { discussion?: any; agents?: any; self: any }) {
+  const said = discussion.messages.map((m) => ({ ...m, peer: peerOf(agents, m.agentId, m.name) }));
+  const others = [...new Map<string, any>(said.filter((m) => m.peer.name !== self.name).map((m) => [m.peer.name, m.peer])).values()];
   return (
-    <div className="flex w-full flex-col gap-3 rounded-[26px] border-2 border-border bg-surface p-[18px] text-body">
-      <p className="font-semibold">{t("La bande en discute")} <span className="font-normal text-muted-foreground">· {discussion.topic}</span></p>
-      {discussion.messages.map((m, i) => {
-        const peer = peerOf(agents, m.agentId, m.name);
+    <div className="flex w-full flex-col">
+      <Separator>
+        {t("Discussion avec")}
+        {others.map((p, i) => (
+          <Fragment key={p.name}>
+            {i > 0 && i === others.length - 1 && t("et")}
+            <span className="inline-flex items-center"><Who agent={p} />{i < others.length - 2 && ","}</span>
+          </Fragment>
+        ))}
+        {!others.length && t("la bande")}
+        <span className="w-full truncate">{discussion.topic}</span>
+      </Separator>
+      {said.map((m, i) => {
+        const above = said[i - 1]?.peer.name === m.peer.name;
+        const below = said[i + 1]?.peer.name === m.peer.name;
         return (
-          <div key={i} className="flex items-start gap-2.5">
-            <span title={peer.name} className="shrink-0">
-              <AgentAvatar agent={calm(peer)} size={32} />
-            </span>
-            <div className="min-w-0 flex-1 break-words pt-0.5">
-              <span className="sr-only">{peer.name} : </span>
-              <Markdown text={m.text} />
+          <div key={i} className={cn("flex items-end gap-2", above ? "mt-[3px]" : i > 0 && "mt-2.5")} style={{ animation: "fade-up 260ms var(--ease-out) both" }}>
+            <span className="w-6 shrink-0">{!below && <AgentAvatar agent={calm(m.peer)} size={24} />}</span>
+            <div className="min-w-0 max-w-[80%]">
+              {!above && <p className="mb-0.5 pl-3.5 text-micro text-ink-3">{m.peer.name}</p>}
+              <div className={cn("bubble-pok", above && "joined-above", below && "joined-below")}><Markdown text={m.text} agents={agents} /></div>
             </div>
           </div>
         );
@@ -245,13 +263,21 @@ function DiscussionCard({ discussion, agents }: { discussion?: any; agents?: any
   );
 }
 
+// Ce qu'un Pok vient d'organiser se lit comme un évènement de la conversation, pas comme un outil.
+const EVENTS = {
+  set_reminder: (tool) => [t("Rappel créé"), tool.lines?.[0]?.replace(/^Rappel /, "") ?? tool.chip],
+  create_mission: (tool) => [t("Mission créée"), tool.chip],
+  set_daily_meeting: (tool) => (tool.chip === "arrêter" ? null : [t("Routine créée"), `${t("Réunion de la bande")} (${tool.chip})`]),
+};
+const eventOf = (tool) => (tool.running || tool.pending || tool.ok === false ? null : EVENTS[tool.name]?.(tool));
+
 function ErrorBox({ message, onRetry }: { message?: any; onRetry?: (...args: any[]) => any }) {
   return (
-    <div role="alert" className="flex w-full max-w-md items-start gap-3 rounded-card border border-destructive/30 bg-red-tint px-4 py-3">
-      <TriangleAlert size={18} className="mt-0.5 shrink-0 text-destructive" />
+    <div role="alert" className="flex w-full max-w-md items-start gap-3 self-start rounded-card border border-destructive/30 px-4 py-3">
+      <TriangleAlert size={17} className="mt-0.5 shrink-0 text-destructive" />
       <div className="min-w-0 flex-1">
-        <p className="text-ui font-medium text-foreground">{t("La réponse n’a pas abouti")}</p>
-        <p className="mt-0.5 text-ui text-muted-foreground">{message}</p>
+        <p className="text-ui font-medium">{t("La réponse n’a pas abouti")}</p>
+        <p className="mt-0.5 text-caption text-muted-foreground">{message}</p>
       </div>
       {onRetry && <Button size="sm" onClick={onRetry}>{t("Réessayer")}</Button>}
     </div>
@@ -275,80 +301,74 @@ function WaitNotice({ wait }: { wait?: any }) {
   );
 }
 
-function AgentMessage({ agent, agents = [], message, streaming, approvals, onDecide, onRetry }: { agent?: any; agents?: any; message?: any; streaming?: any; approvals?: any; onDecide?: (...args: any[]) => any; onRetry?: (...args: any[]) => any }) {
-  const running = message.tools?.some((t) => t.running);
-  const thinking = streaming && !message.text && !!message.reasoning && !message.tools?.length;
-  // L'avatar suit la réponse : il réfléchit, consulte ses outils, puis écrit.
-  const mood = !streaming ? "available" : running ? "working" : message.text ? "working" : "thinking";
+function AgentMessage({ agent, agents = [], message, streaming, approvals, onDecide, onRetry, onScreen }: { agent?: any; agents?: any; message?: any; streaming?: any; approvals?: any; onDecide?: (...args: any[]) => any; onRetry?: (...args: any[]) => any; onScreen?: () => void }) {
+  const tools = message.tools ?? [];
+  const running = tools.some((t) => t.running);
+  const thinking = streaming && !message.text && !!message.reasoning && !tools.length;
   const waited = !message.reasoning && message.waitMs >= 2000 ? Math.round(message.waitMs / 1000) : 0;
   const cards = message.approvals
     ?.map((id) => approvals.find((a) => a.id === id))
     .filter(Boolean)
-    .map((approval) => <div key={approval.id} className="mt-3"><ApprovalCard approval={approval} onDecide={onDecide} /></div>);
+    .map((approval) => <div key={approval.id} className="mt-1.5 w-full"><ApprovalCard approval={approval} onDecide={onDecide} /></div>);
   const asking = streaming && message.approvals?.some((id) => approvals.find((a) => a.id === id)?.status === "pending");
   const stopped = message.error === "Réponse arrêtée.";
+  // Une discussion ou un collègue consulté ont leur propre affichage : pas besoin de la ligne d'outil en plus.
+  const chips = tools.filter((t) => !t.discussion && !eventOf(t));
+  const events = tools.map(eventOf).filter(Boolean);
+  const people = [agent, ...agents.filter((a) => a.id !== agent.id)];
   return (
-    <div className="flex max-w-[84%] flex-col items-start gap-2 self-start">
-      {streaming && !message.text && (
-        <div className="flex items-center gap-2">
-          <AgentAvatar agent={{ ...agent, paused: false, offline: null }} size={22} mood={mood} />
-          <span className="text-caption font-medium text-ink-2">{agent.name}</span>
-        </div>
-      )}
+    <div className="mt-3 flex w-full min-w-0 flex-col items-start gap-1">
       {streaming && message.wait && <WaitNotice key={message.wait.until} wait={message.wait} />}
       {message.reasoning && <Thinking text={message.reasoning} working={thinking} ms={message.thinkMs} />}
-      {waited > 0 && (
-        <p className="flex min-h-8 items-center gap-2 text-ui font-medium text-ink-3">
-          <Brain size={16} /> {t("A réfléchi pendant")} {waited} s
-        </p>
+      {waited > 0 && <p className="px-1 text-caption text-ink-3">{t("A réfléchi pendant")} {waited} s</p>}
+      {chips.length > 0 && <div className="max-w-full sm:max-w-[85%]"><ToolChips tools={chips} approvals={approvals} /></div>}
+      {tools.some((t) => t.browser) && (
+        <BrowserView agent={agent} steps={tools.filter((t) => t.browser).map((t) => t.browser)} live={streaming && !message.text} onOpen={onScreen} />
       )}
-      {message.tools?.length > 0 && <ToolChips tools={message.tools} approvals={approvals} />}
-      {message.tools?.some((t) => t.browser) && (
-        <BrowserView agent={agent} steps={message.tools.filter((t) => t.browser).map((t) => t.browser)} live={streaming && !message.text} />
-      )}
-      {message.tools?.filter((t) => t.consult).map((t, i) => <ConsultCard key={i} consult={t.consult} agents={agents} />)}
-      {message.tools?.filter((t) => t.discussion).map((t, i) => <DiscussionCard key={i} discussion={t.discussion} agents={agents} />)}
+      {tools.filter((t) => t.consult).map((t, i) => <ConsultCard key={i} consult={t.consult} agents={people} />)}
+      {tools.filter((t) => t.discussion).map((t, i) => <Discussion key={i} discussion={t.discussion} agents={people} self={agent} />)}
+      {events.map(([label, detail], i) => (
+        <Separator key={i} className="w-full">
+          {label} <CalendarClock size={13} aria-hidden /> <span className="font-medium text-foreground">{detail}</span>
+        </Separator>
+      ))}
       {message.text ? (
-        <StreamingText text={message.text} streaming={streaming} meta={meta(message)} metaDetail={metaDetail(message)} onRetry={onRetry}>
+        <StreamingText className={tools.some((t) => t.discussion) && "mt-2.5"} text={message.text} streaming={streaming} agents={people} joined={chips.length > 0} meta={meta(message)} metaDetail={metaDetail(message)} onRetry={onRetry}>
           {cards}
         </StreamingText>
       ) : (
         cards
       )}
-      {streaming && (asking || (!message.text && !thinking)) && <LoadingState label={asking ? t("J’attends ton accord") : running ? t("Consultation des données") : t("Réflexion")} />}
-      {message.notice && <p className="text-caption text-ink-2">{message.notice}</p>}
-      {message.error && (stopped ? <p className="text-caption text-ink-2">{t("Réponse arrêtée.")}</p> : <ErrorBox message={message.error} onRetry={onRetry} />)}
+      {/* La ligne d'outil ou de réflexion parle déjà : l'avatar suffit. */}
+      {streaming && (asking || !message.text) && (
+        <LoadingState agent={agent} mood={asking ? "waiting" : running ? "working" : "thinking"} label={asking ? t("J’attends ton accord") : running || thinking ? null : t("Réflexion")} />
+      )}
+      {message.notice && <p className="px-1 text-caption text-muted-foreground">{message.notice}</p>}
+      {message.error && (stopped ? <p className="px-1 text-caption text-ink-3">{t("Réponse arrêtée.")}</p> : <ErrorBox message={message.error} onRetry={onRetry} />)}
     </div>
   );
 }
 
-const CHOICE = "h-[46px] rounded-full px-[22px] text-[16px] font-semibold transition-transform active:translate-y-0.5";
-const CHOICE_OTHER = `${CHOICE} border-2 border-border-strong bg-surface text-foreground hover:bg-accent`;
-
 function EmptyChat({ agent, onSend, disabled }: { agent?: any; onSend?: (...args: any[]) => any; disabled?: any }) {
   const ideas = (agent.shared ? SHARED_COMMANDS : COMMANDS).filter((c) => c.short);
   return (
-    <>
-      <div className="bubble-pok self-start" style={{ animation: "fade-up 300ms var(--ease-out) both" }}>
-        {t("Salut, moi c’est")} {agent.name} ! {mission(agent)}
-      </div>
+    <div className="m-auto flex flex-col items-center px-4 py-10 text-center" style={{ animation: "fade-up 300ms var(--ease-out) both" }}>
+      <AgentAvatar agent={agent} size={72} />
+      <h2 className="mt-4 text-page font-semibold">{t("Salut, moi c’est")} {agent.name}</h2>
+      <p className="mt-1 max-w-sm text-balance text-muted-foreground">{mission(agent)}</p>
       {!disabled && AGENT_TYPES[agent.type]?.tools !== "none" && (
-        <div className="flex flex-wrap gap-2.5">
-          {ideas.map((c) => (
-            <button type="button" key={c.name} onClick={() => onSend(c.prompt)} className={CHOICE_OTHER}>
-              {c.short}
-            </button>
-          ))}
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          {ideas.map((c) => <Button key={c.name} size="sm" onClick={() => onSend(c.prompt)}><c.icon size={14} className="text-ink-3" /> {c.short}</Button>)}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
 function OfflineBanner({ agent, reason, onResume, onProviders }: { agent?: any; reason?: any; onResume?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-composer border border-border bg-muted px-4 py-3.5">
-      <AgentAvatar agent={agent} size={28} mood="offline" />
+    <div className="flex flex-wrap items-center gap-3 rounded-composer border border-input bg-surface py-2.5 pl-4 pr-2.5">
+      <AgentAvatar agent={agent} size={24} mood="offline" />
       <p className="min-w-0 flex-1 text-ui text-muted-foreground">
         <span className="font-medium text-foreground">{agent.name} {t("n’est pas disponible")}</span> : {reason.charAt(0).toLowerCase() + reason.slice(1)}
       </p>
@@ -361,11 +381,16 @@ function OfflineBanner({ agent, reason, onResume, onProviders }: { agent?: any; 
   );
 }
 
+const HOUR = 3600e3;
+// L'heure se lit dès qu'une conversation reprend après une pause, comme dans une messagerie.
+const moment = (time) => `${dayLabel(time)} ${clock(time)}`;
+
 export function AgentWorkspace({
   agent, agents = [], messages, approvals, draft, onDraft, activity, pending: pendingCount,
   computers = [], onPickComputer,
-  memories = [], reminders = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, panelOpen, onTogglePanel, onConfigure, onPause, onClear, onProviders, onBrowser, onComputer,
-}: { onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; panelOpen?: any; onTogglePanel?: (...args: any[]) => any; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
+  memories = [], reminders = [], routines = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, isAdmin, onChange, onConfigure, onPause, onClear, onProviders, onBrowser, onComputer,
+}: { onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
+  const [panel, setPanel] = useInspector();
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
   // Les Poks cités dans la question : ils arrivent, puis repartent quand la réponse est finie.
   const [guests, setGuests] = useState<Guest[]>([]);
@@ -398,11 +423,12 @@ export function AgentWorkspace({
     }
   }
   const scroller = useRef(null);
+  const composer = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const offline = offlineReason(agent);
   // Pendant la réponse, on masque ce que le serveur a déjà enregistré pour ne rien afficher en double.
   const shown = pending ? messages.filter((m) => m.id <= pending.after) : messages;
-  const status = agentStatus(agent, { activity, pending: pendingCount });
+  const status = agentStatus(agent, { activity: activity ?? (agent.busy ? "thinking" : null), pending: pendingCount, failed: !pending && lastFailed(messages) });
   const known = pending ? [...approvals, ...pending.approvals.filter((p) => !approvals.some((a) => a.id === p.id))] : approvals;
 
   // Ne suit la réponse que si l'on est déjà en bas : on peut relire pendant qu'elle s'écrit.
@@ -510,7 +536,7 @@ export function AgentWorkspace({
     return () => window.removeEventListener("pokko-spoken", say);
   });
 
-  // Message tapé sur la place : il part dès l'ouverture, une seule fois.
+  // Message tapé à la bande : il part dès l'ouverture, une seule fois.
   const launched = useRef(false);
   useEffect(() => {
     if (!initial || launched.current) return;
@@ -519,13 +545,19 @@ export function AgentWorkspace({
     send(initial);
   }, []);
 
+  const mine = (m) => m?.from === "user" && !m.agent;
+  const screen = agent.shared ? undefined : () => setPanel("screen");
   const items = [];
   shown.forEach((m, i) => {
+    const before = shown[i - 1];
+    const next = shown[i + 1];
+    if (m.time && (!before?.time || m.time - before.time > HOUR)) items.push(<Separator key={`t${m.id}`} className="tabular-nums">{moment(m.time)}</Separator>);
+    const follows = (a, b) => mine(a) && mine(b) && b.time - a.time <= HOUR;
     items.push(
       m.from === "user" && m.agent ? (
-        <PeerMessage key={m.id} message={m} agent={agent} agents={agents} />
+        <PeerMessage key={m.id} message={m} agents={agents} />
       ) : m.from === "user" ? (
-        <UserMessage key={m.id} text={m.text} time={m.time} via={m.via} files={m.files} agents={agents} />
+        <UserMessage key={m.id} text={m.text} time={m.time} via={m.via} files={m.files} agents={agents} above={follows(before, m)} below={follows(m, next)} />
       ) : (
         <AgentMessage
           key={m.id}
@@ -534,44 +566,61 @@ export function AgentWorkspace({
           message={m}
           approvals={known}
           onDecide={onDecide}
-          onRetry={!pending && !offline && i === shown.length - 1 && shown[i - 1]?.from === "user" && !shown[i - 1].agent && !shown[i - 1].files ? () => send(shown[i - 1].text) : undefined}
+          onScreen={screen}
+          onRetry={!pending && !offline && i === shown.length - 1 && mine(before) && !before.files ? () => send(before.text) : undefined}
         />
       ),
     );
   });
   const empty = !shown.length && !pending && !agent.busy;
-  const state = agent.paused || agent.offline ? t("endormi") : pendingCount ? t("attend ton OK") : pending || agent.busy ? t("réfléchit…") : t("réveillé");
+  const tools = AGENT_TYPES[agent.type]?.tools !== "none";
+  // Seul un état qui demande ton attention s'écrit ; le reste se lit sur l'avatar.
+  const state = ["offline", "waiting", "blocked"].includes(status.mood) ? status.label : "";
 
-  const clear = { label: t("Effacer la conversation"), icon: Eraser, danger: true, onSelect: onClear };
-  const menuItems = agent.shared
-    ? [clear]
+  const setRead = (on) => {
+    if (!on) stopSpeaking();
+    setReading(on);
+    localStorage.setItem(`pokko-read-${agent.id}`, on ? "1" : "0");
+  };
+  const read: MenuItem = { label: t("Lire les réponses à voix haute"), icon: Volume2, checked: reading, onSelect: () => setRead(!reading) };
+  const clear: MenuItem = { label: t("Effacer la conversation"), icon: Eraser, danger: true, onSelect: onClear };
+  const menuItems: MenuItem[] = agent.shared
+    ? [read, "separator", clear]
     : [
         { label: t("Configurer"), icon: Settings2, onSelect: onConfigure },
-        ...(AGENT_TYPES[agent.type]?.tools === "none" ? [] : [{ label: agent.browser ? t("Retirer le navigateur") : t("Donner un navigateur"), icon: Globe, onSelect: onBrowser }]),
-        { label: panelOpen ? t("Fermer son écran") : t("Voir son écran"), icon: PanelRight, onSelect: onTogglePanel },
-        ...(onComputer && AGENT_TYPES[agent.type]?.tools !== "none" ? [{ label: agent.computer ? t("Retirer l’ordinateur") : t("Donner l’ordinateur"), icon: Laptop, onSelect: onComputer }] : []),
+        read,
         { label: t("Exporter en .pok"), icon: Package, onSelect: () => setExporting(true) },
-        { label: agent.paused ? "Relancer" : t("Mettre en pause"), icon: agent.paused ? Play : Pause, onSelect: onPause },
+        { label: agent.paused ? t("Relancer") : t("Mettre en pause"), icon: agent.paused ? Play : Pause, onSelect: onPause },
         "separator",
         clear,
       ];
+  const start = (prompt) => () => {
+    onDraft(prompt);
+    // Le menu rend le focus à son bouton : on le reprend juste après.
+    setTimeout(() => composer.current?.querySelector("textarea")?.focus(), 50);
+  };
+  const composerActions: MenuItem[] = !tools
+    ? []
+    : [
+        ...(agent.shared ? [] : [{ label: t("Navigateur"), icon: Globe, checked: !!agent.browser, onSelect: onBrowser }]),
+        ...(!agent.shared && onComputer ? [{ label: t("Ordinateur"), icon: Laptop, checked: !!agent.computer, onSelect: onComputer }] : []),
+        ...(agents.length > 1
+          ? (["separator", { label: t("Lancer un débat"), icon: MessagesSquare, onSelect: start(COMMANDS.find((c) => c.name === "/debat").prompt) }, { label: t("Faire voter la bande"), icon: Vote, onSelect: start(t("Fais voter la bande : ")) }] as MenuItem[])
+          : []),
+      ];
 
-  const menu = (
-    <Menu
-      label={t("Actions pour {0}", agent.name)}
-      items={menuItems}
-      trigger={(props) => (
-        <button {...props} aria-label={t("Actions pour {0}", agent.name)} className="btn btn-ghost btn-icon">
-          <Ellipsis size={20} />
-        </button>
-      )}
-    />
+  const toggle = (id: "notes" | "screen", label: string, Icon: any) => (
+    <Tip label={panel === id ? t("Fermer le panneau") : label}>
+      <Button variant="ghost" icon aria-label={label} aria-pressed={panel === id} onClick={() => setPanel(panel === id ? null : id)} className={cn(panel === id && "bg-active text-foreground")}>
+        <Icon size={18} />
+      </Button>
+    </Tip>
   );
 
   return (
-    <div className="flex h-full gap-5 p-3 sm:p-5">
+    <div className="flex h-full">
       <div
-        className={cn("flex min-w-0 flex-1 flex-col gap-[18px] rounded-[30px]", dragging && "outline-dashed outline-[3px] outline-brand")}
+        className="relative flex min-w-0 flex-1 flex-col"
         // Glisser-déposer des fichiers n'importe où sur la conversation.
         onDragOver={(e) => {
           if (offline || !e.dataTransfer.types.includes("Files")) return;
@@ -586,24 +635,28 @@ export function AgentWorkspace({
           attach(Array.from(e.dataTransfer.files));
         }}
       >
-        <header className="flex shrink-0 items-center gap-3.5">
-          <button onClick={onBack} aria-label={t("Retour à la place")} className="grid size-[46px] shrink-0 place-items-center rounded-full border-2 border-border bg-surface hover:border-border-strong">
-            <ArrowLeft size={20} strokeWidth={2.5} />
-          </button>
-          <AgentAvatar agent={agent} size={52} mood={status.mood} />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[24px] font-bold leading-7">{agent.name}</h1>
-            <p className="truncate text-ui text-muted-foreground">
-              {AGENT_TYPES[agent.type].label}{agent.shared && ` ${of(agent.shared.ownerName)}`} · {state}
-            </p>
+        {dragging && (
+          <div aria-hidden className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-panel border border-dashed border-border-strong bg-background/85 text-title font-medium">
+            {t("Dépose tes fichiers ici")}
           </div>
-          {/* Sur grand écran, ces actions sont dans le carnet. */}
-          <div className={cn(!panelOpen && "lg:hidden")}>{menu}</div>
+        )}
+        <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border pl-2 pr-2.5 md:pl-5">
+          <Button variant="ghost" icon onClick={onBack} aria-label={t("Retour aux Poks")} className="md:hidden"><ArrowLeft size={19} /></Button>
+          <AgentAvatar agent={agent} size={28} mood={status.mood} />
+          <h1 className="min-w-0 shrink truncate text-[15px] font-semibold tracking-tight">{agent.name}</h1>
+          <p className="min-w-0 flex-1 truncate text-caption text-ink-3">
+            <span className={cn(state && "max-sm:hidden")}>{AGENT_TYPES[agent.type].label}{agent.shared && ` ${of(agent.shared.ownerName)}`}{state && " · "}</span>{state && <span className={cn(status.mood !== "offline" && "text-warning")}>{state}</span>}
+          </p>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <Menu label={t("Actions pour {0}", agent.name)} width={250} items={menuItems} trigger={<Button variant="ghost" icon aria-label={t("Actions pour {0}", agent.name)}><Ellipsis size={18} /></Button>} />
+            {!agent.shared && toggle("screen", t("Voir son écran"), Monitor)}
+            {toggle("notes", t("Ouvrir son carnet"), NotebookText)}
+          </div>
         </header>
 
         <div className="relative min-h-0 flex-1">
-          <div ref={scroller} onScroll={onScroll} className="relative h-full overflow-y-auto px-1 [mask-image:linear-gradient(to_bottom,transparent,#000_28px)]">
-            <div className="mx-auto flex min-h-full max-w-[720px] flex-col justify-end gap-4 pb-1 pt-7">
+          <div ref={scroller} onScroll={onScroll} className="relative h-full overflow-y-auto px-3 sm:px-6">
+            <div className="mx-auto flex min-h-full max-w-[760px] flex-col justify-end pb-3 pt-4">
               {empty ? (
                 <EmptyChat agent={agent} onSend={send} disabled={!!offline} />
               ) : (
@@ -612,13 +665,13 @@ export function AgentWorkspace({
                   {pending && (
                     <>
                       <UserMessage text={pending.question} files={pending.files} agents={agents} />
-                      <AgentMessage agent={agent} agents={agents} message={pending.reply} streaming approvals={known} onDecide={onDecide} />
+                      <GuestStage guests={guests} />
+                      <AgentMessage agent={agent} agents={agents} message={pending.reply} streaming approvals={known} onDecide={onDecide} onScreen={screen} />
                     </>
                   )}
-                  <GuestStage guests={guests} />
                   {!pending && agent.busy && agent.busy.via !== "web" && (
                     // Le Pok répond ailleurs (Discord, collègue) : sa réponse arrivera au prochain rafraîchissement.
-                    <LoadingState label={agent.busy.via === "mission" ? t("En mission") : agent.busy.from ? t("Répond à {0}", agent.busy.from) : t("Répond sur {0}", VIA_LABEL[agent.busy.via] ?? "un autre canal")} />
+                    <div className="mt-3"><LoadingState agent={agent} label={agent.busy.via === "mission" ? t("En mission") : agent.busy.from ? t("Répond à {0}", agent.busy.from) : t("Répond sur {0}", VIA_LABEL[agent.busy.via] ?? t("un autre canal"))} /></div>
                   )}
                   {error && !pending && <ErrorBox message={error.message} onRetry={() => send(error.question, error.files)} />}
                 </>
@@ -638,23 +691,19 @@ export function AgentWorkspace({
           <p className="sr-only" aria-live="polite">{announce}</p>
         </div>
 
-        <div className="mx-auto w-full max-w-[720px] shrink-0 pb-[var(--safe-bottom)]">
+        <div ref={composer} className="mx-auto w-full max-w-[808px] shrink-0 px-3 pb-[calc(16px+var(--safe-bottom))] pt-1 sm:px-6">
           {offline ? (
             <OfflineBanner agent={agent} reason={offline} onResume={onPause} onProviders={onProviders} />
           ) : (
             <PromptBar
-              placeholder={t("Écris à {0}…", agent.name)}
+              placeholder={t("Écrire à {0}…", agent.name)}
               sources={peerSources(agents, agent)}
               commands={agent.shared ? SHARED_COMMANDS : COMMANDS}
               busy={!!pending}
               draft={draft}
               onDraft={onDraft}
               onSend={(text) => send(text, files)}
-              onReading={(on) => {
-                setReading(on);
-                localStorage.setItem(`pokko-read-${agent.id}`, on ? "1" : "0");
-              }}
-              reading={reading}
+              actions={composerActions}
               onVoice={voice.enabled ? (text) => {
                 // Quand on parle, on attend une réponse à voix haute.
                 spokenTo.current = true;
@@ -671,7 +720,26 @@ export function AgentWorkspace({
       </div>
 
       {exporting && <ExportPok agent={agent} onClose={() => setExporting(false)} />}
-      {!panelOpen && <Notebook computers={computers} onPickComputer={agent.shared ? undefined : onPickComputer} agent={agent} memories={memories} reminders={reminders} onAgenda={onAgenda} menu={menu} onBrowser={agent.shared ? undefined : onBrowser} onComputer={agent.shared ? undefined : onComputer} />}
+      <Inspector
+        tab={panel}
+        onTab={setPanel}
+        agent={agent}
+        messages={messages}
+        approvals={known}
+        live={!!pending || !!agent.busy}
+        memories={memories}
+        reminders={reminders}
+        routines={routines}
+        computers={computers}
+        isAdmin={isAdmin}
+        crew={agents}
+        onChange={onChange}
+        onAgenda={onAgenda}
+        onExport={() => setExporting(true)}
+        onBrowser={onBrowser}
+        onComputer={onComputer}
+        onPickComputer={onPickComputer}
+      />
     </div>
   );
 }

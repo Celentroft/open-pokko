@@ -28,9 +28,9 @@ déploiement. Avec Docker, mets-les dans `.env` à la racine (modèle : `.env.ex
 |---|---|---|
 | Nom de l'instance, inscriptions ouvertes ou non | Réglages → Instance | admin |
 | Fournisseurs IA (URL, clé, modèle par défaut, limites de débit) | Réglages → Fournisseurs IA | admin |
-| Thème (clair, sombre, système) | Réglages → Apparence | chacun |
-| Agents, bots Telegram et Discord | Réglages → Agents | chacun |
-| Consommation de tokens | Réglages → Consommation | chacun |
+| Thème (clair, sombre, système), langue | Réglages → Apparence | chacun |
+| Agents, bots Telegram et Discord | Réglages → Poks | chacun |
+| Consommation de tokens | Réglages → Activité | chacun |
 | Export des données, effacement de l’historique | Réglages → Données | chacun |
 
 ## Données
@@ -74,6 +74,6 @@ Les définitions sont dans `web/lib/badges.js` (glyphes SVG 24×24) ; l'image Ad
 
 ## Langue
 
-L'interface existe en français et en anglais. Elle prend la langue du navigateur au premier lancement, puis se change dans Réglages → Langue. Les Poks répondent dans la langue de ton message.
+L'interface existe en français et en anglais. Elle prend la langue du navigateur au premier lancement, puis se change dans Réglages → Apparence. Les Poks répondent dans la langue de ton message.
 
 Pour ajouter une langue : copie `web/lib/i18n/en.ts` (la clé est le texte français, la valeur sa traduction), traduis les valeurs, puis déclare la langue dans `LANGUAGES` et `LOADERS` de `web/lib/i18n.ts`. Un texte sans traduction reste en français.

@@ -21,7 +21,7 @@ export function Invitation({ from, onAccept, onDecline, className }: { from?: an
     setBusy(null);
   };
   return (
-    <div className={`flex flex-wrap items-center gap-3 rounded-card border border-brand bg-accent-tint px-4 py-3 ${className ?? ""}`}>
+    <div className={`flex flex-wrap items-center gap-3 rounded-card border border-border-strong bg-surface px-4 py-3 ${className ?? ""}`}>
       <UserAvatar user={from} size={32} />
       <p className="min-w-0 flex-1 text-ui">
         <span className="font-semibold">{from.name}</span> {t("t’invite dans son équipe : tu pourras discuter avec ses Poks.")}
@@ -204,7 +204,7 @@ export function TeamView({ data, joinToken, onJoinDone, onChange }: { data?: any
               return (
                 <Person key={owner.id} user={owner} detail={t("{0} Pok{1}", count, count > 1 ? "s" : "")}>
                   {discord[owner.id] ? (
-                    <a href={discord[owner.id]} target="_blank" rel="noreferrer" className="btn btn-sm btn-primary">{t("Ouvrir l’invitation Discord")}</a>
+                    <Button asChild size="sm" variant="primary"><a href={discord[owner.id]} target="_blank" rel="noreferrer">{t("Ouvrir l’invitation Discord")}</a></Button>
                   ) : (
                     <Button size="sm" busy={busy === `discord-${owner.id}`} onClick={() => joinDiscord(owner)}><ServiceIcon service="discord" size={14} /> {t("Rejoindre le Discord")}</Button>
                   )}

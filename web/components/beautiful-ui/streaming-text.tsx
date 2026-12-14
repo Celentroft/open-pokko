@@ -1,9 +1,10 @@
 "use client";
 
-import { Children, memo, useState } from "react";
+import { Children, memo, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Check, Copy, RotateCcw } from "lucide-react";
+import { Mention, rehypeMentions } from "@/components/agents/mention";
 import { copyText } from "@/components/ui/feedback";
 import { Tip } from "@/components/ui/tip";
 import { cn } from "@/lib/utils";
@@ -52,18 +53,36 @@ const COMPONENTS = {
   img: ({ alt }: { alt?: any }) => <span>{alt}</span>,
 };
 
-export const Markdown = memo(function Markdown({ text: source, streaming }: { text?: string; streaming?: boolean }) {
+const NOBODY: any[] = [];
+
+// `agents` : les Poks dont le nom devient une mention colorée.
+export const Markdown = memo(function Markdown({ text: source, streaming, agents = NOBODY }: { text?: string; streaming?: boolean; agents?: any[] }) {
+  const plugins = useMemo(() => [() => rehypeMentions(agents)], [agents]);
+  const components = useMemo(
+    () => ({
+      ...COMPONENTS,
+      "pok-mention": ({ name }: { name?: string }) => {
+        const agent = agents.find((a) => a.name === name);
+        return agent ? <Mention agent={agent} /> : <>{name}</>;
+      },
+    }),
+    [agents],
+  );
   return (
     <div className={cn("markdown", streaming && "is-streaming")}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>{source}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={plugins} components={components as any}>{source}</ReactMarkdown>
     </div>
   );
 });
 
+// Tableaux, code, titres, longues listes : la réponse sort de la bulle et prend toute la colonne.
+const RICH = /^\s*(```|~~~|#{1,4} |\|.*\|)/m;
+export const isRich = (source: string) => RICH.test(source) || source.length > 420 || (source.match(/^\s*([-*+]|\d+\.) /gm)?.length ?? 0) > 4;
+
 export function Action({ label, onClick, children }: { label?: any; onClick?: (...args: any[]) => any; children?: React.ReactNode }) {
   return (
     <Tip label={label}>
-      <button type="button" aria-label={label} onClick={onClick} className="grid size-8 place-items-center rounded-control text-ink-3 transition-colors duration-100 hover:bg-hover-2 hover:text-ink">
+      <button type="button" aria-label={label} onClick={onClick} className="grid size-7 place-items-center rounded-full text-ink-3 transition-colors duration-100 hover:bg-hover-2 hover:text-ink">
         {children}
       </button>
     </Tip>
@@ -71,8 +90,9 @@ export function Action({ label, onClick, children }: { label?: any; onClick?: (.
 }
 
 // Réponse en streaming (Markdown + curseur), puis barre d'actions une fois terminée.
+// Courte, elle tient dans une bulle ; longue ou riche, elle prend toute la largeur.
 // `children` (validations…) s'affiche entre le texte et la barre d'actions.
-export function StreamingText({ text: source, streaming, meta, metaDetail, onRetry, children }: { text?: any; streaming?: any; meta?: any; metaDetail?: any; onRetry?: (...args: any[]) => any; children?: React.ReactNode }) {
+export function StreamingText({ text: source, streaming, meta, metaDetail, onRetry, agents, joined, className, children }: { className?: any; agents?: any[]; joined?: boolean; text?: any; streaming?: any; meta?: any; metaDetail?: any; onRetry?: (...args: any[]) => any; children?: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -83,19 +103,19 @@ export function StreamingText({ text: source, streaming, meta, metaDetail, onRet
   }
 
   return (
-    <div className="bui group w-full">
-      <div className="bubble-pok">
-        <Markdown text={source} streaming={streaming} />
+    <div className={cn("bui group relative w-full", className)}>
+      <div className={isRich(source) ? "pok-wide" : cn("bubble-pok", joined && "joined-above")}>
+        <Markdown text={source} streaming={streaming} agents={agents} />
       </div>
       {children}
       {!streaming && (
-        <div className="mt-1 flex flex-wrap items-center gap-0.5 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
+        <div className="mt-0.5 flex h-7 flex-wrap items-center gap-0.5 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
           <Action label={copied ? t("Copié") : t("Copier la réponse")} onClick={copy}>
-            {copied ? <Check size={15} /> : <Copy size={15} />}
+            {copied ? <Check size={14} /> : <Copy size={14} />}
           </Action>
           {onRetry && (
             <Action label={t("Réessayer")} onClick={onRetry}>
-              <RotateCcw size={15} />
+              <RotateCcw size={14} />
             </Action>
           )}
           {meta && (

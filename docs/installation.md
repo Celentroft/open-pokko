@@ -37,7 +37,7 @@ Sur une installation existante : `git pull && docker compose up -d --build`.
 
 ### Mettre à jour
 
-**Depuis l'app, sans coupure** : Réglages → Mises à jour → **Mettre à jour**. Le conteneur fait le
+**Depuis l'app, sans coupure** : Réglages → Instance → Mises à jour → **Mettre à jour**. Le conteneur fait le
 `git pull`, compile à côté de la version en ligne, puis bascule (détail dans
 [la section suivante](#héberger-avec-mises-à-jour-à-chaud)).
 
@@ -105,7 +105,7 @@ PORT=3000 npm run serve       # POKKO_HOST=0.0.0.0 pour écouter sur le réseau
 ```
 
 Le superviseur garde le port ouvert et relaie les requêtes vers le serveur Next en cours. Dans
-**Réglages → Mises à jour**, un admin voit les nouveautés du dépôt et clique sur **Mettre à jour** :
+**Réglages → Instance → Mises à jour**, un admin voit les nouveautés du dépôt et clique sur **Mettre à jour** :
 
 1. `git pull --ff-only` sur la branche suivie ;
 2. `npm ci`, seulement si `package.json` ou `package-lock.json` ont changé ;
