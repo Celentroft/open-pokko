@@ -330,7 +330,7 @@ function WaitNotice({ wait }: { wait?: any }) {
   return (
     <p role="status" className="flex min-h-8 items-center gap-2 text-ui text-ink-2">
       <Hourglass size={15} className="text-warning" />
-      {wait.reason === "gap" ? t("Délai entre deux requêtes") : t("Limite du fournisseur atteinte")} {t(": reprise dans")} {left} s
+      {wait.reason === "gap" ? t("Délai entre deux requêtes") : wait.reason === "retry" ? t("Le fournisseur a coupé, nouvel essai") : t("Limite du fournisseur atteinte")} {t(": reprise dans")} {left} s
     </p>
   );
 }

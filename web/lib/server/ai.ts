@@ -236,6 +236,15 @@ async function openSized(provider, { model, messages, tools, signal, onWait }: {
   throw failure;
 }
 
+// Le fournisseur a accepté la requête puis a coupé sans rien répondre : une panne passagère, ou un refus mal annoncé.
+export const isCutOff = (error) => /stream ended|stream closed|premature close|terminated|socket hang up|ECONNRESET|empty (response|stream)|overloaded|temporarily unavailable|try again later/i.test(`${error?.message ?? ""} ${error?.cause?.code ?? ""}`);
+
+// Attente avant de réessayer, annoncée dans le chat.
+export async function pause(ms, signal, onWait) {
+  onWait?.({ ms, reason: "retry" });
+  await sleep(ms, signal);
+}
+
 export const readUsage = (usage) =>
   usage?.total_tokens || usage?.prompt_tokens
     ? {
@@ -332,7 +341,7 @@ export async function* readStream(response, out) {
       } catch {
         continue;
       }
-      if (json.error) throw new Error(String(json.error.message ?? "Erreur du fournisseur.").slice(0, 200));
+      if (json.error) throw new Error(String(json.error.message ?? json.error).slice(0, 200));
       out.usage = readUsage(json.usage) ?? out.usage;
       const delta = json.choices?.[0]?.delta;
       if (!delta) continue;

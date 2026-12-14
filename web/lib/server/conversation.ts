@@ -2,8 +2,8 @@ import { LANGUAGES } from "@/lib/i18n";
 import { awaitDecision, decideApproval } from "./approvals";
 import type { AgentReply, StreamResult } from "@/lib/types";
 import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
-import { activeProvider, isBadToolCall, modelFor, openStream, readStream } from "./ai";
-import { isTooLarge, shrinkBudget } from "./budget";
+import { activeProvider, isBadToolCall, isCutOff, pause, modelFor, openStream, readStream } from "./ai";
+import { isTooLarge, lighten, shrinkBudget, unburden } from "./budget";
 import { db, logActivity } from "./db";
 import { closeBrowsers, computerPrompt } from "./computer";
 import { extraTools } from "./extra-tools";
@@ -38,6 +38,7 @@ function dropScreens(messages: any[], note: string) {
 // Relances quand le modèle invente un outil, ou quand la requête est trop grosse.
 const MAX_BAD_CALLS = 3;
 const MAX_SHRINKS = 3;
+const MAX_CUTS = 3;
 // Un long message ancien est raccourci : il est renvoyé au modèle à chaque requête.
 const MAX_HISTORY_CHARS = 1500;
 
@@ -216,6 +217,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
       let current = null;
       let badCalls = 0;
       let shrinks = 0;
+      let cuts = 0;
       // Actions que l'utilisateur a refusées : on ne les lui repropose pas.
       const refused = new Set<string>();
       // Une fois « Laisse tomber », on ne redemande pas de se connecter.
@@ -223,6 +225,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
       for (let round = 0; ; round++) {
         const out: StreamResult = {};
         let roundText = "";
+        let heard = false;
         const before = reply.text;
         // Premier tour d'un raccourci : l'appel d'outil est déjà décidé.
         const forced = round === 0 && shortcut;
@@ -238,6 +241,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
             current = await openStream(provider, { model, messages, tools, signal, onWait });
           }
           for await (const part of readStream(current.response, out)) {
+            heard = true;
             if (part.type === "reasoning") {
               thinkStart ||= Date.now();
               reply.reasoning += part.text;
@@ -262,6 +266,17 @@ export async function startConversation({ user, row, text, signal, via = "web", 
             }
             reply.text = before;
             current = null;
+            continue;
+          }
+          // Coupé avant le premier mot : on réessaie. Si cela dure, la requête est sans doute trop grosse : on l'allège.
+          if (!heard && isCutOff(error) && !signal?.aborted) {
+            if (++cuts > MAX_CUTS) {
+              unburden(provider, model);
+              throw new Error(`Le fournisseur IA a coupé ${cuts} fois sans répondre. Réessaie dans un moment, ou choisis un autre modèle. (${error.message})`);
+            }
+            if (cuts > 1) lighten(provider, model, current?.sent);
+            current = null;
+            await pause(1500 * 2 ** (cuts - 1), signal, onWait);
             continue;
           }
           if (!tools || !isBadToolCall(error)) throw error;

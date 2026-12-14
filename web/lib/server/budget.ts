@@ -14,7 +14,24 @@ export const isTooLarge = (error) =>
 const light = (key, value) => (typeof value === "string" && value.startsWith("data:image/") ? "x".repeat(3000) : value);
 export const estimateTokens = (messages, tools) => Math.ceil((JSON.stringify(messages, light).length + (tools ? JSON.stringify(tools).length : 0)) / 3);
 
-export const budgetFor = (provider, model) => budgets().get(keyOf(provider, model));
+// Un allègement de prudence, quand le fournisseur coupe sans dire pourquoi : il ne dure qu'un moment.
+const CAUTION_MS = 15 * 60_000;
+const cautions = () => (globalThis.__pokkoCautions ??= new Map());
+
+export function budgetFor(provider, model) {
+  const key = keyOf(provider, model);
+  const caution = cautions().get(key);
+  if (caution && caution.until < Date.now()) cautions().delete(key);
+  const limits = [budgets().get(key), cautions().get(key)?.budget].filter(Boolean);
+  return limits.length ? Math.min(...limits) : undefined;
+}
+
+export function lighten(provider, model, sent = 8000) {
+  const budget = Math.floor(Math.min(sent, budgetFor(provider, model) ?? Infinity) * 0.7);
+  if (budget >= MIN_BUDGET) cautions().set(keyOf(provider, model), { budget, until: Date.now() + CAUTION_MS });
+}
+// Alléger n'a rien changé : ce n'était pas la taille.
+export const unburden = (provider, model) => cautions().delete(keyOf(provider, model));
 
 // Abaisse le budget après un refus. Renvoie false s'il est impossible de réduire davantage.
 export function shrinkBudget(provider, model, error, sent = 8000) {

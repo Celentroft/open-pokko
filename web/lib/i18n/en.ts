@@ -1093,6 +1093,7 @@ const en: Record<string, string> = {
   "Seul ton dernier message peut être modifié.": "Only your last message can be edited.",
   "Choisis un Pok qui a des outils.": "Pick a Pok that has tools.",
   "Décris la mission.": "Describe the mission.",
+  "Le fournisseur a coupé, nouvel essai": "The provider cut off, trying again",
 };
 
 export default en;
