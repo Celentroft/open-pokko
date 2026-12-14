@@ -7,7 +7,7 @@ export const GET = authed(({ user, params }) => {
   if (!file) return fail("Fichier introuvable.", 404);
   if (file.kind !== "image") {
     // Toujours en téléchargement et en texte brut : une page écrite par un Pok ne s'exécute jamais ici.
-    return new Response(file.text, { headers: { "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600" } });
+    return new Response(file.text.replace(/\f/g, "\n\n"), { headers: { "Content-Type": "text/plain; charset=utf-8", "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600" } });
   }
   return new Response(new Uint8Array(file.data), { headers: { "Content-Type": file.mime, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=31536000, immutable" } });
 });

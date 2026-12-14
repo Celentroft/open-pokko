@@ -4,6 +4,7 @@ import { CREW_TOOLS } from "./crew-tools";
 import { db, logActivity } from "./db";
 import { tell } from "./push";
 import { DISCUSSION_TOOLS } from "./discussion";
+import { DOCUMENT_TOOLS } from "./documents";
 import { extraTools } from "./extra-tools";
 import { FILE_TOOLS } from "./files";
 import { HANDY_TOOLS } from "./handy-tools";
@@ -24,6 +25,7 @@ const object = (properties, required = []) => ({ type: "object", properties, req
 export const TOOLS: Record<string, any> = {
   ...WEB_TOOLS,
   ...FILE_TOOLS,
+  ...DOCUMENT_TOOLS,
   ...DISCUSSION_TOOLS,
   ...ROUTINE_TOOLS,
   ...MISSION_TOOLS,
@@ -209,7 +211,7 @@ export function publicApproval(row) {
 // Invité (membre d'une équipe sur le site, ou sur Discord toute personne qui n'est pas le propriétaire
 // du bot) : lecture publique seulement. Rien qui touche aux données du propriétaire, ni qui modifie
 // ou envoie quelque chose.
-const GUEST_TOOLS = new Set(["read_file", "web_search", "read_page", "ask_agent", "group_discussion", "discord_components", "team_vote", "calculate", "date_calc", "weather", "convert_currency", "read_feed", "show_chart", "suggest_replies"]);
+const GUEST_TOOLS = new Set(["read_file", "search_documents", "read_document", "web_search", "read_page", "ask_agent", "group_discussion", "discord_components", "team_vote", "calculate", "date_calc", "weather", "convert_currency", "read_feed", "show_chart", "suggest_replies"]);
 const guestAllows = (id) => GUEST_TOOLS.has(id);
 export const isGuest = (user, row) => row.user_id !== undefined && row.user_id !== user.id;
 
@@ -221,7 +223,7 @@ const usable = (tool, via) => (!tool.only || tool.only === via) && (tool.availab
 // Il ne touche pas non plus à la bande, ni à ce que les autres Poks liront (la liste de choses à faire).
 const CAUTIOUS_BLOCKED = new Set([
   "web_search", "read_page", "ask_agent", "group_discussion", "team_vote", "discord_components",
-  "weather", "convert_currency", "read_feed", "search_chats", "todo", "list_poks", "create_pok", "update_pok", "delete_pok",
+  "weather", "convert_currency", "read_feed", "search_chats", "todo", "list_poks", "create_pok", "update_pok", "delete_pok", "add_document",
 ]);
 export const toolDefinitions = (via = "web", guest = false, extra: Record<string, any> = {}, cautious = false) =>
   Object.entries({ ...TOOLS, ...(guest || cautious ? {} : extra) } as Record<string, any>)

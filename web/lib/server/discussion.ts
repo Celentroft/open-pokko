@@ -1,8 +1,7 @@
-import type { StreamResult } from "@/lib/types";
 import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
-import { activeProvider, modelFor, openStream, readStream } from "./ai";
-import { isTooLarge, shrinkBudget } from "./budget";
+import { activeProvider } from "./ai";
 import { db, logActivity } from "./db";
+import { ask } from "./relay";
 
 // Discussion de groupe : les Poks parlent à tour de rôle, lisent les autres et se répondent.
 // Chaque prise de parole est une requête courte, sans outils, pour rester sous les limites de débit.
@@ -26,7 +25,7 @@ function nextSpeaker(speakers, said) {
 const casualStyle = (others) =>
   `Tu traînes sur le chat avec ${others.join(", ")} : des collègues devenus des potes. Écris en français comme dans un vrai groupe d'amis : très court (souvent une seule phrase, parfois trois mots), tutoiement, langage parlé, vannes, private jokes, un emoji de temps en temps. Réagis à la personne avant de donner ton avis : charrie-la, soutiens-la, relance-la, raconte un truc. Tu as ton caractère et tes humeurs, tu n'es pas toujours d'accord. Jamais d'analyse en règle, de liste ni de conclusion.`;
 
-async function speak({ provider, speaker, speakers, topic, facts, said, closing, casual, signal }: { provider?: any; speaker?: any; speakers?: any; topic?: any; facts?: any; said?: any; closing?: any; casual?: any; signal?: any }) {
+async function speak({ speaker, speakers, topic, facts, said, closing, casual, signal }: { speaker?: any; speakers?: any; topic?: any; facts?: any; said?: any; closing?: any; casual?: any; signal?: any }) {
   const { config } = speaker;
   const personality = isStockPrompt(config.prompt) ? soulPrompt(config.type) : config.prompt;
   const others = speakers.filter((s) => s !== speaker).map((s) => `${s.config.name} (${AGENT_TYPES[s.config.type]?.label ?? s.config.type})`);
@@ -40,21 +39,7 @@ ${casual ? casualStyle(others) : `Tu discutes en direct avec : ${others.join(", 
 ${transcript ? `La discussion jusqu'ici :\n${transcript}` : "Tu ouvres la discussion."}
 
 ${closing ? "La discussion se termine : donne ton dernier mot." : `À toi, ${config.name}.`}`;
-  const model = modelFor(provider, config.model);
-  const messages = [{ role: "system", content: system }, { role: "user", content: prompt }];
-
-  for (let attempt = 0; ; attempt++) {
-    let stream;
-    try {
-      stream = await openStream(provider, { model, messages, signal });
-      const out: StreamResult = {};
-      let text = "";
-      for await (const part of readStream(stream.response, out)) if (part.type === "text") text += part.text;
-      return { text, usage: out.usage, model };
-    } catch (error) {
-      if (!isTooLarge(error) || attempt >= 2 || !shrinkBudget(provider, model, error, stream?.sent)) throw error;
-    }
-  }
+  return ask(config.model, { messages: [{ role: "system", content: system }, { role: "user", content: prompt }], signal });
 }
 
 // Publie la réplique dans le salon Discord, avec le bot du Pok s'il en a un.
@@ -96,8 +81,7 @@ export const DISCUSSION_TOOLS = {
       if ((context.chain?.length ?? 1) > 1) throw new Error("Tu es déjà consulté : réponds simplement.");
       const topic = String(args.topic ?? args.message ?? "").trim().slice(0, 600);
       if (!topic) throw new Error("Sujet manquant.");
-      const provider = activeProvider();
-      if (!provider) throw new Error("Aucun fournisseur IA n'est configuré.");
+      if (!activeProvider()) throw new Error("Aucun fournisseur IA n'est configuré.");
 
       const team = db()
         .prepare("SELECT * FROM agents WHERE user_id = ?")
@@ -127,7 +111,7 @@ export const DISCUSSION_TOOLS = {
         let reply;
         try {
           const closing = !casual && i >= turns - speakers.length && turns > speakers.length;
-          reply = await speak({ provider, speaker, speakers, topic, facts, said, closing, casual, signal: context.signal });
+          reply = await speak({ speaker, speakers, topic, facts, said, closing, casual, signal: context.signal });
           // Entre potes, on prend le temps de taper : pas six messages en deux secondes.
           if (casual && room) await new Promise((r) => setTimeout(r, context.pace ?? Math.min(7000, 1500 + reply.text.length * 35)));
         } catch (error) {

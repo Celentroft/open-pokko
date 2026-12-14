@@ -38,10 +38,12 @@ web/
 │       ├── secret.ts      chiffrement AES-256-GCM, dossier de données
 │       ├── api.ts         sessions, authentification des routes
 │       ├── ai.ts          fournisseurs IA, streaming (texte, réflexion, appels d'outils)
+│       ├── relay.ts       passage d'un fournisseur au suivant en cas de panne
 │       ├── conversation.ts boucle d'une réponse : prompt, historique, outils, journalisation
 │       ├── tools.ts       outils des agents et validations
 │       ├── crew-tools.ts  outils pour créer, modifier, supprimer un Pok
 │       ├── handy-tools.ts liste, fichiers, graphiques, calcul, météo, change, flux
+│       ├── documents.ts   documents confiés aux Poks : découpe, recherche FTS5, sources
 │       ├── push.ts        notifications sur les appareils (Web Push, table push_devices)
 │       ├── backup.ts     une copie de la base par jour (data/backups, 7 gardées)
 │       ├── history.ts     messages : chargement, recherche, remplacement du dernier
@@ -103,6 +105,7 @@ l'en-tête `Origin`.
 | `GET`/`DELETE /api/sessions` | Autres appareils connectés : les compter, les déconnecter |
 | `GET`/`POST /api/backups`, `GET /api/backups/[nom]` | Sauvegardes (admin) |
 | `POST /api/todos`, `PATCH`/`DELETE /api/todos/[id]` | Liste de choses à faire |
+| `GET`/`POST /api/documents`, `GET`/`PATCH`/`DELETE /api/documents/[id]` | Chercher, ajouter, lire une page, régler l'accès, supprimer |
 | `GET /api/calendar` | Les 7 prochains jours de Google Agenda, s'il est branché |
 | `POST /api/approvals/[id]` | Accepter ou refuser une action |
 | `/api/providers…` | Fournisseurs IA (admin) |
@@ -119,6 +122,7 @@ l'en-tête `Origin`.
 | `approvals` | Actions en attente de validation |
 | `team_members`, `team_invites` | Équipes : membres et invitations en attente |
 | `memories`, `reminders`, `meetings` | Ce que les Poks retiennent et planifient |
+| `documents`, `document_agents`, `passages` | Documents, Poks qui y ont accès, texte indexé (FTS5) |
 | `providers`, `settings` | Fournisseurs IA (clé chiffrée), réglages de l’instance |
 
 Le schéma est créé et migré au démarrage par `db.ts`.

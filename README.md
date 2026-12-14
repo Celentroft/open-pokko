@@ -20,7 +20,7 @@
 
 **Poks** are AI agents you host yourself. Each one has a name, a face and a job. You ask the crew something, the right one answers, and when a question deserves it they argue it out between them.
 
-Bring your own model: any OpenAI-compatible provider, local or hosted.
+Bring your own model: any OpenAI-compatible provider, local or hosted. Add a second one and it takes over when the first goes down.
 
 > [!NOTE]
 > Early days. The interface is in English and French, dark by default.
@@ -91,6 +91,8 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 🧰 **Help every day** | To-do list, files to download, charts, exact maths, weather, currencies, news feeds |
 | 📅 **Set up Google Calendar** | One click in the Agenda, and a Pok does the configuration in front of you |
 | 📎 **Read your files** | Drop a PDF, a Word document, code or a picture into the chat |
+| 📚 **Know your documents** | Hand over a folder of PDFs, courses or contracts: answers quote the page, and one click opens it |
+| 🛟 **Keep going** | Line up several AI providers: if one fails or hits its limit, the next finishes the answer |
 | 🌐 **Read the web** | Search, open pages and cite sources |
 | 🖥️ **Use a real browser** | Switch it on and watch the Pok's screen right in the chat. It asks before submitting, buying or signing in |
 | 🔌 **Plug into your tools** | A built-in marketplace of [MCP](https://modelcontextprotocol.io) connectors (GitHub, Notion, Linear and more), or bring your own |

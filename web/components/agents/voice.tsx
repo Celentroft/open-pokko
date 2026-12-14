@@ -24,7 +24,8 @@ export function useVoiceStatus() {
 
 // Coupe en phrases courtes : la première part vite, les suivantes se préparent pendant qu'on l'écoute.
 export function pieces(text: string, size = 280) {
-  const sentences = text.replace(/\s+/g, " ").trim().split(/(?<=[.!?…])\s+/);
+  // Les sources citées se lisent à l'écran, pas à voix haute.
+  const sentences = text.replace(/\s*\[[^[\]\n]+, (?:p\.|partie) \d+\]/g, "").replace(/\s+/g, " ").trim().split(/(?<=[.!?…])\s+/);
   const out: string[] = [];
   let current = "";
   for (let sentence of sentences) {

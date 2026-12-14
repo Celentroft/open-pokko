@@ -4,6 +4,7 @@ import { authed } from "@/lib/server/api";
 import { adminUser, badgesFor } from "@/lib/server/badges";
 import { db, getSetting } from "@/lib/server/db";
 import { listComputers } from "@/lib/server/devices";
+import { listDocuments } from "@/lib/server/documents";
 import { listTodos } from "@/lib/server/handy-tools";
 import { firstMessages, listTopics, recentMessages } from "@/lib/server/history";
 import { listMissions } from "@/lib/server/missions";
@@ -72,6 +73,7 @@ export const GET = authed(({ user }) => {
         .all(user.id)
         .map((r) => ({ ...r })),
     },
+    documents: listDocuments(user.id),
     // Ce que chaque Pok a retenu, pour son carnet.
     memories: db()
       .prepare("SELECT id, agent_id AS agentId, text FROM memories WHERE user_id = ? ORDER BY id DESC LIMIT 200")

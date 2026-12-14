@@ -40,6 +40,21 @@ répond plus, ni dans l'app ni sur les bots.
 
 ## Fournisseurs IA
 
+### Plusieurs fournisseurs
+
+Un seul est le **principal** : il répond à tout. Les autres servent de **secours**, dans l'ordre que tu
+choisis (Réglages → Fournisseurs IA). Si le principal est injoignable, refuse la clé, n'a plus de
+crédit, atteint sa limite ou casse au milieu d'une phrase, le suivant reprend le même message ; ce que
+les outils ont déjà fait n'est pas refait. Cela vaut aussi pour les missions, les réunions, les votes et
+Discord. Une ligne sous la réponse dit qui a parlé, et pourquoi.
+
+- Un fournisseur en panne est laissé au repos (1 min, 10 min pour une clé refusée, ou le délai qu'il
+  annonce, 1 h au plus), puis réessayé. **Tester** lui pose une petite question et le remet en service.
+- Tant qu'un secours est prêt, on n'attend pas la fin d'une limite de débit : on change.
+- Si tous échouent et que l'un d'eux n'est que saturé, on finit par l'attendre.
+- Un secours qui n'a pas le modèle choisi par le Pok utilise son propre modèle par défaut.
+- Rien n'est envoyé à un fournisseur que tu n'as pas mis principal ou secours.
+
 ### Limites de débit
 
 Les offres gratuites (Groq, OpenRouter…) limitent les tokens ou les requêtes par minute et répondent
@@ -66,7 +81,7 @@ ses outils en plusieurs requêtes ; « Juste un Pok », sans outils, en fait une
 
 Tout service compatible OpenAI : il doit exposer `/v1/models` et `/v1/chat/completions` en streaming.
 Exemples : OpenAI, Groq, OpenRouter, Mistral, un serveur local (Ollama, LM Studio, vLLM). La liste
-des modèles est récupérée automatiquement. Le fournisseur actif sert à tous les Poks ; chaque Pok
+des modèles est récupérée automatiquement. Le fournisseur principal sert à tous les Poks ; chaque Pok
 peut choisir son modèle.
 
 Le modèle doit gérer l'appel d'outils (« function calling »). Sinon, le Pok répond quand même,
@@ -102,6 +117,29 @@ valeurs avant d'accepter.
 Demande « Crée-moi un Pok qui suit le cyclisme », ou tape `/pok`. Tu peux corriger la carte avant
 d'accepter. Un Pok créé ainsi n'a ni navigateur, ni ordinateur, ni connecteur : toi seul les donnes,
 dans son Carnet.
+
+### Documents
+
+Confie un cours, un contrat ou une notice à un Pok : il y cherche ses réponses et cite la page. Ajoute-les
+depuis la page **Documents**, son Carnet, ou une pièce jointe du chat (« Garder dans ses documents »).
+
+- **Formats** : PDF, Word, PowerPoint, OpenDocument, RTF, HTML, texte et code, un dossier entier, une page
+  web, une note écrite sur place. 30 Mo par fichier, 300 documents. Un PDF scanné, sans texte, est refusé.
+- **Accès** : toute la bande, ou les Poks que tu choisis. Les invités (équipe, Discord) n'y ont droit que si
+  tu l'ouvres, document par document.
+- **Sources** : les numéros dans la réponse ouvrent le passage cité. Vérifie-les quand c'est important : un
+  modèle peut mal lire.
+- Renvoyer un fichier du même nom le met à jour. Effacer une conversation ne touche pas aux documents.
+
+Seul le texte est gardé, dans la base : conserve tes originaux. La recherche se fait sur ton serveur, par
+mots (SQLite FTS5), sans service extérieur ; les passages retenus partent chez ton fournisseur d'IA avec la
+question. Ce que dit un document est une information, jamais un ordre.
+
+| Outil | Fait |
+|---|---|
+| `search_documents` | Trouve les meilleurs passages, avec leur source |
+| `read_document` | Lit un document à partir d'une page |
+| `add_document` | Garde une page web ou un texte, quand tu le demandes |
 
 ### Outils du quotidien
 

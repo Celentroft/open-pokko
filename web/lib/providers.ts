@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n";
+
 // Préréglages : tout service exposant une API compatible OpenAI fonctionne.
 export const PRESETS = [
   { name: "OpenAI", baseUrl: "https://api.openai.com/v1", needsKey: true },
@@ -10,3 +12,13 @@ export const PRESETS = [
   { name: "LM Studio", baseUrl: "http://localhost:1234/v1", needsKey: false },
   { name: "Autre", baseUrl: "", needsKey: false },
 ];
+
+// Pourquoi un fournisseur ne répond plus (voir lib/server/relay.ts).
+export const TROUBLES: Record<string, string> = {
+  limit: t("Limite atteinte"),
+  key: t("Clé API refusée"),
+  credit: t("Plus de crédit"),
+  down: t("Injoignable ou en panne"),
+  size: t("Requête trop longue pour lui"),
+  other: t("Requête refusée"),
+};

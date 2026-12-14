@@ -3,8 +3,8 @@ import { callTool, connectorFor, toolId } from "./mcp";
 // La mémoire longue (Pokko Den) : à chaque message, le Pok reçoit les souvenirs qui s'y rapportent,
 // sans avoir à y penser. Il sait aussi où noter ce qu'il apprend.
 
-const STOP = new Set(
-  "le la les un une des de du et ou à au aux en dans sur pour par avec sans que qui quoi est es suis sont ai as a avons ont mon ma mes ton ta tes son sa ses ce cet cette ces je tu il elle nous vous ils elles me te se ne pas plus pourquoi comment quand salut bonjour merci oui non the and for you moi toi lui leur très tout tous fait faire peux peut veux dis donne".split(" "),
+export const STOP = new Set(
+  "le la les un une des de du et ou à au aux en dans sur pour par avec sans que qui quoi est es suis sont ai as a avons ont mon ma mes ton ta tes son sa ses ce cet cette ces je tu il elle nous vous ils elles me te se ne pas plus pourquoi comment quand salut bonjour merci oui non the and for you moi toi lui leur très tout tous fait faire peux peut veux dis donne quel quelle quels quelles dit combien puis quoi sous entre être avoir aussi parle explique moi what which how when where who why does can are from with this that tell about".split(" "),
 );
 
 export async function denPrompt(userId: number, row: any, text: string) {

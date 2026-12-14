@@ -15,7 +15,7 @@ Page **Équipe** :
 
 | Peut | Ne peut pas |
 |---|---|
-| Discuter avec tous tes Poks, avec sa propre conversation | Lire tes conversations |
+| Discuter avec tous tes Poks, avec sa propre conversation | Lire tes conversations, ni tes documents (sauf ceux ouverts aux invités) |
 | Faire chercher sur le web | Voir ta mémoire et tes rappels |
 | Faire consulter tes Poks entre eux | Configurer, mettre en pause ou supprimer un Pok |
 | Demander une invitation à ton serveur Discord | Envoyer des messages, valider une action |

@@ -389,6 +389,12 @@ input[type="range"].range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 
 .markdown strong { font-weight: 600; }
 .markdown a { color: inherit; text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
 .markdown a:hover { text-decoration-color: currentColor; }
+.source-mark { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; margin: 0 1px; border-radius: 999px; background: var(--muted); color: var(--ink-2); font-size: 11px; font-weight: 500; line-height: 1; vertical-align: 2px; font-variant-numeric: tabular-nums; transition: background-color 120ms; }
+.source-mark:hover { background: var(--foreground); color: var(--background); }
+.bubble-pok .source-mark { background: var(--active); }
+.bubble-pok .source-mark:hover { background: var(--foreground); }
+.document-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; max-width: 68ch; margin: 0 auto; }
+mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .markdown code { font-family: var(--font-mono); font-size: 0.86em; background: var(--muted); border-radius: 5px; padding: 0.12em 0.36em; }
 .markdown .code-block { background: var(--muted); border-radius: var(--radius-card); box-shadow: var(--shadow-hairline); overflow: hidden; }
 .markdown pre { padding: 0 14px 12px; overflow-x: auto; tab-size: 2; }

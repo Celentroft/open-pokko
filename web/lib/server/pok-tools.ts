@@ -1,10 +1,10 @@
-import type { StreamResult } from "@/lib/types";
 import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
 import { ago } from "@/lib/format";
-import { activeProvider, modelFor, openStream, readStream } from "./ai";
+import { activeProvider } from "./ai";
 import { PLATFORMS, sendMessage } from "./bots";
 import { db, logActivity } from "./db";
 import { tell } from "./push";
+import { ask } from "./relay";
 
 // Ce qui est propre aux Poks : leur mémoire, les rappels, les votes d'équipe et leur fiche.
 
@@ -27,21 +27,17 @@ export function memoryPrompt(agentId) {
 
 const when = (t) => new Date(t).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
-async function vote({ provider, voter, question, signal }: { provider?: any; voter?: any; question?: any; signal?: any }) {
+async function vote({ voter, question, signal }: { voter?: any; question?: any; signal?: any }) {
   const { config } = voter;
   const personality = isStockPrompt(config.prompt) ? soulPrompt(config.type) : config.prompt;
-  const stream = await openStream(provider, {
-    model: modelFor(provider, config.model),
+  const { text, usage } = await ask(config.model, {
     messages: [
       { role: "system", content: `Tu t'appelles ${config.name}, un Pok (agent IA), âme : ${AGENT_TYPES[config.type]?.label ?? config.type}. ${personality.slice(0, 500)}\nOn te demande de voter. Réponds sur une seule ligne, en français : OUI, NON ou NEUTRE, puis « : » et ta raison en une phrase. N'invente aucun chiffre.` },
       { role: "user", content: question },
     ],
     signal,
   });
-  const out: StreamResult = {};
-  let text = "";
-  for await (const part of readStream(stream.response, out)) if (part.type === "text") text += part.text;
-  return { text: text.trim(), usage: out.usage };
+  return { text: text.trim(), usage };
 }
 
 export function readVote(text) {
@@ -173,8 +169,7 @@ export const POK_TOOLS = {
       if ((context.chain?.length ?? 1) > 1) throw new Error("Tu es déjà consulté : réponds simplement.");
       const question = String(args.question ?? "").trim().slice(0, 500);
       if (!question) throw new Error("Question manquante.");
-      const provider = activeProvider();
-      if (!provider) throw new Error("Aucun fournisseur IA n'est configuré.");
+      if (!activeProvider()) throw new Error("Aucun fournisseur IA n'est configuré.");
       const team = db()
         .prepare("SELECT * FROM agents WHERE user_id = ?")
         .all(row.user_id)
@@ -187,7 +182,7 @@ export const POK_TOOLS = {
       for (const voter of voters) {
         if (context.signal?.aborted) break;
         try {
-          const { text, usage } = await vote({ provider, voter, question, signal: context.signal });
+          const { text, usage } = await vote({ voter, question, signal: context.signal });
           if (usage?.total) logActivity(user.id, voter.id, "tokens", { ...usage });
           if (text) votes.push({ agent: voter.config.name, ...readVote(text) });
         } catch (error) {

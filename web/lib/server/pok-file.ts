@@ -3,6 +3,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { sanitizeConfig } from "@/lib/agents";
 import { findAgent, insertAgent } from "./agents";
 import { db, logActivity } from "./db";
+import { pageText, saveDocument } from "./documents";
 import { imageType } from "./files";
 
 // Un fichier .pok : un Pok entier, compressé, pour le déménager ou le partager.
@@ -33,6 +34,14 @@ export function exportPok(userId: number, agentId: string, full: boolean) {
             .map((a) => ({ kind: a.kind, data: JSON.parse(a.data), at: a.created_at }))
             // Les échanges avec des invités Discord restent ici : ce ne sont pas les tiens.
             .filter((a) => a.data.outsider === undefined),
+          // Les documents confiés à lui seul ou à quelques-uns, page par page.
+          documents: mine("SELECT d.* FROM documents d JOIN document_agents l ON l.document_id = d.id WHERE d.user_id = ? AND l.agent_id = ? ORDER BY d.rowid").map((d) => ({
+            name: d.name,
+            kind: d.kind,
+            url: d.url,
+            paged: !!d.paged,
+            pages: Array.from({ length: d.pages }, (_, i) => pageText(d.id, i + 1)),
+          })),
           files: mine("SELECT id, name, kind, mime, text, data, created_at FROM files WHERE user_id = ? AND agent_id = ?").map((f) => ({
             ...f,
             data: f.data ? Buffer.from(f.data).toString("base64") : null,
@@ -68,6 +77,7 @@ export function openPok(bytes: Buffer) {
     chatter: pok.chatter?.per_day > 0 ? pok.chatter : null,
     activity: list(pok.activity, 5000).filter((a) => ["message", "reply"].includes(a.kind) && a.data),
     files: list(pok.files, 500),
+    documents: list(pok.documents, 300).filter((d) => Array.isArray(d.pages)),
   };
 }
 
@@ -126,6 +136,15 @@ export function importPok(userId: number, bytes: Buffer) {
     for (const a of pok.activity) activity.run(userId, id, a.kind, JSON.stringify(cleanMessage(a.kind, a.data, files)), time(a.at));
     logActivity(userId, id, "agent");
     db().exec("COMMIT");
+    for (const d of pok.documents) {
+      const kind = ["file", "page", "note"].includes(d.kind) ? d.kind : "file";
+      const url = kind === "page" && /^https?:\/\//.test(d.url) ? text(d.url, 2000) : null;
+      try {
+        saveDocument(userId, { name: text(d.name, 120), kind: url ? kind : kind === "page" ? "note" : kind, url, paged: !!d.paged, pages: d.pages.slice(0, 5000).map((p) => text(p, 400_000)) }, { agents: [id] }, true);
+      } catch {
+        // Un document de trop ou vide ne bloque pas le Pok.
+      }
+    }
     return { id, name: pok.config.name };
   } catch (error) {
     db().exec("ROLLBACK");

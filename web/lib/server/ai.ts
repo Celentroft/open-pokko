@@ -2,6 +2,7 @@ import type { HttpError } from "@/lib/types";
 import { randomUUID } from "node:crypto";
 import { budgetFor, estimateTokens, fit, isTooLarge, shrinkBudget } from "./budget";
 import { db, getSetting } from "./db";
+import { backups, setBackup, swapBackup, troubleOf } from "./relay";
 import { decrypt, encrypt } from "./secret";
 import { callFilter } from "./text-calls";
 
@@ -30,7 +31,9 @@ async function request(url, options, limit) {
     const signal = typeof limit === "number" ? AbortSignal.timeout(limit) : limit;
     response = await fetch(url, { ...options, cache: "no-store", signal });
   } catch {
-    throw new Error("Fournisseur injoignable. Vérifie l'URL et qu'il est bien démarré.");
+    const error: HttpError = new Error("Fournisseur injoignable. Vérifie l'URL et qu'il est bien démarré.");
+    error.network = true;
+    throw error;
   }
   if (response.ok) return response;
   const body = await response.json().catch(() => null);
@@ -67,6 +70,9 @@ function retryAfter(headers, detail) {
 export const DEFAULT_LIMITS = { gapMs: 0, maxWaitMs: 120_000 };
 export const providerLimits = (id) => ({ ...DEFAULT_LIMITS, ...getSetting(`limits:${id}`, {}) });
 
+// Silence accepté avant le premier octet, quand un secours est prêt.
+const MUTE_MS = 60_000;
+
 const gates = () => (globalThis.__pokkoGates ??= new Map());
 
 function sleep(ms, signal) {
@@ -82,13 +88,19 @@ function sleep(ms, signal) {
 
 // Réserve un créneau : les requêtes vers un même fournisseur partent l'une après l'autre,
 // espacées d'au moins gapMs, et toutes attendent la fin d'une pause imposée par un 429.
-async function slot(provider, signal, onWait) {
+async function slot(provider, signal, onWait, patience = Infinity) {
   const gate = gates().get(provider.id) ?? { next: 0 };
   gates().set(provider.id, gate);
   const { gapMs } = providerLimits(provider.id);
   const at = Math.max(Date.now(), gate.next);
-  gate.next = at + gapMs;
   const wait = at - Date.now();
+  if (wait > Math.max(patience, gapMs)) {
+    const error: HttpError = new Error("Le fournisseur limite le débit (429).");
+    error.status = 429;
+    error.retryAfter = wait;
+    throw error;
+  }
+  gate.next = at + gapMs;
   if (wait > 0) {
     onWait?.({ ms: wait, reason: gapMs && wait <= gapMs ? "gap" : "limit" });
     await sleep(wait, signal);
@@ -131,19 +143,23 @@ export const publicProvider = (p) => ({
   models: JSON.parse(p.models),
   defaultModel: p.default_model,
   active: !!p.active,
+  backup: p.active ? 0 : backups().indexOf(p.id) + 1, // son rang parmi les secours, 0 : aucun
+  trouble: troubleOf(p.id),
   limits: providerLimits(p.id),
 });
 
 export function activate(id) {
+  swapBackup(id, activeProvider()?.id);
   db().prepare("UPDATE providers SET active = (id = ?)").run(id);
 }
 
-export function insertProvider({ name, baseUrl, apiKey, models, defaultModel }: { name?: any; baseUrl?: any; apiKey?: any; models?: any; defaultModel?: any }) {
+export function insertProvider({ name, baseUrl, apiKey, models, defaultModel, backup }: { backup?: boolean; name?: any; baseUrl?: any; apiKey?: any; models?: any; defaultModel?: any }) {
   const id = randomUUID();
   db()
     .prepare("INSERT INTO providers VALUES (?, ?, ?, ?, ?, ?, 0, ?)")
     .run(id, name, baseUrl, apiKey ? encrypt(apiKey) : null, JSON.stringify(models), defaultModel, Date.now());
-  activate(id);
+  if (backup && activeProvider()) setBackup(id, true);
+  else activate(id);
   return id;
 }
 
@@ -163,17 +179,21 @@ export function modelFor(provider, wanted) {
 // Requête au modèle, avec le contrôle du débit : en cas de 429, on attend le délai demandé
 // (ou 5 s, 10 s, 20 s…) et on réessaie, tant que l'attente totale reste sous maxWaitMs.
 // Une panne passagère (502, 503, 529) est aussi réessayée, trois fois au plus.
-async function post(provider, body, limit, onWait?) {
-  const { maxWaitMs } = providerLimits(provider.id);
+// patience : attente maximale quand un autre fournisseur est prêt à répondre (voir relay.ts).
+async function post(provider, body, limit, onWait?, patience?: number) {
+  const maxWaitMs = patience ?? providerLimits(provider.id).maxWaitMs;
   const signal = typeof limit === "number" ? AbortSignal.timeout(limit) : limit;
   let waited = 0;
   for (let attempt = 0; ; attempt++) {
-    await slot(provider, signal, onWait);
+    await slot(provider, signal, onWait, patience);
+    // Un fournisseur muet ne retient pas la réponse si un autre attend.
+    const mute = new AbortController();
+    const timer = patience === undefined ? undefined : setTimeout(() => mute.abort(), MUTE_MS);
     try {
       return await request(
         `${provider.base_url}/chat/completions`,
         { method: "POST", headers: headers(decrypt(provider.api_key)), body: JSON.stringify(body) },
-        signal,
+        signal ? AbortSignal.any([signal, mute.signal]) : mute.signal,
       );
     } catch (error) {
       const down = [502, 503, 529].includes(error.status);
@@ -183,19 +203,27 @@ async function post(provider, body, limit, onWait?) {
       const delay = Math.min(Math.max(error.retryAfter ?? announced ?? 5000 * 2 ** attempt, 1000) + 500, 120_000);
       if (down && (attempt >= 3 || waited + delay > maxWaitMs)) throw error;
       if (waited + delay > maxWaitMs) {
-        error.message = `Le fournisseur limite le débit (429) et l'attente dépasserait ${Math.round(maxWaitMs / 1000)} s. Augmente l'attente maximale ou le délai entre requêtes (Réglages → Fournisseurs IA). ${error.message}`;
+        if (patience === undefined) error.message = `Le fournisseur limite le débit (429) et l'attente dépasserait ${Math.round(maxWaitMs / 1000)} s. Augmente l'attente maximale ou le délai entre requêtes (Réglages → Fournisseurs IA). ${error.message}`;
         throw error;
       }
       waited += delay;
       // Tous les agents de ce fournisseur patientent : inutile d'aggraver la limite.
       const gate = gates().get(provider.id);
       gate.next = Math.max(gate.next, Date.now() + delay);
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
 
-export const complete = (provider, { model, messages, timeout = 60_000 }: { model?: any; messages?: any; timeout?: any }) =>
-  post(provider, { model, messages, stream: false }, timeout);
+// Une vraie question, toute petite : la clé, le modèle et le débit sont vérifiés d'un coup.
+export async function testProvider(provider) {
+  const started = Date.now();
+  const response = await post(provider, { model: provider.default_model, messages: [{ role: "user", content: "Réponds seulement : OK" }], stream: false }, 45_000, undefined, 0);
+  const json = await response.json().catch(() => null);
+  if (!json?.choices?.length) throw new Error("Le fournisseur a répondu, mais pas comme un modèle de conversation.");
+  return Date.now() - started;
+}
 
 // Le modèle a appelé un outil qui n'existe pas (ou mal formé) : Groq et d'autres rejettent alors toute la réponse.
 export const isBadToolCall = (error) => /tool call validation failed|tool_use_failed|not in request\.tools|failed to call a function/i.test(error?.message ?? "");
@@ -215,7 +243,7 @@ export async function openStream(provider, options) {
   }
 }
 
-async function openSized(provider, { model, messages, tools, signal, onWait }: { model?: any; messages?: any; tools?: any; signal?: any; onWait?: (...args: any[]) => any }) {
+async function openSized(provider, { model, messages, tools, signal, onWait, patience }: { patience?: number; model?: any; messages?: any; tools?: any; signal?: any; onWait?: (...args: any[]) => any }) {
   const base = { model, messages, stream: true };
   const attempts: Record<string, any>[] = [
     { ...base, tools, stream_options: { include_usage: true } },
@@ -226,7 +254,7 @@ async function openSized(provider, { model, messages, tools, signal, onWait }: {
   let failure;
   for (const body of attempts) {
     try {
-      return { response: await post(provider, body, signal, onWait), toolsDisabled: !body.tools };
+      return { response: await post(provider, body, signal, onWait, patience), toolsDisabled: !body.tools };
     } catch (error) {
       // Appel d'outil raté : réessayer sans outils n'y changerait rien, la conversation relance.
       if ((error.status !== 400 && error.status !== 422) || isBadToolCall(error) || isTooLarge(error)) throw error;

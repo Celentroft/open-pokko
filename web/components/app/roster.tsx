@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, Laptop, LogOut, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
+import { CalendarClock, Laptop, Library, LogOut, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
 import { AgentAvatar, AvatarCluster } from "@/components/agents/agent-avatar";
 import { Wordmark } from "@/components/brand/pok";
 import { UserAvatar } from "@/components/settings/user-avatar";
@@ -24,6 +24,7 @@ export const THEME_MODES = [
 
 export const QUICK = [
   { id: "agenda", label: t("Agenda"), icon: CalendarClock },
+  { id: "documents", label: t("Documents"), icon: Library },
   { id: "shop", label: t("Shop"), icon: Store },
   { id: "connectors", label: t("Connecteurs"), icon: Plug, admin: true },
   { id: "computers", label: t("Ordinateurs"), icon: Laptop },

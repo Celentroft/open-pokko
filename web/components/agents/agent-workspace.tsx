@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, Lightbulb, MessageSquarePlus, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote, Zap } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, LifeBuoy, Lightbulb, MessageSquarePlus, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote, Zap } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
@@ -27,6 +27,7 @@ import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
 import { useHistory } from "@/components/agents/use-history";
 import { streamChat } from "@/lib/client";
+import { TROUBLES } from "@/lib/providers";
 import { api } from "@/lib/client";
 import { clock, dayLabel, integer, of, plural, seconds } from "@/lib/format";
 import { togglePin, usePins } from "@/lib/hooks";
@@ -76,6 +77,9 @@ const TOOL_LABELS = {
   connector_add: t("Brancher un connecteur"),
   connector_connect: t("Connecter un service"),
   read_file: t("Lire un fichier"),
+  search_documents: t("Chercher dans les documents"),
+  read_document: t("Lire un document"),
+  add_document: t("Garder un document"),
   browser_open: t("Ouvrir une page"),
   browser_read: t("Lire l'écran"),
   browser_click: t("Cliquer"),
@@ -135,6 +139,9 @@ function apply(reply, event) {
       return { ...reply, tools: reply.tools.map((t) => (t.id === event.id && t.running ? { ...event.tool, id: event.id } : t)) };
     case "approval":
       return { ...reply, approvals: [...reply.approvals, event.approval.id] };
+    // Un autre fournisseur reprend : ce que le premier avait commencé à écrire s'efface.
+    case "switch":
+      return { ...reply, text: event.text, model: event.model, relay: event.relay, wait: null };
     case "error":
       return { ...reply, error: event.error };
     default:
@@ -153,12 +160,12 @@ const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: t("une mi
 // Un message qui contient des blocs ```…``` : le texte reste en bulles, le code prend son cadre.
 const FENCED = /(^```[^\n`]*\n[\s\S]*?^```[ \t]*$)/m;
 
-function UserMessage({ id, onEdit, text, time, via, files, agents = [], above, below }: { id?: number; onEdit?: () => void; agents?: any[]; files?: any[]; text?: any; time?: any; via?: any; above?: boolean; below?: boolean }) {
+function UserMessage({ id, onEdit, onKeep, text, time, via, files, agents = [], above, below }: { id?: number; onKeep?: (file: any) => Promise<void>; onEdit?: () => void; agents?: any[]; files?: any[]; text?: any; time?: any; via?: any; above?: boolean; below?: boolean }) {
   const [copied, setCopied] = useState(false);
   const parts = String(text ?? "").split(FENCED).map((part) => part.trim()).filter(Boolean);
   return (
     <div data-message={id} className={cn("flex max-w-[72%] flex-col items-end gap-1 self-end max-sm:max-w-[84%]", above ? "mt-[3px] joined-above" : "mt-3", below && "joined-below")}>
-      {files?.length > 0 && <Attachments files={files} />}
+      {files?.length > 0 && <Attachments files={files} onKeep={onKeep} />}
       <div className={cn("group flex items-center justify-end gap-1", above && "joined-above", below && "joined-below")}>
         {onEdit && (
           <Tip label={t("Modifier")}>
@@ -371,7 +378,7 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
       ))}
       {tools.filter((t) => t.chart).map((t, i) => <ChartCard key={i} chart={t.chart} />)}
       {message.text ? (
-        <StreamingText className={tools.some((t) => t.discussion) && "mt-2.5"} text={message.text} streaming={streaming} agents={people} joined={chips.length > 0} meta={meta(message)} metaDetail={metaDetail(message)} onRetry={onRetry}>
+        <StreamingText className={tools.some((t) => t.discussion) && "mt-2.5"} text={message.text} sources={message.sources} streaming={streaming} agents={people} joined={chips.length > 0} meta={meta(message)} metaDetail={metaDetail(message)} onRetry={onRetry}>
           {cards}
         </StreamingText>
       ) : (
@@ -387,6 +394,7 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
       {streaming && (asking || !message.text) && (
         <LoadingState agent={agent} mood={asking ? "waiting" : running ? "working" : "thinking"} label={asking ? t("J’attends ton accord") : running || thinking ? null : t("Réflexion")} />
       )}
+      {message.relay && <p className="flex items-center gap-1.5 px-1 text-caption text-ink-3"><LifeBuoy size={12} aria-hidden /> {t("Réponse par {0}. {1} : {2}", message.relay.to, message.relay.from, (TROUBLES[message.relay.why] ?? TROUBLES.other).toLowerCase())}</p>}
       {message.notice && <p className="px-1 text-caption text-muted-foreground">{message.notice}</p>}
       {message.error && (stopped ? <p className="px-1 text-caption text-ink-3">{t("Réponse arrêtée.")}</p> : <ErrorBox message={message.error} onRetry={onRetry} />)}
     </div>
@@ -432,8 +440,8 @@ const moment = (time) => `${dayLabel(time)} ${clock(time)}`;
 export function AgentWorkspace({
   agent, agents = [], messages: recent, approvals, focus, onFocused, firstMessage, draft, onDraft, activity, pending: pendingCount,
   computers = [], onPickComputer, topics = [], shortcuts = [], onShortcuts,
-  memories = [], reminders = [], routines = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, isAdmin, onChange, onConfigure, onPause, onClear, onProviders, onBrowser, onComputer,
-}: { topics?: number[]; shortcuts?: { name: string; text: string }[]; onShortcuts?: () => void; focus?: number | null; onFocused?: () => void; firstMessage?: number; onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
+  memories = [], reminders = [], routines = [], documents = [], onDocuments, onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, isAdmin, onChange, onConfigure, onPause, onClear, onProviders, onBrowser, onComputer,
+}: { documents?: any[]; onDocuments?: () => void; topics?: number[]; shortcuts?: { name: string; text: string }[]; onShortcuts?: () => void; focus?: number | null; onFocused?: () => void; firstMessage?: number; onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   const [panel, setPanel] = useInspector();
   const { messages, loadOlder, loading, more } = useHistory(agent.id, recent, firstMessage);
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
@@ -618,6 +626,17 @@ export function AgentWorkspace({
     onFocused?.();
   }, [focus, messages, loading]);
 
+  // Une pièce jointe que le Pok doit garder, au-delà de cette conversation.
+  async function keep(file) {
+    try {
+      const doc = await api("documents", "POST", { fileId: file.id, agents: [agent.id] });
+      toast(t("{0} garde « {1} » dans ses documents", agent.name, doc.name));
+      await onChange();
+    } catch (e) {
+      toast(t("Fichier non ajouté"), { tone: "error", detail: e.message });
+    }
+  }
+
   function edit(m) {
     setEditing(m.id);
     onDraft(m.text);
@@ -664,7 +683,7 @@ export function AgentWorkspace({
       m.from === "user" && m.agent ? (
         <PeerMessage key={m.id} message={m} agents={agents} />
       ) : m.from === "user" ? (
-        <UserMessage key={m.id} id={m.id} onEdit={m.id === editable ? () => edit(m) : undefined} text={m.text} time={m.time} via={m.via} files={m.files} agents={agents} above={follows(before, m)} below={follows(m, next)} />
+        <UserMessage key={m.id} id={m.id} onKeep={agent.shared || !onDocuments ? undefined : keep} onEdit={m.id === editable ? () => edit(m) : undefined} text={m.text} time={m.time} via={m.via} files={m.files} agents={agents} above={follows(before, m)} below={follows(m, next)} />
       ) : (
         <AgentMessage
           key={m.id}
@@ -849,6 +868,8 @@ export function AgentWorkspace({
 
       {exporting && <ExportPok agent={agent} onClose={() => setExporting(false)} />}
       <Inspector
+        documents={documents}
+        onDocuments={onDocuments}
         tab={panel}
         onTab={setPanel}
         agent={agent}

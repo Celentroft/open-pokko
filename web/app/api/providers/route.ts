@@ -8,7 +8,7 @@ export const POST = admin(async ({ body }) => {
   try {
     const { baseUrl, models } = await fetchModels(body.baseUrl, apiKey);
     const defaultModel = models.includes(body.defaultModel) ? body.defaultModel : models[0];
-    return Response.json({ id: insertProvider({ name, baseUrl, apiKey, models, defaultModel }) });
+    return Response.json({ id: insertProvider({ name, baseUrl, apiKey, models, defaultModel, backup: body.backup === true }) });
   } catch (error) {
     return fail(error.message);
   }

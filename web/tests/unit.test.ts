@@ -2,9 +2,16 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { strToU8, zipSync } from "fflate";
 import { t } from "@/lib/i18n";
 import { sanitizeConfig } from "@/lib/agents";
 import { insertAgent } from "@/lib/server/agents";
+import { citedSources, linkSources } from "@/lib/documents";
+import { activate, insertProvider, listProviders } from "@/lib/server/ai";
+import { addFile, documentsOf, documentsPrompt, editDocument, keepFile, listDocuments, pageText, readableDocument, removeDocument, saveDocument, searchPassages, split } from "@/lib/server/documents";
+import { saveFiles } from "@/lib/server/files";
+import { exportPok, importPok } from "@/lib/server/pok-file";
+import { backups, noteTrouble, moveBackup, recovered, relay, setBackup, troubleKind } from "@/lib/server/relay";
 import { isCutOff } from "@/lib/server/ai";
 import { budgetFor, estimateTokens, fit, lighten, unburden } from "@/lib/server/budget";
 import { dates, evaluate } from "@/lib/server/calc";
@@ -179,4 +186,140 @@ test("traductions : mêmes trous dans les deux langues, espaces insécables en f
   const holes = (s: string) => [...new Set(s.match(/\{\d+\}/g))].sort().join();
   for (const [fr, text] of Object.entries(en)) assert.ok([...holes(text as string)].every((c) => holes(fr).includes(c)), fr);
   assert.equal(t("Ça va ?"), "Ça va ?");
+});
+
+// Un vrai petit PDF, une phrase par page.
+function pdf(pages: string[]) {
+  const objects = ["<</Type/Catalog/Pages 2 0 R>>", `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${4 + i * 2} 0 R`).join(" ")}]>>`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+  pages.forEach((text, i) => {
+    const stream = text ? `BT /F1 12 Tf 40 700 Td (${text}) Tj ET` : "";
+    objects.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5 + i * 2} 0 R>>`, `<</Length ${stream.length}>>stream\n${stream}\nendstream`);
+  });
+  let body = "%PDF-1.4\n";
+  const at = objects.map((o, i) => {
+    const start = body.length;
+    body += `${i + 1} 0 obj${o}endobj\n`;
+    return start;
+  });
+  const xref = body.length;
+  return Buffer.from(`${body}xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}trailer<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`);
+}
+
+test("documents : pages gardées, cherchées sans accents ni terminaisons, citées", async () => {
+  const lou = account("lou");
+  const pip = insertAgent(lou, sanitizeConfig({ name: "Pip" }));
+  const row = { id: pip, user_id: lou };
+  const doc = await addFile(lou, "Bail [final].pdf", pdf(["Le loyer est de 640 euros.", "", "Resiliation : le preavis est de trois mois."]), { agents: [pip] });
+  assert.deepEqual([doc.name, doc.pages, doc.paged], ["Bail final.pdf", 3, true]);
+  await addFile(lou, "Notes.md", Buffer.from("Le chat mange à 8 h.\nLes factures sont dans le tiroir."), { everyone: true });
+
+  const mine = documentsOf(row, false);
+  assert.equal(mine.length, 2);
+  const [best] = searchPassages(mine, "Quel préavis pour résilier ?");
+  assert.deepEqual([best.document.id, best.page], [doc.id, 3]);
+  assert.equal(searchPassages(mine, "facturation")[0].document.name, "Notes.md");
+  // Rien qui ressemble à une requête FTS ne passe.
+  for (const odd of ['" OR *', "NEAR(a b)", "le la les", "", "c'est -quoi AND"]) assert.ok(Array.isArray(searchPassages(mine, odd)));
+  assert.match(documentsPrompt(mine, "quel est le préavis de résiliation ?", true), /\[Bail final\.pdf, p\. 3\] Resiliation/);
+  assert.equal(documentsPrompt([], "x", true), "");
+
+  const said = "Trois mois (bail final.pdf, page 3), 640 € [Bail final.pdf, p. 1 ; Notes.md]. Pas [Notes, p. 1] ni [Bail final.pdf, p. 9].";
+  const sources = citedSources(said, mine);
+  assert.deepEqual(sources.map((s) => [s.name, s.page]), [["Bail final.pdf", 3], ["Bail final.pdf", 1], ["Notes.md", 1]]);
+  assert.equal(linkSources(said, sources), "Trois mois [1](#source-0), 640 € [2](#source-1) [3](#source-2). Pas [Notes, p. 1] ni [Bail final.pdf, p. 9].");
+  assert.equal(linkSources("`[Notes.md]` [Notes.md](https://x.fr)", sources), "`[Notes.md]` [Notes.md](https://x.fr)");
+});
+
+test("documents : chacun les siens, les invités seulement ce qui leur est ouvert", async () => {
+  const [ada, max] = [account("ada"), account("max")];
+  const [pip, zed] = [insertAgent(ada, sanitizeConfig({ name: "Pip" })), insertAgent(max, sanitizeConfig({ name: "Zed" }))];
+  const row = { id: pip, user_id: ada };
+  // Le Pok d'un autre ne s'ajoute pas.
+  const doc = saveDocument(ada, { name: "Secret", kind: "note", pages: ["Le code est 4521."] }, { agents: [pip, zed] });
+  assert.deepEqual(listDocuments(ada)[0].agents, [pip]);
+  assert.equal(documentsOf({ id: zed, user_id: max }, false).length, 0);
+  assert.equal(documentsOf(row, true).length, 0);
+  db().prepare("INSERT INTO team_members VALUES (?, ?, 0)").run(ada, max);
+  assert.ok(!readableDocument(max, doc.id));
+  await editDocument(ada, doc.id, { guests: true });
+  assert.equal(documentsOf(row, true).length, 1);
+  assert.ok(readableDocument(max, doc.id));
+  await editDocument(ada, doc.id, { agents: [] });
+  assert.equal(documentsOf(row, false).length, 0);
+  assert.equal(removeDocument(max, doc.id), false);
+  assert.ok(removeDocument(ada, doc.id));
+  assert.equal((db().prepare("SELECT COUNT(*) AS n FROM passages WHERE document_id = ?").get(doc.id) as any).n, 0);
+});
+
+test("documents : mis à jour, gardés depuis le chat, emportés dans un .pok", async () => {
+  const [ines, hugo] = [account("ines"), account("hugo")];
+  const pip = insertAgent(ines, sanitizeConfig({ name: "Pip" }));
+  const first = await addFile(ines, "plan.txt", Buffer.from("Version une"), { agents: [pip] });
+  const second = await addFile(ines, "Plan.txt", Buffer.from([0x56, 0x65, 0x72, 0x73, 0x69, 0x6f, 0x6e, 0x20, 0xe9, 0x74, 0xe9]), {});
+  assert.ok(second.updated && second.id === first.id);
+  assert.equal(pageText(first.id, 1), "Version été");
+  assert.deepEqual(listDocuments(ines)[0].agents, [pip]);
+  // Une note du même nom ne remplace pas un fichier.
+  assert.equal(saveDocument(ines, { name: "plan.txt", kind: "note", pages: ["autre"] }).name, "plan.txt (2)");
+
+  const [file] = await saveFiles(ines, pip, [{ name: "cours.pdf", type: "application/pdf", data: pdf(["Les volcans", "Les seismes"]).toString("base64") }]);
+  const kept = keepFile(ines, file.id, { agents: [pip] });
+  assert.deepEqual([kept.pages, pageText(kept.id, 2)], [2, "Les seismes"]);
+  assert.throws(() => keepFile(hugo, file.id, {}));
+
+  saveDocument(hugo, { name: "cours.pdf", kind: "file", pages: ["Le cours de Hugo"] });
+  const { id } = importPok(hugo, exportPok(ines, pip, true).bytes);
+  assert.deepEqual(documentsOf({ id, user_id: hugo }, false).map((d) => d.name).sort(), ["cours.pdf (2)", "plan.txt"]);
+  assert.equal(listDocuments(hugo).length, 3);
+});
+
+test("documents : PowerPoint diapo par diapo, et des refus clairs", async () => {
+  const ben = account("ben");
+  const slide = (text: string) => strToU8(`<p:sld><a:p><a:r><a:t>${text}</a:t></a:r></a:p></p:sld>`);
+  const deck = Buffer.from(zipSync({ "ppt/slides/slide10.xml": slide("Fin"), "ppt/slides/slide2.xml": slide("Milieu &amp; suite"), "ppt/slides/slide1.xml": slide("Début") }));
+  const doc = await addFile(ben, "Expose.pptx", deck, {});
+  assert.deepEqual([1, 2, 3].map((n) => pageText(doc.id, n)), ["Début", "Milieu & suite", "Fin"]);
+  await assert.rejects(addFile(ben, "scan.pdf", pdf(["", ""]), {}), /que des images/);
+  await assert.rejects(addFile(ben, "casse.docx", Buffer.from("PK"), {}), /abîmé/);
+  await assert.rejects(addFile(ben, "a.exe", Buffer.from([77, 90, 0, 1]), {}), /ne se lit pas/);
+  await assert.rejects(addFile(ben, "vide.txt", Buffer.from("  \n "), {}), /aucun texte/);
+
+  const long = Array.from({ length: 400 }, (_, i) => `Phrase ${i} qui compte.`).join(" ");
+  assert.equal(split(long, 900).join(""), long);
+  assert.ok(split(long, 900).every((p) => p.length <= 900));
+  assert.equal(split("x".repeat(2000), 900).length, 3);
+});
+
+test("relais : l'ordre des secours, les pannes mises au repos, l'attente en dernier", () => {
+  const add = (name: string, backup = false) => insertProvider({ name, baseUrl: "http://x", models: ["m"], defaultModel: "m", backup });
+  const [main, second, third, idle] = [add("Un"), add("Deux", true), add("Trois", true), add("Quatre", true)];
+  setBackup(idle, false);
+  const names = () => {
+    const line = relay();
+    const out = [line.provider.name];
+    while (line.fail(Object.assign(new Error("non"), { status: 400 }))) out.push(line.provider.name);
+    return out;
+  };
+  assert.deepEqual(names(), ["Un", "Deux", "Trois"]);
+  moveBackup(third, -1);
+  moveBackup(third, -1);
+  assert.deepEqual(names(), ["Un", "Trois", "Deux"]);
+
+  // Saturé : on ne le dérange plus, sauf s'il ne reste que lui.
+  noteTrouble(main, Object.assign(new Error("429"), { status: 429, retryAfter: 60_000 }));
+  const line = relay();
+  assert.deepEqual([line.provider.name, line.handover.from, line.handover.why, line.spare], ["Trois", "Un", "limit", true]);
+  assert.ok(line.patience);
+  for (const status of [401, 500]) assert.ok(line.fail(Object.assign(new Error("non"), { status })));
+  assert.equal(line.provider.name, "Un");
+  assert.equal(line.patience, undefined);
+  for (const id of [main, second, third]) recovered(id);
+
+  // Un secours promu cède sa place à l'ancien principal.
+  activate(third);
+  assert.deepEqual(backups(), [main, second]);
+  assert.equal(listProviders().filter((p: any) => p.active).length, 1);
+  assert.deepEqual([{ status: 413 }, { status: 403 }, { status: 402 }, { status: 503 }, { network: true }, { message: "Stream ended" }, { status: 400 }].map(troubleKind), ["size", "key", "credit", "down", "down", "down", "other"]);
+  db().exec("DELETE FROM providers");
+  assert.equal(relay().provider, undefined);
 });

@@ -29,7 +29,7 @@ export function ExportPok({ agent, onClose }: { agent: any; onClose: () => void 
       <ModalHeader title={t("Mettre {0} dans un .pok", agent.name)} onClose={onClose} />
       <div className="flex flex-col gap-2.5 px-6 pb-6 pt-2 max-sm:px-4">
         {choice("soul", Share2, t("Pour le partager"), t("Son nom, son look et son caractère. Rien sur toi."))}
-        {choice("full", Package, t("Pour le déménager"), t("Tout : aussi ses souvenirs, ses rappels, votre conversation et tes fichiers. Garde ce fichier pour toi."))}
+        {choice("full", Package, t("Pour le déménager"), t("Tout : aussi ses souvenirs, ses rappels, votre conversation et ses documents. Garde ce fichier pour toi."))}
       </div>
     </Modal>
   );

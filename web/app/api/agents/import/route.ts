@@ -10,8 +10,8 @@ export const POST = authed(({ user, body }) => {
   if (bytes.length > MAX_BYTES) return fail("Ce fichier dépasse 50 Mo.");
   try {
     if (!body.preview) return Response.json(importPok(user.id, bytes));
-    const { config, memories, reminders, activity, files } = openPok(bytes);
-    return Response.json({ config, memories: memories.length, reminders: reminders.length, messages: activity.length, files: files.length });
+    const { config, memories, reminders, activity, files, documents } = openPok(bytes);
+    return Response.json({ config, memories: memories.length, reminders: reminders.length, messages: activity.length, files: files.length + documents.length });
   } catch (error) {
     return fail(error.message);
   }

@@ -1,6 +1,7 @@
-import { activate, getProvider, providerLimits, refreshModels } from "@/lib/server/ai";
+import { activate, activeProvider, getProvider, providerLimits, refreshModels, testProvider } from "@/lib/server/ai";
 import { admin, fail } from "@/lib/server/api";
 import { db, setSetting } from "@/lib/server/db";
+import { backups, moveBackup, noteTrouble, recovered, setBackup } from "@/lib/server/relay";
 
 export const PATCH = admin(async ({ body, params }) => {
   const provider = getProvider(params.id);
@@ -19,11 +20,24 @@ export const PATCH = admin(async ({ body, params }) => {
       maxWaitMs: clamp(body.limits.maxWaitMs, 600_000, current.maxWaitMs),
     });
   }
+  if (body.backup !== undefined && !provider.active) setBackup(provider.id, body.backup === true);
+  if (body.move) moveBackup(provider.id, Number(body.move));
+  if (body.test) {
+    try {
+      const ms = await testProvider(provider);
+      recovered(provider.id);
+      return Response.json({ ok: true, ms });
+    } catch (error) {
+      noteTrouble(provider.id, error);
+      return fail(error.message, 502);
+    }
+  }
   // Basculer sur un fournisseur recharge sa liste de modèles.
   if (body.activate) activate(provider.id);
   if (body.activate || body.refresh) {
     try {
       await refreshModels(getProvider(provider.id));
+      if (body.refresh) recovered(provider.id);
     } catch (error) {
       return Response.json({ ok: true, warning: `Modèles non actualisés : ${error.message}` });
     }
@@ -33,7 +47,12 @@ export const PATCH = admin(async ({ body, params }) => {
 
 export const DELETE = admin(({ params }) => {
   db().prepare("DELETE FROM providers WHERE id = ?").run(params.id);
-  const next = db().prepare("SELECT id FROM providers ORDER BY created_at LIMIT 1").get();
-  if (next && !db().prepare("SELECT 1 FROM providers WHERE active = 1").get()) activate(next.id);
+  setBackup(params.id, false);
+  recovered(params.id);
+  // Le principal est parti : le premier secours prend sa place.
+  if (!activeProvider()) {
+    const next = backups().find(getProvider) ?? db().prepare("SELECT id FROM providers ORDER BY created_at LIMIT 1").get()?.id;
+    if (next) activate(next);
+  }
   return Response.json({ ok: true });
 });

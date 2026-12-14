@@ -27,7 +27,7 @@ déploiement. Avec Docker, mets-les dans `.env` à la racine (modèle : `.env.ex
 | Réglage | Où | Qui |
 |---|---|---|
 | Nom de l'instance, inscriptions ouvertes ou non | Réglages → Instance | admin |
-| Fournisseurs IA (URL, clé, modèle par défaut, limites de débit) | Réglages → Fournisseurs IA | admin |
+| Fournisseurs IA (URL, clé, modèle par défaut, ordre des secours, limites de débit) | Réglages → Fournisseurs IA | admin |
 | Thème (clair, sombre, système), langue | Réglages → Apparence | chacun |
 | Agents, bots Telegram et Discord | Réglages → Poks | chacun |
 | Consommation de tokens | Réglages → Activité | chacun |

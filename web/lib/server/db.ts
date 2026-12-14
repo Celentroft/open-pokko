@@ -111,6 +111,29 @@ function open() {
       data BLOB,
       created_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS documents (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      url TEXT,
+      paged INTEGER NOT NULL,
+      pages INTEGER NOT NULL,
+      chars INTEGER NOT NULL,
+      everyone INTEGER NOT NULL,
+      guests INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS document_agents (
+      document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+      agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+      PRIMARY KEY (document_id, agent_id)
+    );
+    CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(text, document_id UNINDEXED, page UNINDEXED, tokenize = 'unicode61 remove_diacritics 2');
+    CREATE TRIGGER IF NOT EXISTS forget_passages AFTER DELETE ON documents BEGIN
+      DELETE FROM passages WHERE document_id = old.id;
+    END;
     CREATE TABLE IF NOT EXISTS connectors (
       id TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

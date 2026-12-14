@@ -20,6 +20,10 @@ export type AgentReply = {
   ms?: number;
   tokens?: TokenUsage;
   notice?: string;
+  /** Set when a backup provider answered instead of the main one. */
+  /** Documents quoted in the text, in order of appearance. */
+  sources?: { id: string; name: string; page: number; paged: boolean; pages: number }[];
+  relay?: { from: string; to: string; why: string };
   error?: string;
 };
 

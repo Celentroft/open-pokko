@@ -8,6 +8,7 @@ import { Check, Copy, RotateCcw } from "lucide-react";
 import { Mention, rehypeMentions } from "@/components/agents/mention";
 import { copyText } from "@/components/ui/feedback";
 import { Tip } from "@/components/ui/tip";
+import { linkSources, openDocument, placeIn, type Source } from "@/lib/documents";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -61,9 +62,19 @@ const COMPONENTS = {
 };
 
 const NOBODY: any[] = [];
+const NONE: Source[] = [];
+
+const titleOf = (s: Source) => [s.name, placeIn(s, s.page)].filter(Boolean).join(", ");
+
+// Le numéro d'une source, dans le fil du texte.
+const SourceMark = ({ source, n }: { source: Source; n: number }) => (
+  <Tip label={titleOf(source)}>
+    <button type="button" aria-label={t("Source {0} : {1}", n, titleOf(source))} onClick={() => openDocument(source.id, source.page)} className="source-mark">{n}</button>
+  </Tip>
+);
 
 // `agents` : les Poks dont le nom devient une mention colorée.
-export const Markdown = memo(function Markdown({ text: source, streaming, agents = NOBODY }: { text?: string; streaming?: boolean; agents?: any[] }) {
+export const Markdown = memo(function Markdown({ text: source, streaming, agents = NOBODY, sources = NONE }: { text?: string; streaming?: boolean; agents?: any[]; sources?: Source[] }) {
   const plugins = useMemo(() => [rehypeHighlight, () => rehypeMentions(agents)], [agents]);
   const components = useMemo(
     () => ({
@@ -72,12 +83,17 @@ export const Markdown = memo(function Markdown({ text: source, streaming, agents
         const agent = agents.find((a) => a.name === name);
         return agent ? <Mention agent={agent} /> : <>{name}</>;
       },
+      a: (props: any) => {
+        const n = Number(String(props.href ?? "").match(/^#source-(\d+)$/)?.[1] ?? NaN);
+        return sources[n] ? <SourceMark source={sources[n]} n={n + 1} /> : COMPONENTS.a(props);
+      },
     }),
-    [agents],
+    [agents, sources],
   );
+  const linked = useMemo(() => (sources.length ? linkSources(source, sources) : source), [source, sources]);
   return (
     <div className={cn("markdown", streaming && "is-streaming")}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={plugins} components={components as any}>{source}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={plugins} components={components as any}>{linked}</ReactMarkdown>
     </div>
   );
 });
@@ -99,7 +115,7 @@ export function Action({ label, onClick, children }: { label?: any; onClick?: (.
 // Réponse en streaming (Markdown + curseur), puis barre d'actions une fois terminée.
 // Courte, elle tient dans une bulle ; longue ou riche, elle prend toute la largeur.
 // `children` (validations…) s'affiche entre le texte et la barre d'actions.
-export function StreamingText({ text: source, streaming, meta, metaDetail, onRetry, agents, joined, className, children }: { className?: any; agents?: any[]; joined?: boolean; text?: any; streaming?: any; meta?: any; metaDetail?: any; onRetry?: (...args: any[]) => any; children?: React.ReactNode }) {
+export function StreamingText({ text: source, streaming, meta, metaDetail, onRetry, agents, sources, joined, className, children }: { sources?: Source[]; className?: any; agents?: any[]; joined?: boolean; text?: any; streaming?: any; meta?: any; metaDetail?: any; onRetry?: (...args: any[]) => any; children?: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -112,8 +128,21 @@ export function StreamingText({ text: source, streaming, meta, metaDetail, onRet
   return (
     <div className={cn("bui group relative w-full", className)}>
       <div className={isRich(source) ? "pok-wide" : cn("bubble-pok", joined && "joined-above")}>
-        <Markdown text={source} streaming={streaming} agents={agents} />
+        <Markdown text={source} streaming={streaming} agents={agents} sources={sources} />
       </div>
+      {!streaming && sources?.length > 0 && (
+        <ul aria-label={t("Sources")} className="mt-1.5 flex flex-wrap gap-1.5">
+          {sources.map((s, i) => (
+            <li key={i} className="min-w-0 max-w-full">
+              <button type="button" onClick={() => openDocument(s.id, s.page)} className="flex h-7 max-w-full items-center gap-1.5 rounded-full border border-border px-2.5 text-caption text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                <span className="tabular-nums text-ink-3">{i + 1}</span>
+                <span className="max-w-56 truncate">{s.name}</span>
+                {placeIn(s, s.page) && <span className="shrink-0 tabular-nums text-ink-3">{placeIn(s, s.page)}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {children}
       {!streaming && (
         <div className="mt-0.5 flex h-7 flex-wrap items-center gap-0.5 transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0">

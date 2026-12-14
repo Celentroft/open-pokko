@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, LifeBuoy, Plus, RefreshCw, Star, Trash2, TriangleAlert, Zap } from "lucide-react";
 import { ServiceIcon, providerService } from "@/components/brand/services";
 import { ProviderForm } from "@/components/settings/provider-form";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { useConfirm, useToast } from "@/components/ui/feedback";
+import { Menu, type MenuItem } from "@/components/ui/menu";
 import { Tip } from "@/components/ui/tip";
 import { api } from "@/lib/client";
-import { plural } from "@/lib/format";
+import { plural, seconds } from "@/lib/format";
+import { TROUBLES } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -27,7 +29,7 @@ const GAPS = [0, 2000, 5000, 10_000, 20_000, 30_000, 60_000];
 const WAITS = [0, 30_000, 60_000, 120_000, 300_000, 600_000];
 const span = (ms) => (ms >= 60_000 ? `${ms / 60_000} min` : `${ms / 1000} s`);
 
-function RateLimits({ provider, onSave }: { provider?: any; onSave?: (...args: any[]) => any }) {
+function RateLimits({ provider, covered, onSave }: { covered?: boolean; provider?: any; onSave?: (...args: any[]) => any }) {
   const { gapMs, maxWaitMs } = provider.limits;
   return (
     <div className="mt-3 flex flex-col gap-2.5 border-t border-border pt-3">
@@ -50,8 +52,106 @@ function RateLimits({ provider, onSave }: { provider?: any; onSave?: (...args: a
         />
       </div>
       <p className="text-caption text-muted-foreground">
-        {t("En cas d’erreur 429, Open-Pokko attend le délai demandé par le fournisseur puis réessaie ; tous les Poks patientent ensemble.")}
+        {covered ? t("Si un autre fournisseur peut répondre, on lui passe la main sans attendre.") : t("En cas d’erreur 429, Open-Pokko attend le délai demandé par le fournisseur puis réessaie ; tous les Poks patientent ensemble.")}
       </p>
+    </div>
+  );
+}
+
+// Une panne en cours : ce qui se passe, et quand on réessaiera.
+function Trouble({ trouble, covered }: { trouble: any; covered: boolean }) {
+  const left = Math.max(1, Math.ceil((trouble.until - Date.now()) / 60_000));
+  return (
+    <div role="status" className="mt-3 flex items-start gap-2 rounded-control bg-warning-tint px-3 py-2 text-caption text-warning">
+      <TriangleAlert size={14} className="mt-0.5 shrink-0" />
+      <p className="min-w-0 [overflow-wrap:anywhere]">
+        <span className="font-medium">{TROUBLES[trouble.kind] ?? TROUBLES.other}.</span>{" "}
+        {covered ? t("Un secours répond, nouvel essai dans {0} min.", left) : trouble.message}
+      </p>
+    </div>
+  );
+}
+
+function ProviderCard({ provider: p, rank, total, covered, busy, run, onDelete }: { provider: any; rank: number; total: number; covered: boolean; busy: string; run: (body: any, success: string | ((result: any) => string)) => void; onDelete: () => void }) {
+  const [open, setOpen] = useState(false);
+  const details = p.active || open;
+  const items: MenuItem[] = [
+    ...(p.active
+      ? []
+      : ([
+          { label: t("En faire le principal"), icon: Star, onSelect: () => run({ activate: true }, t("{0} est maintenant le principal", p.name)) },
+          p.backup
+            ? { label: t("Ne plus l’utiliser en secours"), icon: LifeBuoy, onSelect: () => run({ backup: false }, t("{0} ne sert plus de secours", p.name)) }
+            : { label: t("Utiliser en secours"), icon: LifeBuoy, onSelect: () => run({ backup: true }, t("{0} prendra le relais en cas de panne", p.name)) },
+        ] as MenuItem[])),
+    ...(p.backup > 0 && total > 1
+      ? ([
+          { label: t("Appeler plus tôt"), icon: ArrowUp, disabled: rank === 1, onSelect: () => run({ move: -1 }, t("Ordre des secours changé")) },
+          { label: t("Appeler plus tard"), icon: ArrowDown, disabled: rank === total, onSelect: () => run({ move: 1 }, t("Ordre des secours changé")) },
+        ] as MenuItem[])
+      : []),
+    { label: t("Recharger la liste des modèles"), icon: RefreshCw, onSelect: () => run({ refresh: true }, t("Modèles rechargés")) },
+    "separator",
+    { label: t("Supprimer"), icon: Trash2, danger: true, onSelect: onDelete },
+  ];
+  return (
+    <div className={cn("rounded-card border border-border p-4", p.active && "border-brand/70 bg-accent-tint")}>
+      <div className="flex items-center gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-control bg-muted ring-1 ring-border">
+          <ServiceIcon service={providerService(p)} size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 font-medium">
+            <span className="truncate">{p.name}</span>
+            {p.active && <span className="badge shrink-0 border-brand/40 text-brand-text">{t("Principal")}</span>}
+            {p.backup > 0 && <span className="badge shrink-0">{total > 1 ? t("Secours {0}", rank) : t("Secours")}</span>}
+          </div>
+          <div className="truncate text-caption text-muted-foreground">
+            {host(p.baseUrl)} · {plural(p.models.length, t("modèle"))}{p.hasKey ? t(" · clé enregistrée") : ""}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {p.backup > 0 && total > 1 && (
+            <span className="flex max-sm:hidden">
+              <Button size="sm" variant="ghost" icon disabled={!!busy || rank === 1} aria-label={t("Faire passer {0} avant", p.name)} onClick={() => run({ move: -1 }, t("Ordre des secours changé"))}><ArrowUp size={14} /></Button>
+              <Button size="sm" variant="ghost" icon disabled={!!busy || rank === total} aria-label={t("Faire passer {0} après", p.name)} onClick={() => run({ move: 1 }, t("Ordre des secours changé"))}><ArrowDown size={14} /></Button>
+            </span>
+          )}
+          {!p.active && !p.backup && (
+            <Button size="sm" busy={busy === `${p.id}:backup`} disabled={!!busy} onClick={() => run({ backup: true }, t("{0} prendra le relais en cas de panne", p.name))}>{t("En secours")}</Button>
+          )}
+          <Tip label={t("Envoyer une petite question pour vérifier")}>
+            <Button size="sm" variant="ghost" busy={busy === `${p.id}:test`} disabled={!!busy} aria-label={t("Tester {0}", p.name)} onClick={() => run({ test: true }, (r) => t("{0} répond en {1}", p.name, seconds(r.ms)))}>
+              <Zap size={14} /> <span className="max-sm:sr-only">{t("Tester")}</span>
+            </Button>
+          </Tip>
+          <Menu label={p.name} width={280} items={items} trigger={<Button size="sm" variant="ghost" icon disabled={!!busy} aria-label={t("Plus d’options pour {0}", p.name)}><Ellipsis size={16} /></Button>} />
+        </div>
+      </div>
+      {p.trouble && <Trouble trouble={p.trouble} covered={covered} />}
+      {details && (
+        <>
+          {p.models.length > 0 && (
+            <div className="mt-3 flex items-center gap-3 border-t border-border pt-3 max-sm:flex-col max-sm:items-stretch">
+              <span className="text-caption text-muted-foreground sm:w-32">{t("Modèle par défaut")}</span>
+              <Combobox
+                className="sm:flex-1"
+                value={p.defaultModel}
+                onChange={(m) => run({ defaultModel: m }, t("Modèle par défaut : {0}", m))}
+                options={p.models.map((m) => ({ value: m, label: m }))}
+                searchLabel={t("Chercher un modèle…")}
+              />
+            </div>
+          )}
+          <RateLimits provider={p} covered={covered} onSave={(limits, label) => run({ limits }, label)} />
+        </>
+      )}
+      {!p.active && (
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-2 flex max-w-full items-center gap-1 rounded-chip text-caption text-ink-3 hover:text-foreground">
+          <ChevronDown size={13} className={cn("shrink-0 transition-transform", open && "rotate-180")} />
+          <span className="truncate">{open ? t("Réduire") : t("Modèle et débit · {0}", p.defaultModel)}</span>
+        </button>
+      )}
     </div>
   );
 }
@@ -67,96 +167,64 @@ export function ProvidersPanel({ data, onChange }: { data?: any; onChange?: (...
     try {
       const result = await api(`providers/${id}`, method, body);
       await onChange();
-      if (result.warning) toast(success, { tone: "info", detail: result.warning });
-      else toast(success);
+      const said = typeof success === "function" ? success(result) : success;
+      if (result.warning) toast(said, { tone: "info", detail: result.warning });
+      else toast(said);
     } catch (e) {
-      toast(t("Action impossible"), { tone: "error", detail: e.message });
+      await onChange();
+      toast(body?.test ? t("Le test a échoué") : t("Action impossible"), { tone: "error", detail: e.message });
     }
     setBusy("");
   }
 
-  const providers = data.providers.toSorted((a, b) => b.active - a.active);
+  async function remove(p) {
+    const ok = await confirm({
+      title: t("Supprimer {0} ?", p.name),
+      body: !p.active ? t("Sa clé API sera effacée du serveur.") : data.providers.length > 1 ? t("C’est le principal : le suivant prendra sa place. Sa clé API sera effacée du serveur.") : t("C’est ton seul fournisseur : tes Poks ne pourront plus répondre tant que tu n’en ajoutes pas un autre."),
+      action: "Supprimer",
+      danger: true,
+    });
+    if (ok) run(p.id, undefined, t("{0} supprimé", p.name), "DELETE");
+  }
+
+  const main = data.providers.filter((p) => p.active);
+  const spare = data.providers.filter((p) => p.backup > 0).sort((a, b) => a.backup - b.backup);
+  const idle = data.providers.filter((p) => !p.active && !p.backup);
+  const card = (p, i, list) => <ProviderCard key={p.id} provider={p} rank={i + 1} total={list.length} covered={spare.length > 0} busy={busy} run={(body, success) => run(p.id, body, success)} onDelete={() => remove(p)} />;
+  const group = (title, hint, list) =>
+    list.length > 0 && (
+      <section className="mt-3 flex flex-col gap-3">
+        <div>
+          <h3 className="section-title">{title}</h3>
+          <p className="mt-0.5 text-caption text-muted-foreground">{hint}</p>
+        </div>
+        {list.map(card)}
+      </section>
+    );
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-ui text-muted-foreground">{t("Tout service compatible OpenAI. Bascule en un clic : les modèles sont rechargés automatiquement.")}</p>
-      {providers.map((p) => (
-        <div key={p.id} className={cn("rounded-card border border-border p-4", p.active && "border-brand/70 bg-accent-tint")}>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-control bg-muted ring-1 ring-border">
-              <ServiceIcon service={providerService(p)} size={18} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 font-medium">
-                {p.name}
-                {p.active && <span className="badge border-brand/40 text-brand-text">{t("Actif")}</span>}
-              </div>
-              <div className="truncate text-caption text-muted-foreground">
-                {host(p.baseUrl)} · {plural(p.models.length, t("modèle"))}{p.hasKey ? t(" · clé enregistrée") : ""}
-              </div>
-            </div>
-            <div className="flex gap-1.5">
-              {!p.active && (
-                <Button size="sm" busy={busy === `${p.id}:activate`} disabled={!!busy} onClick={() => run(p.id, { activate: true }, t("{0} est maintenant actif", p.name))}>
-                  {t("Utiliser")}
-                </Button>
-              )}
-              <Tip label={t("Recharger la liste des modèles")}>
-                <Button size="sm" variant="ghost" icon disabled={!!busy} aria-label={t("Recharger les modèles de {0}", p.name)} onClick={() => run(p.id, { refresh: true }, t("Modèles rechargés"))}>
-                  <RefreshCw size={14} className={busy === `${p.id}:refresh` ? "motion-safe:animate-spin" : ""} />
-                </Button>
-              </Tip>
-              <Tip label={t("Supprimer")}>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon
-                  disabled={!!busy}
-                  aria-label={t("Supprimer {0}", p.name)}
-                  onClick={async () => {
-                    const ok = await confirm({
-                      title: t("Supprimer {0} ?", p.name),
-                      body: p.active ? t("C’est le fournisseur actif : tes Poks ne pourront plus répondre tant qu’un autre n’est pas activé.") : t("Sa clé API sera effacée du serveur."),
-                      action: "Supprimer",
-                      danger: true,
-                    });
-                    if (ok) run(p.id, undefined, t("{0} supprimé", p.name), "DELETE");
-                  }}
-                >
-                  <Trash2 size={14} />
-                </Button>
-              </Tip>
-            </div>
-          </div>
-          {p.models.length > 0 && (
-            <div className="mt-3 flex items-center gap-3 border-t border-border pt-3 max-sm:flex-col max-sm:items-stretch">
-              <span className="text-caption text-muted-foreground sm:w-32">{t("Modèle par défaut")}</span>
-              <Combobox
-                className="sm:flex-1"
-                value={p.defaultModel}
-                onChange={(m) => run(p.id, { defaultModel: m }, t("Modèle par défaut : {0}", m))}
-                options={p.models.map((m) => ({ value: m, label: m }))}
-                searchLabel={t("Chercher un modèle…")}
-              />
-            </div>
-          )}
-          <RateLimits provider={p} onSave={(limits, label) => run(p.id, { limits }, label)} />
-        </div>
-      ))}
+      <p className="text-ui text-muted-foreground">
+        {spare.length ? t("Le principal répond à tout. S’il coupe, refuse ou atteint sa limite, le secours suivant prend le relais au milieu de la réponse, sans que tu aies rien à faire.") : t("Tout service compatible OpenAI. Ajoutes-en un deuxième en secours : si le premier coupe ou atteint sa limite, tes Poks continuent de répondre.")}
+      </p>
+      {main.map(card)}
+      {group(t("En secours"), t("Dans l’ordre où on les appelle."), spare)}
+      {group(t("Pas utilisés"), t("Rien ne leur est envoyé."), idle)}
       {adding || data.providers.length === 0 ? (
         <div className="rounded-card border border-border p-4" style={{ animation: "fade-up 220ms var(--ease-out) both" }}>
           <p className="mb-4 font-medium">{t("Ajouter un fournisseur")}</p>
           <ProviderForm
+            choice={main.length > 0}
             onCancel={data.providers.length ? () => setAdding(false) : undefined}
-            onSaved={async () => {
+            onSaved={async (backup) => {
               setAdding(false);
               await onChange();
-              toast(t("Fournisseur ajouté et activé"));
+              toast(backup ? t("Fournisseur ajouté en secours") : t("Fournisseur ajouté et activé"));
             }}
           />
         </div>
       ) : (
-        <Button className="self-start" onClick={() => setAdding(true)}><Plus size={14} /> {t("Ajouter un fournisseur")}</Button>
+        <Button className="mt-1 self-start" onClick={() => setAdding(true)}><Plus size={14} /> {main.length && !spare.length ? t("Ajouter un secours") : t("Ajouter un fournisseur")}</Button>
       )}
     </div>
   );

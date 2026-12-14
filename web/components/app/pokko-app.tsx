@@ -9,6 +9,8 @@ import { Agenda } from "@/components/app/agenda";
 import { Shop } from "@/components/app/shop";
 import { Computers } from "@/components/app/computers";
 import { Connectors } from "@/components/app/connectors";
+import { Documents } from "@/components/app/documents";
+import { DocumentViewer } from "@/components/app/document-viewer";
 import { Place, pickPok } from "@/components/app/place";
 import { QUICK, Roster, THEME_MODES } from "@/components/app/roster";
 import { AuthScreen } from "@/components/auth/auth-screen";
@@ -388,6 +390,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                   ...data.agenda.missions.filter((m) => m.agentId === agent.id).map((m) => ({ key: m.id, title: m.title, detail: scheduleLabel(m.schedule) })),
                   ...data.agenda.meetings.filter((m) => m.agentId === agent.id).map((m) => ({ key: "meeting", title: t("Réunion de la bande"), detail: t("Tous les jours à {0}", m.time) })),
                 ]}
+                documents={data.documents.filter((d) => d.everyone || d.agents.includes(agent.id))}
+                onDocuments={() => go("documents")}
                 onAgenda={() => go("agenda")}
                 onBack={() => go("overview")}
                 initial={outbox?.agentId === agent.id ? outbox.text : null}
@@ -434,6 +438,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               />
             ) : view === "team" ? (
               <TeamView data={data} joinToken={joinToken} onJoinDone={joinDone} onChange={reload} />
+            ) : view === "documents" ? (
+              <Documents documents={data.documents} agents={data.agents} onChange={reload} onNewAgent={() => setCreating(true)} />
             ) : view === "shop" ? (
               <Shop onInstalled={async (id) => { await reload(); go(id); }} />
             ) : view === "connectors" && isAdmin ? (
@@ -461,6 +467,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         </main>
       </div>
 
+      <DocumentViewer />
       {settings && (
         <Suspense fallback={null}>
           <SettingsDialog

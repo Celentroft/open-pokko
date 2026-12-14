@@ -57,7 +57,7 @@ const slim = (tool) => ({ type: "function", function: { name: tool.function.name
 
 // Outils retirés en premier quand la place manque.
 const OPTIONAL = [
-  "convert_currency", "date_calc", "read_feed", "weather", "show_chart", "suggest_replies", "list_files", "delete_pok", "update_pok", "list_poks", "search_chats", "calculate", "todo",
+  "convert_currency", "date_calc", "read_feed", "weather", "show_chart", "suggest_replies", "list_files", "add_document", "delete_pok", "update_pok", "list_poks", "search_chats", "calculate", "todo",
   "get_pok_card", "team_vote", "cancel_reminder", "list_reminders", "forget", "list_memories", "set_reminder", "remember",
   "discord_components", "set_random_chat", "set_daily_meeting", "send_notification", "read_page", "web_search",
   "create_file", "create_pok",

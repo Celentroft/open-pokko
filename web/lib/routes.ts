@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 // Vue courante dans l'URL : #/team, #/agent/<id>… Le rechargement et « Précédent » fonctionnent.
 // « overview » et « band » montrent la même page sur grand écran ; sur mobile, « overview » est la liste des Poks.
-export const PAGES = ["overview", "band", "agenda", "shop", "connectors", "computers", "team"];
+export const PAGES = ["overview", "band", "agenda", "documents", "shop", "connectors", "computers", "team"];
 export const isPage = (view: string) => PAGES.includes(view);
 
 const parseRoute = (hash: string) => {

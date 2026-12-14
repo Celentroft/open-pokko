@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Camera, Check, Globe, Laptop, Monitor, MousePointerClick, Pencil, Plug, Share2, Trash2, X } from "lucide-react";
+import { Camera, Check, Globe, Laptop, Monitor, MousePointerClick, Pencil, Plug, Plus, Share2, Trash2, X } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { FileCard } from "@/components/agents/file-card";
+import { AddDocuments, Uploads, useDocuments } from "@/components/app/document-upload";
+import { KIND_ICONS, lengthOf } from "@/components/app/documents";
 import { LiveScreen } from "@/components/app/live-screen";
 import { TaskRows } from "@/components/beautiful-ui/task-rows";
 import { toolState } from "@/components/beautiful-ui/tool-chips";
@@ -14,6 +16,7 @@ import { SwitchRow } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
 import { api } from "@/lib/client";
+import { openDocument } from "@/lib/documents";
 import { clock, dayLabel, of, seconds, shortDate } from "@/lib/format";
 import { store, useMedia } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
@@ -144,6 +147,8 @@ type Props = {
   memories: any[];
   reminders: any[];
   routines?: { key: string; title: string; detail: string }[];
+  documents?: any[];
+  onDocuments?: () => void;
   computers: any[];
   crew: any[];
   isAdmin?: boolean;
@@ -158,7 +163,53 @@ type Props = {
 // Les fichiers écrits dans la conversation, le dernier d'abord. Un nom réutilisé : seule la dernière version compte.
 const filesOf = (messages: any[]) => [...new Map<string, any>(messages.flatMap((m) => m.tools ?? []).filter((x) => x.file).map((x) => [x.file.name, x.file])).values()].reverse();
 
-function Notes({ messages, agent, memories, reminders, routines = [], computers, crew, isAdmin, onChange, onAgenda, onExport, onBrowser, onComputer, onPickComputer }: Props) {
+// Ce qu'on lui a confié : il s'y réfère et cite la page.
+function Papers({ agent, documents, onChange, onAll }: { agent: any; documents: any[]; onChange: () => Promise<any>; onAll?: () => void }) {
+  const access = { agents: [agent.id] };
+  const { items, add, drop, dragging, dismiss } = useDocuments({ access, onChange });
+  const toast = useToast();
+  const [all, setAll] = useState(false);
+  async function take(doc: any) {
+    try {
+      await api(`documents/${doc.id}`, "PATCH", { agents: doc.agents.filter((id) => id !== agent.id) });
+      toast(t("{0} n’a plus accès à « {1} »", agent.name, doc.name));
+    } catch (e) {
+      toast(t("Impossible"), { tone: "error", detail: e.message });
+    }
+    await onChange();
+  }
+  return (
+    <div {...drop} className={cn("rounded-card", dragging && "outline-2 outline-dashed outline-offset-4 outline-border-strong")}>
+      <Section title={t("Ses documents")} action={documents.length > 0 && <button type="button" onClick={onAll} className="rounded-chip text-caption text-ink-3 hover:text-foreground">{t("Tout gérer")}</button>}>
+        {documents.length > 0 && (
+          <ul className={LIST}>
+            {documents.slice(0, all ? undefined : 6).map((d) => {
+              const Icon = KIND_ICONS[d.kind] ?? KIND_ICONS.file;
+              return (
+                <li key={d.id} className="group flex items-center gap-2.5 py-1.5 pl-3 pr-1.5">
+                  <Icon size={16} className="shrink-0 text-ink-3" aria-hidden />
+                  <button type="button" onClick={() => openDocument(d.id)} className="min-w-0 flex-1 rounded-chip py-0.5 text-left">
+                    <span className="block truncate text-ui">{d.name}</span>
+                    <span className="block truncate text-caption tabular-nums text-ink-3">{lengthOf(d)}{d.everyone ? t(" · toute la bande") : ""}</span>
+                  </button>
+                  {!d.everyone && <Button size="sm" variant="ghost" icon aria-label={t("Retirer {0}", d.name)} onClick={() => take(d)} className="text-ink-3 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"><X size={14} /></Button>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {documents.length > 6 && !all && <Button size="sm" variant="ghost" className="mt-1.5" onClick={() => setAll(true)}>{t("Tout voir ({0})", documents.length)}</Button>}
+        {!documents.length && !items.length && <Nothing>{t("Confie-lui un cours, un contrat ou une notice : il répondra en citant la page.")}</Nothing>}
+        <div className="mt-2 flex flex-col items-start gap-2">
+          <Uploads items={items} onDismiss={dismiss} />
+          <AddDocuments access={access} onFiles={add} onChange={onChange} trigger={<Button size="sm"><Plus size={14} /> {t("Ajouter")}</Button>} />
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+function Notes({ messages, agent, memories, reminders, routines = [], documents = [], onDocuments, computers, crew, isAdmin, onChange, onAgenda, onExport, onBrowser, onComputer, onPickComputer }: Props) {
   const tools = AGENT_TYPES[agent.type]?.tools !== "none";
   const [all, setAll] = useState(false);
   const files = filesOf(messages);
@@ -177,6 +228,7 @@ function Notes({ messages, agent, memories, reminders, routines = [], computers,
             )}
             {memories.length > 6 && !all && <Button size="sm" variant="ghost" className="mt-1.5" onClick={() => setAll(true)}>{t("Tout voir ({0})", memories.length)}</Button>}
           </Section>
+          <Papers agent={agent} documents={documents} onChange={onChange} onAll={onDocuments} />
           <Section title={t("Rappels et routines")} action={<button type="button" onClick={onAgenda} className="rounded-chip text-caption text-ink-3 hover:text-foreground">{t("Agenda")}</button>}>
             {reminders.length || routines.length ? (
               <ul className={LIST}>
