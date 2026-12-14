@@ -145,6 +145,9 @@ test("serveurs : la clé, le mot de passe une seule fois, les outils", async () 
   const input = { name: "maison", host: "127.0.0.1", user: "moi", port };
   await assert.rejects(() => addHost(user, input), KeyNeeded);
   await assert.rejects(() => addHost(user, { ...input, password: "faux" }), /Mot de passe refusé/);
+  // « root » n'est jamais deviné, et son refus s'explique.
+  await assert.rejects(() => addHost(user, { ...input, user: "" }), /Il manque l’utilisateur/);
+  await assert.rejects(() => addHost(user, { ...input, user: "root", password: "faux" }), /« root »/);
   assert.deepEqual(listHosts(user), []);
   await addHost(user, { ...input, password: "sésame" });
   assert.equal(fake.keys.length, 1);
@@ -183,9 +186,10 @@ test("serveurs : une machine qui change d'identité est refusée", async () => {
 
 test("serveurs : adresses lues, commande à coller", () => {
   assert.deepEqual(readHost({ host: "ivy@nas:2222" }), { name: "nas", host: "nas", port: 2222, user: "ivy", fingerprint: "" });
-  assert.equal(readHost({ host: "fd7a:115c:a1e0::1" }).host, "fd7a:115c:a1e0::1");
-  assert.equal(readHost({ host: "100.64.0.1", port: "" }).user, "root");
-  for (const host of ["", "a b", "nas; ls", "-oProxy", "nas:99999"]) assert.throws(() => (host === "-oProxy" ? readHost({ host: "nas", user: "-oProxy" }) : readHost({ host })));
+  assert.equal(readHost({ host: "fd7a:115c:a1e0::1", user: "ivy" }).host, "fd7a:115c:a1e0::1");
+  assert.equal(readHost({ host: "100.64.0.1", user: "ivy", port: "" }).port, 22);
+  assert.throws(() => readHost({ host: "100.64.0.1" }), /Il manque l’utilisateur/);
+  for (const host of ["", "a b", "nas; ls", "-oProxy", "nas:99999"]) assert.throws(() => (host === "-oProxy" ? readHost({ host: "nas", user: "-oProxy" }) : readHost({ host, user: "ivy" })));
   assert.match(authorizeCommand("ssh-ed25519 AAAA pokko"), /grep -qF 'ssh-ed25519 AAAA pokko'/);
 });
 

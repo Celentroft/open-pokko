@@ -30,12 +30,24 @@ const quote = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`;
 export const authorizeCommand = (publicKey: string) =>
   `mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && (grep -qF ${quote(publicKey)} ~/.ssh/authorized_keys || echo ${quote(publicKey)} >> ~/.ssh/authorized_keys)`;
 
+// La même, à coller dans un terminal : le compte ouvert n'est pas forcément celui qu'Open-Pokko utilisera.
+export const pasteCommand = (publicKey: string, user: string) =>
+  `sh -c ${quote(`add=${quote(authorizeCommand(publicKey))}; if [ "$(id -un)" = ${quote(user)} ]; then sh -c "$add"; else sudo -H -u ${quote(user)} sh -c "$add"; fi && echo "OK : clé ajoutée pour ${user}"`)}`;
+
+// Pourquoi le serveur n'a pas voulu de nous, et quoi faire.
+function refusal(host: Host, password?: string) {
+  if (!password) return `${host.name} ne connaît pas encore la clé d’Open-Pokko pour « ${host.user} ».`;
+  if (host.user === "root") return "Mot de passe refusé. La plupart des serveurs (Ubuntu, Debian…) n’acceptent jamais de mot de passe pour « root » : mets ton utilisateur habituel, ou colle la commande.";
+  return "Mot de passe refusé : vérifie l’utilisateur et le mot de passe.";
+}
+
 export function readHost(input: any): Host {
   const address = String(input?.host ?? "").trim().replace(/^ssh:\/\//, "");
   const typed = address.match(/^(?:([^@\s]+)@)?(\[[0-9a-f:]+\]|[^\s@/:]+|[0-9a-f:]+:[0-9a-f:]+)(?::(\d+))?$/i);
   if (!typed) throw new Error("Adresse du serveur invalide (ex. 100.64.0.1 ou mon-serveur).");
   const host = typed[2].replace(/^\[|\]$/g, "");
-  const user = String(input.user || typed[1] || "root").trim();
+  const user = String(input.user || typed[1] || "").trim();
+  if (!user) throw new Error("Il manque l’utilisateur : celui avec lequel tu te connectes au serveur.");
   if (!/^[a-zA-Z0-9_][\w.@-]{0,63}$/.test(user)) throw new Error("Nom d’utilisateur invalide.");
   const port = Number(input.port || typed[3] || 22);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error("Port invalide.");
@@ -75,7 +87,7 @@ async function open(userId: number, host: Host, password?: string): Promise<{ cl
       })
       .on("error", (error: any) => {
         if (changed) return giveUp(new Error(`La clé d’identité de ${host.name} a changé. Par sécurité, on ne s’y connecte plus. Si c’est normal (serveur réinstallé), retire-le et ajoute-le à nouveau.`));
-        if (error.level === "client-authentication") return giveUp(new KeyNeeded(password ? "Mot de passe refusé par le serveur." : `${host.name} ne connaît pas encore la clé d’Open-Pokko pour « ${host.user} ».`));
+        if (error.level === "client-authentication") return giveUp(new KeyNeeded(refusal(host, password)));
         giveUp(new Error(`${host.name} : ${String(error.message).slice(0, 200)}`));
       })
       .on("keyboard-interactive", (_name, _text, _lang, prompts, finish) => finish(prompts.map(() => password ?? "")))

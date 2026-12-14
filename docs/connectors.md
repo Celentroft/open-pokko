@@ -27,7 +27,7 @@ WhatsApp, Instagram, TikTok, Spotify, Strava, Figma, Dropbox et Garmin réserven
 
 Onglet **Serveurs** : ajoute une machine par son adresse. Tes Poks peuvent voir son état (charge, mémoire, disques, services en panne, conteneurs), lire ses journaux, et lancer des commandes **après ton accord**.
 
-Open-Pokko a sa propre clé SSH. Pour la présenter au serveur, deux façons : ton mot de passe, utilisé une seule fois et jamais enregistré, ou une commande à coller dans le terminal. Avec [Tailscale SSH](https://tailscale.com/kb/1193/tailscale-ssh), rien à faire.
+Open-Pokko a sa propre clé SSH. Pour la présenter au serveur, deux façons : ton mot de passe, utilisé une seule fois et jamais enregistré, ou une commande à coller dans le terminal. Indique l’utilisateur avec lequel tu te connectes d’habitude : la plupart des serveurs refusent le mot de passe de `root`. Avec [Tailscale SSH](https://tailscale.com/kb/1193/tailscale-ssh), rien à faire.
 
 - Donne de préférence un utilisateur sans droits d'administrateur.
 - L'identité du serveur est retenue : si elle change, Open-Pokko refuse de s'y connecter.

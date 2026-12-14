@@ -12,7 +12,7 @@ export const POST = admin(async ({ user, body }) => {
     return Response.json({ ok: true });
   } catch (error) {
     // Le serveur ne connaît pas encore notre clé : on donne la commande qui l'ajoute.
-    if (error instanceof KeyNeeded) return Response.json({ needsKey: true, reason: error.message, command: keyCommand(user.id) });
+    if (error instanceof KeyNeeded) return Response.json({ needsKey: true, reason: error.message, command: keyCommand(user.id, body) });
     return fail(error.message);
   }
 });

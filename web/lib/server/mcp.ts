@@ -8,7 +8,7 @@ import { callGoogle, GOOGLE } from "./google";
 import { LoginNeeded, REFUSED, type OAuthState, oauthProvider, tidyOAuthError } from "./mcp-oauth";
 import { callApi, compile, fetchSpec } from "./openapi";
 import { decrypt, encrypt } from "./secret";
-import { authorizeCommand, callServer, checkHost, type Host, readHost, serverTools, sshKey } from "./servers";
+import { callServer, checkHost, type Host, pasteCommand, readHost, serverTools, sshKey } from "./servers";
 import { callService, SERVICES } from "./services";
 import { privateFetch } from "./tailnet";
 
@@ -376,7 +376,7 @@ export const listHosts = (userId: number): Host[] => {
   const row = serversRow(userId);
   return row ? JSON.parse(decrypt(row.config)).hosts : [];
 };
-export const keyCommand = (userId: number) => authorizeCommand(sshKey(userId).public);
+export const keyCommand = (userId: number, input: any) => pasteCommand(sshKey(userId).public, readHost(input).user);
 
 export async function addHost(userId: number, input: any) {
   const host = readHost(input);

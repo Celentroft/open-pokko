@@ -172,7 +172,7 @@ function Tailscale({ status, onStatus }: { status: any; onStatus: (status: any) 
 }
 
 function AddServer({ start, onClose, onDone }: { start: any; onClose: () => void; onDone: (name: string) => Promise<void> }) {
-  const [form, setForm] = useState({ name: start.name ?? "", host: start.host ?? "", user: "root", port: "22", password: "" });
+  const [form, setForm] = useState({ name: start.name ?? "", host: start.host ?? "", user: "", port: "22", password: "" });
   const [help, setHelp] = useState<{ reason: string; command: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -186,8 +186,9 @@ function AddServer({ start, onClose, onDone }: { start: any; onClose: () => void
     try {
       const result = await api("servers", "POST", form);
       if (!result.needsKey) return await onDone(form.name || form.host);
-      // Avec un mot de passe : c'est lui qui a été refusé.
-      if (form.password || help) setError(t(result.reason));
+      // La première fois, il est normal que la clé manque : on l'explique, sans erreur.
+      if (form.password) setError(t(result.reason));
+      else if (help) setError(t("La clé n’est toujours pas acceptée pour « {0} » sur {1}. Colle la commande sur ce serveur, vérifie qu’elle affiche « OK », puis réessaie.", form.user, form.host));
       setHelp(result);
     } catch (e) {
       setError(e.message);
@@ -203,7 +204,7 @@ function AddServer({ start, onClose, onDone }: { start: any; onClose: () => void
           <>
             <Field label={t("Adresse")} hint={t("Adresse Tailscale, adresse locale ou nom de domaine.")}>{(p) => <input {...p} required data-autofocus={!start.host || undefined} className="field" autoCapitalize="none" spellCheck={false} placeholder="100.64.0.1" value={form.host} onChange={set("host")} />}</Field>
             <div className="grid grid-cols-[1fr_88px] gap-3">
-              <Field label={t("Utilisateur")}>{(p) => <input {...p} required data-autofocus={!!start.host || undefined} className="field" autoCapitalize="none" spellCheck={false} value={form.user} onChange={set("user")} />}</Field>
+              <Field label={t("Utilisateur")} hint={t("Celui avec lequel tu te connectes au serveur.")}>{(p) => <input {...p} required data-autofocus={!!start.host || undefined} className="field" autoCapitalize="none" spellCheck={false} placeholder="ubuntu" value={form.user} onChange={set("user")} />}</Field>
               <Field label={t("Port")}>{(p) => <input {...p} required type="number" min={1} max={65535} className="field" value={form.port} onChange={set("port")} />}</Field>
             </div>
             <Field label={t("Nom")} hint={t("C’est comme ça que tu en parleras à tes Poks.")}>{(p) => <input {...p} maxLength={40} className="field" placeholder={t("maison")} value={form.name} onChange={set("name")} />}</Field>
@@ -211,12 +212,13 @@ function AddServer({ start, onClose, onDone }: { start: any; onClose: () => void
           </>
         ) : (
           <>
-            <p>{t("Le serveur répond. Il reste à lui présenter la clé d’Open-Pokko, d’une de ces deux façons.")}</p>
+            <p>{t("{0} répond. Il reste à lui présenter la clé d’Open-Pokko pour « {1} », d’une de ces deux façons.", form.name || form.host, form.user)}</p>
             <Field label={t("Avec ton mot de passe, une seule fois")} hint={t("Open-Pokko ajoute sa clé, puis l’oublie : il n’est jamais enregistré.")}>
               {(p) => <SecretInput {...p} data-autofocus autoComplete="off" placeholder={t("Mot de passe de {0}", form.user)} value={form.password} onChange={set("password")} />}
             </Field>
             <div className="flex flex-col gap-1.5">
               <span className="text-ui font-medium">{t("Ou en collant ceci dans le terminal du serveur")}</span>
+              <span className="text-caption text-muted-foreground">{t("Depuis n’importe quel compte : la clé ira à « {0} ». Laisse le mot de passe vide, puis clique sur Vérifier.", form.user)}</span>
               <div className="flex items-start gap-2 rounded-control bg-muted p-3">
                 <code className="max-h-24 min-w-0 flex-1 overflow-y-auto font-mono text-caption [overflow-wrap:anywhere]">{help.command}</code>
                 <Button size="sm" onClick={async () => setCopied(await copyText(help.command))}><Copy size={13} /> {copied ? t("Copié") : t("Copier")}</Button>
@@ -226,7 +228,7 @@ function AddServer({ start, onClose, onDone }: { start: any; onClose: () => void
         )}
         {error && <Linked text={error} />}
         <div className="flex justify-end gap-2">
-          {help && <Button variant="ghost" onClick={() => { setHelp(null); setError(""); }}>{t("Retour")}</Button>}
+          {help && <Button variant="ghost" onClick={() => { setHelp(null); setError(""); setForm((f) => ({ ...f, password: "" })); }}>{t("Changer d’utilisateur")}</Button>}
           <Button type="submit" variant="primary" busy={busy}>{help ? t("Vérifier") : t("Continuer")}</Button>
         </div>
       </form>

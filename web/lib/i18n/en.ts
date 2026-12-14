@@ -1384,7 +1384,6 @@ const en: Record<string, string> = {
   "C’est comme ça que tu en parleras à tes Poks.": "That’s what you’ll call it when talking to your Poks.",
   "maison": "home",
   "Un utilisateur sans droits d’administrateur limite ce qu’un Pok peut faire.": "A user without admin rights limits what a Pok can do.",
-  "Le serveur répond. Il reste à lui présenter la clé d’Open-Pokko, d’une de ces deux façons.": "The server answers. It just needs to know Open-Pokko’s key, in one of two ways.",
   "Avec ton mot de passe, une seule fois": "With your password, just once",
   "Open-Pokko ajoute sa clé, puis l’oublie : il n’est jamais enregistré.": "Open-Pokko adds its key, then forgets it: it’s never saved.",
   "Mot de passe de {0}": "Password for {0}",
@@ -1492,7 +1491,6 @@ const en: Record<string, string> = {
   "Adresse du serveur invalide (ex. 100.64.0.1 ou mon-serveur).": "Invalid server address (e.g. 100.64.0.1 or my-server).",
   "Nom d’utilisateur invalide.": "Invalid username.",
   "Port invalide.": "Invalid port.",
-  "Mot de passe refusé par le serveur.": "The server refused the password.",
   "Ce Tailscale est celui de la machine : règle-le depuis la machine.": "This Tailscale belongs to the machine: manage it from there.",
   "Tailscale ne répond pas.": "Tailscale isn’t answering.",
   "Adresse mail invalide.": "Invalid email address.",
@@ -1514,6 +1512,14 @@ const en: Record<string, string> = {
   "Jeton refusé par Telegram.": "Telegram refused this token.",
   "Avec ta clé": "With your key",
   "Connecté avec ton compte Google": "Connected with your Google account",
+  "{0} répond. Il reste à lui présenter la clé d’Open-Pokko pour « {1} », d’une de ces deux façons.": "{0} answers. It just needs to know Open-Pokko’s key for “{1}”, in one of two ways.",
+  "Celui avec lequel tu te connectes au serveur.": "The one you log in to the server with.",
+  "Changer d’utilisateur": "Change user",
+  "Depuis n’importe quel compte : la clé ira à « {0} ». Laisse le mot de passe vide, puis clique sur Vérifier.": "From any account: the key will go to “{0}”. Leave the password empty, then click Check.",
+  "La clé n’est toujours pas acceptée pour « {0} » sur {1}. Colle la commande sur ce serveur, vérifie qu’elle affiche « OK », puis réessaie.": "The key still isn’t accepted for “{0}” on {1}. Paste the command on that server, check that it prints “OK”, then try again.",
+  "Il manque l’utilisateur : celui avec lequel tu te connectes au serveur.": "The user is missing: the one you log in to the server with.",
+  "Mot de passe refusé. La plupart des serveurs (Ubuntu, Debian…) n’acceptent jamais de mot de passe pour « root » : mets ton utilisateur habituel, ou colle la commande.": "Password refused. Most servers (Ubuntu, Debian…) never accept a password for “root”: use your usual user, or paste the command.",
+  "Mot de passe refusé : vérifie l’utilisateur et le mot de passe.": "Password refused: check the user and the password.",
 };
 
 export default en;
