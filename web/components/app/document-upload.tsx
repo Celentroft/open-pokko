@@ -12,7 +12,7 @@ import { MAX_DOCUMENT_BYTES } from "@/lib/documents";
 import { filesFrom, readable } from "@/lib/drop";
 import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 type Item = { key: number; name: string; state: "waiting" | "reading" | "done" | "failed"; detail?: string };
 export type Access = { agents?: string[]; everyone?: boolean };
@@ -25,7 +25,7 @@ async function upload(file: File, { agents = [], everyone }: Access) {
   const query = new URLSearchParams([["name", file.name], ...agents.map((id) => ["agent", id]), ...(everyone ? [["everyone", "1"]] : [])]);
   const response = await fetch(`/api/documents?${query}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
   const json = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(t(json.error || "Action impossible. Vérifie que le serveur tourne, puis réessaie."));
+  if (!response.ok) throw new Error(fromServer(json.error || "Action impossible. Vérifie que le serveur tourne, puis réessaie."));
   return json;
 }
 

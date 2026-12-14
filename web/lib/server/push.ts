@@ -1,5 +1,6 @@
 import webpush from "web-push";
 import { db, getSetting, setSetting } from "./db";
+import { say } from "./lang";
 import { decrypt, encrypt } from "./secret";
 
 // Notifications sur les appareils de l'utilisateur, même l'app fermée (Web Push).
@@ -66,11 +67,9 @@ export async function notify(userId: number, note: Note) {
   return sent.filter(Boolean).length;
 }
 
-const english = (userId: number) => (db().prepare("SELECT lang FROM users WHERE id = ?").get(userId) as any)?.lang === "en";
-
 // Les trois moments où un Pok a besoin de toi, ou a fini.
 export const tell = {
-  reminder: (userId: number, agent: { id: string; name: string }, text: string) => notify(userId, { title: english(userId) ? `⏰ ${agent.name} reminds you` : `⏰ ${agent.name} te rappelle`, body: text, agentId: agent.id }),
+  reminder: (userId: number, agent: { id: string; name: string }, text: string) => notify(userId, { title: say(userId, `⏰ ${agent.name} te rappelle`), body: text, agentId: agent.id }),
   mission: (userId: number, agent: { id: string; name: string }, title: string, text: string) => notify(userId, { title: `${agent.name} · ${title}`, body: text, agentId: agent.id }),
-  approval: (userId: number, agent: { id: string; name: string; group?: string }, title: string) => notify(userId, { title: english(userId) ? `${agent.name} needs your approval` : `${agent.name} attend ton accord`, body: title, agentId: agent.id, group: agent.group, tag: `approval-${agent.id}` }),
+  approval: (userId: number, agent: { id: string; name: string; group?: string }, title: string) => notify(userId, { title: say(userId, `${agent.name} attend ton accord`), body: say(userId, title), agentId: agent.id, group: agent.group, tag: `approval-${agent.id}` }),
 };

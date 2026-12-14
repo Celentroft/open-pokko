@@ -1,87 +1,88 @@
 # Installation
 
-## Avec Docker (recommandé)
+[Français](fr/installation.md)
 
-Prérequis : Docker avec Compose v2.
+## With Docker (recommended)
+
+You need Docker with Compose v2.
 
 ```bash
-git clone <dépôt> pokko && cd pokko
-cp .env.example .env      # facultatif
+git clone https://github.com/open-pokko/open-pokko.git && cd open-pokko
+cp .env.example .env      # optional
 docker compose up -d
 ```
 
-Au premier lancement, le conteneur copie le code, installe les dépendances et compile (quelques
-minutes, suis avec `docker compose logs -f`), puis Open-Pokko écoute sur http://localhost:3000.
+On the first start, the container copies the code, installs the dependencies and builds (a few
+minutes, follow along with `docker compose logs -f`), then Open-Pokko listens on http://localhost:3000.
 
-- Les données (base SQLite, clé de chiffrement) vivent dans le volume `pokko-data`, monté sur `/data`.
-- Le code et les builds vivent dans le volume `pokko-app`.
-- Le conteneur redémarre tout seul (`restart: unless-stopped`) et expose un healthcheck.
-- Le serveur tourne avec l'utilisateur non privilégié `node`.
-- Seul le code **commité** est déployé : le conteneur clone le dossier `.git`.
+- The data (SQLite database, encryption key) lives in the `pokko-data` volume, mounted on `/data`.
+- The code and the builds live in the `pokko-app` volume.
+- The container restarts on its own (`restart: unless-stopped`) and exposes a healthcheck.
+- The server runs as the unprivileged `node` user.
+- Only **committed** code is deployed: the container clones the `.git` folder.
 
-Commandes utiles :
+Useful commands:
 
 ```bash
-docker compose logs -f pokko     # journaux (compilation, bots, erreurs)
-docker compose ps                 # état et healthcheck
-docker compose down               # arrêter (les données restent dans les volumes)
+docker compose logs -f pokko     # logs (build, bots, errors)
+docker compose ps                 # status and healthcheck
+docker compose down               # stop (the data stays in the volumes)
 ```
 
-### Recherche web
+### Web search
 
-Compose lance aussi [SearXNG](https://docs.searxng.org/), un moteur de recherche libre qui sert à
-l'outil `web_search` des Poks. Pas de clé d'API, aucun port publié. Ses réglages sont dans
-`searxng/settings.yml`.
+Compose also starts [SearXNG](https://docs.searxng.org/), a free search engine behind the Poks'
+`web_search` tool. No API key, no published port. Its settings are in `searxng/settings.yml`.
 
-Sur une installation existante : `git pull && docker compose up -d --build`.
+On an existing installation: `git pull && docker compose up -d --build`.
 
-### Mettre à jour
+### Updating
 
-**Depuis l'app, sans coupure** : Réglages → Instance → Mises à jour → **Mettre à jour**. Le conteneur fait le
-`git pull`, compile à côté de la version en ligne, puis bascule (détail dans
-[la section suivante](#héberger-avec-mises-à-jour-à-chaud)).
+**From the app, with no downtime**: Settings → Instance → Updates → **Update**. The container runs
+`git pull`, builds next to the live version, then switches over (details in
+[the section below](#hosting-with-live-updates)).
 
-Si le dépôt est privé, le conteneur a besoin d'un token GitHub en lecture seule
-(Settings → Developer settings → Fine-grained tokens, permission « Contents: Read ») :
+If the repository is private, the container needs a read-only GitHub token
+(Settings → Developer settings → Fine-grained tokens, “Contents: Read” permission):
 
 ```bash
 echo "POKKO_GIT_TOKEN=github_pat_..." >> .env
 docker compose up -d
 ```
 
-**Depuis l'hôte** (avec une courte coupure) : `git pull && docker compose restart`.
+**From the host** (with a short interruption): `git pull && docker compose restart`.
 
-`docker compose up -d --build` n'est utile que si `web/Dockerfile`, `web/docker-entrypoint.sh` ou
-`docker-compose.yml` ont changé.
+`docker compose up -d --build` is only needed when `web/Dockerfile`, `web/docker-entrypoint.sh` or
+`docker-compose.yml` changed.
 
-### Sauvegarder
+### Backing up
 
-Sauvegarde tout le volume : sans `secret.key` (ou sans ta variable `POKKO_SECRET`), les tokens et
-clés API enregistrés sont illisibles.
+Back up the whole volume: without `secret.key` (or your `POKKO_SECRET` variable), the saved tokens
+and API keys can't be read.
 
 ```bash
-docker run --rm -v pokko_pokko-data:/data -v "$PWD":/backup busybox \
+docker run --rm -v open-pokko_pokko-data:/data -v "$PWD":/backup busybox \
   tar czf /backup/pokko-data.tgz -C /data .
 ```
 
-Le nom du volume est préfixé par celui du projet Compose (le dossier) : vérifie-le avec
+The volume name starts with the Compose project name (the folder): check it with
 `docker volume ls`.
 
-Restaurer :
+To restore:
 
 ```bash
 docker compose down
-docker run --rm -v pokko_pokko-data:/data -v "$PWD":/backup busybox \
+docker run --rm -v open-pokko_pokko-data:/data -v "$PWD":/backup busybox \
   sh -c "rm -rf /data/* && tar xzf /backup/pokko-data.tgz -C /data"
 docker compose up -d
 ```
 
-## Exposer sur un réseau
+## Exposing it on a network
 
-Par défaut, le port n'est publié que sur `127.0.0.1` de la machine hôte.
+By default, the port is only published on `127.0.0.1` of the host machine.
 
-1. **Crée le compte administrateur d'abord** : le premier compte créé devient admin.
-2. Place Open-Pokko derrière un reverse proxy HTTPS. Exemple avec Caddy :
+1. **Create the administrator account first**: the first account created becomes admin.
+2. Put Open-Pokko behind an HTTPS reverse proxy. With Caddy, for example:
 
    ```
    pokko.example.com {
@@ -89,41 +90,41 @@ Par défaut, le port n'est publié que sur `127.0.0.1` de la machine hôte.
    }
    ```
 
-3. Ou publie directement sur le réseau avec `POKKO_BIND=0.0.0.0` dans `.env` (déconseillé sans HTTPS).
+3. Or publish it directly on the network with `POKKO_BIND=0.0.0.0` in `.env` (not advised without HTTPS).
 
-Les inscriptions peuvent être fermées dans Réglages → Instance.
+Sign-ups can be closed in Settings → Instance.
 
-## Héberger avec mises à jour à chaud
+## Hosting with live updates
 
-Pour un serveur qui se met à jour depuis l'app sans coupure, lance Open-Pokko avec son superviseur,
-depuis un clone git du dépôt :
+For a server that updates itself from the app with no downtime, start Open-Pokko with its supervisor,
+from a git clone of the repository:
 
 ```bash
 cd web
 npm ci
-PORT=3000 npm run serve       # POKKO_HOST=0.0.0.0 pour écouter sur le réseau
+PORT=3000 npm run serve       # POKKO_HOST=0.0.0.0 to listen on the network
 ```
 
-Le superviseur garde le port ouvert et relaie les requêtes vers le serveur Next en cours. Dans
-**Réglages → Instance → Mises à jour**, un admin voit les nouveautés du dépôt et clique sur **Mettre à jour** :
+The supervisor keeps the port open and passes requests on to the running Next server. In
+**Settings → Instance → Updates**, an admin sees what's new in the repository and clicks **Update**:
 
-1. `git pull --ff-only` sur la branche suivie ;
-2. `npm ci`, seulement si `package.json` ou `package-lock.json` ont changé ;
-3. `next build`, copié dans `web/.releases/<commit>` : la version en ligne n'est pas touchée ;
-4. la nouvelle version démarre à côté, bots Discord en veille ;
-5. l'ancienne coupe ses bots, la nouvelle les reprend et reçoit toutes les nouvelles requêtes ;
-6. l'ancienne s'arrête quand ses réponses en cours (flux d'IA) sont terminées.
+1. `git pull --ff-only` on the tracked branch;
+2. `npm ci`, only if `package.json` or `package-lock.json` changed;
+3. `next build`, copied into `web/.releases/<commit>`: the live version isn't touched;
+4. the new version starts next to it, with its Discord bots on standby;
+5. the old one stops its bots, the new one takes over and receives every new request;
+6. the old one stops once its answers in progress (AI streams) are finished.
 
-Si une étape échoue, la version en ligne continue de tourner et le journal s'affiche dans l'app.
-Les deux dernières releases sont gardées dans `web/.releases/`. Les données restent dans
-`web/data/` (ou `POKKO_DATA_DIR`). Pour démarrer avec le système, fais lancer `npm run serve`
-par systemd, pm2 ou équivalent.
+If a step fails, the live version keeps running and the log is shown in the app.
+The last two releases are kept in `web/.releases/`. The data stays in
+`web/data/` (or `POKKO_DATA_DIR`). To start with the system, have systemd, pm2 or similar run
+`npm run serve`.
 
-Sous Docker, c'est ce même superviseur qui tourne : rien à lancer à la main.
+Under Docker, this same supervisor is already running: there is nothing to start by hand.
 
-## Sans Docker
+## Without Docker
 
-Prérequis : Node.js 22.13 ou plus récent (SQLite intégré à Node).
+You need Node.js 22.13 or later (SQLite is built into Node).
 
 ```bash
 cd web
@@ -132,22 +133,22 @@ npm run build
 npm start            # http://127.0.0.1:3000
 ```
 
-Pour développer : `npm run dev`. Les données vont dans `web/data/` (modifiable avec
+For development: `npm run dev`. The data goes into `web/data/` (change it with
 `POKKO_DATA_DIR`).
 
-Pour un serveur en production sans Docker, le build produit aussi un serveur autonome :
+For a production server without Docker, the build also produces a standalone server:
 
 ```bash
 cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
 HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js
 ```
 
-## Sauvegardes
+## Backups
 
-Chaque jour, Open-Pokko copie sa base dans `backups/`, à côté d'elle, et garde les 7 dernières copies. L'administrateur peut aussi en faire une et la télécharger dans **Réglages → Données**. Une conversation effacée reste donc dans ces copies pendant une semaine.
+Every day, Open-Pokko copies its database into `backups/`, next to it, and keeps the last 7 copies. The administrator can also make one and download it in **Settings → Data**. A deleted conversation therefore stays in those copies for a week.
 
-Ces copies sont sur le même disque. Pour en garder ailleurs, branche un serveur (Connecteurs → Serveurs), puis choisis-le dans **Réglages → Données → Copier aussi sur un serveur** : chaque copie y part par SSH, dans `~/open-pokko-backups/`, et les 14 dernières y restent. Si le serveur est éteint, Open-Pokko réessaie toutes les heures. « Avec la clé de chiffrement » envoie aussi `secret.key` : pratique pour tout retrouver, mais qui lit ce dossier peut alors tout lire.
+These copies are on the same disk. To keep some elsewhere, connect a server (Connectors → Servers), then choose it in **Settings → Data → Also copy to a server**: every copy is sent there over SSH, into `~/open-pokko-backups/`, and the last 14 stay there. If the server is off, Open-Pokko tries again every hour. “With the encryption key” also sends `secret.key`: handy to get everything back, but whoever reads that folder can then read everything.
 
-Sans serveur, télécharge une copie de temps en temps, avec le fichier `secret.key` (ou la valeur de `POKKO_SECRET`). Sans cette clé, les clés API et les tokens des bots sont illisibles.
+Without a server, download a copy now and then, along with the `secret.key` file (or the value of `POKKO_SECRET`). Without that key, the API keys and bot tokens can't be read.
 
-Pour revenir à une copie : arrête Open-Pokko, remplace `pokko.db` par la copie, vérifie que `secret.key` est toujours à côté, puis relance.
+To go back to a copy: stop Open-Pokko, replace `pokko.db` with the copy, check that `secret.key` is still next to it, then start again.

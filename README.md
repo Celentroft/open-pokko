@@ -102,6 +102,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | ✋ **Ask first** | Sending a message or setting up a daily routine waits for your yes |
 | 💬 **Leave the browser** | Each Pok can be its own Discord or Telegram bot: text, voice messages, photos, and buttons to approve |
 | 👥 **Be shared** | Invite friends to talk to your crew |
+| 🗣️ **Speak your language** | English and French, from the interface to notifications, bots and voices |
 | 📦 **Pack up and travel** | A whole Pok in one `.pok` file: move it to another server, or share its personality with a friend |
 
 ## Your data stays yours
@@ -110,7 +111,9 @@ Everything lives in one SQLite file on your machine, with a daily backup next to
 
 ## Documentation
 
-In French for now: [installation](docs/installation.md) · [configuration](docs/configuration.md) · [agents](docs/agents.md) · [computer](docs/computer.md) · [missions](docs/missions.md) · [voice](docs/voice.md) · [Shop](docs/shop.md) · [connectors](docs/connectors.md) · [Discord](docs/discord.md) · [Telegram](docs/telegram.md) · [team](docs/team.md) · [architecture](docs/architecture.md)
+[Installation](docs/installation.md) · [configuration](docs/configuration.md) · [agents](docs/agents.md) · [computer](docs/computer.md) · [missions](docs/missions.md) · [voice](docs/voice.md) · [Shop](docs/shop.md) · [connectors](docs/connectors.md) · [Discord](docs/discord.md) · [Telegram](docs/telegram.md) · [team](docs/team.md) · [architecture](docs/architecture.md)
+
+En français : [docs/fr](docs/fr).
 
 ## Stack
 
@@ -118,7 +121,7 @@ Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui and the SQLite built
 
 ## Roadmap
 
-- [ ] First public release of Pokko Nest for Linux, Windows and macOS
+- [x] First public release of Pokko Nest for Linux, Windows and macOS
 - [ ] Poks on your phone
 
 ## Contributing

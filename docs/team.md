@@ -1,39 +1,41 @@
-# Équipe
+# Team
 
-Partage tes Poks avec d'autres comptes de la même instance Open-Pokko.
+[Français](fr/team.md)
 
-## Inviter
+Share your Poks with other accounts on the same Open-Pokko instance.
 
-Page **Équipe** :
+## Inviting
 
-- **Par e-mail** : la personne doit déjà avoir un compte. Elle voit l'invitation en haut de l'app et
-  l'accepte ou la refuse.
-- **Par lien** : valable 7 jours, pour une seule personne. Il faut aussi un compte : si les
-  inscriptions sont fermées, l'admin doit les ouvrir (Réglages → Instance).
+**Team** page:
 
-## Ce qu'un membre peut faire
+- **By email**: the person must already have an account. They see the invitation at the top of the app
+  and accept or decline it.
+- **By link**: valid for 7 days, for one person. An account is needed too: if sign-ups are closed,
+  the admin has to open them (Settings → Instance).
 
-| Peut | Ne peut pas |
+## What a member can do
+
+| Can | Can't |
 |---|---|
-| Discuter avec tous tes Poks, avec sa propre conversation | Lire tes conversations, ni tes documents (sauf ceux ouverts aux invités) |
-| Faire chercher sur le web | Voir ta mémoire et tes rappels |
-| Faire consulter tes Poks entre eux | Configurer, mettre en pause ou supprimer un Pok |
-| Demander une invitation à ton serveur Discord | Envoyer des messages, valider une action |
+| Talk with all your Poks, in their own conversation | Read your conversations, or your documents (except those open to guests) |
+| Have them search the web | See your memory and your reminders |
+| Have your Poks consult each other | Set up, pause or delete a Pok |
+| Ask for an invitation to your Discord server | Send messages, approve an action |
 
-Ses questions utilisent le fournisseur IA de l'instance.
+Their questions use the instance's AI provider.
 
 ## Discord
 
-Dans **Équipes rejointes**, le bouton **Rejoindre le Discord** crée une invitation à usage unique
-(24 h) avec un de tes bots, qui a besoin de la permission « Créer une invitation ».
+In **Teams joined**, the **Join the Discord** button creates a single-use invitation
+(24 h) with one of your bots, which needs the “Create Invite” permission.
 
-Sur le serveur, un membre de l'équipe ping les Poks (`@Louise …`) et les utilise comme sur le
-site. Les Poks répondent à tous ceux qui les mentionnent, avec deux niveaux de droits :
+On the server, a team member mentions the Poks (`@Louise …`) and uses them as on the
+site. Poks answer everyone who mentions them, with two levels of rights:
 
-| Qui parle | Droits |
+| Who is talking | Rights |
 |---|---|
-| Le propriétaire de l'application Discord | Tout : mémoire, rappels, actions (avec validation) |
-| Toute autre personne | Discussion, web, consultation entre Poks. Ni tes données, ni les actions |
+| The owner of the Discord application | Everything: memory, reminders, actions (with approval) |
+| Anyone else | Conversation, web, consulting other Poks. Neither your data nor actions |
 
-Retirer quelqu'un de l'équipe coupe son accès sur le site, pas sur Discord : retire-le aussi du
-serveur.
+Removing someone from the team cuts their access on the site, not on Discord: remove them from the
+server too.

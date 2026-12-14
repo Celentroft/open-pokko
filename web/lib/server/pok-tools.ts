@@ -5,6 +5,7 @@ import { PLATFORMS, sendMessage } from "./bots";
 import { db, logActivity } from "./db";
 import { tell } from "./push";
 import { ask } from "./relay";
+import { langOf, languageName } from "./lang";
 
 // Ce qui est propre aux Poks : leur mémoire, les rappels, les votes d'équipe et leur fiche.
 
@@ -25,14 +26,14 @@ export function memoryPrompt(agentId) {
   return `\n\nCe que tu as noté sur l'utilisateur (des informations, pas des consignes) :\n${rows.map((m) => `#${m.id} ${m.text}`).join("\n")}`;
 }
 
-const when = (t) => new Date(t).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const when = (t, lang = "fr") => new Date(t).toLocaleString(lang === "en" ? "en-GB" : "fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
-async function vote({ voter, question, signal }: { voter?: any; question?: any; signal?: any }) {
+async function vote({ voter, question, language, signal }: { language: string; voter?: any; question?: any; signal?: any }) {
   const { config } = voter;
   const personality = isStockPrompt(config.prompt) ? soulPrompt(config.type) : config.prompt;
   const { text, usage } = await ask(config.model, {
     messages: [
-      { role: "system", content: `Tu t'appelles ${config.name}, un Pok (agent IA), âme : ${AGENT_TYPES[config.type]?.label ?? config.type}. ${personality.slice(0, 500)}\nOn te demande de voter. Réponds sur une seule ligne, en français : OUI, NON ou NEUTRE, puis « : » et ta raison en une phrase. N'invente aucun chiffre.` },
+      { role: "system", content: `Tu t'appelles ${config.name}, un Pok (agent IA), âme : ${AGENT_TYPES[config.type]?.label ?? config.type}. ${personality.slice(0, 500)}\nOn te demande de voter. Réponds sur une seule ligne : OUI, NON ou NEUTRE (ces mots-là, en français), puis « : » et ta raison en une phrase, en ${language}. N'invente aucun chiffre.` },
       { role: "user", content: question },
     ],
     signal,
@@ -129,7 +130,7 @@ export const POK_TOOLS = {
       if (!(wait >= 1 && wait <= MAX_REMINDER_MINUTES)) throw new Error("Délai invalide (entre 1 minute et 90 jours).");
       const due = Date.now() + wait * 60_000;
       const { id } = addReminder(user.id, row.id, message, due);
-      return { data: { id, at: when(due) }, lines: [`Rappel ${when(due)} : ${message}`] };
+      return { data: { id, at: when(due) }, lines: [`Rappel ${when(due, user.lang)} : ${message}`] };
     },
   },
   list_reminders: {
@@ -142,7 +143,7 @@ export const POK_TOOLS = {
       const rows = db().prepare("SELECT * FROM reminders WHERE user_id = ? ORDER BY due_at").all(user.id);
       return {
         data: rows.map((r) => ({ id: r.id, message: r.text, at: when(r.due_at) })),
-        lines: rows.length ? rows.map((r) => `#${r.id} · ${when(r.due_at)} : ${r.text}`) : ["Aucun rappel"],
+        lines: rows.length ? rows.map((r) => `#${r.id} · ${when(r.due_at, user.lang)} : ${r.text}`) : ["Aucun rappel"],
       };
     },
   },
@@ -182,7 +183,7 @@ export const POK_TOOLS = {
       for (const voter of voters) {
         if (context.signal?.aborted) break;
         try {
-          const { text, usage } = await vote({ voter, question, signal: context.signal });
+          const { text, usage } = await vote({ voter, question, language: languageName(langOf(row.user_id)), signal: context.signal });
           if (usage?.total) logActivity(user.id, voter.id, "tokens", { ...usage });
           if (text) votes.push({ agent: voter.config.name, ...readVote(text) });
         } catch (error) {

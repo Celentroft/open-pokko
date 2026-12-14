@@ -67,7 +67,7 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
             icon: ShieldOff,
             danger: true,
             disabled: self || admins <= 1,
-            hint: self ? "Toi" : admins <= 1 ? "Dernier admin" : undefined,
+            hint: self ? t("Toi") : admins <= 1 ? t("Dernier admin") : undefined,
             onSelect: () => setRole(user, "user"),
           }
         : { label: t("Nommer admin"), icon: ShieldCheck, onSelect: () => setRole(user, "admin") },

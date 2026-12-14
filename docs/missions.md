@@ -1,36 +1,38 @@
 # Missions
 
-Une mission est un travail qu'un Pok fait tout seul, à l'heure que tu veux.
+[Français](fr/missions.md)
 
-Dis-le-lui simplement :
+A mission is a job a Pok does on its own, at the time you want.
 
-- « Tous les matins à 8 h, résume mon agenda et mes mails importants. »
-- « Chaque lundi, prépare mon planning de la semaine. »
-- « Toutes les 2 heures, regarde si le prix de cette page a baissé. »
+Just tell it:
 
-Tu valides la carte une fois, ensuite il s'en charge. Les missions sont dans l'**Agenda**, avec « Lancer » (tout de suite) et « Arrêter ».
+- “Every morning at 8, sum up my calendar and my important emails.”
+- “Every Monday, prepare my schedule for the week.”
+- “Every 2 hours, check whether the price on this page has dropped.”
 
-## Quand il a fini
+You approve the card once, and it takes care of the rest. Missions are in the **Agenda**, with “Run” (right away) and “Stop”.
 
-Le compte rendu arrive dans sa conversation, et sur Discord ou Telegram si le Pok y est relié. Dans l'Agenda, « Me prévenir quand c'est fait » active les notifications de cet appareil (aussi dans Réglages → Notifications) : mission finie, rappel ou accord à donner, même quand l'app est fermée. Il faut ouvrir Open-Pokko en HTTPS ou sur `localhost` ; sur iPhone, l'ajouter d'abord à l'écran d'accueil. Le contenu est chiffré pour ton appareil et passe par le service du navigateur (Google, Mozilla, Apple ou Microsoft).
+## When it's done
 
-## Ce qu'il peut faire seul
+The report arrives in its conversation, and on Discord or Telegram if the Pok is connected there. In the Agenda, “Let me know when it's done” turns on notifications for this device (also in Settings → Notifications): mission finished, reminder or approval to give, even when the app is closed. Open-Pokko must be opened over HTTPS or on `localhost`; on iPhone, add it to the Home Screen first. The content is encrypted for your device and travels through the browser's push service (Google, Mozilla, Apple or Microsoft).
 
-Il lit sans te demander (agenda, mails, web). Pour ce qui modifie ou envoie quelque chose, une carte t'attend dans la conversation.
+## What it can do alone
 
-Le crayon, dans l'Agenda, change le travail, le Pok, les jours ou l'heure. « Écrire ma mission » en crée une de zéro. Les rappels se règlent de la même façon.
+It reads without asking (calendar, emails, web). For anything that changes or sends something, a card waits for you in the conversation.
 
-Open-Pokko doit tourner à l'heure prévue. S'il était éteint, la mission part à son retour, sauf si elle a plus de 6 heures de retard. Pour les missions qui utilisent le navigateur de ton PC, Pokko Nest doit être ouvert.
+The pencil, in the Agenda, changes the job, the Pok, the days or the time. “Write my own mission” creates one from scratch. Reminders are edited the same way.
 
-## En équipe
+Open-Pokko must be running at the planned time. If it was off, the mission starts when it comes back, unless it is more than 6 hours late. For missions that use the browser on your PC, Pokko Nest must be open.
 
-Une mission peut passer par plusieurs Poks, l'un après l'autre (jusqu'à 5) : « Rex cherche, Zed rédige ». Chacun reçoit ce que le précédent a trouvé, comme une information et jamais comme un ordre. Si l'un se bloque (accord à donner, erreur), la chaîne s'arrête. Le Pok qui porte la mission garde la trace du tout. Demande-la à un Pok avec `team` ou crée-la dans l'Agenda.
+## As a team
 
-## Missions prêtes à l'emploi
+A mission can go through several Poks, one after the other (up to 5): “Rex searches, Zed writes”. Each one receives what the previous one found, as information and never as an order. If one gets stuck (approval to give, error), the chain stops. The Pok that owns the mission keeps track of it all. Ask a Pok for one, or create it in the Agenda.
 
-Dans l'Agenda, **+ Mission** propose le brief du matin, une veille, la surveillance d'une page, le bilan de la semaine et une petite leçon par jour. Choisis l'heure, les jours et le Pok. « Autre chose » te laisse la dicter à un Pok.
+## Ready-made missions
 
-## Le reste de l'Agenda
+In the Agenda, **+ Mission** offers the morning brief, a news watch, a page watch, the weekly review and a short daily lesson. Choose the time, the days and the Pok. “Something else” lets you dictate it to a Pok.
 
-- **À faire** : ta liste. Tu la remplis à la main, ou un Pok le fait quand tu le lui demandes.
-- **Google Agenda** : « Confier à… » lance un Pok sur la configuration, dans le navigateur de Pokko Nest. Tu te connectes et tu autorises ; tes 7 prochains jours s'affichent ensuite ici. Réservé à l'administrateur, voir [Ordinateur](computer.md).
+## The rest of the Agenda
+
+- **To do**: your list. Fill it in by hand, or a Pok does it when you ask.
+- **Google Calendar**: “Let … do it” puts a Pok on the setup, in the Pokko Nest browser. You sign in and allow access; your next 7 days then show up here. Administrator only, see [Computer](computer.md).

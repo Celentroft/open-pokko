@@ -53,7 +53,7 @@ export function InstancePanel({ data, onChange, onRestartSetup }: { data?: any; 
       </form>
       <RegistrationToggle
         open={data.instance.registrationOpen}
-        onChange={(registrationOpen) => save({ registrationOpen }, registrationOpen ? "Inscriptions ouvertes" : t("Inscriptions fermées"))}
+        onChange={(registrationOpen) => save({ registrationOpen }, registrationOpen ? t("Inscriptions ouvertes") : t("Inscriptions fermées"))}
       />
         <div className="flex items-center gap-3 rounded-card border border-border p-4">
           <Wand2 size={18} className="shrink-0 text-muted-foreground" />

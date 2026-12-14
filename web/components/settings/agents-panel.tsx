@@ -12,7 +12,7 @@ import { SectionTitle } from "@/components/ui/page";
 import { AGENT_TYPES } from "@/lib/agents";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 // Champs de configuration qu'on compare pour savoir s'il reste des changements non enregistrés.
 const FIELDS = ["name", "color", "shape", "eyes", "mouth", "pattern", "banner", "accessory", "type", "prompt", "model", "voice", "untrusted", "wake"];
@@ -20,11 +20,11 @@ const pick = (a) => JSON.stringify(FIELDS.map((k) => a[k]));
 
 // État du bot. Vers un groupe Telegram, il ne fait qu'envoyer : « ok ».
 const LIVE = {
-  ok: { dot: "bg-success", text: (c) => `Envoie vers ${c.target}` },
+  ok: { dot: "bg-success", text: (c) => t("Envoie vers {0}", c.target) },
   online: { dot: "bg-success", text: (c, platform) => (platform === "telegram" ? t("En ligne : écris-lui en message privé") : t("En ligne · salon {0}", c.target)) },
   connecting: { dot: "animate-pulse bg-warning", text: () => t("Connexion…") },
   reconnecting: { dot: "animate-pulse bg-warning", text: () => t("Reconnexion…") },
-  refused: { dot: "bg-destructive", text: (c) => c.live.error ? t(c.live.error) : t("Connexion refusée") },
+  refused: { dot: "bg-destructive", text: (c) => c.live.error ? fromServer(c.live.error) : t("Connexion refusée") },
 };
 
 export function Channel({ agent, platform, onChange }: { agent?: any; platform?: any; onChange?: (...args: any[]) => any }) {

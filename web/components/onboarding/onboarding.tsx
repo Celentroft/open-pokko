@@ -181,7 +181,7 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
                       { label: t("Instance"), value: data.instance.name, done: true },
                       { label: t("Fournisseur IA"), value: data.ai.ready ? `${data.ai.name} · ${data.ai.defaultModel}` : t("Plus tard"), done: data.ai.ready },
                       { label: t("Premier Pok"), value: agent?.name ?? "—", done: !!agent },
-                      { label: t("Bots"), value: [first?.telegram && "Telegram", first?.discord && "Discord"].filter(Boolean).join(", ") || "Aucun", done: !!(first?.telegram || first?.discord) },
+                      { label: t("Bots"), value: [first?.telegram && "Telegram", first?.discord && "Discord"].filter(Boolean).join(", ") || t("Aucun"), done: !!(first?.telegram || first?.discord) },
                     ]}
                   />
                   <RegistrationToggle

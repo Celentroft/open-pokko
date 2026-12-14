@@ -17,7 +17,7 @@ import { api } from "@/lib/client";
 import { randomName } from "@/lib/names";
 import { readableOn } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { LANGUAGES, fromServer, t } from "@/lib/i18n";
 
 // Banque d'âmes, rangée par groupe.
 function Mission({ value, onChange }: { value?: any; onChange?: (...args: any[]) => any }) {
@@ -222,7 +222,7 @@ export function BehaviourFields({ config, onChange, ai, compact }: { config?: an
   const advancedFields = (
     <>
       <Field label={t("Instructions")} hint={t("Données au modèle avant chaque réponse : ton, rôle, limites.")}>
-        {(p) => <textarea {...p} className="field resize-y" rows={4} maxLength={2000} value={config.prompt} onChange={(e) => set({ prompt: e.target.value })} />}
+        {(p) => <textarea {...p} className="field resize-y" rows={4} maxLength={2000} value={isStockPrompt(config.prompt) ? fromServer(config.prompt) : config.prompt} onChange={(e) => set({ prompt: e.target.value })} />}
       </Field>
       <SwitchRow
         title={t("Mode prudent")}
@@ -363,6 +363,9 @@ export function ChannelFields({ platform, value, onChange, keepToken = false }: 
 function VoiceField({ config, set }: { config: any; set: (patch: any) => void }) {
   const status = useVoiceStatus();
   if (!status.enabled || !status.voices.length) return null;
+  const name = config.name || t("ton Pok");
+  // L'essai se dit dans la langue de la voix.
+  const hello = (lang?: string) => (lang === "en" ? `Hello, I’m ${name}.` : `Bonjour, je suis ${name}.`);
   return (
     <>
     <SwitchRow
@@ -384,10 +387,10 @@ function VoiceField({ config, set }: { config: any; set: (patch: any) => void })
             className="flex-1"
             value={config.voice ?? ""}
             onChange={(voice) => set({ voice })}
-            options={[{ value: "", label: t("Choisie d’après son nom") }, ...status.voices.map((v) => ({ value: v.id, label: v.label }))]}
+            options={[{ value: "", label: t("Choisie d’après son nom") }, ...status.voices.map((v) => ({ value: v.id, label: v.lang ? `${v.label} · ${LANGUAGES.find((l) => l.id === v.lang)?.label ?? v.lang}` : v.label }))]}
             searchLabel={t("Chercher une voix…")}
           />
-          <Button onClick={() => fetch("/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: `Bonjour, je suis ${config.name || t("ton Pok")}.`, voice: config.voice || status.default }) }).then((r) => r.blob()).then((b) => new Audio(URL.createObjectURL(b)).play())}>
+          <Button onClick={() => fetch("/api/voice/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: hello(status.voices.find((v) => v.id === (config.voice || status.default))?.lang), voice: config.voice || status.default }) }).then((r) => r.blob()).then((b) => new Audio(URL.createObjectURL(b)).play())}>
             {t("Écouter")}
           </Button>
         </div>

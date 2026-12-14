@@ -125,7 +125,7 @@ export const CATALOG: Connector[] = [
   },
   {
     id: "google-calendar",
-    name: "Google Agenda",
+    name: t("Google Agenda"),
     tagline: t("Ton agenda : voir, créer et déplacer des événements."),
     category: GOOGLE,
     transport: "oauth",
@@ -234,7 +234,7 @@ export const CATALOG: Connector[] = [
       help: { text: t("Créer une clé Linear"), url: "https://linear.app/settings/account/security" },
     },
   }),
-  account("atlassian", "Jira et Confluence", t("Tes tickets Jira et tes pages Confluence."), TEAM, "https://mcp.atlassian.com/v1/mcp"),
+  account("atlassian", t("Jira et Confluence"), t("Tes tickets Jira et tes pages Confluence."), TEAM, "https://mcp.atlassian.com/v1/mcp"),
   account("clickup", "ClickUp", t("Tes tâches, documents et projets ClickUp."), TEAM, "https://mcp.clickup.com/mcp"),
   account("monday", "monday.com", t("Tes tableaux et éléments monday."), TEAM, "https://mcp.monday.com/mcp"),
   account("airtable", "Airtable", t("Lis et remplis tes bases Airtable."), TEAM, "https://mcp.airtable.com/mcp"),
@@ -371,7 +371,7 @@ export const CATALOG: Connector[] = [
   },
   {
     id: "files",
-    name: "Fichiers",
+    name: t("Fichiers"),
     tagline: t("Laisse un Pok lire et ranger les fichiers d’un dossier de ton serveur."),
     category: MINE,
     transport: "stdio",

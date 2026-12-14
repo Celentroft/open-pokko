@@ -9,7 +9,7 @@ import { SectionTitle } from "@/components/ui/page";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
 import { api } from "@/lib/client";
 import { clock } from "@/lib/format";
-import { language, t } from "@/lib/i18n";
+import { fromServer, language, t } from "@/lib/i18n";
 
 const Logo = ({ size }: { size: number }) => <img src={google.src} width={size} height={size} alt="" className="shrink-0" />;
 
@@ -68,7 +68,7 @@ export function GoogleAgenda({ agents, computers, isAdmin, onAsk, onAllow, onCom
     }
     return (
       <section>
-        <SectionTitle><span className="flex items-center gap-2"><Logo size={16} /> Google Agenda</span></SectionTitle>
+        <SectionTitle><span className="flex items-center gap-2"><Logo size={16} /> {t("Google Agenda")}</span></SectionTitle>
         {!days.length && <p className="rounded-card border border-border px-4 py-3 text-ui text-muted-foreground">{t("Rien dans les 7 prochains jours.")}</p>}
         {days.length > 0 && (
           <ul className="divide-y divide-border rounded-card border border-border">
@@ -100,7 +100,7 @@ export function GoogleAgenda({ agents, computers, isAdmin, onAsk, onAllow, onCom
         <TriangleAlert size={17} className="mt-0.5 shrink-0 text-warning" />
         <div className="min-w-0">
           <p className="text-ui font-medium">{t("Google Agenda ne répond pas")}</p>
-          <p className="mt-0.5 text-caption text-muted-foreground">{calendar.error}</p>
+          <p className="mt-0.5 text-caption text-muted-foreground">{fromServer(calendar.error)}</p>
         </div>
       </section>
     );

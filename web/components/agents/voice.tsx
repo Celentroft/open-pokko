@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Mic, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { language, t } from "@/lib/i18n";
 
 // La voix dans le chat : un micro pour parler, un haut-parleur pour écouter. Le son passe par le
 // serveur de voix (Pokko Chirp) ; sans lui, la lecture se fait avec la voix du navigateur.
 
-export type VoiceStatus = { enabled: boolean; voices: { id: string; label: string }[]; default: string };
+export type VoiceStatus = { enabled: boolean; voices: { id: string; label: string; lang?: string }[]; default: string };
 const NONE: VoiceStatus = { enabled: false, voices: [], default: "" };
 
 let cached: Promise<VoiceStatus> | null = null;
@@ -63,7 +63,7 @@ export async function speakAloud(text: string, { agentId, server }: { agentId: s
     if (typeof speechSynthesis === "undefined") return;
     for (const part of parts) {
       const utterance = new SpeechSynthesisUtterance(part.replace(/[*_`#>]/g, ""));
-      utterance.lang = "fr-FR";
+      utterance.lang = language() === "fr" ? "fr-FR" : "en-GB";
       speechSynthesis.speak(utterance);
     }
     return;

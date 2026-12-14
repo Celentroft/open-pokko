@@ -8,7 +8,7 @@ import { SwitchRow } from "@/components/ui/switch";
 import { SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { clock, dayLabel, integer, num } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 const megabytes = (size: number) => t("{0} Mo", num(size / 1e6, { maximumFractionDigits: 1 }));
 
@@ -88,7 +88,7 @@ function Copy({ state, onState }: { state: any; onState: (state: any) => void })
       )}
       {copy && (
         <p role="status" className={copy.error ? "text-caption text-destructive" : "text-caption text-muted-foreground"}>
-          {busy ? t("Envoi…") : copy.error ? `${t("Dernier essai raté, nouvel essai dans l’heure.")} ${t(copy.error)}` : copy.at ? `${t("Dernier envoi : {0} à {1}.", dayLabel(copy.at), clock(copy.at))} ${copy.folder ?? ""}` : t("En attente du premier envoi.")}
+          {busy ? t("Envoi…") : copy.error ? `${t("Dernier essai raté, nouvel essai dans l’heure.")} ${fromServer(copy.error)}` : copy.at ? `${t("Dernier envoi : {0} à {1}.", dayLabel(copy.at), clock(copy.at))} ${copy.folder ?? ""}` : t("En attente du premier envoi.")}
         </p>
       )}
     </div>

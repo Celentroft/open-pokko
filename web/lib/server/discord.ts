@@ -6,6 +6,8 @@ import { startConversation } from "./conversation";
 import { approvalMessage, createBag, describeInteraction, findModal, modalPayload } from "./discord-ui";
 import { db, getSetting, setSetting } from "./db";
 import { decrypt } from "./secret";
+import { translateApproval } from "@/lib/i18n";
+import { say } from "./lang";
 import { publicApproval } from "./tools";
 
 // Discord, côté serveur :
@@ -25,6 +27,11 @@ const MESSAGE_CONTENT = 1 << 15;
 const RETRY_SYNC_MS = 10 * 60_000;
 
 const state = () => (globalThis.__pokkoDiscord ??= { bots: new Map(), syncTried: new Map(), started: false });
+// Ce que le bot dit de lui-même, dans la langue du propriétaire du Pok.
+const tr = (bot, text) => {
+  const owner: any = db().prepare("SELECT user_id FROM agents WHERE id = ?").get(bot.agentId);
+  return owner ? say(owner.user_id, text) : text;
+};
 const FATAL = { 4004: "Token refusé par Discord", 4013: "Intents invalides", 4014: "Intents non autorisés" };
 const LONG_ANSWER_MS = 15 * 60_000;
 
@@ -62,9 +69,9 @@ export async function postAs(agentId, channelId, payload) {
 
 const findApproval = (id) => {
   const row = db().prepare("SELECT * FROM approvals WHERE id = ?").get(id);
-  return row && { ...publicApproval(row), userId: row.user_id };
+  return row && { ...translateApproval(publicApproval(row), (text) => say(row.user_id, text)), userId: row.user_id };
 };
-const approvalPayloads = (ids) => ids.map(findApproval).filter(Boolean).map(approvalMessage);
+const approvalPayloads = (ids) => ids.map(findApproval).filter(Boolean).map((a) => approvalMessage(a, (text) => say(a.userId, text)));
 
 // Publie les demandes de validation d'un collègue consulté.
 export async function postApprovals(agentId, channelId, ids) {
@@ -286,8 +293,8 @@ function replyContext(message) {
 
 // Message Discord : texte découpé, composants, encarts et images joints au dernier morceau,
 // puis un message à boutons par action à valider.
-function payloads(result, bag) {
-  const content = result.error ? `⚠️ ${result.error}` : result.text;
+function payloads(bot, result, bag) {
+  const content = result.error ? `⚠️ ${tr(bot, result.error)}` : result.text;
   const parts = chunks(content);
   if (!parts.length) parts.push("");
   const messages = parts.map((part, i) => ({
@@ -323,11 +330,11 @@ async function converse(bot, channelId, text, send, authorId, replyTo = null) {
       extra: { discord: bag, discordChannel: { id: channelId, replyTo }, outsider },
     });
     const result = await run();
-    const list = payloads(result, bag);
+    const list = payloads(bot, result, bag);
     for (let i = 0; i < list.length; i++) await send(list[i], i === 0);
     return result;
   } catch (error) {
-    await send({ content: `⚠️ ${error.message}`, allowed_mentions: { parse: [] } }, true).catch(() => {});
+    await send({ content: `⚠️ ${tr(bot, error.message)}`, allowed_mentions: { parse: [] } }, true).catch(() => {});
   } finally {
     clearInterval(timer);
   }
@@ -345,9 +352,9 @@ async function answer(bot, message) {
     // Réponse sans ping et sans l'intent « Message Content » : Discord ne transmet pas le texte.
     const unreadable = !message.content && repliedTo(message) === bot.selfId && !bot.contentIntent;
     return send({
-      content: unreadable
+      content: tr(bot, unreadable
         ? "Je ne peux pas lire ta réponse : laisse la mention activée (@ en haut à droite de la zone de réponse), ou active « Message Content Intent » dans le portail Discord du bot."
-        : `Oui ? Pose-moi ta question en me mentionnant, par exemple : <@${bot.selfId}> tu peux m'aider ?`,
+        : `Oui ? Pose-moi ta question en me mentionnant, par exemple : <@${bot.selfId}> tu peux m'aider ?`),
       allowed_mentions: { parse: [] },
     }, true);
   }
@@ -379,7 +386,7 @@ async function decide(bot, interaction, callback) {
   await callback({ type: 6 });
   const webhook = `/webhooks/${bot.appId}/${interaction.token}`;
   // Message visible seulement par la personne qui a cliqué.
-  const whisper = (content) => discord(bot.token, webhook, { method: "POST", body: JSON.stringify({ content, flags: 64 }) });
+  const whisper = (content) => discord(bot.token, webhook, { method: "POST", body: JSON.stringify({ content: tr(bot, content), flags: 64 }) });
   try {
     const clicker = interaction.member?.user ?? interaction.user;
     if (!(await isOwner(bot, clicker?.id))) return await whisper("Seul le propriétaire de ce bot peut valider cette action.");
@@ -388,9 +395,9 @@ async function decide(bot, interaction, callback) {
     if (!agent || approval?.userId !== agent.user_id) return await whisper("Demande introuvable : elle a peut-être été effacée.");
     // Déjà traitée (dans l'app, par exemple) : on met seulement le message à jour.
     if (approval.status === "pending") await decideApproval({ id: agent.user_id }, id, answer === "y");
-    await discord(bot.token, `${webhook}/messages/@original`, { method: "PATCH", body: JSON.stringify(approvalMessage(findApproval(id))) });
+    await discord(bot.token, `${webhook}/messages/@original`, { method: "PATCH", body: JSON.stringify(approvalMessage(findApproval(id), (text) => tr(bot, text))) });
   } catch (error) {
-    await whisper(`⚠️ ${error.message}`);
+    await whisper(`⚠️ ${tr(bot, error.message)}`);
   }
 }
 
@@ -403,7 +410,7 @@ async function interact(bot, interaction) {
   // Bouton qui ouvre un formulaire : la fenêtre doit partir tout de suite.
   if (interaction.type === 3 && id.startsWith("qw:m:")) {
     const spec = findModal(id.slice(5));
-    if (!spec) return callback({ type: 4, data: { content: "Ce formulaire a expiré : demande-en un nouveau.", flags: 64 } });
+    if (!spec) return callback({ type: 4, data: { content: tr(bot, "Ce formulaire a expiré : demande-en un nouveau."), flags: 64 } });
     return callback({ type: 9, data: modalPayload(id.slice(5), spec) });
   }
   // Accusé immédiat (Discord exige une réponse en 3 s), puis la vraie réponse en suivi.

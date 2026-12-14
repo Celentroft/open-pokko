@@ -82,7 +82,7 @@ export function FeedbackProvider({ children }: { children?: React.ReactNode }) {
             {ask.body && <div className="mt-2 text-ui text-muted-foreground">{ask.body}</div>}
             <div className="mt-6 flex justify-end gap-2">
               <Button autoFocus onClick={() => answer(false)}>{ask.cancel ?? t("Annuler")}</Button>
-              <Button variant={ask.danger ? "danger-solid" : "primary"} onClick={() => answer(true)}>{ask.action ?? t("Confirmer")}</Button>
+              <Button variant={ask.danger ? "danger-solid" : "primary"} onClick={() => answer(true)}>{t(ask.action ?? "Confirmer")}</Button>
             </div>
           </div>
         </Modal>

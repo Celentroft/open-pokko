@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { t } from "@/lib/i18n";
+import { t, translateApproval } from "@/lib/i18n";
+import { inLang } from "@/lib/server/lang";
 import { sanitizeConfig } from "@/lib/agents";
 import { insertAgent } from "@/lib/server/agents";
 import { citedSources, linkSources } from "@/lib/documents";
@@ -182,10 +185,39 @@ test("Shop : l'exemplaire livré est intact et sert de secours", async (context)
 });
 
 test("traductions : mêmes trous dans les deux langues, espaces insécables en français", async () => {
-  const { default: en } = await import("@/lib/i18n/en");
+  const en = { ...(await import("@/lib/i18n/en")).default, ...(await import("@/lib/i18n/en-server")).default };
   const holes = (s: string) => [...new Set(s.match(/\{\d+\}/g))].sort().join();
   for (const [fr, text] of Object.entries(en)) assert.ok([...holes(text as string)].every((c) => holes(fr).includes(c)), fr);
   assert.equal(t("Ça va ?"), "Ça va ?");
+});
+
+test("traductions : les phrases du serveur se traduisent avec leurs noms, sans toucher à ce qu'un Pok a écrit", async () => {
+  const en = (text: string) => inLang("en", text);
+  assert.equal(en("Impossible de lire « bail du 3.pdf » : ce PDF est abîmé."), "Couldn't read “bail du 3.pdf”: this PDF is damaged.");
+  assert.equal(en("Chaque lundi, jeudi à 08:00"), "Every Monday, Thursday at 08:00");
+  assert.equal(en("Créer Rouge"), "Create Rouge");
+  assert.equal(en("Une phrase inconnue."), "Une phrase inconnue.");
+  assert.equal(inLang("fr", "Introuvable."), "Introuvable.");
+  const card = translateApproval({ title: "Envoyer un message", action: "Envoyer le message", details: [["Message", "Paul est parti."], ["Attention", "La clé sera envoyée à cette adresse."]], input: { message: "Paul est parti." } }, en);
+  assert.deepEqual(card.details, [["Message", "Paul est parti."], ["Careful", "The key will be sent to this address."]]);
+});
+
+test("traductions : chaque erreur du serveur existe en anglais", async () => {
+  const known = { ...(await import("@/lib/i18n/en")).default, ...(await import("@/lib/i18n/en-server")).default };
+  const root = path.resolve(import.meta.dirname, "..");
+  const missing = new Set<string>();
+  for (const dir of ["lib/server", "app/api"]) {
+    for (const name of fs.readdirSync(path.join(root, dir), { recursive: true, encoding: "utf8" })) {
+      if (!name.endsWith(".ts")) continue;
+      const code = fs.readFileSync(path.join(root, dir, name), "utf8");
+      // Les phrases écrites d'un bloc : fail("…") et new Error("…").
+      for (const [, quoted] of code.matchAll(/(?:\bfail|Error)\(("(?:[^"\\\n]|\\.)*")/g)) {
+        const text = JSON.parse(quoted);
+        if (/\s/.test(text) && !(text in known)) missing.add(text);
+      }
+    }
+  }
+  assert.deepEqual([...missing], []);
 });
 
 // Un vrai petit PDF, une phrase par page.

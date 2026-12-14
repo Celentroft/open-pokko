@@ -1,0 +1,80 @@
+# Un ordinateur pour tes Poks
+
+[English](../computer.md)
+
+Deux façons d'en donner un. Le bouton **Relier un ordinateur**, dans la page Ordinateurs, montre les étapes avec ton adresse déjà remplie.
+
+| | Le terrier (Pokko Burrow) | Ton PC (Pokko Nest) |
+|---|---|---|
+| Où | un conteneur sur un serveur | ta machine |
+| Terminal et fichiers | oui | oui |
+| Voir l'écran, cliquer, taper | oui | si tu actives « Souris et clavier » |
+| Mode par défaut | Sans limite | Demander |
+| Marche quand ton PC est éteint | oui | non |
+
+## Le terrier
+
+```bash
+git clone https://github.com/open-pokko/burrow.git
+cd burrow
+./burrow new pip http://localhost:3000
+```
+
+Dans **Ordinateurs**, « Ouvrir le bureau » montre l'écran en direct. Tu peux y cliquer et taper pour prendre la main.
+
+Pour que le Pok voie l'écran, choisis un modèle qui lit les images.
+
+## Ton PC
+
+1. Ouvre Pokko Nest, indique l'adresse de ton instance, ton e-mail et ton mot de passe.
+2. Choisis le mode **dans l'application** : Plan, Demander, Auto ou Sans limite.
+
+La page **Ordinateurs** permet de voir l'écran et, si tu l'actives dans l'application, de taper des commandes à distance.
+
+### Navigateur
+
+L'interrupteur **Navigateur** de Pokko Nest ouvre une fenêtre Chrome (ou Chromium, Brave, Edge) que tes Poks pilotent sous tes yeux. Ils lisent la page en texte, avec les boutons numérotés : n'importe quel modèle qui gère les outils suffit.
+
+C'est un profil à part, sans tes comptes ni tes mots de passe : le bouton **Connecter mes comptes** l'ouvre pour que tu t'y connectes aux sites que tu veux leur confier.
+
+Devant un captcha, un mot de passe ou un code reçu par SMS, le Pok se met en pause et te demande de t'en charger. Quand il a fini de répondre, la fenêtre se referme, sauf si tu lui as demandé de laisser la page. En mode « Auto », envoyer, payer, supprimer ou se connecter demande toujours ton accord.
+
+### Des outils fabriqués par tes Poks
+
+Une manipulation réussie dans le navigateur peut devenir un outil : « enregistre ça ». Ton Pok te montre les étapes, tu valides, et la fois suivante il fait tout d'un coup (`outil_chercher_un_article`, avec la recherche en paramètre). Tous tes Poks qui ont un ordinateur peuvent s'en servir, et la liste est dans **Mes ordinateurs**.
+
+Rejouer un outil suit le mode de l'ordinateur : en « Auto », il s'arrête devant un bouton qui envoie, paie ou supprime. Si le site change, le Pok reprend à la main.
+
+### Des connecteurs branchés tout seuls
+
+Demande « branche-moi GitHub » et clique **C'est parti** : le navigateur s'ouvre, tu te connectes si besoin, et le reste se fait tout seul (la clé est créée, récupérée et branchée). Pour Notion, Linear et Brave Search, tu crées la clé toi-même dans la fenêtre et elle est ramassée dès qu'elle s'affiche.
+
+### Google (OAuth2)
+
+« Branche Google Agenda » (ou Gmail, ou Google Drive) : ton Pok fait la configuration dans la console Google Cloud (projet, API, écran d'autorisation, identifiants OAuth). Toi, tu te connectes et tu cliques « Autoriser ». Il clique tout seul. La console de Google change souvent : quand le script ne reconnaît plus une page, le modèle de ton Pok la lit et choisit le geste suivant (jamais un bouton qui supprime ou qui touche à la facturation), et en dernier recours une bulle te dit quoi faire. Le détail de chaque essai est dans `data/google-setup.log`.
+
+Si Google refuse de publier l'application, le Pok t'ajoute comme testeur de ta propre appli. Ça marche pareil, mais Google coupe alors l'accès au bout de 7 jours : il faudra rebrancher le service. La première fois prend quelques minutes ; les services Google suivants, quelques secondes.
+
+Google refuse la connexion dans un navigateur piloté. Pour cette étape, Pokko Nest ouvre donc une fenêtre ordinaire : connecte-toi, ferme-la, et le Pok reprend. La session est gardée, tu n'as à le faire qu'une fois.
+
+L'agenda peut être lu et modifié (chaque modification te demande ton accord). Gmail et Drive sont en lecture seule.
+
+Plus généralement, dès qu'un Pok tombe sur une page de connexion, il t'appelle et reprend tout seul une fois que tu es connecté. Il ne lit jamais la clé : le serveur la remplace par un repère avant d'envoyer la page au modèle. C'est vrai pour les formats de clés des services courants ; une clé d'un format inconnu serait visible.
+
+### Souris et clavier
+
+L'interrupteur **Souris et clavier** de Pokko Nest laisse tes Poks voir ton écran et le piloter. Ton système te demande l'autorisation, et tu peux couper à tout moment.
+
+Attention : les captures de ton écran partent chez ton fournisseur d'IA, et un Pok qui tient la souris peut faire tout ce que tu peux faire. Il faut un modèle qui lit les images, et un seul écran pour l'instant.
+
+## Donner l'ordinateur à un Pok
+
+Dans son carnet, active **Ordinateur**. Avec plusieurs ordinateurs, choisis lequel : un Pok limité à son terrier ne peut pas toucher à ton PC.
+
+## Bon à savoir
+
+L'ordinateur appelle le serveur, jamais l'inverse : aucun port à ouvrir. C'est lui qui applique le mode.
+
+Les membres de ton équipe et les invités sur Discord n'ont jamais accès à tes ordinateurs.
+
+Quiconque peut se connecter à ton compte peut utiliser un ordinateur relié : choisis un bon mot de passe et sers ton instance en HTTPS.

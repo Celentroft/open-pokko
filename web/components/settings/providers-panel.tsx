@@ -13,7 +13,7 @@ import { api } from "@/lib/client";
 import { plural, seconds } from "@/lib/format";
 import { TROUBLES } from "@/lib/providers";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 const host = (url) => {
   try {
@@ -168,7 +168,7 @@ export function ProvidersPanel({ data, onChange }: { data?: any; onChange?: (...
       const result = await api(`providers/${id}`, method, body);
       await onChange();
       const said = typeof success === "function" ? success(result) : success;
-      if (result.warning) toast(said, { tone: "info", detail: result.warning });
+      if (result.warning) toast(said, { tone: "info", detail: fromServer(result.warning) });
       else toast(said);
     } catch (e) {
       await onChange();

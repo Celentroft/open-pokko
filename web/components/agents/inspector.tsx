@@ -135,7 +135,7 @@ function ConnectorSwitches({ agent, crew }: { agent: any; crew: any[] }) {
   }
 
   return (list ?? []).map((c) => (
-    <SwitchRow key={c.id} plain icon={<Plug size={16} className="shrink-0 text-ink-3" />} title={c.name} checked={!c.agents || c.agents.includes(agent.id)} onChange={() => toggle(c)} />
+    <SwitchRow key={c.id} plain icon={<Plug size={16} className="shrink-0 text-ink-3" />} title={t(c.name)} checked={!c.agents || c.agents.includes(agent.id)} onChange={() => toggle(c)} />
   ));
 }
 

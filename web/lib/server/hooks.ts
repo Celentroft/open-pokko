@@ -5,6 +5,7 @@ import { PLATFORMS, sendMessage } from "./bots";
 import { db, logActivity } from "./db";
 import { tell } from "./push";
 import { decrypt, encrypt } from "./secret";
+import { say } from "./lang";
 
 // Déclencheurs : une adresse secrète par besoin. Quand un service l'appelle (Zapier, un raccourci iPhone,
 // GitHub, Home Assistant…), un Pok fait ce qu'on lui a demandé avec ce qu'il a reçu.
@@ -112,9 +113,9 @@ async function carryOut(hook: any, payload: string) {
     // Chargé ici : la conversation dépend des outils, qui dépendent des connecteurs.
     const { startConversation } = await import("./conversation");
     const reply = await (await startConversation({ user, row, text: task, via: "hook", signal: AbortSignal.timeout(10 * 60_000) }))();
-    text = reply.error ? `Je n’ai pas pu finir : ${reply.error}` : reply.text;
+    text = reply.error ? say(user.id, `Je n’ai pas pu finir : ${reply.error}`) : reply.text;
   } catch (error) {
-    text = `Je n’ai pas pu le faire : ${error.message}`;
+    text = say(user.id, `Je n’ai pas pu le faire : ${error.message}`);
     logActivity(user.id, row.id, "reply", { from: "agent", text, reasoning: "", tools: [], approvals: [], via: "hook" });
   }
   void tell.mission(user.id, { id: row.id, name: JSON.parse(row.config).name }, hook.name, text);

@@ -1,28 +1,30 @@
 # Telegram
 
-Un bot Telegram, et tu parles à ton Pok depuis ton téléphone, comme à un ami. Il reçoit aussi ses rappels, ses
-comptes rendus de mission et les messages qu'il envoie avec ta validation.
+[Français](fr/telegram.md)
 
-## Configuration
+With a Telegram bot, you talk to your Pok from your phone, like a friend. It also receives its reminders, its
+mission reports and the messages it sends with your approval.
 
-1. Dans Telegram, ouvre **@BotFather**, envoie `/newbot` et suis les étapes. Copie le token.
-2. Dans Open-Pokko : Réglages → Poks → ton Pok → Bot Telegram. Colle le token.
-3. Ouvre ton bot dans Telegram et appuie sur **Démarrer**.
-4. Clique sur **Vérifier le token** : ta conversation est trouvée toute seule. Puis **Connecter le bot**.
+## Setup
 
-Pour changer de token ou de conversation : **Modifier** sur la carte du bot (token vide = token actuel conservé).
+1. In Telegram, open **@BotFather**, send `/newbot` and follow the steps. Copy the token.
+2. In Open-Pokko: Settings → Poks → your Pok → Telegram bot. Paste the token.
+3. Open your bot in Telegram and press **Start**.
+4. Click **Check the token**: your conversation is found automatically. Then **Connect the bot**.
 
-## Ce qu'il comprend
+To change the token or the conversation: **Edit** on the bot's card (empty token = the current one is kept).
 
-- Du texte, des photos et des documents (8 Mo au plus).
-- Des messages vocaux, si un serveur de voix est réglé ([voix](voice.md)).
-- `/nouveau` pour changer de sujet.
+## What it understands
 
-Les actions à valider arrivent avec deux boutons. C'est la même conversation que dans l'app.
+- Text, photos and documents (up to 8 MB).
+- Voice messages, if a voice server is set up ([voice](voice.md)).
+- `/new` to change the subject.
 
-## À savoir
+Actions to approve arrive with two buttons. It is the same conversation as in the app.
 
-- Il ne répond qu'à toi, dans la conversation privée enregistrée. Les autres n'obtiennent rien.
-- Dans un groupe (identifiant négatif) ou une chaîne (`@nom`), il ne fait qu'envoyer.
-- Un bot = un Pok. Si un autre programme utilise déjà ce bot, l'app l'indique : crée-en un nouveau.
-- Aucune adresse publique n'est nécessaire : c'est Open-Pokko qui va chercher les messages.
+## Good to know
+
+- It only answers you, in the saved private conversation. Others get nothing.
+- In a group (negative id) or a channel (`@name`), it only sends.
+- One bot = one Pok. If another program already uses this bot, the app tells you: create a new one.
+- No public address is needed: Open-Pokko goes and fetches the messages.

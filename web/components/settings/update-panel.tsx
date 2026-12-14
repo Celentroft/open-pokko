@@ -8,7 +8,7 @@ import { SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { ago, plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 const STEPS = [
   { id: "fetch", label: t("Récupération du code"), detail: "git pull" },
@@ -116,7 +116,7 @@ export function UpdatePanel() {
                   </span>
                   <span className="min-w-0">
                     <span className={cn("block text-ui", now || done ? "font-medium" : "text-muted-foreground")}>{s.label}</span>
-                    <span className="block text-caption text-ink-3">{s.detail}</span>
+                    <span className="block text-caption text-ink-3">{fromServer(s.detail)}</span>
                   </span>
                 </li>
               );
@@ -124,7 +124,7 @@ export function UpdatePanel() {
           </ol>
           {status.state === "error" && (
             <div className="mt-3 rounded-card border border-destructive/40 bg-destructive/10 p-3 text-ui">
-              {status.error} {t("La version en ligne n’a pas bougé.")}
+              {fromServer(status.error)} {t("La version en ligne n’a pas bougé.")}
               <div className="mt-2"><Button size="sm" onClick={() => act("retry")}><RotateCw size={14} /> {t("Réessayer")}</Button></div>
             </div>
           )}
@@ -147,7 +147,7 @@ export function UpdatePanel() {
           {!check ? (
             <p className="text-ui text-muted-foreground">{t("Vérifie s’il y a des nouveautés sur le dépôt.")}</p>
           ) : check.error ? (
-            <p className="text-ui text-destructive">{check.error}</p>
+            <p className="text-ui text-destructive">{fromServer(check.error)}</p>
           ) : check.behind === 0 ? (
             <p className="flex items-center gap-2 text-ui text-muted-foreground"><CircleCheck size={16} className="text-success" /> {t("Open-Pokko est à jour · vérifié")} {ago(check.at)}</p>
           ) : (

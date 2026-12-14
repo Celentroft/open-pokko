@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, Hand, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { clock } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, translateApproval } from "@/lib/i18n";
 
 const RESULT = {
   approved: { tone: "text-green", label: t("Approuvé"), icon: Check },
@@ -20,7 +20,8 @@ const EDITABLE = {
 };
 
 // Demande de validation : ce que le Pok veut faire, avec quoi, et ce qui se passera.
-export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?: (...args: any[]) => any }) {
+export function ApprovalCard({ approval: raw, onDecide }: { approval?: any; onDecide?: (...args: any[]) => any }) {
+  const approval = translateApproval(raw);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(null);
@@ -65,7 +66,7 @@ export function ApprovalCard({ approval, onDecide }: { approval?: any; onDecide?
           {help ? <Hand size={18} className="mt-0.5 shrink-0 text-warning" /> : <ShieldCheck size={18} className="mt-0.5 shrink-0 text-warning" />}
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="text-body font-semibold">{approval.title}{help ? "" : " ?"}</h3>
+              <h3 className="text-body font-semibold">{approval.title}{help ? "" : t(" ?")}</h3>
               {approval.createdAt && <time className="shrink-0 text-micro tabular-nums text-ink-3">{clock(approval.createdAt)}</time>}
             </div>
             {draft ? (

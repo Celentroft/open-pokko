@@ -1,6 +1,6 @@
-# Open-Pokko — application web
+# Open-Pokko, web application
 
-Le code de l'application. Documentation complète : [`../docs`](../docs) ; démarrage avec Docker :
+The application's code. Full documentation: [`../docs`](../docs); getting started with Docker:
 [`../README.md`](../README.md).
 
 ```bash
@@ -9,4 +9,4 @@ npm run dev                  # http://127.0.0.1:3000
 npm run build && npm start   # production
 ```
 
-Node 22.13+ requis (SQLite intégré).
+Needs Node 22.13+ (built-in SQLite).

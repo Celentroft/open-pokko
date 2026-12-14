@@ -1,46 +1,48 @@
-# Voix
+# Voice
 
-Parler à un Pok au micro, et l'entendre répondre. Gratuit, sur ta machine, rien ne part chez un tiers.
+[Français](fr/voice.md)
 
-La voix est un service à part, **Pokko Chirp** (`open-pokko/chirp`) : il lit les textes (Kokoro et Piper, voix françaises naturelles) et transcrit ta voix (Whisper). Open-Pokko n'embarque rien de tout ça, donc rien ne pèse tant que tu ne l'actives pas.
+Talk to a Pok through the microphone, and hear it answer. Free, on your machine, nothing goes to a third party.
+
+Voice is a separate service, **Pokko Chirp** (`open-pokko/chirp`): it reads text aloud (Kokoro and Piper, natural French and English voices) and transcribes yours (Whisper). Open-Pokko ships with none of it, so it weighs nothing until you turn it on.
 
 | | |
 |---|---|
-| Au repos | rien : les modèles se déchargent après 5 minutes sans demande |
-| En marche | environ 250 Mo de mémoire vive, sans carte graphique |
-| Image Docker | environ 870 Mo (les modèles se téléchargent à la première utilisation) |
+| Idle | nothing: the models unload after 5 minutes without a request |
+| Running | about 250 MB of memory, no graphics card |
+| Docker image | about 870 MB (the models are downloaded on first use) |
 
-## Brancher
+## Connecting it
 
-1. Lance Chirp (`docker compose up -d` dans son dépôt, port 8000).
-2. Dans Open-Pokko : Réglages → **Voix**, colle l'adresse (ex. `http://127.0.0.1:8000/v1`) et, si tu en as mis un, le jeton. Open-Pokko vérifie que ça répond.
+1. Start Chirp (`docker compose up -d` in its repository, port 8000).
+2. In Open-Pokko: Settings → **Voice**, paste the address (e.g. `http://127.0.0.1:8000/v1`) and the token, if you set one. Open-Pokko checks that it answers.
 
-## Utiliser
+## Using it
 
-- Le bouton **micro** dans la barre de message : parle, il s'arrête tout seul après un silence, ton message part transcrit.
-- **Lire les réponses à voix haute**, dans le menu **…** du chat : le Pok lit ses réponses. Si tu lui as parlé à voix haute, il répond toujours à voix haute.
-- Chaque Pok a **sa voix** (réglable dans sa fiche, avec « Écouter »). Sans choix, elle est tirée de son nom.
+- The **microphone** button in the message bar: speak, it stops by itself after a silence, and your message is sent transcribed.
+- **Read answers aloud**, in the chat's **…** menu: the Pok reads its answers. If you spoke to it, it always answers out loud.
+- Each Pok has **its own voice** (set in its card, with “Listen”). If you don't choose, it is picked from its name.
 
-Le micro demande une page sécurisée (`https://` ou `localhost`), comme tout navigateur. Sans Chirp, la lecture retombe sur la voix du navigateur.
+The microphone needs a secure page (`https://` or `localhost`), as in any browser. Without Chirp, reading falls back to the browser's voice.
 
-Le texte lu est nettoyé : pas de code, pas d'adresses, pas de mise en forme lue à voix haute.
+The text is cleaned up first: no code, no addresses, no formatting read aloud.
 
-## Mains libres (« Hey Akali »)
+## Hands-free (“Hey Akali”)
 
-1. Sur la fiche d'un Pok, active **Répondre à son nom**. La phrase proposée est « Hey » suivi de son nom ; tu peux la changer.
-2. Clique sur **l'oreille**, en bas à gauche, pour allumer les mains libres.
-3. Dis « Hey Akali, quel temps fait-il dans le Var ? ». Akali apparaît en grand et t'écoute, affiche ce qu'il a compris, puis tu arrives dans son chat où il travaille et répond à voix haute. Si tu dis seulement « Hey Akali », tu as 8 secondes pour poser ta question. Échap ou un clic annule.
+1. On a Pok's card, turn on **Answer to its name**. The suggested phrase is “Hey” followed by its name; you can change it.
+2. Click **the ear**, at the bottom left, to turn on hands-free.
+3. Say “Hey Akali, what's the weather like in Lyon?”. Akali appears full size and listens, shows what it understood, then takes you to its chat, where it works and answers out loud. If you only say “Hey Akali”, you have 8 seconds to ask your question. Escape or a click cancels.
 
-Dans **Pokko Nest**, la fenêtre revient au premier plan à l'appel (sous Wayland, le Nest passe par XWayland pour ça). Un navigateur ne permet pas à une page de le faire.
+In **Pokko Nest**, the window comes to the front when called (on Wayland, the Nest goes through XWayland for that). A browser doesn't let a page do this.
 
-### La conversation
+### The conversation
 
-Après l'appel, tu restes en **conversation vocale** avec ce Pok : parle sans redire son nom, il répond à voix haute puis t'écoute de nouveau. Une barre en haut indique où il en est (à toi, il transcrit, il réfléchit, il parle), avec **Couper** pour l'interrompre et **Terminer**. Tu peux aussi dire « stop », « c'est bon Akali » ou « au revoir », appuyer sur Échap, ou quitter son chat. Appeler un autre Pok change d'interlocuteur.
+After the call, you stay in a **voice conversation** with this Pok: speak without repeating its name, it answers out loud then listens again. A bar at the top shows where it is (your turn, transcribing, thinking, speaking), with **Interrupt** to cut it off and **End**. You can also say “stop”, “that's all” or “goodbye”, press Escape, or leave its chat. Calling another Pok switches to that one.
 
-Tu as le droit d'hésiter : il attend 2 secondes de silence, et si ta phrase reste en suspens (« je voudrais la… », « et euh »), il la garde jusqu'à 5 secondes pour y ajouter la suite.
+You're allowed to hesitate: it waits for 2 seconds of silence, and if your sentence is left hanging (“I'd like the…”, “and um”), it holds it for up to 5 seconds to add what comes next.
 
-Il n'y a pas de limite de temps : tant que la conversation est ouverte, **tout ce qui est dit à portée du micro lui est envoyé**. Termine-la quand tu parles à quelqu'un d'autre.
+There is no time limit: as long as the conversation is open, **everything said within reach of the microphone is sent to it**. End it when you're talking to someone else.
 
-C'est éteint tant que tu ne l'allumes pas. Allumé, le navigateur écoute en continu, mais seuls les passages où quelqu'un parle sont transcrits, par ton serveur de voix. Hors conversation, rien n'est envoyé à un Pok sans la phrase de réveil. Il faut que la page reste ouverte.
+It is off until you turn it on. Once on, the browser listens continuously, but only the parts where someone speaks are transcribed, by your voice server. Outside a conversation, nothing is sent to a Pok without the wake phrase. The page must stay open.
 
-Chaque phrase entendue dans la pièce est transcrite pour y chercher la phrase de réveil : dans un endroit bruyant (télé, discussion), le processeur travaille souvent.
+Every sentence heard in the room is transcribed to look for the wake phrase: in a noisy place (TV, conversation), the processor works a lot.

@@ -131,7 +131,7 @@ export const WEB_TOOLS = {
       if (!query) throw new Error("Recherche vide.");
       let response;
       try {
-        response = await fetch(`${searxng()}/search?${new URLSearchParams({ q: query, format: "json", language: "fr" })}`, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+        response = await fetch(`${searxng()}/search?${new URLSearchParams({ q: query, format: "json", language: "auto" })}`, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
       } catch {
         throw new Error("Le moteur de recherche est injoignable.");
       }

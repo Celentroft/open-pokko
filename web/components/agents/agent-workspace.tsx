@@ -35,7 +35,7 @@ import { agentStatus, lastFailed } from "@/lib/status";
 import { GuestStage, Mentioned, type Guest } from "@/components/agents/mention";
 import { cn } from "@/lib/utils";
 import { splitMentions } from "@/lib/mentions";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 // Les autres Poks disponibles, qu'on peut taguer avec « @ » pour que celui-ci les consulte.
 const peerSources = (agents, self) =>
@@ -43,16 +43,16 @@ const peerSources = (agents, self) =>
     .filter((a) => a.id !== self.id && !offlineReason(a))
     .map((a) => ({ name: a.name, desc: AGENT_TYPES[a.type]?.label ?? "Pok", peer: a }));
 const COMMANDS = [
-  { name: "/idees", desc: t("Trouver des idées"), prompt: t("Aide-moi à trouver des idées. Pose-moi d’abord une question sur ce que je veux faire."), icon: Lightbulb, short: t("Trouver des idées") },
-  { name: "/recherche", desc: t("Chercher sur le web"), prompt: t("Cherche sur le web et fais-moi le point sur : "), icon: Globe },
-  { name: "/memoire", desc: t("Ce que tu sais de moi"), prompt: t("Qu’est-ce que tu as retenu sur moi ?"), icon: History, short: t("Ce que tu sais de moi") },
-  { name: "/rappels", desc: t("Mes rappels en attente"), prompt: t("Quels sont mes rappels en attente ?"), icon: Hourglass, short: t("Mes rappels") },
-  { name: "/capacites", desc: t("Ce que tu sais faire"), prompt: t("Qu’est-ce que tu sais faire ? Réponds en quelques points."), icon: Sparkles, short: t("Que sais-tu faire ?") },
+  { name: t("/idees"), desc: t("Trouver des idées"), prompt: t("Aide-moi à trouver des idées. Pose-moi d’abord une question sur ce que je veux faire."), icon: Lightbulb, short: t("Trouver des idées") },
+  { name: t("/recherche"), desc: t("Chercher sur le web"), prompt: t("Cherche sur le web et fais-moi le point sur : "), icon: Globe },
+  { name: t("/memoire"), desc: t("Ce que tu sais de moi"), prompt: t("Qu’est-ce que tu as retenu sur moi ?"), icon: History, short: t("Ce que tu sais de moi") },
+  { name: t("/rappels"), desc: t("Mes rappels en attente"), prompt: t("Quels sont mes rappels en attente ?"), icon: Hourglass, short: t("Mes rappels") },
+  { name: t("/capacites"), desc: t("Ce que tu sais faire"), prompt: t("Qu’est-ce que tu sais faire ? Réponds en quelques points."), icon: Sparkles, short: t("Que sais-tu faire ?") },
   { name: "/pok", desc: t("Créer un nouveau Pok"), prompt: t("Crée-moi un Pok qui "), icon: Egg },
-  { name: "/debat", desc: t("Faire discuter les Poks entre eux"), prompt: t("Faites une discussion de groupe entre vous sur : "), icon: MessagesSquare },
+  { name: t("/debat"), desc: t("Faire discuter les Poks entre eux"), prompt: t("Faites une discussion de groupe entre vous sur : "), icon: MessagesSquare },
 ];
 // Pok d'une équipe : pas de commandes qui touchent aux données du propriétaire.
-const SHARED_COMMANDS = COMMANDS.filter((c) => ["/idees", "/recherche", "/capacites", "/debat"].includes(c.name));
+const SHARED_COMMANDS = COMMANDS.filter((c) => ["/idees", "/recherche", "/capacites", "/debat"].map((name) => t(name)).includes(c.name));
 const TOOL_LABELS = {
   create_mission: t("Nouvelle mission"),
   list_missions: t("Missions"),
@@ -309,9 +309,9 @@ function Discussion({ discussion, agents, self }: { discussion?: any; agents?: a
 
 // Ce qu'un Pok vient d'organiser se lit comme un évènement de la conversation, pas comme un outil.
 const EVENTS = {
-  set_reminder: (tool) => [t("Rappel créé"), tool.lines?.[0]?.replace(/^Rappel /, "") ?? tool.chip],
-  create_mission: (tool) => [t("Mission créée"), tool.chip],
-  set_daily_meeting: (tool) => (tool.chip === "arrêter" ? null : [t("Routine créée"), `${t("Réunion de la bande")} (${tool.chip})`]),
+  set_reminder: (tool) => [t("Rappel créé"), fromServer(tool.lines?.[0] ?? tool.chip).replace(/^(Rappel|Reminder) /, "")],
+  create_mission: (tool) => [t("Mission créée"), fromServer(tool.chip)],
+  set_daily_meeting: (tool) => (tool.chip === "arrêter" ? null : [t("Routine créée"), `${t("Réunion de la bande")} (${fromServer(tool.chip)})`]),
 };
 const eventOf = (tool) => (tool.running || tool.pending || tool.ok === false ? null : EVENTS[tool.name]?.(tool));
 
@@ -321,7 +321,7 @@ export function ErrorBox({ message, onRetry }: { message?: any; onRetry?: (...ar
       <TriangleAlert size={17} className="mt-0.5 shrink-0 text-destructive" />
       <div className="min-w-0 flex-1">
         <p className="text-ui font-medium">{t("La réponse n’a pas abouti")}</p>
-        <p className="mt-0.5 text-caption text-muted-foreground">{message}</p>
+        <p className="mt-0.5 text-caption text-muted-foreground">{fromServer(message)}</p>
       </div>
       {onRetry && <Button size="sm" onClick={onRetry}>{t("Réessayer")}</Button>}
     </div>
@@ -340,7 +340,7 @@ function WaitNotice({ wait }: { wait?: any }) {
   return (
     <p role="status" className="flex min-h-8 items-center gap-2 text-ui text-ink-2">
       <Hourglass size={15} className="text-warning" />
-      {wait.reason === "gap" ? t("Délai entre deux requêtes") : wait.reason === "retry" ? t("Le fournisseur a coupé, nouvel essai") : t("Limite du fournisseur atteinte")} {t(": reprise dans")} {left} s
+      {wait.reason === "gap" ? t("Délai entre deux requêtes") : wait.reason === "retry" ? t("Le fournisseur a coupé, nouvel essai") : t("Limite du fournisseur atteinte")}{t(" : reprise dans")} {left} s
     </p>
   );
 }
@@ -397,7 +397,7 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
         <LoadingState agent={inGroup ? undefined : agent} mood={asking ? "waiting" : running ? "working" : "thinking"} label={asking ? t("J’attends ton accord") : running || thinking ? null : t("Réflexion")} />
       )}
       {message.relay && <p className="flex items-center gap-1.5 px-1 text-caption text-ink-3"><LifeBuoy size={12} aria-hidden /> {t("Réponse par {0}. {1} : {2}", message.relay.to, message.relay.from, (TROUBLES[message.relay.why] ?? TROUBLES.other).toLowerCase())}</p>}
-      {message.notice && <p className="px-1 text-caption text-muted-foreground">{message.notice}</p>}
+      {message.notice && <p className="px-1 text-caption text-muted-foreground">{fromServer(message.notice)}</p>}
       {message.error && (stopped ? <p className="px-1 text-caption text-ink-3">{t("Réponse arrêtée.")}</p> : <ErrorBox message={message.error} onRetry={onRetry} />)}
     </div>
   );
@@ -424,7 +424,7 @@ function OfflineBanner({ agent, reason, onResume, onProviders }: { agent?: any; 
     <div className="flex flex-wrap items-center gap-3 rounded-composer border border-input bg-surface py-2.5 pl-4 pr-2.5">
       <AgentAvatar agent={agent} size={24} mood="offline" />
       <p className="min-w-0 flex-1 text-ui text-muted-foreground">
-        <span className="font-medium text-foreground">{agent.name} {t("n’est pas disponible")}</span> : {reason.charAt(0).toLowerCase() + reason.slice(1)}
+        <span className="font-medium text-foreground">{agent.name} {t("n’est pas disponible")}</span>{t(" : ")}{reason.charAt(0).toLowerCase() + reason.slice(1)}
       </p>
       {agent.paused && onResume ? (
         <Button size="sm" variant="primary" onClick={onResume}><Play size={14} /> {t("Relancer")}</Button>
@@ -518,7 +518,7 @@ export function AgentWorkspace({
   async function send(question, attached: Upload[] = [], replace: number | null = null) {
     if (pending) return;
     setEditing(null);
-    question ||= "Regarde ce que je t’envoie.";
+    question ||= fromServer("Regarde ce que je t’envoie.");
     const kept = replace ? messages.find((m) => m.id === replace)?.files : null;
     const base = { after: replace ? replace - 1 : (messages.at(-1)?.id ?? 0), question, files: attached.length ? attached : (kept ?? []), reply: EMPTY, approvals: [] };
     setFiles([]);
@@ -743,7 +743,7 @@ export function AgentWorkspace({
         ...(agent.shared ? [] : [{ label: t("Navigateur"), icon: Globe, checked: !!agent.browser, onSelect: onBrowser }]),
         ...(!agent.shared && onComputer ? [{ label: t("Ordinateur"), icon: Laptop, checked: !!agent.computer, onSelect: onComputer }] : []),
         ...(agents.length > 1
-          ? (["separator", { label: t("Lancer un débat"), icon: MessagesSquare, onSelect: start(COMMANDS.find((c) => c.name === "/debat").prompt) }, { label: t("Faire voter la bande"), icon: Vote, onSelect: start(t("Fais voter la bande : ")) }] as MenuItem[])
+          ? (["separator", { label: t("Lancer un débat"), icon: MessagesSquare, onSelect: start(COMMANDS.find((c) => c.name === t("/debat")).prompt) }, { label: t("Faire voter la bande"), icon: Vote, onSelect: start(t("Fais voter la bande : ")) }] as MenuItem[])
           : []),
       ];
 

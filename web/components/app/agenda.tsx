@@ -72,7 +72,7 @@ export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onC
     try {
       await api(`missions/${id}`, method);
       if (method === "POST") {
-        toast(t("C’est parti"), { detail: t("{0} s’y met. Le résultat arrive dans sa conversation.", owner(found.agentId)?.name ?? "Le Pok") });
+        toast(t("C’est parti"), { detail: t("{0} s’y met. Le résultat arrive dans sa conversation.", owner(found.agentId)?.name ?? t("Le Pok")) });
         onOpen(found.agentId);
       }
       await onChange();

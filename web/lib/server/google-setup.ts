@@ -6,6 +6,7 @@ import { googleSignIn, needsGoogleSignIn, pick } from "./computer";
 import { getSetting, setSetting } from "./db";
 import { send } from "./devices";
 import { AUTH_URL, exchange, GOOGLE } from "./google";
+import { say } from "./lang";
 import { addOAuthConnector } from "./mcp";
 import { dataDir, decrypt, encrypt } from "./secret";
 import { ELEMENT } from "./web-memory";
@@ -124,7 +125,8 @@ export async function connectGoogle(userId: number, config: any, serviceId: stri
       return null;
     }
   };
-  const act = (kind: string, args: any) => job(kind, args).catch(() => null);
+  // La bulle affichée dans la page parle la langue de la personne.
+  const act = (kind: string, args: any) => job(kind, kind === "web_say" ? { ...args, title: say(userId, args.title), text: say(userId, args.text) } : args).catch(() => null);
 
   let signIns = 0;
   // La fenêtre de connexion, puis retour là où on en était.

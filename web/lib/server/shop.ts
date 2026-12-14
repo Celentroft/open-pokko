@@ -3,6 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { AGENT_TYPES, sanitizeConfig } from "@/lib/agents";
 import { insertAgent } from "./agents";
 import { db, logActivity } from "./db";
+import { langOf } from "./lang";
 import { addMission, describe, parseSchedule } from "./missions";
 import snapshot from "./shop-snapshot.json";
 import { type Finding, lintTexts } from "./shop-lint";
@@ -16,7 +17,9 @@ const MAX_INDEX = 512 * 1024;
 const MAX_POK = 256 * 1024;
 const TTL = 10 * 60_000;
 
-export type Entry = { id: string; name: string; author: string; description: string; tags: string[]; needs: string[]; file: string; sha256: string; reviewed: boolean; updated?: string; look?: any };
+export type Entry = { id: string; name: string; author: string; description: string; tags: string[]; needs: string[]; file: string; sha256: string; reviewed: boolean; updated?: string; look?: any; en?: Translation };
+// La version anglaise d'une fiche : ses textes et son propre fichier .pok.
+type Translation = { name: string; description: string; tags: string[]; needs: string[]; file: string; sha256: string };
 
 const text = (value: unknown, max: number) => String(value ?? "").slice(0, max);
 const strings = (value: unknown, count: number, max: number) => (Array.isArray(value) ? value.slice(0, count).map((v) => text(v, max)).filter(Boolean) : []);
@@ -74,10 +77,14 @@ export async function catalog(): Promise<Entry[]> {
       reviewed: e.reviewed === true,
       updated: text(e.updated, 20),
       look: faceOf(e),
+      ...(typeof e.en?.file === "string" && /^[0-9a-f]{64}$/.test(e.en.sha256 ?? "") ? { en: { name: text(e.en.name, 40), description: text(e.en.description, 400), tags: strings(e.en.tags, 6, 24), needs: strings(e.en.needs, 6, 40), file: e.en.file, sha256: e.en.sha256 } } : {}),
     }));
   cache = { at: Date.now(), url, entries, local };
   return entries;
 }
+
+// Les fiches dans la langue de la personne, quand leur auteur les a traduites.
+export const inLanguage = (entries: Entry[], lang?: string | null): Entry[] => entries.map(({ en, ...entry }) => (lang === "en" && en ? { ...entry, ...en } : entry));
 
 // Le fichier d'un Pok du Shop, ouvert : seulement qui il est et ses missions, quoi que le fichier contienne.
 function open(bytes: Buffer) {
@@ -99,8 +106,8 @@ function open(bytes: Buffer) {
 }
 
 // Télécharge, vérifie l'empreinte du fichier (celle du catalogue), l'ouvre et le passe au contrôle.
-export async function inspect(id: string) {
-  const entry = (await catalog()).find((e) => e.id === id);
+export async function inspect(id: string, lang?: string | null) {
+  const entry = inLanguage(await catalog(), lang).find((e) => e.id === id);
   if (!entry) throw new Error("Ce Pok n'est pas (ou plus) dans le Shop.");
   const url = new URL(entry.file, SHOP_URL());
   if (url.origin !== new URL(SHOP_URL()).origin) throw new Error("Le catalogue pointe vers un autre site : refusé.");
@@ -117,7 +124,7 @@ export async function inspect(id: string) {
 
 // Installe le Pok : en mode prudent, sans accès à tes connecteurs, avec les missions que tu as cochées.
 export async function install(userId: number, id: string, chosen: number[]) {
-  const found = await inspect(id);
+  const found = await inspect(id, langOf(userId));
   if (found.blocked) throw new Error("Ce Pok contient des instructions dangereuses : je ne l'installe pas.");
   const taken = new Set((db().prepare("SELECT config FROM agents WHERE user_id = ?").all(userId) as any[]).map((r) => JSON.parse(r.config).name.toLowerCase()));
   const wanted = found.config.name;

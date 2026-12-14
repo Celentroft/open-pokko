@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, ChevronDown, Clock, LoaderCircle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 // Lignes de tâches : en cours, à valider, terminée, refusée ou échouée ; détails dépliables.
 export const TASK_STATES = {
@@ -49,7 +49,7 @@ export function TaskRows({ rows }: { rows?: any }) {
             <div className="grid transition-[grid-template-rows,opacity] duration-300" style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0 }}>
               <div className="overflow-hidden">
                 <div className="mb-2.5 ml-[23px] flex flex-col gap-1 border-l border-line pl-[22px] pr-3">
-                  {row.details?.map((d, j) => <span key={j} className="text-caption tabular-nums text-ink-2">{d}</span>)}
+                  {row.details?.map((d, j) => <span key={j} className="text-caption tabular-nums text-ink-2">{fromServer(d)}</span>)}
                 </div>
               </div>
             </div>

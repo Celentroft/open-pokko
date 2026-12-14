@@ -58,7 +58,7 @@ export function ApplicationsPanel({ data, onTab }: { data?: any; onTab?: (...arg
           <Source service="discord" name="Discord" {...bot("discord")} />
           <Source
             service={providerService(data.providers?.find((p) => p.active) ?? data.ai)}
-            name={data.ai.ready ? data.ai.name : "Fournisseur IA"}
+            name={data.ai.ready ? data.ai.name : t("Fournisseur IA")}
             detail={data.ai.ready ? t("Modèle par défaut : {0}", data.ai.defaultModel) : t("Tout service compatible OpenAI")}
             state={data.ai.ready ? "on" : "off"}
             label={data.ai.ready ? t("Actif") : t("Aucun")}

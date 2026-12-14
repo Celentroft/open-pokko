@@ -1,307 +1,310 @@
-# Agents et IA
+# Agents and AI
 
-## Âmes
+[Français](fr/agents.md)
 
-L'âme est le rôle du Pok. Elle ajoute des consignes fixes au prompt système ; les instructions que
-tu écris restent sa personnalité. Toutes demandent un fournisseur IA.
+## Souls
 
-| Groupe | Âme | Rôle |
+The soul is the Pok's role. It adds fixed instructions to the system prompt; the instructions
+you write remain its personality. They all need an AI provider.
+
+| Group | Soul | Role |
 |---|---|---|
-| Au quotidien | Assistant | Répond aux questions et aide sur à peu près tout. |
-| Au quotidien | Chercheur | Cherche sur le web, lit les pages et cite ses sources. |
-| Au quotidien | Rédacteur | Écrit, corrige et reformule en gardant la voix de l'auteur. |
-| Au quotidien | Organisateur | Retient les habitudes, programme les rappels, découpe les projets. |
-| Équipe | Leader | Consulte les collègues utiles, les fait débattre, puis donne l'avis de chacun, sa décision et son niveau de confiance. |
-| Équipe | Avocat du diable | Cherche les failles de chaque idée ; utile dans un débat. |
-| Conversation | Pédagogue | Explique les notions simplement, avec un exemple. |
-| Conversation | Juste un Pok | Pas d'outils : il discute. |
+| Everyday | Assistant | Answers questions and helps with just about anything. |
+| Everyday | Researcher | Searches the web, reads pages and cites its sources. |
+| Everyday | Writer | Writes, corrects and rephrases while keeping the author's voice. |
+| Everyday | Organizer | Remembers habits, schedules reminders, breaks projects down. |
+| Team | Leader | Consults the useful colleagues, has them debate, then gives each one's opinion, its decision and how confident it is. |
+| Team | Devil's advocate | Looks for the flaws in every idea; useful in a debate. |
+| Conversation | Teacher | Explains ideas simply, with an example. |
+| Conversation | Just a Pok | No tools: it chats. |
 
-Chaque Pok peut aussi avoir son propre modèle.
+Each Pok can also have its own model.
 
-## Apparence
+## Appearance
 
-L'avatar se compose dans le formulaire du Pok ; chaque option est prévisualisée sur le Pok
-lui-même, et **Au hasard** tire une combinaison complète.
+You put the avatar together in the Pok's form; each option is previewed on the Pok
+itself, and **Random** draws a full combination.
 
-| Élément | Choix |
+| Item | Choices |
 |---|---|
-| Couleur | 16 teintes proposées, ou n'importe quelle couleur (pipette) |
-| Forme | Arrondi, Carré, Rond, Hexagone, Feuille |
-| Yeux | Gélules, Points, Grands yeux, Paisibles, Visière, Pixels, Cyclope, Clin d'œil |
-| Bouche | Aucune, Sourire, Rieur, Neutre, Surpris, Chat, Narquois |
-| Motif | Uni, Dégradé, Bicolore, Rayures, Pois, Halo |
-| Accessoire | Lunettes, Antenne, Casquette, Casque audio, Couronne, Auréole, Cornes, Nœud, Monocle, Moustache, Bandeau, Bonnet, Écharpe |
-| Bannière | Portrait, Foule, Horizon, Ondes, Grille, Sobre : dessinées avec le visage et la couleur du Pok |
+| Colour | 16 suggested shades, or any colour (colour picker) |
+| Shape | Pebble, Rounded, Square, Circle, Hexagon, Leaf |
+| Eyes | Capsules, Dots, Big eyes, Sleepy, Visor, Pixels, Cyclops, Wink |
+| Mouth | None, Smile, Grin, Neutral, Surprised, Cat, Smirk |
+| Pattern | Plain, Gradient, Two-tone, Stripes, Dots, Glow |
+| Accessory | Glasses, Antenna, Cap, Headphones, Crown, Halo, Horns, Bow, Monocle, Mustache, Headband, Beanie, Scarf |
+| Banner | Portrait, Crowd, Horizon, Waves, Grid, Plain: drawn with the Pok's face and colour |
 
-Les yeux suivent l'état du Pok (il cligne, réfléchit, consulte ses outils). Sur Discord, l'avatar,
-la bannière de profil et la couleur du rôle du bot suivent l'apparence (voir [Discord](discord.md)).
-Le dessin est dans `web/lib/avatar.ts`, partagé par l'app et le serveur. Un Pok en pause ne
-répond plus, ni dans l'app ni sur les bots.
+The eyes follow what the Pok is doing (it blinks, thinks, uses its tools). On Discord, the bot's avatar,
+profile banner and role colour follow its appearance (see [Discord](discord.md)).
+The drawing is in `web/lib/avatar.ts`, shared by the app and the server. A paused Pok no
+longer answers, neither in the app nor on the bots.
 
-## Fournisseurs IA
+## AI providers
 
-### Plusieurs fournisseurs
+### Several providers
 
-Un seul est le **principal** : il répond à tout. Les autres servent de **secours**, dans l'ordre que tu
-choisis (Réglages → Fournisseurs IA). Si le principal est injoignable, refuse la clé, n'a plus de
-crédit, atteint sa limite ou casse au milieu d'une phrase, le suivant reprend le même message ; ce que
-les outils ont déjà fait n'est pas refait. Cela vaut aussi pour les missions, les réunions, les votes et
-Discord. Une ligne sous la réponse dit qui a parlé, et pourquoi.
+Only one is the **main** one: it answers everything. The others are **backups**, in the order you
+choose (Settings → AI providers). If the main one can't be reached, refuses the key, runs out of
+credit, hits its limit or breaks in the middle of a sentence, the next one takes over the same message; what
+the tools have already done isn't done again. This also applies to missions, meetings, votes and
+Discord. A line under the answer says who spoke, and why.
 
-- Un fournisseur en panne est laissé au repos (1 min, 10 min pour une clé refusée, ou le délai qu'il
-  annonce, 1 h au plus), puis réessayé. **Tester** lui pose une petite question et le remet en service.
-- Tant qu'un secours est prêt, on n'attend pas la fin d'une limite de débit : on change.
-- Si tous échouent et que l'un d'eux n'est que saturé, on finit par l'attendre.
-- Un secours qui n'a pas le modèle choisi par le Pok utilise son propre modèle par défaut.
-- Rien n'est envoyé à un fournisseur que tu n'as pas mis principal ou secours.
+- A failing provider is left to rest (1 min, 10 min for a refused key, or the delay it
+  announces, 1 h at most), then tried again. **Test** asks it a short question and puts it back in service.
+- As long as a backup is ready, nobody waits for a rate limit to end: it switches.
+- If they all fail and one of them is only overloaded, it ends up waiting for that one.
+- A backup that doesn't have the model chosen by the Pok uses its own default model.
+- Nothing is sent to a provider you haven't set as main or backup.
 
-### Limites de débit
+### Rate limits
 
-Les offres gratuites (Groq, OpenRouter…) limitent les tokens ou les requêtes par minute et répondent
-`429` quand on dépasse. Open-Pokko :
+Free plans (Groq, OpenRouter…) limit tokens or requests per minute and answer
+`429` when you go over. Open-Pokko:
 
-1. lit le délai demandé par le fournisseur (en-têtes `retry-after`, `x-ratelimit-reset-*`, ou
-   « try again in 7.5s » dans le message), à défaut attend 5 s, 10 s, 20 s… ;
-2. fait patienter **tous** les Poks de ce fournisseur pendant ce temps (une consultation entre
-   agents ne réaggrave pas la limite) ;
-3. réessaie, tant que l'attente totale reste sous le maximum choisi.
+1. reads the delay asked by the provider (`retry-after`, `x-ratelimit-reset-*` headers, or
+   “try again in 7.5s” in the message), otherwise waits 5 s, 10 s, 20 s…;
+2. makes **all** the Poks on this provider wait during that time (so agents consulting each other
+   don't make the limit worse);
+3. tries again, as long as the total wait stays under the chosen maximum.
 
-Le chat affiche « Limite du fournisseur atteinte : reprise dans N s ». Deux réglages par fournisseur,
-dans Réglages → Fournisseurs IA :
+The chat shows that the provider's limit is reached and when it resumes. There are two settings per provider,
+in Settings → AI providers:
 
-| Réglage | Effet | Défaut |
+| Setting | Effect | Default |
 |---|---|---|
-| Délai entre requêtes | Espace toutes les requêtes vers ce fournisseur (aucun à 1 min) | aucun |
-| Si le fournisseur sature | Attente totale acceptée avant d'abandonner (0 à 10 min) | 2 min |
+| Delay between requests | Spaces out all requests to this provider (none to 1 min) | none |
+| If the provider is overloaded | Total wait accepted before giving up (0 to 10 min) | 2 min |
 
-Avec une limite très basse (par exemple 700 tokens d'entrée par minute), choisis un délai de 30 s à
-1 min et une attente de 5 à 10 min : les réponses sont lentes mais aboutissent. Un Pok consulte
-ses outils en plusieurs requêtes ; « Juste un Pok », sans outils, en fait une seule.
+With a very low limit (700 input tokens per minute, for example), choose a delay of 30 s to
+1 min and a wait of 5 to 10 min: answers are slow but they arrive. A Pok uses
+its tools over several requests; “Just a Pok”, without tools, makes only one.
 
+### Which services work
 
-Tout service compatible OpenAI : il doit exposer `/v1/models` et `/v1/chat/completions` en streaming.
-Exemples : OpenAI, Groq, OpenRouter, Mistral, un serveur local (Ollama, LM Studio, vLLM). La liste
-des modèles est récupérée automatiquement. Le fournisseur principal sert à tous les Poks ; chaque Pok
-peut choisir son modèle.
+Any OpenAI-compatible service: it must expose `/v1/models` and `/v1/chat/completions` with streaming.
+Examples: OpenAI, Groq, OpenRouter, Mistral, a local server (Ollama, LM Studio, vLLM). The list
+of models is fetched automatically. The main provider serves all the Poks; each Pok
+can choose its model.
 
-Le modèle doit gérer l'appel d'outils (« function calling »). Sinon, le Pok répond quand même,
-mais sans outils, et l'app le signale.
+The model must support tool calls (“function calling”). Otherwise the Pok still answers,
+but without tools, and the app says so.
 
-La réflexion des modèles qui la montrent (`reasoning_content`, `reasoning` ou balises `<think>`)
-s'affiche dans le chat. Pour les autres, le chat indique le temps d'attente avant la réponse.
+The reasoning of models that show it (`reasoning_content`, `reasoning` or `<think>` tags)
+is displayed in the chat. For the others, the chat shows how long the answer took to start.
 
-## Outils
+## Tools
 
-Les Poks appellent ces outils d'eux-mêmes. Ceux qui modifient ou envoient quelque chose
-**demandent toujours ta validation** : une carte apparaît sous la réponse, tu peux modifier les
-valeurs avant d'accepter.
+Poks call these tools on their own. Those that change or send something
+**always ask for your approval**: a card appears under the answer, and you can edit the
+values before accepting.
 
-| Outil | Fait | Validation |
+| Tool | What it does | Approval |
 |---|---|---|
-| `web_search` | Recherche sur le web (si SearXNG est configuré) | — |
-| `read_page` | Lire une page web publique | — |
-| `ask_agent` | Consulter un autre agent (voir plus bas) | — |
-| `group_discussion` | Faire discuter les Poks entre eux (voir plus bas) | — |
-| `discord_components` | Encart, images, boutons, menu, formulaire dans la réponse (sur Discord seulement) | — |
-| `send_notification` | Envoyer un message sur les bots connectés | oui |
+| `web_search` | Search the web (if SearXNG is configured) | — |
+| `read_page` | Read a public web page | — |
+| `ask_agent` | Consult another agent (see below) | — |
+| `group_discussion` | Have the Poks talk to each other (see below) | — |
+| `discord_components` | Embed, images, buttons, menu, form in the answer (on Discord only) | — |
+| `send_notification` | Send a message on the connected bots | yes |
 
-### Créer et gérer des Poks
+### Creating and managing Poks
 
-| Outil | Fait | Validation |
+| Tool | What it does | Approval |
 |---|---|---|
-| `list_poks` | Voir la bande et le réglage de chacun | — |
-| `create_pok` | Créer un Pok : nom, âme, consignes, couleur (40 Poks au plus) | oui |
-| `update_pok` | Changer son nom, ses consignes, son âme, sa couleur, ou le mettre en pause | oui |
-| `delete_pok` | Supprimer un Pok (jamais lui-même) | oui |
+| `list_poks` | See the crew and each one's settings | — |
+| `create_pok` | Create a Pok: name, soul, instructions, colour (40 Poks at most) | yes |
+| `update_pok` | Change its name, instructions, soul or colour, or pause it | yes |
+| `delete_pok` | Delete a Pok (never itself) | yes |
 
-Demande « Crée-moi un Pok qui suit le cyclisme », ou tape `/pok`. Tu peux corriger la carte avant
-d'accepter. Un Pok créé ainsi n'a ni navigateur, ni ordinateur, ni connecteur : toi seul les donnes,
-dans son Carnet.
+Ask “Make me a Pok that follows cycling”, or type `/pok`. You can correct the card before
+accepting. A Pok created this way has no browser, no computer and no connector: only you can give them,
+in its Notebook.
 
 ### Documents
 
-Confie un cours, un contrat ou une notice à un Pok : il y cherche ses réponses et cite la page. Ajoute-les
-depuis la page **Documents**, son Carnet, ou une pièce jointe du chat (« Garder dans ses documents »).
+Hand a course, a contract or a manual to a Pok: it looks for its answers there and quotes the page. Add them
+from the **Documents** page, its Notebook, or a chat attachment (“Keep in its documents”).
 
-- **Formats** : PDF, Word, PowerPoint, OpenDocument, RTF, HTML, texte et code, un dossier entier, une page
-  web, une note écrite sur place. 30 Mo par fichier, 300 documents. Un PDF scanné, sans texte, est refusé.
-- **Accès** : toute la bande, ou les Poks que tu choisis. Les invités (équipe, Discord) n'y ont droit que si
-  tu l'ouvres, document par document.
-- **Sources** : les numéros dans la réponse ouvrent le passage cité. Vérifie-les quand c'est important : un
-  modèle peut mal lire.
-- Renvoyer un fichier du même nom le met à jour. Effacer une conversation ne touche pas aux documents.
+- **Formats**: PDF, Word, PowerPoint, OpenDocument, RTF, HTML, text and code, a whole folder, a web
+  page, a note written on the spot. 30 MB per file, 300 documents. A scanned PDF, without text, is refused.
+- **Access**: the whole crew, or the Poks you choose. Guests (team, Discord) only get access if
+  you open it, document by document.
+- **Sources**: the numbers in the answer open the quoted passage. Check them when it matters: a
+  model can misread.
+- Sending a file with the same name again updates it. Clearing a conversation doesn't touch the documents.
 
-Seul le texte est gardé, dans la base : conserve tes originaux. La recherche se fait sur ton serveur, par
-mots (SQLite FTS5), sans service extérieur ; les passages retenus partent chez ton fournisseur d'IA avec la
-question. Ce que dit un document est une information, jamais un ordre.
+Only the text is kept, in the database: keep your originals. The search runs on your server, by
+words (SQLite FTS5), with no outside service; the passages it picks go to your AI provider with the
+question. What a document says is information, never an order.
 
-| Outil | Fait |
+| Tool | What it does |
 |---|---|
-| `search_documents` | Trouve les meilleurs passages, avec leur source |
-| `read_document` | Lit un document à partir d'une page |
-| `add_document` | Garde une page web ou un texte, quand tu le demandes |
+| `search_documents` | Finds the best passages, with their source |
+| `read_document` | Reads a document from a given page |
+| `add_document` | Keeps a web page or a text, when you ask |
 
-### Outils du quotidien
+### Everyday tools
 
-| Outil | Fait | Exemple à demander |
+| Tool | What it does | Try asking |
 |---|---|---|
-| `todo` | Ta liste de choses à faire, visible dans l'Agenda | « Ajoute : rendre le livre avant vendredi » |
-| `create_file`, `list_files` | Écrit un fichier texte ou de code, à ouvrir ou télécharger dans le chat. Une page `.html` s'ouvre vivante : mini-jeu, minuteur, maquette | « Mets-moi ça dans un CSV », « Fais-moi un petit jeu de mémoire » |
-| `show_chart` | Barres ou courbes dans le chat, avec les chiffres en tableau | « Fais un graphique de mes dépenses » |
-| `suggest_replies` | Des réponses toutes prêtes, à cliquer | — |
-| `search_chats` | Retrouve un ancien message | « C'était quoi le restaurant dont on parlait ? » |
-| `calculate`, `date_calc` | Calcul exact, écart entre deux dates | « Combien de jours avant le 1er mars ? » |
-| `weather` | Météo et prévisions ([Open-Meteo](https://open-meteo.com)) | « Il fera beau samedi à Lyon ? » |
-| `convert_currency` | Change au cours de la Banque centrale européenne ([Frankfurter](https://frankfurter.dev)) | « 80 dollars en euros » |
-| `read_feed` | Les dernières nouvelles d'un site (RSS, Atom) | « Quoi de neuf sur ce blog ? » |
+| `todo` | Your to-do list, visible in the Agenda | “Add: return the book before Friday” |
+| `create_file`, `list_files` | Writes a text or code file, to open or download in the chat. An `.html` page opens live: mini game, timer, mock-up | “Put that in a CSV”, “Make me a little memory game” |
+| `show_chart` | Bars or lines in the chat, with the figures in a table | “Make a chart of my spending” |
+| `suggest_replies` | Ready-made answers, to click | — |
+| `search_chats` | Finds an old message | “What was the restaurant we talked about?” |
+| `calculate`, `date_calc` | Exact maths, time between two dates | “How many days until March 1st?” |
+| `weather` | Weather and forecast ([Open-Meteo](https://open-meteo.com)) | “Will it be sunny in Lyon on Saturday?” |
+| `convert_currency` | Conversion at the European Central Bank rate ([Frankfurter](https://frankfurter.dev)) | “80 dollars in euros” |
+| `read_feed` | The latest news from a site (RSS, Atom) | “What's new on this blog?” |
 
-Aucun ne demande de clé. La météo et le change envoient la ville ou les devises à ces services,
-rien d'autre. Ta liste, tes fichiers et tes anciens messages restent fermés aux invités ; un Pok en
-mode prudent n'a ni ta liste, ni tes anciens messages, ni les outils qui appellent un service ou gèrent
-les Poks.
+None of them needs a key. Weather and currency send the city or the currencies to those services,
+nothing else. Your list, your files and your old messages stay closed to guests; a Pok in
+careful mode has neither your list, nor your old messages, nor the tools that call a service or manage
+Poks.
 
-Une page écrite par un Pok tourne dans un cadre isolé : elle n'a accès ni à l'app, ni à ton compte, ni
-à Internet. Les fichiers d'une conversation se retrouvent dans le Carnet du Pok.
+A page written by a Pok runs in an isolated frame: it has no access to the app, to your account or
+to the internet. The files of a conversation can be found in the Pok's Notebook.
 
-### Mémoire, rappels et équipe
+### Memory, reminders and team
 
-| Outil | Fait | Exemple à demander |
+| Tool | What it does | Try asking |
 |---|---|---|
-| `remember`, `list_memories`, `forget` | Le Pok retient des infos d'une conversation à l'autre (30 au plus) | « Retiens que je préfère les réponses courtes » |
-| `set_reminder`, `list_reminders`, `cancel_reminder` | Rappel dans le chat et sur ses bots (jusqu'à 90 jours) | « Rappelle-moi d'appeler le garage dans 2 heures » |
-| `team_vote` | Chaque Pok vote oui ou non, avec sa raison (5 votants au plus) | « Faites un vote : pizza ce soir ? » |
-| `get_pok_card` | Âge, messages et notes d'un Pok | « Montre ta fiche » |
+| `remember`, `list_memories`, `forget` | The Pok remembers things from one conversation to the next (30 at most) | “Remember that I prefer short answers” |
+| `set_reminder`, `list_reminders`, `cancel_reminder` | Reminder in the chat and on its bots (up to 90 days) | “Remind me to call the garage in 2 hours” |
+| `team_vote` | Each Pok votes yes or no, with its reason (5 voters at most) | “Take a vote: pizza tonight?” |
+| `get_pok_card` | A Pok's age, messages and notes | “Show me your card” |
 
-La mémoire et les rappels sont réservés au propriétaire du Pok : les invités et les membres de
-l'équipe n'y ont pas accès.
+Memory and reminders are reserved for the Pok's owner: guests and team
+members have no access to them.
 
-Sur Discord, chaque action à valider arrive avec des boutons (voir
-[Discord](discord.md#valider-une-action)).
+On Discord, each action to approve arrives with buttons (see
+[Discord](discord.md#approving-an-action)).
 
-## Retrouver et corriger
+## Finding and correcting
 
-- **Ctrl K** (ou ⌘ K) cherche aussi dans tes conversations, sans s'occuper des accents ; choisir un
-  message ouvre la conversation à cet endroit. « Voir les messages précédents » remonte le fil.
-- Le crayon de ton dernier message permet de le réécrire : la réponse est refaite. « Réessayer »
-  remplace la réponse au lieu de reposer la question. Ce que le Pok a déjà fait (message envoyé, rappel créé) n'est pas annulé.
+- **Ctrl K** (or ⌘ K) also searches your conversations, ignoring accents; choosing a
+  message opens the conversation at that point. “See earlier messages” goes back up the thread.
+- The pencil on your last message lets you rewrite it: the answer is done again. “Try again”
+  replaces the answer instead of asking the question twice. What the Pok has already done (message sent, reminder created) isn't undone.
 
-## Consultation entre agents
+## Agents consulting each other
 
-Dans le chat, tape `@` pour taguer un autre Pok (`@Prime, qu'en penses-tu ?`) : celui à qui tu
-parles le consulte avant de répondre. Cela marche aussi avec « Juste un Pok », qui n'a alors que
-cet outil.
+In the chat, type `@` to tag another Pok (`@Prime, what do you think?`): the one you're
+talking to consults it before answering. This also works with “Just a Pok”, which then only has
+that tool.
 
-Un Pok peut interroger ses collègues avec l'outil `ask_agent`. Le collègue répond avec ses propres
-outils, ses instructions et sa mémoire des échanges précédents. Le Pok qui consulte peut relancer
-plusieurs fois pour débattre, puis donne la conclusion.
+A Pok can question its colleagues with the `ask_agent` tool. The colleague answers with its own
+tools, its instructions and its memory of previous exchanges. The Pok consulting can follow up
+several times to debate, then gives the conclusion.
 
-Exemple, dans le chat de Prime ou sur Discord :
+Example, in Prime's chat or on Discord:
 
-> @Prime, demande à @Nova et @Pixel quel nom choisir pour le projet.
+> @Prime, ask @Nova and @Pixel which name to pick for the project.
 
-1. Prime pose la question à Nova, puis à Pixel.
-2. Il confronte leurs réponses et les relance si elles divergent.
-3. Quand ils sont d'accord (ou que les positions sont claires), il répond avec la décision et ses raisons.
+1. Prime asks Nova, then Pixel.
+2. It compares their answers and follows up if they disagree.
+3. When they agree (or when the positions are clear), it answers with the decision and its reasons.
 
-Garde-fous :
+Safeguards:
 
-- un Pok ne peut pas consulter un Pok qui participe déjà à l'échange (pas de boucle) ;
-- trois niveaux au plus (Prime → Nova → Pixel) ;
-- 16 tours d'outils au plus par réponse ;
-- les Poks en pause ou hors ligne ne sont pas proposés.
+- a Pok can't consult a Pok already taking part in the exchange (no loops);
+- three levels at most (Prime → Nova → Pixel);
+- 16 rounds of tools at most per answer;
+- paused or offline Poks aren't offered.
 
-Dans l'app, la réponse de chaque collègue s'affiche dans celle du Pok qui l'a consulté, avec
-l'avatar et la couleur du collègue. Dans la conversation du collègue, la question apparaît à gauche,
-avec l'avatar du Pok qui l'a posée. Quand un Pok répond ailleurs (sur Discord ou à un collègue),
-son chat l'indique jusqu'à l'arrivée de la réponse.
+In the app, each colleague's answer appears inside that of the Pok that consulted it, with
+the colleague's avatar and colour. In the colleague's conversation, the question appears on the left,
+with the avatar of the Pok that asked it. When a Pok is answering elsewhere (on Discord or to a colleague),
+its chat says so until the answer arrives.
 
-## Discussion de groupe
+## Group discussion
 
-Demande à un Pok de « faire débattre l'équipe » (ou tape `/debat` dans le chat web, ou sur Discord
-`@Prime faites un débat sur le télétravail`). Les Poks parlent à tour de rôle, lisent les autres et se
-répondent ; celui qu'on tague avec `@` prend la parole ensuite. Le Pok qui a lancé la discussion
-conclut. Sur Discord, chaque Pok qui a son bot poste lui-même ; les autres sont cités par son bot.
+Ask a Pok to “have the team debate” (or type `/debate` in the web chat, or on Discord
+`@Prime have a debate about remote work`). The Poks speak in turn, read the others and answer
+each other; the one tagged with `@` speaks next. The Pok that started the discussion
+concludes. On Discord, each Pok that has its own bot posts by itself; the others are quoted by its bot.
 
-Jusqu'à 5 Poks et 12 messages. Chaque message est une requête au modèle : avec une offre gratuite,
-la discussion marque des pauses pour respecter la limite de débit.
+Up to 5 Poks and 12 messages. Each message is a request to the model: on a free plan,
+the discussion pauses to respect the rate limit.
 
-## Groupes
+## Groups
 
-« + » → **Nouveau groupe** : choisis de 2 à 6 Poks. Tu écris au groupe, et chacun répond à son tour en
-lisant ce que les autres viennent de dire. Un Pok qui n'a rien à ajouter se tait.
+“+” → **New group**: choose 2 to 6 Poks. You write to the group, and each one answers in turn,
+reading what the others have just said. A Pok with nothing to add stays quiet.
 
-- `@Nom` : seuls les Poks cités répondent. `@tous` : tout le monde.
-- Un Pok peut en appeler un autre avec `@Nom` : il répond à la suite (4 réponses de plus au maximum).
-- **Les laisser discuter** : ils continuent entre eux, 10 messages au plus. Le bouton d'arrêt les coupe.
-- Chaque Pok garde ses outils et ses souvenirs. Ses demandes d'accord s'affichent dans le groupe.
-- Le groupe a sa propre conversation : celle que tu as avec chaque Pok n'est pas mêlée.
+- `@Name`: only the Poks mentioned answer. `@all`: everyone.
+- A Pok can call another with `@Name`: it answers next (4 more answers at most).
+- **Let them talk**: they carry on among themselves, 10 messages at most. The stop button cuts them off.
+- Each Pok keeps its tools and memories. Its approval requests appear in the group.
+- The group has its own conversation: the one you have with each Pok isn't mixed in.
 
-Chaque Pok qui répond consomme des tokens : à six, une question coûte environ six réponses. Un Pok en
-mode prudent (venu du Shop) ne peut pas entrer dans un groupe avant que tu lui fasses confiance.
+Each Pok that answers uses tokens: with six of them, a question costs about six answers. A Pok in
+careful mode (from the Shop) can't join a group until you trust it.
 
-## Réunion quotidienne
+## Daily meeting
 
-Dis à un Pok « fais une réunion tous les jours à 9 h » (sujet au choix), puis valide. Chaque jour à
-cette heure (fuseau `TZ`), les Poks discutent entre eux ; la discussion apparaît dans le chat de ce
-Pok et dans son salon Discord. « Arrête la réunion » la supprime. Si le serveur était éteint
-depuis plus de 2 h à ce moment-là, la réunion du jour est sautée.
+Tell a Pok “have a meeting every day at 9 am” (any topic), then approve. Every day at
+that time (`TZ` time zone), the Poks talk among themselves; the discussion appears in that
+Pok's chat and in its Discord channel. “Stop the meeting” removes it. If the server had been off
+for more than 2 h at that time, the day's meeting is skipped.
 
-## La vie entre Poks
+## Life among Poks
 
-Dis à un Pok « parlez entre vous comme des potes », puis valide. Dans son salon Discord (et son
-chat sur le site), les Poks :
+Tell a Pok “talk to each other like friends”, then approve. In its Discord channel (and its
+chat on the site), the Poks:
 
-- se parlent d'eux-mêmes quelques fois par jour : bonjour du matin, vannes, débats futiles, débrief ;
-- s'incrustent de temps en temps quand tu parles à l'un d'eux ;
-- se souviennent de leur dernière discussion.
+- talk on their own a few times a day: good mornings, jokes, pointless debates, debriefs;
+- join in now and then when you're talking to one of them;
+- remember their last discussion.
 
-Ils se taisent la nuit (23 h – 9 h). « Arrêtez de parler entre vous » coupe tout. Chaque message
-consomme des tokens.
+They stay quiet at night (11 pm – 9 am). “Stop talking to each other” ends it all. Each message
+uses tokens.
 
-## Requêtes trop grosses
+## Requests that are too big
 
-Si le fournisseur refuse une requête trop grosse (erreur 413, fréquente avec l'offre gratuite de
-Groq), Open-Pokko la réduit (historique, résultats d'outils, descriptions puis outils secondaires) et la
-renvoie. La limite est retenue jusqu'au redémarrage.
+If the provider refuses a request that is too big (error 413, common on Groq's free
+plan), Open-Pokko shrinks it (history, tool results, descriptions then secondary tools) and
+sends it again. The limit is remembered until the next restart.
 
-## Le navigateur
+## The browser
 
-Chaque Pok peut avoir un vrai navigateur : active **Navigateur** dans son carnet (ou « Donner un navigateur » dans son menu). Demande-lui de chercher quelque chose ou d'aller sur un site : son écran s'affiche dans le chat, page par page.
+Each Pok can have a real browser: turn on **Browser** in its notebook. Ask it to look something up or to go to a site: its screen appears in the chat, page by page.
 
-- Il ouvre des pages, clique, écrit et revient en arrière.
-- Il demande ton accord avant les actions qui engagent quelque chose : envoyer un formulaire, acheter, publier, supprimer, se connecter. Cette détection se base sur la page : elle n'est pas infaillible, reste attentif sur les sites sensibles.
-- Il n'atteint jamais ton réseau local ni le serveur d'Open-Pokko.
-- Les moteurs de recherche bloquent souvent les navigateurs automatiques. Avec [SearXNG](configuration.md), la recherche est bien plus fiable.
-- Les membres de ton équipe et les invités sur Discord n'y ont pas accès.
-- Chaque page lue consomme des tokens : un petit modèle gratuit atteint vite ses limites.
+- It opens pages, clicks, types and goes back.
+- It asks for your approval before actions that commit you to something: submitting a form, buying, publishing, deleting, signing in. This detection is based on the page: it isn't foolproof, so stay alert on sensitive sites.
+- It never reaches your local network or Open-Pokko's server.
+- Search engines often block automated browsers. With [SearXNG](configuration.md), search is much more reliable.
+- Team members and guests on Discord have no access to it.
+- Each page read uses tokens: a small free model quickly reaches its limits.
 
-Il faut Chrome ou Chromium sur le serveur (l'image Docker l'inclut). `POKKO_BROWSER_PATH` indique un exécutable précis.
+Chrome or Chromium is needed on the server (the Docker image includes it). `POKKO_BROWSER_PATH` points to a specific executable.
 
-## Les fichiers
+## Files
 
-Envoie un fichier à un Pok avec le trombone, en le glissant sur la conversation, ou en collant une image.
+Send a file to a Pok with the paperclip, by dropping it on the conversation, or by pasting an image.
 
-- PDF, Word (`.docx`), texte et code, images. 4 fichiers par message, 8 Mo chacun.
-- D'un long document, le Pok reçoit le début et va chercher le reste quand il en a besoin.
-- Les images demandent un modèle qui sait les lire. Sinon le Pok te le dit.
-- Un PDF scanné (des images sans texte) ne se lit pas.
-- Effacer la conversation efface aussi ses fichiers.
+- PDF, Word (`.docx`), text and code, images. 4 files per message, 8 MB each.
+- From a long document, the Pok receives the beginning and fetches the rest when it needs it.
+- Images need a model that can read them. Otherwise the Pok tells you.
+- A scanned PDF (images without text) can't be read.
+- Clearing the conversation also clears its files.
 
-## Le fichier .pok
+## The .pok file
 
-Un Pok entier tient dans un fichier. Menu du Pok → **Exporter en .pok** :
+A whole Pok fits in one file. Pok menu → **Export as .pok**:
 
-- **Pour le partager** : son nom, son look et son caractère. Rien sur toi.
-- **Pour le déménager** : en plus, ses souvenirs, ses rappels, ses routines, votre conversation et tes fichiers. Ce fichier n'est pas chiffré : garde-le pour toi.
+- **To share it**: its name, its look and its character. Nothing about you.
+- **To move it**: also its memories, reminders, routines, your conversation and your files. This file isn't encrypted: keep it to yourself.
 
-Les clés, les bots Discord et Telegram et les connecteurs ne sont jamais dans le fichier : rebranche-les après le déménagement.
+Keys, Discord and Telegram bots and connectors are never in the file: connect them again after the move.
 
-Pour l'accueillir : clique sur **+**, **Nouveau Pok**, puis **J'ai déjà un fichier .pok**. Tu vois qui c'est avant de l'accepter. Son navigateur est désactivé à l'arrivée. Un .pok reçu de quelqu'un contient ses consignes : lis-les avant de l'accueillir.
+To welcome it: click **+**, **New Pok**, then **I already have a .pok file**. You see who it is before accepting. Its browser is off when it arrives. A .pok received from someone contains its instructions: read them before welcoming it.
 
-## Nouveau sujet
+## New topic
 
-Un Pok relit tes derniers messages avant de répondre. Pour parler d'autre chose, choisis **Nouveau sujet** dans le menu « … » : la conversation reste à l'écran, mais il ne la relit plus. Ses souvenirs restent, et ses missions voient toujours leurs anciens comptes rendus. Tu peux annuler tant que tu n'as rien écrit.
+A Pok reads your latest messages again before answering. To talk about something else, choose **New topic** in the “…” menu: the conversation stays on screen, but it no longer reads it. Its memories stay, and its missions still see their old reports. You can undo it as long as you haven't written anything.
 
-## Raccourcis
+## Shortcuts
 
-Tape `/` dans une conversation pour les demandes toutes faites. Les tiennes s'ajoutent dans **Réglages → Raccourcis**.
+Type `/` in a conversation for ready-made requests. Yours are added in **Settings → Shortcuts**.

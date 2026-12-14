@@ -7,6 +7,7 @@ import { runMissions } from "./missions";
 import { dailyBackup } from "./backup";
 import { copyDue, copyNow } from "./backup-copy";
 import { sendReminders } from "./pok-tools";
+import { say } from "./lang";
 
 // La vie des Poks : la réunion quotidienne et leurs discussions entre potes.
 
@@ -170,10 +171,12 @@ async function hold(agentId, userId, { title, announce, args, casual, channelId 
 
 const CHAT_TITLE = "💬 Les Poks papotent";
 
+const userOf = (agentId) => (db().prepare("SELECT user_id FROM agents WHERE id = ?").get(agentId) as any)?.user_id;
+
 // Les dernières répliques entre eux, pour qu'ils puissent rebondir dessus.
 function memory(agentId) {
   const rows = db().prepare("SELECT data FROM activity WHERE agent_id = ? AND kind = 'reply' ORDER BY id DESC LIMIT 30").all(agentId);
-  const last = rows.map((r) => JSON.parse(r.data)).find((r) => r.text === CHAT_TITLE);
+  const last = rows.map((r) => JSON.parse(r.data)).find((r) => r.text === CHAT_TITLE || r.text === say(userOf(agentId), CHAT_TITLE));
   return (last?.tools?.[0]?.discussion?.messages ?? [])
     .slice(-3)
     .map((m) => `${m.name} : ${m.text.slice(0, 150)}`)
@@ -195,7 +198,7 @@ function chat(userId, agentId, { topic = chatTopic(), participants, turns, chann
   const invited = participants ?? colleaguesOf(userId, agentId).slice(0, Math.random() < 0.5 ? 1 : 2);
   if (!invited.length) return;
   return hold(agentId, userId, {
-    title: CHAT_TITLE,
+    title: say(userId, CHAT_TITLE),
     casual: true,
     channelId,
     args: { topic, participants: invited, turns: turns ?? 3 + Math.floor(Math.random() * 4), facts: memory(agentId) },
@@ -232,7 +235,7 @@ export async function runRoutines(now = new Date()) {
     // Marquée avant de commencer : elle n'aura lieu qu'une fois.
     db().prepare("UPDATE meetings SET last_day = ? WHERE agent_id = ?").run(day(now), meeting.agent_id);
     if (late <= LATE_MINUTES) {
-      await hold(meeting.agent_id, meeting.user_id, { title: `☀️ **Réunion du jour** : ${meeting.topic}`, announce: true, args: { topic: meeting.topic } });
+      await hold(meeting.agent_id, meeting.user_id, { title: `${say(meeting.user_id, "☀️ **Réunion du jour**")} : ${meeting.topic}`, announce: true, args: { topic: meeting.topic } });
     }
   }
   const time = now.getTime();

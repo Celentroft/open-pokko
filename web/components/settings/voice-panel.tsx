@@ -53,7 +53,7 @@ export function VoicePanel() {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-muted-foreground">
-        {t("Tes Poks parlent à voix haute et t’entendent, gratuitement et chez toi. Il faut un petit serveur de voix,")} <strong>{t("Pokko Chirp")}</strong> {t(": il ne consomme presque rien tant que personne ne parle.")}
+        {t("Tes Poks parlent à voix haute et t’entendent, gratuitement et chez toi. Il faut un petit serveur de voix,")} <strong>{t("Pokko Chirp")}</strong>{t(" : il ne consomme presque rien tant que personne ne parle.")}
       </p>
       <a href="https://github.com/open-pokko/chirp" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start text-ui font-medium text-foreground underline-offset-2 hover:underline">
         {t("Installer Pokko Chirp")} <ExternalLink size={14} />

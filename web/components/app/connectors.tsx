@@ -17,7 +17,7 @@ import { CATALOG, type Connector } from "@/lib/connectors";
 import { api } from "@/lib/client";
 import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 const CARD = "rounded-card border border-border";
 const MODES = [
@@ -73,7 +73,7 @@ export function Connectors({ agents }: { agents: any[] }) {
     if (!back) return;
     const { id, error } = JSON.parse(back);
     if (id) setOpenId(id);
-    else toast(t("Connexion impossible"), { tone: "error", detail: t(error ?? "") });
+    else toast(t("Connexion impossible"), { tone: "error", detail: fromServer(error ?? "") });
   }, [load, toast]);
 
   async function install(c: Connector) {
@@ -226,7 +226,7 @@ function Install({ entry, onClose, onDone }: { entry: Connector | null; onClose:
             <p className="text-muted-foreground">{entry.tagline}</p>
             {entry.transport === "oauth" && (
               <p>
-                {t("Tes Poks s’en chargent : ouvre la discussion avec un Pok qui a un ordinateur (navigateur activé dans Pokko Nest) et dis-lui")} <strong>{t("« Branche")} {entry.name} »</strong>.
+                {t("Tes Poks s’en chargent : ouvre la discussion avec un Pok qui a un ordinateur (navigateur activé dans Pokko Nest) et dis-lui")} <strong>{t("« Branche {0} »", entry.name)}</strong>.
               </p>
             )}
             {entry.steps && <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-caption text-muted-foreground">{entry.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
@@ -341,10 +341,10 @@ function Manage({ connector, agents, onClose, onChange }: { connector: any; agen
             {connector.tools.map((tool) => (
               <li key={tool.name} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                 <span className="min-w-0 flex-1 basis-52">
-                  <span className="block font-medium first-letter:uppercase">{tool.title}</span>
+                  <span className="block font-medium first-letter:uppercase">{fromServer(tool.title)}</span>
                   <span className="line-clamp-2 text-caption text-muted-foreground" title={tool.description}>{tool.description}</span>
                 </span>
-                <Segmented size="sm" label={t("Mode de {0}", tool.title)} options={MODES} value={tool.mode} onChange={(mode) => save({ modes: { [tool.name]: mode } })} />
+                <Segmented size="sm" label={t("Mode de {0}", fromServer(tool.title))} options={MODES} value={tool.mode} onChange={(mode) => save({ modes: { [tool.name]: mode } })} />
               </li>
             ))}
           </ul>

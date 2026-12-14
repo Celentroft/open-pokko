@@ -2,6 +2,7 @@ import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
 import { activeProvider } from "./ai";
 import { db, logActivity } from "./db";
 import { ask } from "./relay";
+import { langOf, languageName } from "./lang";
 
 // Discussion de groupe : les Poks parlent à tour de rôle, lisent les autres et se répondent.
 // Chaque prise de parole est une requête courte, sans outils, pour rester sous les limites de débit.
@@ -22,17 +23,17 @@ export function nextSpeaker(speakers, said) {
 }
 
 // Ton entre potes, pour les discussions qu'ils lancent d'eux-mêmes.
-const casualStyle = (others) =>
-  `Tu traînes sur le chat avec ${others.join(", ")} : des collègues devenus des potes. Écris en français comme dans un vrai groupe d'amis : très court (souvent une seule phrase, parfois trois mots), tutoiement, langage parlé, vannes, private jokes, un emoji de temps en temps. Réagis à la personne avant de donner ton avis : charrie-la, soutiens-la, relance-la, raconte un truc. Tu as ton caractère et tes humeurs, tu n'es pas toujours d'accord. Jamais d'analyse en règle, de liste ni de conclusion.`;
+const casualStyle = (others, language) =>
+  `Tu traînes sur le chat avec ${others.join(", ")} : des collègues devenus des potes. Écris en ${language}, comme dans un vrai groupe d'amis : très court (souvent une seule phrase, parfois trois mots), tutoiement, langage parlé, vannes, private jokes, un emoji de temps en temps. Réagis à la personne avant de donner ton avis : charrie-la, soutiens-la, relance-la, raconte un truc. Tu as ton caractère et tes humeurs, tu n'es pas toujours d'accord. Jamais d'analyse en règle, de liste ni de conclusion.`;
 
-async function speak({ speaker, speakers, topic, facts, said, closing, casual, signal }: { speaker?: any; speakers?: any; topic?: any; facts?: any; said?: any; closing?: any; casual?: any; signal?: any }) {
+async function speak({ speaker, speakers, topic, facts, said, closing, casual, language, signal }: { language: string; speaker?: any; speakers?: any; topic?: any; facts?: any; said?: any; closing?: any; casual?: any; signal?: any }) {
   const { config } = speaker;
   const personality = isStockPrompt(config.prompt) ? soulPrompt(config.type) : config.prompt;
   const others = speakers.filter((s) => s !== speaker).map((s) => `${s.config.name} (${AGENT_TYPES[s.config.type]?.label ?? s.config.type})`);
   const system = `Tu t'appelles ${config.name}, un Pok (agent IA). Ton âme : ${AGENT_TYPES[config.type]?.label ?? config.type}.
 Ta personnalité : ${personality.slice(0, 600)}
 
-${casual ? casualStyle(others) : `Tu discutes en direct avec : ${others.join(", ")}. Parle en français, comme dans une vraie conversation de groupe : 1 à 3 phrases, avec ton caractère. Réagis à ce que les autres viennent de dire (d'accord, pas d'accord, une blague, une question) au lieu de répéter.`} Tague avec @Nom celui à qui tu réponds${casual ? " quand c'est utile" : ""}. N'écris que ta réplique, sans ton nom devant. N'invente aucun chiffre.${casual ? `\nOn est ${new Date().toLocaleString("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}.` : ""}`;
+${casual ? casualStyle(others, language) : `Tu discutes en direct avec : ${others.join(", ")}. Parle en ${language}, comme dans une vraie conversation de groupe : 1 à 3 phrases, avec ton caractère. Réagis à ce que les autres viennent de dire (d'accord, pas d'accord, une blague, une question) au lieu de répéter.`} Tague avec @Nom celui à qui tu réponds${casual ? " quand c'est utile" : ""}. N'écris que ta réplique, sans ton nom devant. N'invente aucun chiffre.${casual ? `\nOn est ${new Date().toLocaleString("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}.` : ""}`;
   const transcript = said.slice(-MEMORY).map((m) => `${m.name} : ${m.text.slice(0, 500)}`).join("\n");
   const prompt = `${casual ? "Ce qui lance la discussion" : "Sujet"} : ${topic}${facts ? `\n${casual ? "La dernière fois, vous vous disiez" : "Éléments connus"} : ${facts}` : ""}
 
@@ -111,7 +112,7 @@ export const DISCUSSION_TOOLS = {
         let reply;
         try {
           const closing = !casual && i >= turns - speakers.length && turns > speakers.length;
-          reply = await speak({ speaker, speakers, topic, facts, said, closing, casual, signal: context.signal });
+          reply = await speak({ speaker, speakers, topic, facts, said, closing, casual, language: languageName(langOf(row.user_id)), signal: context.signal });
           // Entre potes, on prend le temps de taper : pas six messages en deux secondes.
           if (casual && room) await new Promise((r) => setTimeout(r, context.pace ?? Math.min(7000, 1500 + reply.text.length * 35)));
         } catch (error) {

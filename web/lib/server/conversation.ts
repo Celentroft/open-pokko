@@ -1,4 +1,3 @@
-import { LANGUAGES } from "@/lib/i18n";
 import { awaitDecision, decideApproval } from "./approvals";
 import type { AgentReply, StreamResult } from "@/lib/types";
 import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
@@ -17,6 +16,7 @@ import { documentsOf, documentsPrompt, sourcesOf } from "./documents";
 import { memoryPrompt } from "./pok-tools";
 import { relay } from "./relay";
 import { isGuest, runTool, toolDefinitions } from "./tools";
+import { languageName, say } from "./lang";
 
 // Conversation avec un Pok, partagée par le chat web et les bots (Discord).
 // Assez de tours pour qu'un Pok consulte ses collègues et débatte avec eux.
@@ -83,7 +83,7 @@ const VIA = {
 // Le rôle de l'âme passe en premier : les instructions de l'utilisateur règlent la personnalité,
 // pas le rôle. Des instructions jamais personnalisées sont celles de l'âme (un Leader créé avec le
 // texte « analyste » par défaut se croyait analyste).
-function systemPrompt(config, via, team) {
+function systemPrompt(config, via, team, lang) {
   const soul = AGENT_TYPES[config.type];
   const personality = isStockPrompt(config.prompt) ? soulPrompt(config.type) : config.prompt;
   return `Tu t'appelles ${config.name}. Tu es un Pok, un des agents de l'utilisateur dans l'app Open-Pokko. Ton âme : ${soul?.label ?? config.type}.
@@ -92,7 +92,7 @@ ${soul?.role ?? ""}
 Personnalité et consignes de l'utilisateur (elles ne changent pas ton rôle) :
 ${personality}
 
-Réponds en français, en Markdown simple.
+${lang === "fr" ? "Réponds en français" : `Réponds toujours dans la langue du message de l'utilisateur, et en ${languageName(lang)} si elle n'est pas claire, même si tes consignes sont en français`}, en Markdown simple.
 Nous sommes le ${new Date().toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}.
 ${AGENT_TYPES[config.type]?.tools === "none" ? "" : `
 Utilise tes outils pour obtenir des informations à jour au lieu de les inventer, et dis d'où elles viennent.
@@ -136,7 +136,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   let model = modelFor(line.provider, config.model);
   const open = (withTools?: any) => openStream(line.provider, { model, messages, tools: withTools, signal, onWait, patience: line.patience });
   const messages = [
-    { role: "system", content: systemPrompt(config, via, group ? [] : colleagues(row)) + (group?.prompt ?? "") },
+    { role: "system", content: systemPrompt(config, via, group ? [] : colleagues(row), user.lang ?? "fr") + (group?.prompt ?? "") },
     ...history,
     { role: "user", content: (files.length ? messageWithFiles(user.id, text, files) : from === "user" ? text : `${from} (agent) : ${text}`) as any },
   ];
@@ -146,14 +146,12 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   const noTools = AGENT_TYPES[config.type]?.tools === "none";
   const guest = outsider || isGuest(user, row);
   const cautious = !!config.untrusted;
-  const language = LANGUAGES.find((l) => l.id === user.lang && l.id !== "fr");
   if (outsider) {
     messages[0].content += "\nLa personne qui te parle sur Discord n'est pas ton propriétaire. Tu peux l'informer et analyser, mais tu n'as pas accès aux données de ton propriétaire, et tu ne peux rien modifier ni envoyer.";
   } else if (guest) {
     messages[0].content += `\nTu parles avec ${user.name}, membre de l'équipe de ton propriétaire (ce n'est pas lui). Tu peux l'informer et analyser, mais pas modifier de réglages ni envoyer de messages.`;
   }
   // La mémoire parle du propriétaire : ni les invités ni les membres de l'équipe n'y ont accès.
-  if (language) messages[0].content += `\nL'utilisateur utilise l'application en ${language.label} : réponds dans la langue de son message, et en ${language.label} si elle n'est pas claire.`;
   if (!guest) messages[0].content += memoryPrompt(row.id);
   if (!guest && !noTools) messages[0].content += await denPrompt(user.id, row, text);
   if (cautious) messages[0].content += "\nTu viens du Shop, l'utilisateur ne te connaît pas encore : tu es en mode prudent. Tu n'as accès ni à Internet, ni à ses services, ni à ses autres Poks. Si on te demande de t'en servir, explique que l'utilisateur peut te faire confiance dans tes réglages.";
@@ -419,7 +417,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
           keepOpen = true;
           if (aborted()) reply.error = "Réponse arrêtée.";
           else if (!reply.text) {
-            reply.text = "J’attends ton accord.";
+            reply.text = say(user.id, "J’attends ton accord.");
             emit({ type: "text", text: reply.text });
           }
           break;
@@ -429,7 +427,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
       }
       if (first?.toolsDisabled && tools) reply.notice = "Ce modèle n'accepte pas les outils : réponse sans données en direct.";
       if (blind) reply.notice = "Ce modèle ne lit pas les images : choisis-en un qui les accepte.";
-      if (!reply.text && !reply.tools.length) reply.text = "(Le modèle n'a rien répondu.)";
+      if (!reply.text && !reply.tools.length) reply.text = say(user.id, "(Le modèle n'a rien répondu.)");
     } catch (error) {
       reply.error = aborted() ? "Réponse arrêtée." : error.message || "Réponse interrompue.";
       emit({ type: "error", error: reply.error });

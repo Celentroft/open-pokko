@@ -23,21 +23,21 @@ export const createBag = (agentColor) => ({ embeds: [], rows: [], files: [], age
 const STATUS = { approved: ["✅ Approuvé", 0x1f9d6b], rejected: ["✖️ Refusé", 0x80848e], failed: ["⚠️ Échec", 0xd64545] };
 
 // Demande de validation : boutons tant qu'elle est en attente, puis son résultat.
-export function approvalMessage({ id, title, details, action, status, result }: { id?: any; title?: any; details?: any; action?: any; status?: any; result?: any }) {
+export function approvalMessage({ id, title, details, action, status, result }: { id?: any; title?: any; details?: any; action?: any; status?: any; result?: any }, tr: (text: string) => string = (x) => x) {
   const done = STATUS[status];
   return {
     embeds: [{
-      title: text(done ? `${done[0]} · ${title}` : `⏳ ${title} ?`, 256),
+      title: text(done ? `${tr(done[0])} · ${title}` : `⏳ ${title} ?`, 256),
       description: text(result, 4000),
       color: done?.[1] ?? 0xe0a030,
       fields: (details ?? []).slice(0, 10).map(([name, value]) => ({ name: text(name, 256) ?? "—", value: text(value, 1024) ?? "—" })),
-      footer: done ? undefined : { text: "Seul le propriétaire du bot peut valider." },
+      footer: done ? undefined : { text: tr("Seul le propriétaire du bot peut valider.") },
     }],
     components: done ? [] : [{
       type: 1,
       components: [
-        { type: 2, style: 3, label: text(action, 80) ?? "Valider", custom_id: `qw:a:y:${id}` },
-        { type: 2, style: 2, label: "Refuser", custom_id: `qw:a:n:${id}` },
+        { type: 2, style: 3, label: text(action ?? tr("Valider"), 80), custom_id: `qw:a:y:${id}` },
+        { type: 2, style: 2, label: tr("Refuser"), custom_id: `qw:a:n:${id}` },
       ],
     }],
   };

@@ -11,7 +11,7 @@ import { api } from "@/lib/client";
 import { plural } from "@/lib/format";
 import { PRESETS } from "@/lib/providers";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 // Ajout d'un fournisseur : les modèles sont récupérés dès que l'URL (et la clé) sont saisies.
 type ModelProbe = { key?: string; models?: string[]; error?: string };
@@ -121,7 +121,7 @@ export function ProviderForm({ onSaved, onCancel, choice, submitLabel }: { choic
               <span className="flex items-center gap-2 text-muted-foreground"><Spinner size={14} /> {t("Connexion à")} {name || t("ce service")}…</span>
             ) : current.error ? (
               <>
-                <span className="text-destructive">{current.error}</span>
+                <span className="text-destructive">{fromServer(current.error)}</span>
                 <Button size="sm" onClick={() => setAttempt((n) => n + 1)}><RefreshCw size={13} /> {t("Réessayer")}</Button>
               </>
             ) : models.length > 0 ? (

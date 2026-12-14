@@ -4,43 +4,43 @@ import { t } from "@/lib/i18n";
 // chaque fonction renvoie du balisage SVG sous forme de texte.
 
 export const SHAPES = ["pebble", "squircle", "square", "circle", "hexagon", "leaf"];
-export const SHAPE_NAMES = { pebble: "Galet", squircle: "Arrondi", square: t("Carré"), circle: "Rond", hexagon: "Hexagone", leaf: "Feuille" };
+export const SHAPE_NAMES = { pebble: t("Galet"), squircle: t("Arrondi"), square: t("Carré"), circle: t("Rond"), hexagon: t("Hexagone"), leaf: t("Feuille") };
 
 export const EYES = ["capsules", "dots", "round", "sleepy", "visor", "pixel", "cyclops", "wink"];
 export const EYES_NAMES = {
   capsules: t("Gélules"),
-  dots: "Points",
-  round: "Grands yeux",
-  sleepy: "Paisibles",
+  dots: t("Points"),
+  round: t("Grands yeux"),
+  sleepy: t("Paisibles"),
   visor: t("Visière"),
   pixel: "Pixels",
-  cyclops: "Cyclope",
+  cyclops: t("Cyclope"),
   wink: t("Clin d’œil"),
 };
 
 export const MOUTHS = ["none", "smile", "grin", "flat", "o", "cat", "smirk"];
-export const MOUTH_NAMES = { none: "Aucune", smile: "Sourire", grin: "Rieur", flat: "Neutre", o: "Surpris", cat: "Chat", smirk: "Narquois" };
+export const MOUTH_NAMES = { none: t("Aucune"), smile: t("Sourire"), grin: t("Rieur"), flat: t("Neutre"), o: t("Surpris"), cat: t("Chat"), smirk: t("Narquois") };
 
 export const ACCESSORIES = ["none", "glasses", "antenna", "cap", "headphones", "crown", "halo", "horns", "bow", "monocle", "mustache", "headband", "beanie", "scarf"];
 export const ACCESSORY_NAMES = {
-  none: "Aucun",
-  glasses: "Lunettes",
-  antenna: "Antenne",
-  cap: "Casquette",
-  headphones: "Casque audio",
-  crown: "Couronne",
+  none: t("Aucun"),
+  glasses: t("Lunettes"),
+  antenna: t("Antenne"),
+  cap: t("Casquette"),
+  headphones: t("Casque audio"),
+  crown: t("Couronne"),
   halo: t("Auréole"),
-  horns: "Cornes",
+  horns: t("Cornes"),
   bow: t("Nœud"),
-  monocle: "Monocle",
-  mustache: "Moustache",
-  headband: "Bandeau",
-  beanie: "Bonnet",
+  monocle: t("Monocle"),
+  mustache: t("Moustache"),
+  headband: t("Bandeau"),
+  beanie: t("Bonnet"),
   scarf: t("Écharpe"),
 };
 
 export const PATTERNS = ["plain", "gradient", "duo", "stripes", "dots", "glow"];
-export const PATTERN_NAMES = { plain: "Uni", gradient: t("Dégradé"), duo: "Bicolore", stripes: "Rayures", dots: "Pois", glow: "Halo" };
+export const PATTERN_NAMES = { plain: t("Uni"), gradient: t("Dégradé"), duo: t("Bicolore"), stripes: t("Rayures"), dots: t("Pois"), glow: t("Halo") };
 
 const RADIUS = { squircle: 13, square: 7, circle: 20 };
 const GOLD = "#F2C94C";
@@ -178,7 +178,7 @@ export function avatarMarkup(config, ink, { full = false, size = 512, uid = "a" 
 // Repère 100×40. Sans texte : Discord affiche le nom juste en dessous.
 
 export const BANNERS = ["portrait", "crowd", "horizon", "waves", "grid", "calm"];
-export const BANNER_NAMES = { portrait: "Portrait", crowd: "Foule", horizon: "Horizon", waves: "Ondes", grid: "Grille", calm: "Sobre" };
+export const BANNER_NAMES = { portrait: "Portrait", crowd: t("Foule"), horizon: "Horizon", waves: t("Ondes"), grid: t("Grille"), calm: t("Sobre") };
 
 const face = (config, ink, uid, x, y, scale, extra = "") =>
   `<g transform="translate(${x} ${y}) scale(${scale})" ${extra}>${faceMarkup(config, ink, uid)}</g>`;

@@ -4,6 +4,7 @@ import { PLATFORMS, sendMessage } from "./bots";
 import { findAgent } from "./agents";
 import { db, logActivity } from "./db";
 import { tell } from "./push";
+import { say } from "./lang";
 
 // Les missions : un travail qu'un Pok fait tout seul, à heure fixe, sans qu'on lui demande.
 
@@ -110,7 +111,7 @@ async function work(user: any, row: any, task: string) {
   const run = await startConversation({ user, row, text: task, via: "mission", signal: AbortSignal.timeout(14 * 60_000) });
   const reply = await run();
   const waiting = reply.approvals.length > 0;
-  return { text: reply.error ? `Je n’ai pas pu finir : ${reply.error}` : reply.text, waiting, failed: !!reply.error };
+  return { text: reply.error ? say(user.id, `Je n’ai pas pu finir : ${reply.error}`) : reply.text, waiting, failed: !!reply.error };
 }
 
 // Fait la mission. Seul, le Pok travaille et prévient. En équipe, chacun passe son travail au suivant.
@@ -136,7 +137,7 @@ async function carryOut(mission: any) {
           const done = await work(user, row, `${step.task}${before}`);
           passed = done.text;
           if (done.waiting || done.failed) {
-            text = `${step.name} s'est arrêté : ${done.text}`;
+            text = `${say(user.id, `${step.name} s'est arrêté`)} : ${done.text}`;
             break;
           }
           text = done.text;
@@ -145,7 +146,7 @@ async function carryOut(mission: any) {
         if (chain.at(-1)!.agentId !== owner.id) logActivity(user.id, owner.id, "reply", { from: "agent", text: `📋 ${mission.title}\n\n${text}`, reasoning: "", tools: [], approvals: [], via: "mission" });
       }
     } catch (error) {
-      text = `Je n’ai pas pu la faire : ${error.message}`;
+      text = say(user.id, `Je n’ai pas pu la faire : ${error.message}`);
       logActivity(user.id, owner.id, "reply", { from: "agent", text, reasoning: "", tools: [], approvals: [], via: "mission" });
     }
     void tell.mission(user.id, { id: owner.id, name: JSON.parse(owner.config).name }, mission.title, text);

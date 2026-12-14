@@ -85,7 +85,7 @@ export const isStockPrompt = (prompt) => {
 };
 
 import { ACCESSORIES, BANNERS, EYES, MOUTHS, PATTERNS, SHAPES } from "./avatar";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 export { ACCESSORIES, ACCESSORY_NAMES, BANNERS, BANNER_NAMES, EYES, EYES_NAMES, MOUTHS, MOUTH_NAMES, PATTERNS, PATTERN_NAMES, SHAPES, SHAPE_NAMES } from "./avatar";
 
@@ -155,7 +155,7 @@ export function freshIdentity(agents = []) {
   return { color, shape: "pebble" };
 }
 
-export const offlineReason = (agent) => (agent.paused ? t("Ce Pok est en pause.") : agent.offline);
+export const offlineReason = (agent) => (agent.paused ? t("Ce Pok est en pause.") : fromServer(agent.offline));
 
 // Nettoie une config venant du client.
 export function sanitizeConfig(input = {}) {

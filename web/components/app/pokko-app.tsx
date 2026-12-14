@@ -31,7 +31,7 @@ import { useShortcut } from "@/lib/hooks";
 import { groupView, isPage, joinFromHash, useRoute } from "@/lib/routes";
 import { applyTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { language, t } from "@/lib/i18n";
+import { fromServer, language, t } from "@/lib/i18n";
 
 const SettingsDialog = lazy(() => import("@/components/settings/settings-dialog").then((m) => ({ default: m.SettingsDialog })));
 
@@ -216,7 +216,7 @@ function useMissionAlerts(data: any) {
     if (seen.current !== null) {
       for (const m of done.filter((m) => m.id > seen.current)) {
         const name = data.agents.find((a) => a.id === m.agentId)?.name ?? t("Un Pok");
-        const detail = String(m.error ?? m.text).replace(/[*#`_]/g, "").slice(0, 140);
+        const detail = String(m.error ? fromServer(m.error) : m.text).replace(/[*#`_]/g, "").slice(0, 140);
         toast(t("{0} a fini sa mission", name), { detail });
         if (!pushed.current && typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) new Notification(t("{0} a fini sa mission", name), { body: detail, icon: "/icon-192.png" });
       }

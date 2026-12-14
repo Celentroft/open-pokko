@@ -7,7 +7,7 @@ const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata = {
   title: "Open-Pokko",
-  description: "Une bande de Poks, tes agents IA à héberger toi-même.",
+  description: "A crew of Poks, your self-hosted AI agents.",
   applicationName: "Open-Pokko",
   appleWebApp: { capable: true, title: "Open-Pokko", statusBarStyle: "black-translucent" },
 };
@@ -24,7 +24,7 @@ export const viewport = {
 
 export default function RootLayout({ children }: { children?: React.ReactNode }) {
   return (
-    <html lang="fr" className={`${mono.variable} ${sans.variable} dark h-full antialiased`} suppressHydrationWarning>
+    <html lang="en" className={`${mono.variable} ${sans.variable} dark h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Applique le thème enregistré avant le premier rendu : pas de flash de couleur. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

@@ -1,24 +1,28 @@
-# Le Shop
+# The Shop
 
-Des Poks faits par d'autres, à installer en un clic (page **Shop**). Le catalogue est le dépôt `open-pokko/shop` (une liste, des fichiers `.pok`). Pour proposer un Pok : une pull request sur ce dépôt, relue avant d'entrer.
+[Français](fr/shop.md)
 
-## Pourquoi on ne risque rien
+Poks made by others, installed in one click (**Shop** page). The catalog is the `open-pokko/shop` repository (a list and `.pok` files). To suggest a Pok, open a pull request there: it is reviewed before it goes in.
 
-Un Pok du Shop n'est que du texte : un nom, un aspect, des instructions, des missions suggérées. Il ne peut pas apporter de code. Ensuite :
+Every Pok in the catalog exists in English and in French: you get the one in your language.
 
-1. **Empreinte.** Le fichier téléchargé doit avoir exactement l'empreinte (sha256) du catalogue, sinon refus. Le catalogue ne peut pas renvoyer vers un autre site.
-2. **Seul le texte utile est gardé.** Même si un fichier réclame le navigateur, ton ordinateur, des souvenirs ou des messages, rien de tout ça n'est repris.
-3. **Contrôle des textes.** Instructions cachées (caractères invisibles), « ignore tes instructions », demande d'envoyer des mots de passe, code déguisé : le Pok est **refusé**, tu vois pourquoi. Les liens, l'argent, la suppression, l'envoi de messages donnent une alerte à lire.
-4. **Aperçu.** Avant d'installer tu lis ses instructions et ses missions. Les missions ne démarrent que si tu les coches.
-5. **Mode prudent.** Il arrive sans tes connecteurs, sans Internet, sans accès à tes autres Poks, même s'il essaie d'appeler ces outils. Tu le lui retires dans sa fiche (« Mode prudent ») quand tu lui fais confiance. Les Poks reçus d'un fichier `.pok` sont aussi prudents.
-6. **Relu.** Le badge « Relu » dit qu'un humain de l'équipe l'a lu.
+## Why it's safe
 
-Le contrôle attrape les pièges classiques, pas tout : c'est pour ça que le mode prudent existe.
+A Pok from the Shop is only text: a name, a look, instructions, suggested missions. It can't bring any code. Then:
 
-## Sans GitHub
+1. **Fingerprint.** The downloaded file must have exactly the fingerprint (sha256) listed in the catalog, or it is refused. The catalog can't point to another site.
+2. **Only the useful text is kept.** Even if a file asks for the browser, your computer, memories or messages, none of it is taken.
+3. **Text check.** Hidden instructions (invisible characters), “ignore your instructions”, requests to send passwords, disguised code: the Pok is **refused** and you see why. Links, money, deletion and sending messages raise a warning to read.
+4. **Preview.** Before installing, you read its instructions and its missions. Missions only start if you tick them.
+5. **Careful mode.** It arrives without your connectors, without the internet and without access to your other Poks, even if it tries to call those tools. You switch it off in its card (“Careful mode”) once you trust it. Poks received as a `.pok` file are careful too.
+6. **Reviewed.** The “Reviewed” badge means a human from the team has read it.
 
-L'app embarque une copie du catalogue officiel, utilisée quand GitHub ne répond pas. Pour la mettre à jour : `node scripts/shop-snapshot.mjs ../../shop` dans `web/`.
+The check catches the classic traps, not everything: that's why careful mode exists.
 
-## Autre catalogue
+## Without GitHub
 
-`POKKO_SHOP_URL` change l'adresse du catalogue (un `index.json`), par exemple pour un catalogue interne à ton équipe.
+The app ships with a copy of the official catalog, used when GitHub doesn't answer. To update it: `node scripts/shop-snapshot.mjs ../../shop` in `web/`.
+
+## Another catalog
+
+`POKKO_SHOP_URL` changes the catalog address (an `index.json`), for a catalog internal to your team for example.

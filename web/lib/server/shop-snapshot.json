@@ -15,7 +15,18 @@
     "file": "poks/avocat.pok",
     "sha256": "7fcf50aff749941932ce2b26727842b1a2cfa8987545744c82130b52f2d9b678",
     "reviewed": false,
-    "updated": "2026-12-11"
+    "updated": "2026-12-11",
+    "en": {
+     "name": "Skeptic",
+     "description": "Finds the flaw in your ideas before someone else does. Never mean, never soft.",
+     "tags": [
+      "thinking",
+      "decisions"
+     ],
+     "needs": [],
+     "file": "poks/avocat.en.pok",
+     "sha256": "8d93aacc9818e5d7f499048aba5eccd2f61a9396dbe37e07b7d4aa31af9db3b7"
+    }
    },
    {
     "id": "chef",
@@ -30,7 +41,18 @@
     "file": "poks/chef.pok",
     "sha256": "d59375e94fcdcf7282a76f62968e7e7dc2d790ace6d6e7dfd96558a387cf9145",
     "reviewed": false,
-    "updated": "2026-12-11"
+    "updated": "2026-12-11",
+    "en": {
+     "name": "Chef",
+     "description": "Every Sunday, plans the week's meals and the shopping list that goes with them.",
+     "tags": [
+      "cooking",
+      "planning"
+     ],
+     "needs": [],
+     "file": "poks/chef.en.pok",
+     "sha256": "29e39a777687ed5be68a77549f081f1409f4d0e439771b440f284123ab68b0b9"
+    }
    },
    {
     "id": "coach",
@@ -45,7 +67,18 @@
     "file": "poks/coach.pok",
     "sha256": "da01406a17ac7682a3eb5e3e68443affc70ce77161f5c4f26bbee2bc10b06579",
     "reviewed": false,
-    "updated": "2026-12-11"
+    "updated": "2026-12-11",
+    "en": {
+     "name": "Coach",
+     "description": "A patient study coach: quizzes you, corrects you kindly and helps you revise at the right pace.",
+     "tags": [
+      "studying",
+      "revision"
+     ],
+     "needs": [],
+     "file": "poks/coach.en.pok",
+     "sha256": "059fec8371e1b7eb11b1e5d2156cf6a619d21107bd0673d9bf129c524b944ee1"
+    }
    },
    {
     "id": "matinal",
@@ -64,7 +97,22 @@
     "file": "poks/matinal.pok",
     "sha256": "76755bcc416afc069d22389b5e1220586a6de3ce8bf8d4074ad714c8dd38c2d4",
     "reviewed": false,
-    "updated": "2026-12-11"
+    "updated": "2026-12-11",
+    "en": {
+     "name": "Sunny",
+     "description": "Every morning, sums up your day: your appointments in order, and the emails waiting for an answer.",
+     "tags": [
+      "daily",
+      "calendar",
+      "email"
+     ],
+     "needs": [
+      "Google Calendar",
+      "Gmail"
+     ],
+     "file": "poks/matinal.en.pok",
+     "sha256": "2c84409e019064fd732e27e179261578c480b732c42f08ec21e63fcdbdc76d6d"
+    }
    },
    {
     "id": "scribe",
@@ -79,7 +127,18 @@
     "file": "poks/scribe.pok",
     "sha256": "f40fa798a6519d4dd84b5d46ddd2438eaef959b8502da2cda4f96f620bc6a501",
     "reviewed": false,
-    "updated": "2026-12-11"
+    "updated": "2026-12-11",
+    "en": {
+     "name": "Scribe",
+     "description": "Paste in messy notes after a meeting: it turns them into clear minutes, with the decisions and who does what.",
+     "tags": [
+      "meetings",
+      "writing"
+     ],
+     "needs": [],
+     "file": "poks/scribe.en.pok",
+     "sha256": "b7c89c17d1916a6f825c8609f60d5d633f908895f57397caca6652b3b92328db"
+    }
    },
    {
     "id": "veilleur",
@@ -97,16 +156,35 @@
     "file": "poks/veilleur.pok",
     "sha256": "62d9d949c80e418948984da0114cc4ff80817491681836949a0b91802a07aff9",
     "reviewed": false,
-    "updated": "2026-12-11"
+    "updated": "2026-12-11",
+    "en": {
+     "name": "Scout",
+     "description": "Follows open-source AI news and tells you, every evening, the three stories that matter.",
+     "tags": [
+      "news",
+      "AI"
+     ],
+     "needs": [
+      "Internet (turn off careful mode)"
+     ],
+     "file": "poks/veilleur.en.pok",
+     "sha256": "61f606b0a1aaee8b712bb92136864fdd1782239bba7ff141afcbeff26a8d0889"
+    }
    }
   ]
  },
  "files": {
   "poks/avocat.pok": "H4sIAAAAAAAAAzVSMW4cMQz8CsEUboRDAthF1BnIB4KkC1LotNxb2ZKokNQ5C8N/SZl9Q8r9WKC9pJI45AxnBL3izFKCocfGz+jwSqKJK/oPDulnYzGaHg39e4dzzxn9HLKSw8h1Thf0r1hDIfT4eOUYDB3a2katz9QsRRyjmQU9vvv08eH+4R4d6hKOmZgkZkKHtJKOeo2Zm6LDwt2WoVKSDFstmJFU9HjJ/IIOQ4ykyrKix8KVbzrnUCuNXVH4ZRo84dJGuq8dSOFm0kG+C8cNpg5TCudMJ/jcQ52AKxhBk31TqkbQK0Ga9o2AO/QKLYfqwDrEhSQupBAJfvQEjbpBCRmMu1QS8JBJYVkb27L/VlKYJVxSJnVHJwYF7uec9u0/wvsfG4247Jue4OZ5SkJxSCeFp3AcZd+aJA3VblZy0KFvpMDnJ4qWuCpMBDlAy13hIuFKsP8aQOFU/yEOyKBxF4hLiCOqdWjCjfWwUwpVG5xMV5ITfEmQ726vQWqgnNNEh4VMMKUjYY0LDdoJ3xyWpOM3Kfpv39/+Aid+qqZsAgAA",
+  "poks/avocat.en.pok": "H4sIAAAAAAAAAz1SsW7dMAz8FYIdsggPLZAM1VagS+cORRF04JNoW32SaJC0X40g/17ISbuRB97xjuALTqKNHCOucsOAO6sV6Rg/BeQ/q6hz/uIYPwactloxTlSNAybpU5kxvmCnxhjx+41XLwkD+rEOwP4DSaooRvzw9fPT49MjBrSFzplUNFXGgHywjf5IVVbDgE02X4ZKKzp8reTO2jHiXOWOASklNhM9MGKTLm86V+qdx66kcs+Dp9LWEe+nbEDK8O4zgC8MmfdSHwwo75LI+QI/Fu5g0lg6w1VLnw2OQe1QMhOIAsFaqYcTriI3mEThvpBDog6zwF2lzxFsodsBZLa11Yt0C2NyFnfukMjYAiwl59GJuV3gn8dclJPDdXPovLOCJdE+bfVtqYn6KBTk+pvTqQ2TSjszNTEHl7OuTOZgrEU2C0A9n2aZ0gIj4Km2zTObwyL3QZOdNUljKH6Bb9MpcyYvBia15HcPdIDJuETp9bjga8BWbLyOYXz+9foXq8XJ71kCAAA=",
   "poks/chef.pok": "H4sIAAAAAAAAA5VSMW7cMBD8ymJTJAEY4wwEMMLOCFIGSOEuSEFJK93G5JLmkmdfDD9I79DHgtXZRcp0ojg7M5ydZ5xzTaGhx5Lv0eGJqnIW9NcO6ank2mi6begPDuceI/o5RCWHY5aZF/TPKCERevx6pBkdtnOxU65LEP5DFQ0ac0WP774dbr58vkWHegw7qtAwREKHdCZFj48s5iHl3o7ocaks6LCE1qgKepxyU3QYxpFUcz2jx4GCsFEMQYRM5jGcyFCl5lTsYXcdSMH8OegCF2saGvUKS+41BZmAGmzrmCUnuoK7DiUG4ZlJYSKFSiUoKKcSSR2cQuVt1cvQQ+fIQ91WdfDQGeq29saRlaRB3Ie10Q62E8tSt3VikmbcEAMopcBy0Z3I7JBCFwKlHgnmzLqPjllaDSzGZkqjPdBUPkhOQyWjK1Q1i5jLuq0LJ3LQKJVdq9RtLaGGxlkcDH1aqH2E0lmhdWjvSUBzPzGJ7mYqyaTQcv+dezWG/gTjMSspeIgEiaSD3UEJdf9wF7YYILK23dFosxZDkGVbaYfWcM5yhS8OE6v1TdH/fMbGLVovvhvvP9lYs4Leo8cfNZes9Cllfk3XVvMP+C2cRDKSg8QTW/qaubq3JdqP1zX+n2eHjffCX9/4wwEdTuFs3Z04BRmPhC+/Xv4CsRAU5VYDAAA=",
+  "poks/chef.en.pok": "H4sIAAAAAAAAA41SwYrdMAz8FaEe2oJZ3kJhqW/L0ntvpZQelFhJzLOlYCsvTR/778V++YCejO3RzGikO05aMhl6XPWKDm9calRB/+yQ/6xajMOrob84nLaU0E+UKjscVaY4o7+jUGb0+LbwhA7tWNtNy0wS/3LBBk1a0OOHb5eXr19e0WFdqKNWHobE6JAPruhxj9I8ZN1sQY9ziYIOVzLjIugxqFV0SOPItWo50OPAJLFRDCTCTWanGzfUWjSvrbGfugEVhubQAQk8zFUusC8KSW9cYVINQBJgIeMKO1XjJ2ilayKBGvOa2MGNSuQHcKBEMnKAzJQq2EIGhbfKkHgybUF2nC0MO/P1Y4Uoc+EQWaw+uKleQSUdoDIy0KCbdbwtUeaTM/f24ZNseeACOsHK2s2EyOZgVL1GmcFiZgfDFma2z67RCBy6QeHMvdIWzqds2umoMMcbg+16yvkunVk2CHTAcLTjJGo/ddF1bUopVoPaV6OhKNbET/juMMfalqei/3VHi5bakH8wX9PRedt+UL2ix+8t1Hyc2U3a3cGoufG3tBykTcalJxhiG607h9CfHnM4zfU+Mv+PSYctJvT4/OIvF3QY6GibF2ImGRfG99/v/wD9x035FAMAAA==",
   "poks/coach.pok": "H4sIAAAAAAAAA0WSQW4bMQxFr0KwC28Eo0YXRWfX9gQBsiu6oEd0QleiFFIaxAhyl2znHHOxQraLbgRQ+p//kdAbnoplajhhLX8w4MLmUhSnQ0B+rcUax+8Np88BTz0lnE6UnAPORU/yhNMbKmXGCX8Wmp8xYLvUUWbWVgyHMBXDCT99OXz78fWAAf2ZrpLEdMKAfGHHCWNpjgFz6e0ZJ/QsiTFgpdbYdPAlEsWANM/sXuyCE85UMeCRVNmuZcrDYyXXMdJjB3a4kgXoCjcoiLttbT0yVGrC2vbw0EkjpF1vksSpcTdYuDewbV3E2Ybb+5lbgNZhLjmzzuxQySB1gciZNLLBzPDSd5LASRrEbT1vHwFqFx/GtBNtbFae2KHr0LI3KQrbBySCUxEPwDr6NtIGsUNN3cEl18R7eBzhZjL8tPAMR2FdWFIinRmmERLFIe7oWCzecATYG5y7N76j3K8z6Uvn/3j8WpMMJKDejMe6wAWO7EX0Gl6t1OLsEBmMF1Yx8G7/GhJsa9tWMBrnfSbRoU4Evq2D8tpIGWJRZYczZRIf77attagz0DJmv+1xrJHd6bKte3wPmMXHB3Wcfv1+/wuAAhhtvwIAAA==",
+  "poks/coach.en.pok": "H4sIAAAAAAAAAzWSTW7cMAyFr0KwW2HQQRdFtUt7iCIouuDYtK2OTDokPY4b5O6F7HQn/r6PD3rDQW2mwIyL3jHhg82LCuZrQn5d1IL7p8D8OeGw1op5oOqcsFMZyoj5DYVmxow/lLoJE8a+tHBmCTVsjVUNM376cv32/esVE/pER0tlGjAh7+yYsddwTDjrGhNm9LlUxoQLRbBJ46tUBBNS17G72o4ZO1ow4Y1E2I6wzm3GdF7aSc+6AhnDwZaAYKEoLAEea7/DyXiBnxMLxMSwOhtsJOEQCsaP4gwEvt7+cBcJdl3BgyzgtgP5vcgI20TRhnegakz9DnfRLbWUHAMva/nbohlUGF5W9igqQAEEUWZO58pjV4npAGHywh4XaBd0asZdwL1IX/cMQzGPU7c4WBmn+JD7n5uLe5HxI0uiMbEBvy6VhA71MoAw99xf4ClOSelBh+Pp7O0PHPQ6DGzNjVHhRt0d9NE8akJbc3IzlfHkFG6lsTz42ELiGxvceFDj06GJWs0K9xd8T3hgqjjmX7/f/wFBGUBaigIAAA==",
   "poks/matinal.pok": "H4sIAAAAAAAAA31TMW4cMQz8CsEU18jGBW4CdQ6SdGmCdEEK3op3S1uiZFEyfDb8l5S5d+zHAq3tQyq35MxwNKSecJ9rooYeS75Fh/dcTbKi/+iQH0qujcN1Q791uO8xot9TNHY4Zd3LAf0TKiVGj9+piVJEh+1YRoHMxBppw4GOuaLHD1+3n6+urtGhzbSi7K5LnSKjQz6yoceauwZ0mHJv80AkWduFWuOq6PFQKQivwjRNbJbrET3OTGFHK3dHqjwGzrnKY9ZBrzmV8c6fHdjg1a6DuDkbhcAGYTntejMIDDe5V11OfAkvnGmmyL1yf3Cwq7wHbpDrgVRsOa2gQtWg5T6Yq0Tc0IE10IAO9UQSDTQrxP4K6E2iGDXuFUruFWIXCFIZJoa7LjAN4wy0qobN3AU8hA3tcg1gbFBZAz9e3OchSWoQN7mGyg5YrUtjiOfRQzBwIg2sDboy1OVUstqK3ouutWnOxrD8AWUoZJD7LgrX9Y3KI6NCNkaPZpAHiHJQtpf+RvSetQ1jwgoeTKCNOr3gaZqWvzbULSu85pP7Wnjz6QYjMgQxMEklcmJtl/jsMImNCzX0v56wSYvjjH4sJ+tpOUHokMZqxx2S3aLHbyR2kbIMuZJFG1ivkOi8XvCQ3k2xdLH/Inzb3ntRrpR3k/xyTg2oQ4ndLodnWT/T9pPfbtFhoOP4EsaJRBmffz//AwVItQ+xAwAA",
+  "poks/matinal.en.pok": "H4sIAAAAAAAAA4VTwW4UMQz9FcsceomqRb2g3IrEkRNICCEO7o5nJtrEHuxMl1Dtv6Ok2x4QiNMo4/fs916cJ5zVClWMuOkJAz6yeVLB+DYg/9zUKk/3FeMh4LznjHGm7BzwqDKnBeMTChXGiJ92kYYBa9v6kdyTV5KKHZvVMOKbD4f3d3f3GNBXGij/sSc7ZsaA3NgxoukuEwYsute1I0oa5Y1qZROMuBhNiUdjOh7ZXa1hxJVpeqDBfSAR7gNXtfRLpdNNy9ZdftUdyBiG3AB1ZXiVCrPa+OOVrILO4zBRu4UX2pmsBHiwxDOQTKC2kCTn6QrJZ2p+5c+mZXTYne3G4UiZZSIbxF2MaQIulLJDVaicc0cXOK9UoQy/vTJRizAn89rLyYC2TZPUwlIdkoDaxDasyBj30rO3EeYJSIDEzx3UR89JKOcGKgx1TbKAaO0SZrWF67MT4Uc2WBS0fysL5CTsz8VCJ+6kQd63CGmGpjscSW4qPN/KVeyrabWrsDCgnsqWGzg1cL3FS8CSvG+eY/z2hDXV3Bfko5r0Ib6XQjb2i/yEEb9QPkHpBkz3ZYXSYARV2n/z+SP6v8U0sP/M5/NLGtAvSr3edl1pPIPDu3g4YMCJWl9n71OE8fL98huYjRjBawMAAA==",
   "poks/scribe.pok": "H4sIAAAAAAAAAyWQTY4UMQyFr2KZBSBFLViggexYcADE7BCLTMrdE6iKU/5pGI3mQL3nBnUx5LCJlKfv2c/vGc8sWzHMOPgXJrySaOOO+X1C+jNYjJbPhvldwrOvK+ZzWZUSVu7ndsH8jL1shBm/VWkPhAntacT/tzQjwSBXFsz46tPd3YcvHzGhPpaJ6O5FwkJPpJixlqG+kmLCjd0eMWPnHsAoZiQdMy7OmLDUSqosT5jxshbVaXoovZPMU8SkNAun8DbivHsHUvifMoF3kOO2lGrkAkOOW216gq9e+gLcwQgW7p1gIYXORgoLhcV74w7U4SqlJjCHIbx40xhZYxeBUF88GBNuCqOINVLIsMaYuapxVxjSlDRNuVSb2pvdW4LduSUY7AJ7RHqbgGxyg1s3BSG146bAfiUxPcG9w6VIpA1qY1NoW/RQAg99xqhthDCD99flJ3ucJo067N5CglEUjpsdN1iazb3moO3SS0yuNEFSg/PKDmN1O/4a7B5dwRrvtXWSGSlikoKyRz8Eo1zohC8Jt6azA8zff7z8AxdIG0yFAgAA",
-  "poks/veilleur.pok": "H4sIAAAAAAAAA1WSMW4cMQxFr0IwxTaCYSdNrM5wlS4BjDRBClrD2WGslcYktfDC8F3SJXuGlHOxQLOO7bRfIvX0/3/EseqOHCPO9Q4D7llNasF4EZAf5qrOw5VjPA84tpwxjpSNA6ZaRtlifMRCO8aIX1ly5qYY0A9zV5SNSdPEXUs1V8WI795fXX64vsSANtF6beIH2taCAfnAhhH3YrWP7GrzCSOOmRwDzuTOWjCiucrMhgEpJTaresCIVJxLIQx4S6Vwf2yrMvRJrbu5f/GmARv8Iw3QCnS8NHFTGMSSssN9E7AmDnlDyRtl8eUIA0PeSHHOWbZcEgOpyyhJOGeGOnMBq00Tn8FNg/1yVBmFDby2H7WpQSsMUk52Sy2w/IQ5NxPuh1wGreIGtKfi62sESvMagAbw1vlcyraxQeKVks2BSqklnQDfyLPWtl+OAdj7bBLvKPQWcdblOC6/tR9oFYNS275/xtYtqXvGxTvnIA+rNtbO1uBWm/gZfGlUhr6+bNhgJgNb/pxgM3feM3wKuBPrjTKM3x7RxfNrW/ouq7J2huwOI16f4oD8QvWaga1q9wxk143piduzV93jshwZrCnkzaer/yP5XJtCmij1FOKaxTwpGcNc1+z12T6GtGHzsOr3rQosv+jZjNXN/GJip5a1+xcf4/k5Bhzo0AvstRk+fX/6C3aOjw5dAwAA"
+  "poks/scribe.en.pok": "H4sIAAAAAAAAAy2PwW4VMQxFf8Uyi4IUPcECFbLrgi9ggRBi4U78JlFnnNR2Ooyq/jtKXpe2zrXPfcVr1Z0cI7b6hAFfWK1UwfglIP9rVZ3Tg2P8HPDatw3jlTbjgEuVa1kxvqLQzhjx56LlkTGgn23MhxZnxUFuVTHih+/3919/fMOAlmki9txJR4RPNoy4ULO+sWHAvXbPGFGqDKCRO6tgxNQrBqRlYbOqJ0ZcNzKboUcSYZ1V1JWKj6TWvY16v2sHUoabZwCCprwUY7iZXuBXZoHzHVvLCwvsbHbCzuxFVpDqbGEiTWvqC8NepDsbFAHPygyN1C2CZ4Y0zpcqBjslDnNHi8/NxyPXAEcmD/B4wpFZPgFJmtBzZ7thG18damO5wPB/Ym6TGF/KUhqJ2x2UfRQmcTiqpndDSmkI5yHumRwOMrlzMCopzFezRy3iULtPFygGXZaNSUHJM+uICqydzYqsNwtzOqFLYoUqw2XlC74F3IvNuhj//H37D/wXE/5ZAgAA",
+  "poks/veilleur.pok": "H4sIAAAAAAAAA1WSMW4cMQxFr0IwxTaCYSdNrM5wlS4BjDRBClrD2WGslcYktfDC8F3SJXuGlHOxQLOO7bRfIvX0/3/EseqOHCPO9Q4D7llNasF4EZAf5qrOw5VjPA84tpwxjpSNA6ZaRtlifMRCO8aIX1ly5qYY0A9zV5SNSdPEXUs1V8WI795fXX64vsSANtF6beIH2taCAfnAhhH3YrWP7GrzCSOOmRwDzuTOWjCiucrMhgEpJTaresCIVJxLIQx4S6Vwf2yrMvRJrbu5f/GmARv8Iw3QCnS8NHFTGMSSssN9E7AmDnlDyRtl8eUIA0PeSHHOWbZcEgOpyyhJOGeGOnMBq00Tn8FNg/1yVBmFDby2H7WpQSsMUk52Sy2w/IQ5NxPuh1wGreIGtKfi62sESvMagAbw1vlcyraxQeKVks2BSqklnQDfyLPWtl+OAdj7bBLvKPQWcdblOC6/tR9oFYNS275/xtYtqXvGxTvnIA+rNtbO1uBWm/gZfGlUhr6+bNhgJgNb/pxgM3feM3wKuBPrjTKM3x7RxfNrW/ouq7J2huwOI16f4oD8QvWaga1q9wxk143piduzV93jshwZrCnkzaer/yP5XJtCmij1FOKaxTwpGcNc1+z12T6GtGHzsOr3rQosv+jZjNXN/GJip5a1+xcf4/k5Bhzo0AvstRk+fX/6C3aOjw5dAwAA",
+  "poks/veilleur.en.pok": "H4sIAAAAAAAAA1WSwW4UMQyGX8UyBy5h1cKF5lZVVOLMASHEwc16dqLN2IPt2e2o6rujzC5F3DKR/c/nL37BQW2iwIyzHjHhic2rCubbhPw8qwXv7wPzTcJhaQ3zQM05YVEZ6gHzCwpNjBm/FV0CE8Y6909jZ7IysmEvbmqY8d3H+7tPD3eY0EfaykZ+poMKJuSVHTOeqmtvmXSJETMOjXrqTBFsghk9rM7smJBKYXe1FTOSBIsQJnwiEe4/O1jd907Tae7z/dAFyBg20AQEv5fKAf9A4TwqDNqanh10ZvngulhhIIs61FKpQZXg1uqBpTAIn30HW2470+pQRi5HIPBQW6EKOJ/YqMHcqLDDEw9qDMbda5UD1Eiw6gLOMxkFw3mkgOpAIrpI4T0MptPb9Wx6YklAst/6Sg3uB4ML6oVmNh7YIEZj3lgqO0SPmDaNEArB8vfqyCBanXfwfWTZcslY3gf4YnwFpBVcd/iacKreN8Qx/3zBqNH6O345sfSBupK+BORHzPhYZQ8x8hVlUg+oUx+eJN7IdNhq9rQCPekS/7m//7qDRzVgKiOocO56ub92YVC5mulyEpzHtR8vQ/rFUk++uulcddvV28/55gYT7mntOxe6OL7+ev0DlL+0IQ0DAAA="
  }
 }

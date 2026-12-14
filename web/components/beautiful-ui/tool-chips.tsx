@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, ChevronDown, Clock, LoaderCircle, X } from "lucide-react";
 import { Shimmer } from "./shimmer";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 // État affiché d'un appel : une action soumise à validation suit l'état de la demande.
 export function toolState(tool, approvals = []) {
@@ -40,7 +40,7 @@ function Row({ tool, approvals }: { tool?: any; approvals?: any }) {
         {tool.chip && (
           <>
             <span aria-hidden className="shrink-0 text-ink-3">→</span>
-            <span className="min-w-0 truncate text-muted-foreground">{tool.chip}</span>
+            <span className="min-w-0 truncate text-muted-foreground">{fromServer(tool.chip)}</span>
           </>
         )}
         {STATE_NOTE[state] && <span className={cn("shrink-0 text-caption", STATE_TONE[state])}>· {STATE_NOTE[state]}</span>}
@@ -48,7 +48,7 @@ function Row({ tool, approvals }: { tool?: any; approvals?: any }) {
       {open && lines && (
         <div className="mb-1.5 ml-[7px] mt-1 flex flex-col gap-0.5 border-l border-border-strong pl-3.5">
           {lines.map((line, i) => (
-            <span key={i} className={cn("text-caption tabular-nums [overflow-wrap:anywhere]", state === "failed" ? "text-red" : "text-muted-foreground")}>{line}</span>
+            <span key={i} className={cn("text-caption tabular-nums [overflow-wrap:anywhere]", state === "failed" ? "text-red" : "text-muted-foreground")}>{fromServer(line)}</span>
           ))}
         </div>
       )}

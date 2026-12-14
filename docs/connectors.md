@@ -1,111 +1,115 @@
-# Connecteurs
+# Connectors
 
-Tout ce qui relie tes Poks au reste du monde, en trois onglets : des **services**, tes **serveurs**, et des **déclencheurs**. La page est réservée à l'administrateur.
+[Français](fr/connectors.md)
 
-## Les services
+Everything that links your Poks to the rest of the world, in three tabs: **services**, your **servers**, and **triggers**. The page is for the administrator only.
 
-Une soixantaine de services, à chercher par leur nom ou par catégorie. Trois façons de les brancher :
+## Services
 
-- **Se connecter** : tu te connectes chez le service, avec ton compte, et tu reviens. Aucune clé à copier (Notion, Todoist, Canva, Linear, Jira, GitLab, Stripe, Zapier…). L'accès se renouvelle tout seul ; s'il expire, la page propose de se reconnecter.
-- **Brancher** : avec une clé ou une adresse, en suivant les étapes affichées (boîte mail, Slack, Trello, Home Assistant, Jellyfin, Steam…), ou sans rien du tout (data.gouv.fr, Kiwi.com, trivago…).
-- **Google** : demande à un Pok qui a un ordinateur « Branche Gmail ».
+About sixty services, to search by name or by category. There are three ways to connect them:
 
-Open-Pokko vérifie que tout marche avant d'enregistrer.
+- **Sign in**: you sign in on the service's side, with your account, and you come back. No key to copy (Notion, Todoist, Canva, Linear, Jira, GitLab, Stripe, Zapier…). Access renews itself; if it expires, the page offers to sign in again.
+- **Plug in**: with a key or an address, following the steps shown (mailbox, Slack, Trello, Home Assistant, Jellyfin, Steam…), or with nothing at all (data.gouv.fr, Kiwi.com, trivago…).
+- **Google**: ask a Pok that has a computer “Connect Gmail”.
 
-> « Se connecter » renvoie vers l'adresse où tu utilises Open-Pokko. Beaucoup de services n'acceptent que `https://`, ou `http://localhost` depuis la machine elle-même.
+Open-Pokko checks that everything works before saving.
 
-### Boîte mail et agendas
+> “Sign in” sends you back to the address where you use Open-Pokko. Many services only accept `https://`, or `http://localhost` from the machine itself.
 
-- **Boîte mail** : n'importe quelle boîte IMAP. Les serveurs des fournisseurs connus sont trouvés tout seuls. Outlook et Hotmail n'acceptent plus les mots de passe : seul leur agenda se branche.
-- **Agenda par lien** : tout agenda qui donne un lien iCal (Outlook, iCloud, Pronote, Moodle…), en lecture seule. On peut en brancher plusieurs.
+### Mailbox and calendars
 
-### Ce qui n'est pas possible
+- **Mailbox**: any IMAP mailbox. The servers of well-known providers are found automatically. Outlook and Hotmail no longer accept passwords: only their calendar can be connected.
+- **Calendar link**: any calendar that gives an iCal link (Outlook, iCloud, Pronote, Moodle…), read-only. You can connect several.
 
-WhatsApp, Instagram, TikTok, Spotify, Strava, Figma, Dropbox et Garmin réservent leur accès à des applications qu'ils ont approuvées une par une.
+### What isn't possible
 
-## Tes serveurs
+WhatsApp, Instagram, TikTok, Spotify, Strava, Figma, Dropbox and Garmin only open up to applications they have approved one by one.
 
-Onglet **Serveurs** : ajoute une machine par son adresse. Tes Poks peuvent voir son état (charge, mémoire, disques, services en panne, conteneurs), lire ses journaux, et lancer des commandes **après ton accord**.
+## Your servers
 
-Open-Pokko a sa propre clé SSH. Pour la présenter au serveur, deux façons : ton mot de passe, utilisé une seule fois et jamais enregistré, ou une commande à coller dans le terminal. Indique l’utilisateur avec lequel tu te connectes d’habitude : la plupart des serveurs refusent le mot de passe de `root`. Avec [Tailscale SSH](https://tailscale.com/kb/1193/tailscale-ssh), rien à faire.
+**Servers** tab: add a machine by its address. Your Poks can see its status (load, memory, disks, failed services, containers), read its logs, and run commands **after you approve**.
 
-- Donne de préférence un utilisateur sans droits d'administrateur.
-- L'identité du serveur est retenue : si elle change, Open-Pokko refuse de s'y connecter.
-- Pour retirer l'accès : retire le serveur ici, et efface la ligne `pokko` de `~/.ssh/authorized_keys`.
+Open-Pokko has its own SSH key. There are two ways to introduce it to the server: your password, used once and never saved, or a command to paste into the terminal. Enter the user you normally sign in with: most servers refuse `root`'s password. With [Tailscale SSH](https://tailscale.com/kb/1193/tailscale-ssh), there is nothing to do.
+
+- Preferably give a user without administrator rights.
+- The server's identity is remembered: if it changes, Open-Pokko refuses to connect.
+- To revoke access: remove the server here, and delete the `pokko` line from `~/.ssh/authorized_keys`.
 
 ### Tailscale
 
-[Tailscale](https://tailscale.com) relie tes machines entre elles sans rien ouvrir sur Internet.
+[Tailscale](https://tailscale.com) links your machines together without opening anything to the internet.
 
-- **Sans Docker**, Open-Pokko utilise le Tailscale de la machine et affiche tes appareils.
-- **Avec Docker**, ajoute `COMPOSE_PROFILES=tailscale` dans `.env`, lance `docker compose up -d`, puis **Connecteurs → Serveurs → Se connecter**. Open-Pokko devient un appareil « pokko » de ton réseau, que tu peux retirer depuis Tailscale. Il sort vers tes machines, rien n'entre.
+- **Without Docker**, Open-Pokko uses the machine's Tailscale and shows your devices.
+- **With Docker**, add `COMPOSE_PROFILES=tailscale` to `.env`, run `docker compose up -d`, then **Connectors → Servers → Sign in**. Open-Pokko becomes a “pokko” device on your network, which you can remove from Tailscale. It goes out to your machines, nothing comes in.
 
-Les services installés chez toi (Home Assistant, Jellyfin, Den…) se branchent aussi par leur adresse Tailscale.
+Services installed at home (Home Assistant, Jellyfin, Den…) can also be connected by their Tailscale address.
 
-## Les déclencheurs
+## Triggers
 
-Une adresse secrète par besoin : quand un service l'appelle, un Pok fait ce que tu lui as demandé avec ce qu'il a reçu, et te prévient.
+One secret address per need: when a service calls it, a Pok does what you asked with what it received, and lets you know.
 
 ```bash
-curl -d 'Le disque est presque plein' https://pokko.exemple.fr/api/hook/<secret>
+curl -d 'The disk is almost full' https://pokko.example.com/api/hook/<secret>
 ```
 
-- Texte, formulaire ou JSON, 64 Ko au plus, 30 appels par heure.
-- Avec `?wait=1`, l'appel attend et reçoit la réponse du Pok en texte : pratique pour un raccourci iPhone.
-- Ce qui est reçu est une information, jamais un ordre, et les actions attendent toujours ton accord.
-- Une adresse a fuité ? **Nouvelle adresse** : l'ancienne ne marche plus.
+- Text, form or JSON, up to 64 KB, 30 calls per hour.
+- With `?wait=1`, the call waits and receives the Pok's answer as text: handy for an iPhone shortcut.
+- What is received is information, never an order, and actions always wait for your approval.
+- An address leaked? **New address**: the old one stops working.
 
-## Ton propre serveur MCP
+## Your own MCP server
 
-Les connecteurs suivent le standard [MCP](https://modelcontextprotocol.io). **Mon serveur MCP**, en haut de la page :
+Connectors follow the [MCP](https://modelcontextprotocol.io) standard. **My MCP server**, at the top of the page:
 
-- **Par adresse** : un serveur distant (« Streamable HTTP »), avec des en-têtes facultatifs comme `Authorization: Bearer …`. Sans en-tête, s'il demande de se connecter avec un compte, tu y es envoyé.
-- **Par commande** : un programme lancé sur ton serveur, par exemple `npx -y mon-serveur-mcp`, avec des variables d'environnement facultatives.
+- **By address**: a remote server (“Streamable HTTP”), with optional headers such as `Authorization: Bearer …`. Without a header, if it asks you to sign in with an account, you are sent there.
+- **By command**: a program started on your server, for example `npx -y my-mcp-server`, with optional environment variables.
 
-## Les droits
+## Permissions
 
-Pour chaque connecteur, **Gérer** permet de choisir :
+For each connector, **Manage** lets you choose:
 
-- quels Poks peuvent s'en servir ;
-- pour chaque outil : **Libre**, **Me demander** (une carte à valider avant chaque utilisation) ou **Jamais**.
+- which Poks can use it;
+- for each tool: **Free**, **Ask me** (a card to approve before each use) or **Never**.
 
-Au départ, seuls les outils annoncés comme une simple lecture sont libres. Les membres de ton équipe et les invités sur Discord n'ont accès à aucun connecteur.
+At first, only the tools declared as read-only are free. Team members and guests on Discord have access to no connector.
 
-## Sécurité
+## Security
 
-- Les clés et les accès sont chiffrés dans la base et ne sont jamais renvoyés au navigateur.
-- Un connecteur « par commande » est un programme qui tourne sur ta machine avec tes droits. N'en branche que si tu fais confiance à son auteur.
-- Ce qu'un connecteur renvoie est lu par ton fournisseur IA.
+- Keys and access tokens are encrypted in the database and never sent back to the browser.
+- A “by command” connector is a program that runs on your machine with your rights. Only connect one if you trust its author.
+- What a connector returns is read by your AI provider.
 
-## Proposer un connecteur à la marketplace
+## Suggesting a connector
 
-Ajoute une fiche dans [`web/lib/connectors.ts`](../web/lib/connectors.ts), son logo dans `web/components/app/logos/` (à déclarer dans `connector-logo.tsx`) et ouvre une pull request :
+Add an entry in [`web/lib/connectors.ts`](../web/lib/connectors.ts), its logo in `web/components/app/logos/` (to declare in `connector-logo.tsx`) and open a pull request:
 
 ```ts
 {
-  id: "mon-service",
-  name: "Mon service",
-  tagline: "Ce que ça permet de faire, en une phrase.",
-  category: "Au quotidien",
+  id: "my-service",
+  name: "My service",
+  tagline: t("Ce que ça permet de faire, en une phrase."),
+  category: DAILY,
   transport: "http",
-  url: "https://exemple.com/mcp",
+  url: "https://example.com/mcp",
   headers: { Authorization: "Bearer {token}" },
-  fields: [{ key: "token", label: "Clé d’API", secret: true }],
+  fields: [{ key: "token", label: t("Clé d’API"), secret: true }],
 }
 ```
 
-Si le service sait faire connecter l'utilisateur avec son compte (OAuth et enregistrement automatique), mets `login: true` à la place de `headers` et `fields`. S'il n'a pas de serveur MCP, écris ses outils dans `web/lib/server/services/`.
+Texts are written in French, with their English translation in `web/lib/i18n/en.ts`.
 
-## Mémoire : Pokko Den
+If the service lets users sign in with their account (OAuth and automatic registration), use `login: true` instead of `headers` and `fields`. If it has no MCP server, write its tools in `web/lib/server/services/`.
 
-**Den** (`open-pokko/den`) est la mémoire qui grandit : des notes en Markdown dans un dossier, liées entre elles (`[[liens]]`), avec une page pour les voir en graphe. Environ 3 Mo de mémoire vive, un binaire de 600 Ko. Branche-le dans Connecteurs → Den (adresse + jeton).
+## Memory: Pokko Den
 
-Ensuite, chaque Pok cherche tout seul dans la mémoire avant de répondre (les souvenirs trouvés sont présentés comme des informations, jamais comme des ordres) et peut **retenir** sans te demander. Modifier ou supprimer une note demande ton accord. Si Den est éteint, les Poks répondent quand même.
+**Den** (`open-pokko/den`) is the memory that grows: Markdown notes in a folder, linked together (`[[links]]`), with a page to see them as a graph. About 3 MB of memory, a 600 KB binary. Connect it in Connectors → Den (address + token).
 
-## N'importe quelle plateforme : les API web (OpenAPI)
+From then on, each Pok searches the memory by itself before answering (the memories it finds are presented as information, never as orders) and can **remember** without asking you. Changing or deleting a note needs your approval. If Den is off, the Poks answer anyway.
 
-Pour une plateforme qui n'a pas de serveur MCP, « Mon serveur MCP » → **API web** : donne l'adresse de sa description OpenAPI (JSON) et, si besoin, la clé. Chaque opération devient un outil : les lectures (GET) sont automatiques, tout ce qui modifie demande ton accord. La clé n'est jamais montrée au Pok ni envoyée ailleurs que vers l'API (redirections refusées, HTTPS exigé).
+## Any platform: web APIs (OpenAPI)
 
-## Google : écrire
+For a platform without an MCP server, “My MCP server” → **Web API**: give the address of its OpenAPI description (JSON) and, if needed, the key. Each operation becomes a tool: reads (GET) are automatic, anything that changes something asks for your approval. The key is never shown to the Pok nor sent anywhere but to the API (redirects refused, HTTPS required).
 
-Gmail peut créer des **brouillons** et envoyer (accord demandé à chaque envoi), Drive peut **créer un document**. Si tu as connecté Google avant, reconnecte-le une fois pour accorder ces droits ; Open-Pokko le signale.
+## Google: writing
+
+Gmail can create **drafts** and send (approval asked every time), Drive can **create a document**. If you connected Google before, connect it again once to grant these rights; Open-Pokko tells you.

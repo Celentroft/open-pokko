@@ -10,9 +10,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Page } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { fromServer, t } from "@/lib/i18n";
 
 const CARD = "rounded-card border border-border";
+
+// « Instructions : parle d'argent » : l'endroit, puis la raison.
+const whyOf = (f: { why: string }) => f.why.split(" : ").map(fromServer).join(t(" : "));
 
 // Le Shop : des Poks faits par d'autres, à installer en un clic. Ils arrivent en mode prudent.
 export function Shop({ onInstalled }: { onInstalled: (agentId: string) => Promise<void> | void }) {
@@ -100,13 +103,13 @@ function Detail({ id, onClose, onInstalled }: { id: string; onClose: () => void;
             {blocks.length > 0 && (
               <div role="alert" className="rounded-card border border-destructive/30 p-4">
                 <p className="flex items-center gap-2 font-semibold text-destructive"><ShieldAlert size={18} /> {t("Je ne l’installe pas")}</p>
-                {blocks.map((f, i) => <p key={i} className="mt-2 text-ui"><strong>{f.why}</strong><span className="block text-caption text-muted-foreground [overflow-wrap:anywhere]">« {f.excerpt} »</span></p>)}
+                {blocks.map((f, i) => <p key={i} className="mt-2 text-ui"><strong>{whyOf(f)}</strong><span className="block text-caption text-muted-foreground [overflow-wrap:anywhere]">« {f.excerpt} »</span></p>)}
               </div>
             )}
             {warns.length > 0 && (
               <div className="rounded-card border border-warning/30 p-4">
                 <p className="flex items-center gap-2 font-semibold text-warning"><TriangleAlert size={18} /> {t("À regarder avant d’installer")}</p>
-                {warns.map((f, i) => <p key={i} className="mt-2 text-ui"><strong>{f.why}</strong><span className="block text-caption text-muted-foreground [overflow-wrap:anywhere]">« {f.excerpt} »</span></p>)}
+                {warns.map((f, i) => <p key={i} className="mt-2 text-ui"><strong>{whyOf(f)}</strong><span className="block text-caption text-muted-foreground [overflow-wrap:anywhere]">« {f.excerpt} »</span></p>)}
               </div>
             )}
 
@@ -124,7 +127,7 @@ function Detail({ id, onClose, onInstalled }: { id: string; onClose: () => void;
                     <li key={i}>
                       <label className="flex cursor-pointer items-start gap-3 rounded-card border border-border p-3 hover:bg-accent/40">
                         <input type="checkbox" className="mt-1" checked={chosen.includes(i)} onChange={(e) => setChosen((c) => (e.target.checked ? [...c, i] : c.filter((x) => x !== i)))} />
-                        <span className="min-w-0 text-ui"><strong>{m.title}</strong> · {m.when}<span className="block text-caption text-muted-foreground [overflow-wrap:anywhere]">{m.task}</span></span>
+                        <span className="min-w-0 text-ui"><strong>{m.title}</strong> · {fromServer(m.when)}<span className="block text-caption text-muted-foreground [overflow-wrap:anywhere]">{m.task}</span></span>
                       </label>
                     </li>
                   ))}

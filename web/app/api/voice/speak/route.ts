@@ -15,7 +15,8 @@ export const POST = authed(async ({ user, body }) => {
     const config = row ? JSON.parse(row.config) : null;
     voice = config?.voice || "";
     if (!voice && config) {
-      const all = (await voices())?.voices ?? [];
+      // Une voix qui parle sa langue. Un serveur qui ne dit pas la langue de ses voix : toutes.
+      const all = ((await voices())?.voices ?? []).filter((v) => !v.lang || v.lang === (user.lang ?? "fr"));
       voice = all.length ? all[hash(config.name) % all.length].id : "";
     }
   }

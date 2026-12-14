@@ -1,83 +1,85 @@
 # Configuration
 
-Presque tout se règle dans l'application (Réglages). Les variables d'environnement ne servent qu'au
-déploiement. Avec Docker, mets-les dans `.env` à la racine (modèle : `.env.example`).
+[Français](fr/configuration.md)
 
-## Variables d'environnement
+Almost everything is set in the application (Settings). Environment variables are only for
+deployment. With Docker, put them in `.env` at the root (template: `.env.example`).
 
-| Variable | Rôle | Défaut |
+## Environment variables
+
+| Variable | What it does | Default |
 |---|---|---|
-| `POKKO_BIND` | Adresse de l'hôte où publier le port (Docker) | `127.0.0.1` |
-| `POKKO_PORT` | Port de l'hôte (Docker) | `3000` |
-| `POKKO_SECRET` | Clé de chiffrement des tokens de bots et des clés API | générée dans `secret.key` |
-| `POKKO_DATA_DIR` | Dossier de la base SQLite et de la clé | `/data` (Docker), `./data` sinon |
-| `POKKO_PUBLIC_URL` | Adresse publique, pour l'aperçu des liens partagés (Discord, Telegram, X…) | adresse de la requête (`Host`, `X-Forwarded-Host/Proto`) |
-| `COMPOSE_PROFILES` | `tailscale` : lance le conteneur [Tailscale](connectors.md#tailscale) (Docker) | vide |
-| `POKKO_TAILSCALE_SOCKET` | Socket de Tailscale | `/var/run/tailscale/tailscaled.sock` |
-| `POKKO_TAILSCALE_PROXY` | Proxy HTTP de Tailscale ; s'il est donné, l'app peut aussi s'y connecter et le quitter | réglé par Docker |
-| `POKKO_TELEGRAM_API` | Ton propre serveur d'API Telegram | `https://api.telegram.org` |
-| `TZ` | Fuseau horaire des dates données aux agents | `Europe/Paris` |
-| `POKKO_COMMIT` | Version affichée dans Réglages (argument de build Docker) | commit git, ou `docker` |
+| `POKKO_BIND` | Host address the port is published on (Docker) | `127.0.0.1` |
+| `POKKO_PORT` | Host port (Docker) | `3000` |
+| `POKKO_SECRET` | Encryption key for bot tokens and API keys | generated in `secret.key` |
+| `POKKO_DATA_DIR` | Folder of the SQLite database and the key | `/data` (Docker), `./data` otherwise |
+| `POKKO_PUBLIC_URL` | Public address, for the preview of shared links (Discord, Telegram, X…) | address of the request (`Host`, `X-Forwarded-Host/Proto`) |
+| `COMPOSE_PROFILES` | `tailscale`: starts the [Tailscale](connectors.md#tailscale) container (Docker) | empty |
+| `POKKO_TAILSCALE_SOCKET` | Tailscale socket | `/var/run/tailscale/tailscaled.sock` |
+| `POKKO_TAILSCALE_PROXY` | Tailscale HTTP proxy; when given, the app can also sign in to it and leave it | set by Docker |
+| `POKKO_TELEGRAM_API` | Your own Telegram API server | `https://api.telegram.org` |
+| `TZ` | Time zone of the dates given to the agents | `Europe/Paris` |
+| `POKKO_COMMIT` | Version shown in Settings (Docker build argument) | git commit, or `docker` |
 
 ### `POKKO_SECRET`
 
-- Vide : une clé aléatoire est créée au premier lancement dans le dossier de données (`secret.key`).
-- Renseignée : elle est utilisée telle quelle (génère-la avec `openssl rand -hex 32`).
-- **Ne la change pas** sur une instance existante : les secrets déjà enregistrés deviendraient
-  illisibles et il faudrait ressaisir tokens et clés API.
+- Empty: a random key is created on the first start in the data folder (`secret.key`).
+- Set: it is used as is (generate it with `openssl rand -hex 32`).
+- **Don't change it** on an existing instance: the secrets already saved could no longer be read,
+  and you would have to enter tokens and API keys again.
 
-## Réglages dans l'application
+## Settings in the application
 
-| Réglage | Où | Qui |
+| Setting | Where | Who |
 |---|---|---|
-| Nom de l'instance, inscriptions ouvertes ou non | Réglages → Instance | admin |
-| Fournisseurs IA (URL, clé, modèle par défaut, ordre des secours, limites de débit) | Réglages → Fournisseurs IA | admin |
-| Thème (clair, sombre, système), langue | Réglages → Apparence | chacun |
-| Agents, bots Telegram et Discord | Réglages → Poks | chacun |
-| Consommation de tokens | Réglages → Activité | chacun |
-| Export des données, effacement de l’historique | Réglages → Données | chacun |
+| Instance name, sign-ups open or not | Settings → Instance | admin |
+| AI providers (URL, key, default model, backup order, rate limits) | Settings → AI providers | admin |
+| Theme (light, dark, system), language | Settings → Appearance | everyone |
+| Agents, Telegram and Discord bots | Settings → Poks | everyone |
+| Token usage | Settings → Activity | everyone |
+| Data export, clearing the history | Settings → Data | everyone |
 
-## Données
+## Data
 
-Tout est dans le dossier de données :
+Everything is in the data folder:
 
-| Fichier | Contenu |
+| File | Contents |
 |---|---|
-| `pokko.db` | comptes, sessions, agents, activité, validations, fournisseurs (SQLite) |
-| `secret.key` | clé de chiffrement, si `POKKO_SECRET` n'est pas définie |
+| `pokko.db` | accounts, sessions, agents, activity, approvals, providers (SQLite) |
+| `secret.key` | encryption key, if `POKKO_SECRET` isn't set |
 
-Les mots de passe sont hachés (scrypt). Les tokens de bots et les clés API sont chiffrés en
-AES-256-GCM avec la clé ci-dessus. Les sessions sont des cookies `httpOnly`, `SameSite=Strict`.
+Passwords are hashed (scrypt). Bot tokens and API keys are encrypted with AES-256-GCM using the key
+above. Sessions are `httpOnly`, `SameSite=Strict` cookies.
 
-## Utilisateurs, admins et badges
+## Users, admins and badges
 
-Le premier compte créé est admin. Dans **Réglages → Utilisateurs**, un admin voit tous les comptes
-(Poks, dernière activité) ; un clic droit sur un compte (ou le bouton ⋯, ou la touche Menu) ouvre :
+The first account created is admin. In **Settings → Users**, an admin sees every account
+(Poks, last activity); a right click on an account (or the ⋯ button, or the Menu key) opens:
 
-- **Nommer admin / Retirer l'admin** : on ne peut pas retirer son propre rôle, ni le dernier admin ;
-- **Badges décernés** : VIP, Bêta-testeur, Chasseur de bugs, Soutien, OG, Artiste, Légende, Sage ;
-- **Copier l'e-mail**.
+- **Make admin / Remove admin**: you can't remove your own role, nor the last admin;
+- **Badges awarded**: VIP, Beta tester, Bug hunter, Supporter, OG, Artist, Legend, Sage;
+- **Copy the email**.
 
-Les badges s'affichent à côté du nom (réglages, Mon compte). Mon compte montre la
-collection complète, badges manquants grisés. En plus du badge **Admin**, certains se gagnent seuls :
+Badges appear next to the name (settings, My account). My account shows the full collection, with
+missing badges greyed out. Besides the **Admin** badge, some are earned automatically:
 
 | Badge | Condition |
 |---|---|
-| Fondateur | premier compte de l'instance |
-| Pionnier | parmi les dix premiers comptes |
-| Bâtisseur / Escouade | 3 Poks ou plus / 5 Poks ou plus |
-| Chef d'orchestre | un Pok Leader dans l'équipe |
-| Discordien / Messager | un Pok sur Discord / sur Telegram |
-| Bavard | plus de 100 messages envoyés |
-| Oiseau de nuit | un message entre minuit et 5 h |
-| Centrale | plus d'un million de tokens consommés |
-| Vétéran | compte de plus de 90 jours |
+| Founder | first account of the instance |
+| Pioneer | among the first ten accounts |
+| Builder / Squad | 3 Poks or more / 5 Poks or more |
+| Conductor | a Leader Pok in the team |
+| Discordian / Messenger | a Pok on Discord / on Telegram |
+| Chatterbox | more than 100 messages sent |
+| Night owl | a message between midnight and 5 am |
+| Power plant | more than a million tokens used |
+| Veteran | account older than 90 days |
 
-Les définitions sont dans `web/lib/badges.js` (glyphes SVG 24×24) ; l'image Admin est
+The definitions are in `web/lib/badges.ts` (24×24 SVG glyphs); the Admin picture is
 `web/public/badges/staff.png`.
 
-## Langue
+## Language
 
-L'interface existe en français et en anglais. Elle prend la langue du navigateur au premier lancement, puis se change dans Réglages → Apparence. Les Poks répondent dans la langue de ton message.
+Open-Pokko speaks English and French: the interface, notifications, bots, the Shop and what the server answers. It starts in your browser's language, then you can change it in Settings → Appearance. Poks answer in the language of your message.
 
-Pour ajouter une langue : copie `web/lib/i18n/en.ts` (la clé est le texte français, la valeur sa traduction), traduis les valeurs, puis déclare la langue dans `LANGUAGES` et `LOADERS` de `web/lib/i18n.ts`. Un texte sans traduction reste en français.
+To add a language: copy `web/lib/i18n/en.ts` (the interface) and `web/lib/i18n/en-server.ts` (the sentences written by the server). The key is the French text, the value its translation. Translate the values, then declare the language in `LANGUAGES` and `LOADERS` in `web/lib/i18n.ts`, and in `BOOKS` in `web/lib/server/lang.ts`. A text without a translation stays in French.

@@ -1,10 +1,12 @@
 import { AGENT_TYPES } from "@/lib/agents";
 import { MAX_FILE_BYTES } from "@/lib/files";
+import { translateApproval } from "@/lib/i18n";
 import { decideApproval } from "./approvals";
 import { escapeHtml, telegramApi } from "./bots";
 import { db } from "./db";
 import { saveFiles } from "./files";
 import { startTopic } from "./history";
+import { say as inTheirLanguage } from "./lang";
 import { decrypt } from "./secret";
 import { publicApproval } from "./tools";
 import { listen } from "./voice";
@@ -22,6 +24,11 @@ const SIZE = 3500;
 
 type Bot = { agentId: string; token: string; chat: string; stop: AbortController; status: "connecting" | "online" | "reconnecting" | "refused"; error: string | null; queue: Promise<unknown> };
 type State = { bots: Map<string, Bot>; timer?: NodeJS.Timeout };
+// Ce que le bot dit de lui-même, dans la langue du propriétaire du Pok.
+const tr = (bot: Bot, text: string) => {
+  const owner: any = db().prepare("SELECT user_id FROM agents WHERE id = ?").get(bot.agentId);
+  return owner ? inTheirLanguage(owner.user_id, text) : text;
+};
 const state = (): State => ((globalThis as any).__pokkoTelegram ??= { bots: new Map() });
 
 class TelegramError extends Error {
@@ -88,28 +95,30 @@ async function say(bot: Bot, text: string, extra: any = {}) {
 }
 
 const STATUS: Record<string, string> = { approved: "✅ Fait", rejected: "✖️ Refusé", failed: "⚠️ Échec" };
-function approvalText(a: any) {
-  const lines = [`<b>${escapeHtml(STATUS[a.status] ? `${STATUS[a.status]} · ${a.title}` : `⏳ ${a.title} ?`)}</b>`];
+function approvalText(bot: Bot, asked: any) {
+  const a = translateApproval(asked, (text) => tr(bot, text));
+  const { title } = a;
+  const lines = [`<b>${escapeHtml(STATUS[a.status] ? `${tr(bot, STATUS[a.status])} · ${title}` : `⏳ ${title} ?`)}</b>`];
   for (const [name, value] of (a.details ?? []).slice(0, 10)) lines.push(`${escapeHtml(name)} : ${escapeHtml(String(value).slice(0, 500))}`);
   if (a.result) lines.push("", escapeHtml(String(a.result).slice(0, 1500)));
   return lines.join("\n");
 }
-const approvalButtons = (a: any) => ({ inline_keyboard: [[{ text: String(a.action || "Valider").slice(0, 60), callback_data: `a:y:${a.id}` }, { text: "Refuser", callback_data: `a:n:${a.id}` }]] });
+const approvalButtons = (bot: Bot, a: any) => ({ inline_keyboard: [[{ text: tr(bot, String(a.action || "Valider")).slice(0, 60), callback_data: `a:y:${a.id}` }, { text: tr(bot, "Refuser"), callback_data: `a:n:${a.id}` }]] });
 
 async function decide(bot: Bot, query: any) {
   const [, answer, id] = String(query.data ?? "").match(/^a:([yn]):([\w-]{8,50})$/) ?? [];
   const agent: any = db().prepare("SELECT user_id FROM agents WHERE id = ?").get(bot.agentId);
   const find = () => db().prepare("SELECT * FROM approvals WHERE id = ? AND user_id = ?").get(id, agent?.user_id ?? -1);
   // Accusé immédiat : l'action peut durer.
-  const tell = (text?: string) => api(bot.token, "answerCallbackQuery", { callback_query_id: query.id, ...(text ? { text } : {}) }).catch(() => {});
+  const tell = (text?: string) => api(bot.token, "answerCallbackQuery", { callback_query_id: query.id, ...(text ? { text: tr(bot, text) } : {}) }).catch(() => {});
   if (!id || String(query.from?.id) !== bot.chat || !find()) return tell("Demande introuvable.");
   await tell(answer === "y" ? "C’est parti…" : undefined);
   try {
     if ((find() as any).status === "pending") await decideApproval({ id: agent.user_id }, id, answer === "y");
   } catch (error) {
-    return say(bot, `⚠️ ${error.message}`);
+    return say(bot, `⚠️ ${tr(bot, error.message)}`);
   }
-  await api(bot.token, "editMessageText", { chat_id: bot.chat, message_id: query.message?.message_id, text: approvalText(publicApproval(find())), parse_mode: "HTML" }).catch(() => {});
+  await api(bot.token, "editMessageText", { chat_id: bot.chat, message_id: query.message?.message_id, text: approvalText(bot, publicApproval(find())), parse_mode: "HTML" }).catch(() => {});
 }
 
 async function download(bot: Bot, fileId: string) {
@@ -128,10 +137,10 @@ async function answer(bot: Bot, message: any) {
   if (!user) return;
   const config = JSON.parse(row.config);
   let text = String(message.text ?? message.caption ?? "").trim();
-  if (/^\/start\b/.test(text)) return say(bot, `Salut ! C’est **${config.name}**. Écris-moi, envoie un message vocal, une photo ou un document.\n\n/nouveau pour changer de sujet.`);
+  if (/^\/start\b/.test(text)) return say(bot, tr(bot, `Salut ! C’est **${config.name}**. Écris-moi, envoie un message vocal, une photo ou un document.\n\n/nouveau pour changer de sujet.`));
   if (/^\/(nouveau|new)\b/.test(text)) {
     startTopic(user.id, row.id);
-    return say(bot, "Nouveau sujet. On repart de zéro, je garde ma mémoire.");
+    return say(bot, tr(bot, "Nouveau sujet. On repart de zéro, je garde ma mémoire."));
   }
   const typing = () => api(bot.token, "sendChatAction", { chat_id: bot.chat, action: "typing" }).catch(() => {});
   void typing();
@@ -141,7 +150,7 @@ async function answer(bot: Bot, message: any) {
     if (voice) {
       const { data } = await download(bot, voice.file_id);
       text = [text, await listen(data, voice.mime_type ?? "audio/ogg", { hint: config.name })].filter(Boolean).join("\n");
-      if (!text) return await say(bot, "Je n’ai rien entendu dans ce message vocal.");
+      if (!text) return await say(bot, tr(bot, "Je n’ai rien entendu dans ce message vocal."));
     }
     const uploads = [];
     // La photo est donnée en plusieurs tailles : la dernière est la plus grande.
@@ -150,23 +159,23 @@ async function answer(bot: Bot, message: any) {
       const { data, path } = await download(bot, attached.file_id);
       uploads.push({ name: message.document?.file_name ?? path.split("/").at(-1) ?? "photo.jpg", data: Buffer.from(data).toString("base64") });
     }
-    if (!text && !uploads.length) return await say(bot, "Je sais lire du texte, un message vocal, une photo ou un document.");
+    if (!text && !uploads.length) return await say(bot, tr(bot, "Je sais lire du texte, un message vocal, une photo ou un document."));
     const files = uploads.length ? await saveFiles(user.id, row.id, uploads) : [];
     const quoted = message.reply_to_message?.text;
-    const said = text || "Regarde ce que je t’envoie.";
+    const said = text || tr(bot, "Regarde ce que je t’envoie.");
     const { startConversation } = await import("./conversation");
     const run = await startConversation({ user, row, text: quoted ? `(En réponse à : « ${quoted.slice(0, 600)} »)\n\n${said}` : said, files, via: "telegram", signal: AbortSignal.any([bot.stop.signal, AbortSignal.timeout(LONG_ANSWER_MS)]) });
     const reply = await run();
-    if (reply.error) await say(bot, `⚠️ ${reply.error}`);
+    if (reply.error) await say(bot, `⚠️ ${tr(bot, reply.error)}`);
     else if (reply.text) await say(bot, reply.text);
     for (const id of reply.approvals) {
       const found = db().prepare("SELECT * FROM approvals WHERE id = ?").get(id);
       if (!found) continue;
       const a = publicApproval(found);
-      await api(bot.token, "sendMessage", { chat_id: bot.chat, text: approvalText(a), parse_mode: "HTML", reply_markup: approvalButtons(a) });
+      await api(bot.token, "sendMessage", { chat_id: bot.chat, text: approvalText(bot, a), parse_mode: "HTML", reply_markup: approvalButtons(bot, a) });
     }
   } catch (error) {
-    if (!bot.stop.signal.aborted) await say(bot, `⚠️ ${error.message}`).catch(() => {});
+    if (!bot.stop.signal.aborted) await say(bot, `⚠️ ${tr(bot, error.message)}`).catch(() => {});
   } finally {
     clearInterval(timer);
   }

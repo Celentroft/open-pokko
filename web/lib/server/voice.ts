@@ -43,13 +43,13 @@ export async function saveVoice(input: { url?: string; token?: string }) {
 
 export const removeVoice = () => setSetting("voice", null);
 
-export async function voices(): Promise<{ voices: { id: string; label: string }[]; default: string } | null> {
+export async function voices(): Promise<{ voices: { id: string; label: string; lang?: string }[]; default: string } | null> {
   const config = voiceConfig();
   if (!config) return null;
   try {
     const response = await fetch(`${config.url}/voices`, { headers: headers(config), signal: AbortSignal.timeout(5000) });
     const json: any = response.ok ? await response.json() : null;
-    if (json?.voices?.length) return { voices: json.voices.map((v: any) => ({ id: String(v.id), label: String(v.label ?? v.id) })), default: String(json.default ?? json.voices[0].id) };
+    if (json?.voices?.length) return { voices: json.voices.map((v: any) => ({ id: String(v.id), label: String(v.label ?? v.id), ...(v.lang ? { lang: String(v.lang) } : {}) })), default: String(json.default ?? json.voices[0].id) };
   } catch {
     // Un serveur sans liste de voix : on laisse le choix par défaut.
   }

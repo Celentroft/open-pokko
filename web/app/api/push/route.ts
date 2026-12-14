@@ -1,4 +1,5 @@
 import { authed, fail } from "@/lib/server/api";
+import { inLang } from "@/lib/server/lang";
 import { addDevice, hasDevice, notify, publicKey, removeDevice } from "@/lib/server/push";
 
 export const GET = authed(() => Response.json({ key: publicKey() }));
@@ -6,8 +7,7 @@ export const GET = authed(() => Response.json({ key: publicKey() }));
 // `test` : envoie un essai. Sinon, enregistre l'appareil.
 export const POST = authed(async ({ user, body }) => {
   if (body.test) {
-    const en = user.lang === "en";
-    const sent = await notify(user.id, { title: "Open-Pokko", body: en ? "It works! Your Poks can reach you here." : "Ça marche ! Tes Poks peuvent te joindre ici.", tag: "test" });
+    const sent = await notify(user.id, { title: "Open-Pokko", body: inLang(user.lang, "Ça marche ! Tes Poks peuvent te joindre ici."), tag: "test" });
     return sent ? Response.json({ sent }) : fail("Aucun appareil n'a pu être prévenu. Désactive puis réactive les notifications.", 502);
   }
   try {
