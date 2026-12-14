@@ -81,6 +81,6 @@ export function authed(handler) {
     if (!user) return fail("Non connecté.", 401);
     if (!sameOrigin(request)) return fail("Origine refusée.", 403);
     const body = request.method === "GET" ? {} : await request.json().catch(() => ({}));
-    return handler({ user, body, params: await context?.params });
+    return handler({ request, user, body, params: await context?.params });
   };
 }

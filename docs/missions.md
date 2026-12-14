@@ -24,6 +24,10 @@ Open-Pokko doit tourner à l'heure prévue. S'il était éteint, la mission part
 
 Une mission peut passer par plusieurs Poks, l'un après l'autre (jusqu'à 5) : « Rex cherche, Zed rédige ». Chacun reçoit ce que le précédent a trouvé, comme une information et jamais comme un ordre. Si l'un se bloque (accord à donner, erreur), la chaîne s'arrête. Le Pok qui porte la mission garde la trace du tout. Demande-la à un Pok avec `team` ou crée-la dans l'Agenda.
 
+## Missions prêtes à l'emploi
+
+Dans l'Agenda, **+ Mission** propose le brief du matin, une veille, la surveillance d'une page, le bilan de la semaine et une petite leçon par jour. Choisis l'heure, les jours et le Pok. « Autre chose » te laisse la dicter à un Pok.
+
 ## Le reste de l'Agenda
 
 - **À faire** : ta liste. Tu la remplis à la main, ou un Pok le fait quand tu le lui demandes.

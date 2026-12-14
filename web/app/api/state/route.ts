@@ -5,6 +5,7 @@ import { adminUser, badgesFor } from "@/lib/server/badges";
 import { db, getSetting } from "@/lib/server/db";
 import { listComputers } from "@/lib/server/devices";
 import { listTodos } from "@/lib/server/handy-tools";
+import { firstMessages, recentMessages } from "@/lib/server/history";
 import { listMissions } from "@/lib/server/missions";
 import { dataDir } from "@/lib/server/secret";
 import { sharedAgents, teamState } from "@/lib/server/team";
@@ -14,11 +15,6 @@ import { sanitizeTheme } from "@/lib/theme";
 export const GET = authed(({ user }) => {
   const provider = activeProvider();
   const agents = db().prepare("SELECT * FROM agents WHERE user_id = ? ORDER BY created_at, rowid").all(user.id);
-  const list = (kinds, limit) =>
-    db()
-      .prepare(`SELECT * FROM activity WHERE user_id = ? AND kind IN (${kinds.map(() => "?")}) ORDER BY id DESC LIMIT ?`)
-      .all(user.id, ...kinds, limit)
-      .map((r) => ({ id: r.id, agentId: r.agent_id, time: r.created_at, ...JSON.parse(r.data) }));
   // Une ligne par action : sert à calculer les stats dans le fuseau du navigateur.
   const log = db()
     .prepare(
@@ -80,7 +76,8 @@ export const GET = authed(({ user }) => {
       .prepare("SELECT id, agent_id AS agentId, text FROM memories WHERE user_id = ? ORDER BY id DESC LIMIT 200")
       .all(user.id)
       .map((r) => ({ ...r })),
-    messages: list(["message", "reply"], 200).reverse(),
+    messages: recentMessages(user.id),
+    firstMessages: firstMessages(user.id),
     log: log.map((r) => ({ ...r })),
     approvals: db()
       .prepare("SELECT * FROM approvals WHERE user_id = ? ORDER BY created_at DESC LIMIT 100")

@@ -11,6 +11,7 @@ import { newTask } from "./web-memory";
 import { resumeAfterLogin, wantedService } from "./web-flows";
 import { listConnectors } from "./mcp";
 import { hasDocuments, messageWithFiles } from "./files";
+import { forgetFrom } from "./history";
 import { denPrompt } from "./den";
 import { memoryPrompt } from "./pok-tools";
 import { isGuest, runTool, toolDefinitions } from "./tools";
@@ -94,8 +95,9 @@ Les outils qui modifient ou envoient quelque chose attendent la validation de l'
 // Vérifie le Pok, ouvre le flux du modèle et enregistre la question.
 // Renvoie `run(emit, aborted)` qui déroule la réponse (outils compris) et l'enregistre.
 // from / fromId : nom et id du Pok qui parle, quand ce n'est pas l'utilisateur.
+// replace : id de la question que celle-ci remplace, avec sa réponse.
 // interactive : quelqu'un regarde le chat, la réponse peut attendre son accord avant de continuer.
-export async function startConversation({ user, row, text, signal, via = "web", from = "user", fromId = null, extra = {}, files = [], interactive = false }: { interactive?: boolean; files?: any[]; user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
+export async function startConversation({ user, row, text, signal, via = "web", from = "user", fromId = null, extra = {}, files = [], replace = null, interactive = false }: { replace?: number | null; interactive?: boolean; files?: any[]; user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
   const config = JSON.parse(row.config);
   if (config.paused) throw new Error("Ce Pok est en pause.");
   if (AGENT_TYPES[config.type].offline) throw new Error(AGENT_TYPES[config.type].offline);
@@ -109,10 +111,10 @@ export async function startConversation({ user, row, text, signal, via = "web", 
     // Chacun sa conversation : un membre d'équipe ne voit pas celle du propriétaire, et inversement.
     // Un invité sur Discord ne reprend que ce qui s'est déjà dit à des invités dans ce salon.
     .prepare(
-      `SELECT kind, data FROM activity WHERE agent_id = ? AND user_id = ? AND kind IN ('message', 'reply')
+      `SELECT kind, data FROM activity WHERE agent_id = ? AND user_id = ? AND kind IN ('message', 'reply') ${replace ? "AND id < ?" : ""}
        ${outsider ? "AND json_extract(data, '$.outsider') = ?" : ""} ORDER BY id DESC LIMIT 12`,
     )
-    .all(row.id, user.id, ...(outsider ? [channel ?? ""] : []))
+    .all(row.id, user.id, ...(replace ? [replace] : []), ...(outsider ? [channel ?? ""] : []))
     .reverse()
     .map((r) => {
       const data = JSON.parse(r.data);
@@ -186,6 +188,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
     }
     return first;
   }
+  if (replace) forgetFrom(user.id, row.id, replace);
   logActivity(user.id, row.id, "message", {
     from: "user",
     // `text` garde le nom du Pok pour l'historique du modèle ; `said` est le message seul, pour l'affichage.

@@ -29,11 +29,11 @@ export async function api(path, method = "GET", body?) {
 }
 
 // Réponse d'un agent : une ligne JSON par événement, au fil de l'eau.
-export async function streamChat(agentId, text, onEvent, signal, files = []) {
+export async function streamChat(agentId, text, onEvent, signal, files = [], replace: number | null = null) {
   const response = await request("/api/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ agentId, text, files }),
+    body: JSON.stringify({ agentId, text, files, replace }),
     signal,
   });
   if (!response.ok) {

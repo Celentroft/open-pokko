@@ -42,6 +42,7 @@ web/
 │       ├── tools.ts       outils des agents et validations
 │       ├── crew-tools.ts  outils pour créer, modifier, supprimer un Pok
 │       ├── handy-tools.ts liste, fichiers, graphiques, calcul, météo, change, flux
+│       ├── history.ts     messages : chargement, recherche, remplacement du dernier
 │       ├── scheduler.ts   réveil toutes les 30 s : rappels, réunions, discussions
 │       ├── bots.ts        envoi Telegram/Discord, vérification des tokens
 │       ├── discord.ts     Gateway, identité (nom, avatar, rôle), mentions, interactions
@@ -90,6 +91,9 @@ l'en-tête `Origin`.
 | `POST /api/agents`, `PATCH`/`DELETE /api/agents/[id]` | Agents et leurs bots |
 | `POST /api/agents/[id]/test` | Message de test sur un bot |
 | `POST /api/bots/verify` | Vérifier un token |
+| `GET /api/messages?agentId&before` | Messages plus anciens d'une conversation |
+| `GET /api/search?q` | Recherche dans ses conversations |
+| `POST /api/missions` | Programmer une mission toute prête |
 | `POST /api/todos`, `PATCH`/`DELETE /api/todos/[id]` | Liste de choses à faire |
 | `GET /api/calendar` | Les 7 prochains jours de Google Agenda, s'il est branché |
 | `POST /api/approvals/[id]` | Accepter ou refuser une action |

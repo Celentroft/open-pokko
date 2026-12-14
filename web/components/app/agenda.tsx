@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CalendarClock, Check, Plus } from "lucide-react";
 import { GoogleAgenda } from "@/components/app/google-agenda";
+import { MissionIdeas } from "@/components/app/mission-ideas";
 import { Todos } from "@/components/app/todos";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ function futureDay(time: number) {
 // Les missions, les rappels et les réunions de la bande, au même endroit.
 export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onComputers, onOpen, onAdd, onMission, onChange }: { computers: any[]; isAdmin: boolean; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onComputers: () => void; onMission: () => void; agenda: any; agents: any[]; onOpen: (id: string) => void; onAdd: () => void; onChange: () => Promise<void> }) {
   const [done, setDone] = useState<number[]>([]);
+  const [ideas, setIdeas] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();
   const [notifications, setNotifications] = useState(() => (typeof Notification === "undefined" ? "unsupported" : Notification.permission));
@@ -96,10 +98,11 @@ export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onC
       action={
         <div className="flex gap-2">
           <Button onClick={onAdd}><Plus size={15} /> {t("Rappel")}</Button>
-          <Button onClick={onMission}><Plus size={15} /> {t("Mission")}</Button>
+          <Button onClick={() => setIdeas(true)}><Plus size={15} /> {t("Mission")}</Button>
         </div>
       }
     >
+      {ideas && <MissionIdeas agents={agents} onClose={() => setIdeas(false)} onOther={onMission} onAdded={onChange} />}
       <div className="flex flex-col gap-8">
         <GoogleAgenda agents={agents} computers={computers} isAdmin={isAdmin} onAsk={onAsk} onAllow={onAllow} onComputers={onComputers} />
         <Todos todos={agenda.todos} onChange={onChange} />
@@ -137,7 +140,7 @@ export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onC
           </section>
         ))}
         {!days.length && !agenda.missions.length && (
-          <EmptyState icon={CalendarClock} title={t("Rien de prévu pour l’instant")}>
+          <EmptyState icon={CalendarClock} title={t("Rien de prévu pour l’instant")} action={<Button onClick={() => setIdeas(true)}>{t("Choisir une mission toute prête")}</Button>}>
             {t("« Rappelle-moi d’appeler Léa demain à 9 h » : un Pok s’en occupe.")}
           </EmptyState>
         )}

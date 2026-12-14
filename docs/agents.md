@@ -108,7 +108,7 @@ dans son Carnet.
 | Outil | Fait | Exemple à demander |
 |---|---|---|
 | `todo` | Ta liste de choses à faire, visible dans l'Agenda | « Ajoute : rendre le livre avant vendredi » |
-| `create_file`, `list_files` | Écrit un fichier texte ou de code, à ouvrir ou télécharger dans le chat | « Mets-moi ça dans un CSV » |
+| `create_file`, `list_files` | Écrit un fichier texte ou de code, à ouvrir ou télécharger dans le chat. Une page `.html` s'ouvre vivante : mini-jeu, minuteur, maquette | « Mets-moi ça dans un CSV », « Fais-moi un petit jeu de mémoire » |
 | `show_chart` | Barres ou courbes dans le chat, avec les chiffres en tableau | « Fais un graphique de mes dépenses » |
 | `suggest_replies` | Des réponses toutes prêtes, à cliquer | — |
 | `search_chats` | Retrouve un ancien message | « C'était quoi le restaurant dont on parlait ? » |
@@ -121,6 +121,9 @@ Aucun ne demande de clé. La météo et le change envoient la ville ou les devis
 rien d'autre. Ta liste, tes fichiers et tes anciens messages restent fermés aux invités ; un Pok en
 mode prudent n'a ni ta liste, ni tes anciens messages, ni les outils qui appellent un service ou gèrent
 les Poks.
+
+Une page écrite par un Pok tourne dans un cadre isolé : elle n'a accès ni à l'app, ni à ton compte, ni
+à Internet. Les fichiers d'une conversation se retrouvent dans le Carnet du Pok.
 
 ### Mémoire, rappels et équipe
 
@@ -136,6 +139,13 @@ l'équipe n'y ont pas accès.
 
 Sur Discord, chaque action à valider arrive avec des boutons (voir
 [Discord](discord.md#valider-une-action)).
+
+## Retrouver et corriger
+
+- **Ctrl K** (ou ⌘ K) cherche aussi dans tes conversations, sans s'occuper des accents ; choisir un
+  message ouvre la conversation à cet endroit. « Voir les messages précédents » remonte le fil.
+- Le crayon de ton dernier message permet de le réécrire : la réponse est refaite. « Réessayer »
+  remplace la réponse au lieu de reposer la question. Ce que le Pok a déjà fait (message envoyé, rappel créé) n'est pas annulé.
 
 ## Consultation entre agents
 

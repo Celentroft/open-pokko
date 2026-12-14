@@ -85,6 +85,8 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 🕳️ **Have its own computer** | A virtual desktop on your server with [Pokko Burrow](https://github.com/open-pokko/burrow): it sees the screen, clicks and types, and you can take over |
 | 💻 **Work on yours** | With the [Pokko Nest](https://github.com/open-pokko/nest) desktop app, in plan, ask, auto or no-limit mode, mouse and keyboard included if you allow it |
 | 🐣 **Hatch other Poks** | "Make me a Pok that follows cycling": you check the card, it joins the crew |
+| 🎮 **Build little pages** | Ask for a mini game, a timer or a mock-up: it opens right in the chat, sealed off from your account and the internet |
+| 🗓️ **Work on a schedule** | Ready-made missions: morning brief, news watch, page watch, weekly review |
 | 🧰 **Help every day** | To-do list, files to download, charts, exact maths, weather, currencies, news feeds |
 | 📅 **Set up Google Calendar** | One click in the Agenda, and a Pok does the configuration in front of you |
 | 📎 **Read your files** | Drop a PDF, a Word document, code or a picture into the chat |

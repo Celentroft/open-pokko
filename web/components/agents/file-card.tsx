@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Eye, FileText } from "lucide-react";
+import { Download, Eye, FileText, Play } from "lucide-react";
 import { Markdown } from "@/components/beautiful-ui/streaming-text";
+import { PageView } from "@/components/agents/page-view";
+import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
 import { Modal, ModalHeader } from "@/components/ui/modal";
@@ -18,7 +20,11 @@ function fenced(text: string, name: string) {
 }
 
 // Un fichier écrit par un Pok : à ouvrir ici, ou à télécharger.
+const isPage = (name: string) => /\.(html?|svg)$/i.test(name);
+
 export function FileCard({ file }: { file: { id: string; name: string; size: number } }) {
+  const page = isPage(file.name);
+  const [code, setCode] = useState(false);
   const [content, setContent] = useState<string | null>(null);
   const toast = useToast();
   const url = `/api/files/${file.id}`;
@@ -40,13 +46,15 @@ export function FileCard({ file }: { file: { id: string; name: string; size: num
         <span className="block truncate text-ui font-medium">{file.name}</span>
         <span className="block text-caption tabular-nums text-ink-3">{weight(file.size)}</span>
       </span>
-      <Button variant="ghost" icon aria-label={t("Aperçu de {0}", file.name)} onClick={preview}><Eye size={17} /></Button>
+      {page ? <Button size="sm" variant="primary" onClick={preview}><Play size={13} /> {t("Ouvrir")}</Button> : <Button variant="ghost" icon aria-label={t("Aperçu de {0}", file.name)} onClick={preview}><Eye size={17} /></Button>}
       <Button asChild icon><a href={url} download={file.name} aria-label={t("Télécharger {0}", file.name)}><Download size={17} /></a></Button>
       {content !== null && (
-        <Modal label={file.name} onClose={() => setContent(null)} className="max-w-3xl">
-          <ModalHeader title={file.name} onClose={() => setContent(null)} />
+        <Modal label={file.name} onClose={() => setContent(null)} className={page ? "max-w-5xl" : "max-w-3xl"}>
+          <ModalHeader title={file.name} onClose={() => setContent(null)}>
+            {page && <Segmented size="sm" label={t("Affichage")} value={code} onChange={setCode} options={[{ id: false, label: t("Page") }, { id: true, label: t("Code") }]} />}
+          </ModalHeader>
           <div className="max-h-[70dvh] overflow-y-auto px-6 pb-6 max-sm:px-4">
-            <Markdown text={/\.md$/i.test(file.name) ? content : fenced(content, file.name)} />
+            {page && !code ? <PageView source={content} title={file.name} /> : <Markdown text={/\.md$/i.test(file.name) ? content : fenced(content, file.name)} />}
           </div>
         </Modal>
       )}

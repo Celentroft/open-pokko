@@ -1,0 +1,75 @@
+import { db } from "./db";
+
+// L'historique des conversations : ce que l'app charge, ce qu'elle retrouve, ce qu'elle remplace.
+
+const SPOKEN = "kind IN ('message', 'reply')";
+// Au-delà, « Voir les messages précédents » va chercher la suite.
+const RECENT = 200;
+const PER_POK = 20;
+// Un saut vers un très vieux message charge tout ce qui suit, dans cette limite.
+const MAX_JUMP = 2000;
+const CONTEXT = 8;
+
+const shape = (r: any) => ({ id: r.id, agentId: r.agent_id, time: r.created_at, ...JSON.parse(r.data) });
+
+// Les derniers messages, et au moins les derniers de chaque Pok : une conversation calme ne paraît jamais vide.
+export const recentMessages = (userId: number) =>
+  db()
+    .prepare(
+      `SELECT id, agent_id, created_at, data FROM (
+        SELECT *, ROW_NUMBER() OVER (ORDER BY id DESC) AS n, ROW_NUMBER() OVER (PARTITION BY agent_id ORDER BY id DESC) AS nth
+        FROM activity WHERE user_id = ? AND ${SPOKEN}
+      ) WHERE n <= ${RECENT} OR nth <= ${PER_POK} ORDER BY id`,
+    )
+    .all(userId)
+    .map(shape);
+
+// Le tout premier message de chaque conversation : l'app sait s'il en reste à charger.
+export const firstMessages = (userId: number) =>
+  Object.fromEntries(db().prepare(`SELECT agent_id, MIN(id) AS id FROM activity WHERE user_id = ? AND ${SPOKEN} GROUP BY agent_id`).all(userId).map((r: any) => [r.agent_id, r.id]));
+
+// Les messages d'avant `before` : une page, ou tout depuis `from` (avec un peu de contexte).
+export function olderMessages(userId: number, agentId: string, before: number, from?: number) {
+  const where = `user_id = ? AND agent_id = ? AND ${SPOKEN} AND id < ?`;
+  if (!from) return db().prepare(`SELECT * FROM activity WHERE ${where} ORDER BY id DESC LIMIT 50`).all(userId, agentId, before).reverse().map(shape);
+  const start: any = db().prepare(`SELECT MIN(id) AS id FROM (SELECT id FROM activity WHERE ${where} ORDER BY id DESC LIMIT ${CONTEXT})`).get(userId, agentId, from);
+  return db().prepare(`SELECT * FROM activity WHERE ${where} AND id >= ? ORDER BY id DESC LIMIT ${MAX_JUMP}`).all(userId, agentId, before, start.id ?? from).reverse().map(shape);
+}
+
+const plain = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+// Cherche tous les mots, sans tenir compte des accents. Du plus récent au plus ancien.
+export function searchMessages(userId: number, query: string, { agentId, limit = 10, keep = () => true }: { agentId?: string; limit?: number; keep?: (row: any, data: any) => boolean } = {}) {
+  const words = plain(query).split(/\s+/).filter(Boolean).slice(0, 8);
+  if (!words.length) return [];
+  const found = [];
+  const rows = db().prepare(`SELECT id, agent_id, kind, created_at, data FROM activity WHERE user_id = ? AND ${SPOKEN} ${agentId ? "AND agent_id = ?" : ""} ORDER BY id DESC`);
+  for (const r of rows.iterate(userId, ...(agentId ? [agentId] : [])) as Iterable<any>) {
+    const data = JSON.parse(r.data);
+    const text = String(data.said ?? data.text ?? "");
+    const flat = plain(text);
+    if (!words.every((w) => flat.includes(w)) || !keep(r, data)) continue;
+    found.push({ id: r.id, agentId: r.agent_id, time: r.created_at, kind: r.kind, by: data.agent ?? null, text, at: Math.max(0, flat.indexOf(words[0])) });
+    if (found.length >= limit) break;
+  }
+  return found;
+}
+
+// La question que l'on réécrit : seulement la dernière de la conversation, et seulement la sienne.
+export function replaceable(userId: number, agentId: string, id: number) {
+  const last: any = db().prepare("SELECT id, data FROM activity WHERE user_id = ? AND agent_id = ? AND kind = 'message' ORDER BY id DESC LIMIT 1").get(userId, agentId);
+  if (!last || last.id !== id) return null;
+  const data = JSON.parse(last.data);
+  return data.agent || data.via || data.outsider !== undefined ? null : data;
+}
+
+// Efface cette question et sa réponse, avec les fichiers écrits et les demandes restées sans réponse.
+export function forgetFrom(userId: number, agentId: string, id: number) {
+  const where = `user_id = ? AND agent_id = ? AND ${SPOKEN} AND id >= ?`;
+  for (const r of db().prepare(`SELECT data FROM activity WHERE ${where}`).all(userId, agentId, id) as any[]) {
+    const data = JSON.parse(r.data);
+    for (const approval of data.approvals ?? []) db().prepare("UPDATE approvals SET status = 'rejected' WHERE id = ? AND user_id = ? AND status = 'pending'").run(approval, userId);
+    for (const tool of data.tools ?? []) if (tool.file) db().prepare("DELETE FROM files WHERE id = ? AND user_id = ?").run(tool.file.id, userId);
+  }
+  db().prepare(`DELETE FROM activity WHERE ${where}`).run(userId, agentId, id);
+}

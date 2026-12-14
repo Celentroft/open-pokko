@@ -222,6 +222,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   const [drafts, setDrafts] = useState(() => (typeof window === "undefined" ? {} : JSON.parse(sessionStorage.getItem("pokko-drafts") ?? "{}")));
   const [activity, setActivity] = useState({}); // agentId → thinking | working | done
   const [outbox, setOutbox] = useState(null); // message tapé à la bande, envoyé à l'ouverture du chat
+  const [focus, setFocus] = useState<{ agentId: string; id: number } | null>(null); // message retrouvé, à montrer
   const toast = useToast();
   const confirm = useConfirm();
   const invitations = useInvitations(reload);
@@ -383,6 +384,9 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onBack={() => go("overview")}
                 initial={outbox?.agentId === agent.id ? outbox.text : null}
                 onInitialSent={() => setOutbox(null)}
+                focus={focus?.agentId === agent.id ? focus.id : null}
+                onFocused={() => setFocus(null)}
+                firstMessage={data.firstMessages[agent.id]}
                 // Pok partagé : ses collègues sont ceux du même propriétaire.
                 agents={agent.shared ? data.shared.filter((a) => a.shared.ownerId === agent.shared.ownerId) : data.agents}
                 messages={data.messages.filter((m) => m.agentId === agent.id)}
@@ -477,7 +481,10 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
           }}
         />
       )}
-      {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
+      {palette && <CommandPalette commands={commands} agents={everyone} onMessage={(hit) => {
+        setFocus({ agentId: hit.agentId, id: hit.id });
+        go(hit.agentId);
+      }} onClose={() => setPalette(false)} />}
     </div>
   );
 }

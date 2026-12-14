@@ -14,6 +14,8 @@ function commit() {
 const nextConfig = {
   /* config options here */
   env: { NEXT_PUBLIC_COMMIT: commit() },
+  // Aucun cadre vers l'extérieur : une page écrite par un Pok (components/agents/page-view.tsx) ne peut pas emmener ses données ailleurs.
+  headers: async () => [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-src 'self'" }] }],
   // Serveur autonome (.next/standalone) : l'image Docker n'embarque que les fichiers utiles.
   output: "standalone",
   // Playwright lit des fichiers que l'analyse des imports ne voit pas : on embarque tout le paquet.

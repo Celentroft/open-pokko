@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Camera, Check, Globe, Laptop, Monitor, MousePointerClick, Pencil, Plug, Share2, Trash2, X } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
+import { FileCard } from "@/components/agents/file-card";
 import { LiveScreen } from "@/components/app/live-screen";
 import { TaskRows } from "@/components/beautiful-ui/task-rows";
 import { toolState } from "@/components/beautiful-ui/tool-chips";
@@ -154,9 +155,13 @@ type Props = {
   onPickComputer?: (id: string) => void;
 };
 
-function Notes({ agent, memories, reminders, routines = [], computers, crew, isAdmin, onChange, onAgenda, onExport, onBrowser, onComputer, onPickComputer }: Props) {
+// Les fichiers écrits dans la conversation, le dernier d'abord. Un nom réutilisé : seule la dernière version compte.
+const filesOf = (messages: any[]) => [...new Map<string, any>(messages.flatMap((m) => m.tools ?? []).filter((x) => x.file).map((x) => [x.file.name, x.file])).values()].reverse();
+
+function Notes({ messages, agent, memories, reminders, routines = [], computers, crew, isAdmin, onChange, onAgenda, onExport, onBrowser, onComputer, onPickComputer }: Props) {
   const tools = AGENT_TYPES[agent.type]?.tools !== "none";
   const [all, setAll] = useState(false);
+  const files = filesOf(messages);
   const can = [t("Chercher sur le web"), t("Lire une page web"), t("Retenir"), t("Te rappeler"), t("Tenir ta liste"), t("Créer des fichiers"), t("Tracer un graphique"), t("Calculer"), t("Météo et devises"), t("Créer d’autres Poks"), t("Réunir la bande")];
   return (
     <div className="flex flex-col gap-6">
@@ -193,6 +198,11 @@ function Notes({ agent, memories, reminders, routines = [], computers, crew, isA
             )}
           </Section>
         </>
+      )}
+      {files.length > 0 && (
+        <Section title={t("Fichiers")}>
+          <div className="flex flex-col">{files.slice(0, 10).map((f) => <FileCard key={f.id} file={f} />)}</div>
+        </Section>
       )}
       <Section title={t("Ce qu’il peut faire")}>
         {tools && !agent.shared && (

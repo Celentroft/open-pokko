@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, Lightbulb, MessagesSquare, Monitor, NotebookText, Package, Pause, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, Lightbulb, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
@@ -25,6 +25,7 @@ import { copyText } from "@/components/ui/feedback";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
+import { useHistory } from "@/components/agents/use-history";
 import { streamChat } from "@/lib/client";
 import { clock, dayLabel, integer, of, plural, seconds } from "@/lib/format";
 import { agentStatus, lastFailed } from "@/lib/status";
@@ -150,13 +151,18 @@ const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: t("une mi
 // Un message qui contient des blocs ```…``` : le texte reste en bulles, le code prend son cadre.
 const FENCED = /(^```[^\n`]*\n[\s\S]*?^```[ \t]*$)/m;
 
-function UserMessage({ text, time, via, files, agents = [], above, below }: { agents?: any[]; files?: any[]; text?: any; time?: any; via?: any; above?: boolean; below?: boolean }) {
+function UserMessage({ id, onEdit, text, time, via, files, agents = [], above, below }: { id?: number; onEdit?: () => void; agents?: any[]; files?: any[]; text?: any; time?: any; via?: any; above?: boolean; below?: boolean }) {
   const [copied, setCopied] = useState(false);
   const parts = String(text ?? "").split(FENCED).map((part) => part.trim()).filter(Boolean);
   return (
-    <div className={cn("flex max-w-[72%] flex-col items-end gap-1 self-end max-sm:max-w-[84%]", above ? "mt-[3px] joined-above" : "mt-3", below && "joined-below")}>
+    <div data-message={id} className={cn("flex max-w-[72%] flex-col items-end gap-1 self-end max-sm:max-w-[84%]", above ? "mt-[3px] joined-above" : "mt-3", below && "joined-below")}>
       {files?.length > 0 && <Attachments files={files} />}
       <div className={cn("group flex items-center justify-end gap-1", above && "joined-above", below && "joined-below")}>
+        {onEdit && (
+          <Tip label={t("Modifier")}>
+            <button type="button" aria-label={t("Modifier le message")} onClick={onEdit} className="grid size-7 shrink-0 place-items-center rounded-full text-ink-3 opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"><Pencil size={14} /></button>
+          </Tip>
+        )}
         <Tip label={copied ? t("Copié") : t("Copier le message")}>
           <button
             type="button"
@@ -346,7 +352,7 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
   const events = tools.map(eventOf).filter(Boolean);
   const people = [agent, ...agents.filter((a) => a.id !== agent.id)];
   return (
-    <div className="mt-3 flex w-full min-w-0 flex-col items-start gap-1">
+    <div data-message={message.id} className="mt-3 flex w-full min-w-0 flex-col items-start gap-1">
       {streaming && message.wait && <WaitNotice key={message.wait.until} wait={message.wait} />}
       {message.reasoning && <Thinking text={message.reasoning} working={thinking} ms={message.thinkMs} />}
       {waited > 0 && <p className="px-1 text-caption text-ink-3">{t("A réfléchi pendant")} {waited} s</p>}
@@ -422,11 +428,12 @@ const HOUR = 3600e3;
 const moment = (time) => `${dayLabel(time)} ${clock(time)}`;
 
 export function AgentWorkspace({
-  agent, agents = [], messages, approvals, draft, onDraft, activity, pending: pendingCount,
+  agent, agents = [], messages: recent, approvals, focus, onFocused, firstMessage, draft, onDraft, activity, pending: pendingCount,
   computers = [], onPickComputer,
   memories = [], reminders = [], routines = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, isAdmin, onChange, onConfigure, onPause, onClear, onProviders, onBrowser, onComputer,
-}: { onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
+}: { focus?: number | null; onFocused?: () => void; firstMessage?: number; onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   const [panel, setPanel] = useInspector();
+  const { messages, loadOlder, loading, more } = useHistory(agent.id, recent, firstMessage);
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
   // Les Poks cités dans la question : ils arrivent, puis repartent quand la réponse est finie.
   const [guests, setGuests] = useState<Guest[]>([]);
@@ -444,6 +451,7 @@ export function AgentWorkspace({
   const abort = useRef(null);
   const [files, setFiles] = useState<Upload[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null); // id de la question qu'on réécrit
   const [exporting, setExporting] = useState(false);
   const toast = useToast();
 
@@ -473,7 +481,8 @@ export function AgentWorkspace({
     if (!el) return;
     if (follow.current) el.scrollTop = el.scrollHeight;
     else setBelow(true);
-  }, [shown.length, pending?.reply]);
+    // Le dernier message seulement : charger les anciens n'est pas une nouveauté.
+  }, [shown.at(-1)?.id, pending?.reply]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -494,10 +503,12 @@ export function AgentWorkspace({
     el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }
 
-  async function send(question, attached: Upload[] = []) {
+  async function send(question, attached: Upload[] = [], replace: number | null = null) {
     if (pending) return;
+    setEditing(null);
     question ||= "Regarde ce que je t’envoie.";
-    const base = { after: messages.at(-1)?.id ?? 0, question, files: attached, reply: EMPTY, approvals: [] };
+    const kept = replace ? messages.find((m) => m.id === replace)?.files : null;
+    const base = { after: replace ? replace - 1 : (messages.at(-1)?.id ?? 0), question, files: attached.length ? attached : (kept ?? []), reply: EMPTY, approvals: [] };
     setFiles([]);
     follow.current = true;
     setPending(base);
@@ -531,6 +542,7 @@ export function AgentWorkspace({
         },
         abort.current.signal,
         attached,
+        replace,
       );
     } catch (e) {
       if (e.name !== "AbortError") {
@@ -582,6 +594,42 @@ export function AgentWorkspace({
   }, []);
 
   const mine = (m) => m?.from === "user" && !m.agent;
+  // Seule la dernière question se réécrit : la suite de la conversation en dépend.
+  const lastAsked = shown.findLast((m) => m.from === "user");
+  const editable = !pending && !offline && mine(lastAsked) && !lastAsked.via && lastAsked.outsider === undefined ? lastAsked.id : null;
+
+  // Message retrouvé par la recherche : on le charge s'il est vieux, puis on le montre.
+  const searched = useRef<number | null>(null);
+  useEffect(() => {
+    if (!focus) return;
+    if (!messages.some((m) => m.id === focus)) {
+      // Une seule tentative : il a pu être effacé entre-temps.
+      if (searched.current === focus) return void (!loading && onFocused?.());
+      searched.current = focus;
+      return void loadOlder(focus);
+    }
+    searched.current = null;
+    follow.current = false;
+    const el = scroller.current?.querySelector(`[data-message="${focus}"]`);
+    el?.scrollIntoView({ block: "center" });
+    el?.animate([{ backgroundColor: "var(--active)" }, { backgroundColor: "transparent" }], { duration: 1800, easing: "ease-out" });
+    onFocused?.();
+  }, [focus, messages, loading]);
+
+  function edit(m) {
+    setEditing(m.id);
+    onDraft(m.text);
+    setTimeout(() => composer.current?.querySelector("textarea")?.focus(), 50);
+  }
+
+  async function showOlder() {
+    const el = scroller.current;
+    const bottom = el.scrollHeight - el.scrollTop;
+    follow.current = false;
+    await loadOlder();
+    // La lecture reste où elle était, les anciens messages s'ajoutent au-dessus.
+    requestAnimationFrame(() => (el.scrollTop = el.scrollHeight - bottom));
+  }
   const screen = agent.shared ? undefined : () => setPanel("screen");
   const items = [];
   shown.forEach((m, i) => {
@@ -593,7 +641,7 @@ export function AgentWorkspace({
       m.from === "user" && m.agent ? (
         <PeerMessage key={m.id} message={m} agents={agents} />
       ) : m.from === "user" ? (
-        <UserMessage key={m.id} text={m.text} time={m.time} via={m.via} files={m.files} agents={agents} above={follows(before, m)} below={follows(m, next)} />
+        <UserMessage key={m.id} id={m.id} onEdit={m.id === editable ? () => edit(m) : undefined} text={m.text} time={m.time} via={m.via} files={m.files} agents={agents} above={follows(before, m)} below={follows(m, next)} />
       ) : (
         <AgentMessage
           key={m.id}
@@ -604,7 +652,7 @@ export function AgentWorkspace({
           onDecide={onDecide}
           onScreen={screen}
           onPick={!pending && !offline && i === shown.length - 1 ? send : undefined}
-          onRetry={!pending && !offline && i === shown.length - 1 && mine(before) && !before.files ? () => send(before.text) : undefined}
+          onRetry={i === shown.length - 1 && before && before.id === editable ? () => send(before.text, [], before.id) : undefined}
         />
       ),
     );
@@ -698,6 +746,7 @@ export function AgentWorkspace({
                 <EmptyChat agent={agent} onSend={send} disabled={!!offline} />
               ) : (
                 <>
+                  {more && <Button size="sm" variant="ghost" busy={loading} onClick={showOlder} className="my-2 self-center">{t("Voir les messages précédents")}</Button>}
                   {items}
                   {pending && (
                     <>
@@ -732,6 +781,13 @@ export function AgentWorkspace({
           {offline ? (
             <OfflineBanner agent={agent} reason={offline} onResume={onPause} onProviders={onProviders} />
           ) : (
+            <>
+            {editing && (
+              <p className="mb-1.5 flex items-center gap-2 pl-4 text-caption text-muted-foreground">
+                <Pencil size={13} aria-hidden /> <span className="min-w-0 flex-1 truncate">{t("Tu modifies ton dernier message : sa réponse sera refaite.")}</span>
+                <Button size="sm" variant="ghost" onClick={() => { setEditing(null); onDraft(""); }}>{t("Annuler")}</Button>
+              </p>
+            )}
             <PromptBar
               placeholder={t("Écrire à {0}…", agent.name)}
               sources={peerSources(agents, agent)}
@@ -739,7 +795,7 @@ export function AgentWorkspace({
               busy={!!pending}
               draft={draft}
               onDraft={onDraft}
-              onSend={(text) => send(text, files)}
+              onSend={(text) => send(text, files, editing)}
               actions={composerActions}
               onVoice={voice.enabled ? (text) => {
                 // Quand on parle, on attend une réponse à voix haute.
@@ -752,6 +808,7 @@ export function AgentWorkspace({
               onStop={() => abort.current?.abort()}
               autoFocus
             />
+            </>
           )}
         </div>
       </div>
