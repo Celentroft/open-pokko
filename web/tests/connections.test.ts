@@ -9,8 +9,9 @@ import { CATALOG } from "@/lib/connectors";
 import { insertAgent } from "@/lib/server/agents";
 import { db, setSetting } from "@/lib/server/db";
 import { addHook, editHook, HookError, listHooks, readPayload, receive } from "@/lib/server/hooks";
-import { addConnector, addHost, callTool, connectorTools, finishLogin, listConnectors, listHosts, removeHost } from "@/lib/server/mcp";
-import { authorizeCommand, KeyNeeded, readHost, sshKey, validKey } from "@/lib/server/servers";
+import { encrypt } from "@/lib/server/secret";
+import { addConnector, addHost, callTool, connectorTools, finishLogin, listConnectors, learnSystems, listHosts, removeHost } from "@/lib/server/mcp";
+import { authorizeCommand, KeyNeeded, readHost, readOs, sshKey, validKey } from "@/lib/server/servers";
 import { SERVICES } from "@/lib/server/services";
 import { readCalendar } from "@/lib/server/services/ical";
 import { guessServers } from "@/lib/server/services/mail";
@@ -131,7 +132,7 @@ function sshServer(hostKey: string, { password = "", keys = [] as string[] } = {
           const stream = ok();
           const added = command.match(/ssh-ed25519 \S+/)?.[0];
           if (added) keys.push(added);
-          stream.write(command.includes("docker logs") ? "ligne 1\nligne 2\n" : "tout va bien\n");
+          stream.write(command.includes("/etc/pve") ? "ubuntu|Ubuntu 26.04 LTS\n" : command.includes("docker logs") ? "ligne 1\nligne 2\n" : "tout va bien\n");
           stream.exit(command.includes("échoue") ? 3 : 0);
           stream.end();
         }),
@@ -174,6 +175,12 @@ test("serveurs : la clé, le mot de passe une seule fois, les outils", async () 
   await addHost(user, { ...input, name: "nas", user: "autre", replace: "maison" });
   assert.deepEqual(listHosts(user), [{ ...host, name: "nas", user: "autre" }]);
   await assert.rejects(() => addHost(user, { ...input, replace: "maison" }), /n’existe plus/);
+  // Un serveur branché avant qu'on retienne son système.
+  assert.equal(host.os.id, "ubuntu");
+  const { os, ...before } = listHosts(user)[0];
+  db().prepare("UPDATE connectors SET config = ? WHERE id = ?").run(encrypt(JSON.stringify({ transport: "ssh", hosts: [before] })), row.id);
+  await learnSystems(user);
+  assert.deepEqual(listHosts(user), [{ ...before, os }]);
   removeHost(user, "nas");
   assert.equal(listConnectors(user).length, 0);
 });
@@ -190,6 +197,12 @@ test("serveurs : une machine qui change d'identité est refusée", async () => {
   const row: any = db().prepare("SELECT * FROM connectors WHERE user_id = ?").get(user);
   await assert.rejects(() => callTool(row, "server_run", { server: "web", command: "ls" }), /a changé/);
   assert.deepEqual(impostor.ran, []);
+});
+
+test("serveurs : le système, pour son logo", () => {
+  assert.deepEqual(readOs("ubuntu|Ubuntu 26.04 LTS\n"), { id: "ubuntu", label: "Ubuntu 26.04 LTS" });
+  assert.deepEqual(readOs("linux|"), { id: "linux", label: "" });
+  for (const odd of ["", "tout va bien", "a b|c", "../x|y"]) assert.deepEqual(readOs(odd), { id: "", label: "" });
 });
 
 test("serveurs : une clé illisible est refaite, une bonne est gardée", () => {

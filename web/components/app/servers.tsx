@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, ExternalLink, Pencil, Plus, Server, SlidersHorizontal, X } from "lucide-react";
 import { ConnectorLogo } from "@/components/app/connector-logo";
+import { OsLogo } from "@/components/app/os-logo";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { copyText, useConfirm, useToast } from "@/components/ui/feedback";
@@ -26,8 +27,11 @@ export function Servers({ onTools, onChange }: { onTools: () => void; onChange: 
 
   const load = useCallback(async () => {
     try {
-      setData(await api("servers"));
+      const now = await api("servers");
+      setData(now);
       setError("");
+      // Un serveur dont on ne connaît pas encore le système : la réponse peut prendre quelques secondes.
+      if (now.hosts.some((h) => !h.os)) api("servers?systems=1").then(setData, () => {});
     } catch (e) {
       setError(e.message);
     }
@@ -61,10 +65,10 @@ export function Servers({ onTools, onChange }: { onTools: () => void; onChange: 
           <ul className={cn(CARD, "divide-y divide-border")}>
             {hosts.map((h) => (
               <li key={h.name} className="flex items-center gap-3 px-3.5 py-3">
-                <ConnectorLogo id="servers" size={32} />
+                <OsLogo id={h.os?.id} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-ui font-medium">{h.name}</span>
-                  <span className="block truncate text-caption text-muted-foreground">{h.user}@{h.host}{h.port !== 22 && `:${h.port}`}</span>
+                  <span className="block truncate text-caption text-muted-foreground">{h.user}@{h.host}{h.port !== 22 && `:${h.port}`}{h.os?.label && ` · ${h.os.label}`}</span>
                 </span>
                 <Button variant="ghost" size="sm" icon aria-label={t("Modifier {0}", h.name)} onClick={() => setAdding({ ...h, replace: h.name })} className="text-ink-3"><Pencil size={14} /></Button>
                 <Button variant="ghost" size="sm" icon aria-label={t("Retirer {0}", h.name)} onClick={() => remove(h)} className="text-ink-3"><X size={15} /></Button>

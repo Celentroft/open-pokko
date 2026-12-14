@@ -396,6 +396,16 @@ export async function addHost(userId: number, input: any) {
   else save(userId, { name: "Mes serveurs", catalog: "servers", config }, serverTools(hosts));
 }
 
+// Les serveurs branchés avant qu'on retienne leur système : on le leur demande une fois.
+export async function learnSystems(userId: number) {
+  const found = await Promise.all(listHosts(userId).filter((h) => !h.os).map((h) => checkHost(userId, h).catch(() => null)));
+  // Relu après coup : la liste a pu changer.
+  const row = serversRow(userId);
+  if (!row || !found.some(Boolean)) return;
+  const hosts = listHosts(userId).map((h) => ({ ...h, os: h.os ?? found.find((f) => f?.name === h.name && f.host === h.host)?.os }));
+  replaceTools(row, { transport: "ssh", hosts }, serverTools(hosts));
+}
+
 export function removeHost(userId: number, name: string) {
   const row = serversRow(userId);
   const hosts = listHosts(userId).filter((h) => h.name !== name);

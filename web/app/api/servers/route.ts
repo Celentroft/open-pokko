@@ -1,10 +1,13 @@
 import { admin, fail } from "@/lib/server/api";
-import { addHost, keyCommand, listHosts, removeHost } from "@/lib/server/mcp";
+import { addHost, keyCommand, learnSystems, listHosts, removeHost } from "@/lib/server/mcp";
 import { KeyNeeded } from "@/lib/server/servers";
 import { tailnet } from "@/lib/server/tailnet";
 
 // Les serveurs joignables en SSH, et le réseau Tailscale qui y mène.
-export const GET = admin(async ({ user }) => Response.json({ hosts: listHosts(user.id), tailscale: await tailnet() }));
+export const GET = admin(async ({ request, user }) => {
+  if (new URL(request.url).searchParams.has("systems")) await learnSystems(user.id);
+  return Response.json({ hosts: listHosts(user.id), tailscale: await tailnet() });
+});
 
 export const POST = admin(async ({ user, body }) => {
   try {

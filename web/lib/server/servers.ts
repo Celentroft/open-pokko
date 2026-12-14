@@ -7,7 +7,7 @@ import { dial } from "./tailnet";
 // Les serveurs de l'utilisateur, par SSH. Open-Pokko a sa propre clé : aucun mot de passe n'est gardé.
 // Sur une machine qui a « Tailscale SSH », il n'y a même pas de clé : Tailscale sait déjà qui se connecte.
 
-export type Host = { name: string; host: string; port: number; user: string; fingerprint: string };
+export type Host = { name: string; host: string; port: number; user: string; fingerprint: string; os?: { id: string; label: string } };
 
 const MAX_OUTPUT = 12_000;
 const READY_MS = 20_000;
@@ -145,18 +145,28 @@ function exec(client: SshClient, command: string, seconds: number): Promise<{ co
   });
 }
 
+// Le système, pour son logo. Proxmox se dit « Debian » : on le reconnaît à son dossier.
+const OS = '. /etc/os-release 2>/dev/null; if [ -d /etc/pve ]; then ID=proxmox; PRETTY_NAME="Proxmox VE"; fi; case "$(uname -s)" in Darwin) ID=macos; PRETTY_NAME="macOS $(sw_vers -productVersion)";; esac; echo "${ID:-linux}|$PRETTY_NAME"';
+
+export function readOs(text: string): Host["os"] {
+  const [, id = "", label = ""] = text.trim().match(/^([a-z0-9._-]{1,40})\|([^\n]*)$/) ?? [];
+  return { id, label: label.trim().slice(0, 60) };
+}
+
 // Vérifie qu'on peut entrer, et renvoie l'identité du serveur, à retenir.
 export async function checkHost(userId: number, host: Host, password?: string): Promise<Host> {
   const { client, fingerprint } = await open(userId, host, password);
+  let os: Host["os"];
   try {
-    if (password) {
+    if (!password) os = readOs(await exec(client, OS, 10).then((r) => r.text, () => ""));
+    else {
       const done = await exec(client, authorizeCommand(sshKey(userId).public), 15);
       if (done.code !== 0) throw new Error(`Connecté, mais impossible d’ajouter la clé : ${done.text.slice(0, 200)}`);
     }
   } finally {
     client.end();
   }
-  const known = { ...host, fingerprint };
+  const known = { ...host, fingerprint, os };
   // Après le mot de passe, on s'assure que la clé suffit.
   return password ? checkHost(userId, known) : known;
 }
