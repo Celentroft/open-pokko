@@ -5,10 +5,11 @@ import { ArrowUp, Command, Paperclip, Plus, Square } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Attachments } from "@/components/agents/attachments";
 import { MicButton } from "@/components/agents/voice";
-import { MentionMirror, splitMentions } from "@/components/agents/mention";
+import { MentionMirror } from "@/components/agents/mention";
 import { Button } from "@/components/ui/button";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
+import { splitMentions } from "@/lib/mentions";
 import { t } from "@/lib/i18n";
 
 // Le dernier @mot ou /mot en cours de frappe.
@@ -125,7 +126,7 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
               {peers.map((row) => option(row, rows.indexOf(row)))}
             </>
           )}
-          {data.length > 0 && menu === "at" && <div className="px-2 pb-1 pt-2 text-micro font-medium text-ink-3">{t("Données")}</div>}
+          {data.length > 0 && menu === "at" && <div className="px-2 pb-1 pt-2 text-micro font-medium text-ink-3">{t("Tout le monde")}</div>}
           {data.map((row) => option(row, rows.indexOf(row)))}
           {!rows.length && <div className="flex h-9 items-center px-2 text-ui text-ink-3">{t("Aucun résultat pour «")} {query} »</div>}
           <div className="mt-1 flex items-center gap-3 border-t border-line px-2 pb-1 pt-1.5 text-micro text-ink-3">

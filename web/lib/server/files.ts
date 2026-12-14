@@ -148,9 +148,9 @@ export const FILE_TOOLS = {
       additionalProperties: false,
     },
     chip: (a) => String(a.name ?? ""),
-    async run(args, { user, row, outsider }) {
+    async run(args, { user, row, outsider, group }) {
       if (outsider) throw new Error("Réservé au propriétaire de ce Pok.");
-      const files: any[] = db().prepare("SELECT name, text FROM files WHERE user_id = ? AND agent_id = ? AND kind = 'text' ORDER BY created_at DESC").all(user.id, row.id);
+      const files: any[] = db().prepare("SELECT name, text FROM files WHERE user_id = ? AND agent_id = ? AND kind = 'text' ORDER BY created_at DESC").all(user.id, group ?? row.id);
       const wanted = String(args.name ?? "").trim().toLowerCase();
       const file = files.find((f) => f.name.toLowerCase() === wanted) ?? files.find((f) => f.name.toLowerCase().includes(wanted));
       if (!file) throw new Error(`Fichier introuvable. Disponibles : ${files.map((f) => f.name).join(", ") || "aucun"}.`);

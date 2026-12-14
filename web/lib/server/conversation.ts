@@ -104,8 +104,9 @@ Les outils qui modifient ou envoient quelque chose attendent la validation de l'
 // Renvoie `run(emit, aborted)` qui déroule la réponse (outils compris) et l'enregistre.
 // from / fromId : nom et id du Pok qui parle, quand ce n'est pas l'utilisateur.
 // replace : id de la question que celle-ci remplace, avec sa réponse.
+// group : la conversation d'un groupe (lib/server/groups.ts) : son histoire et son journal remplacent ceux du Pok.
 // interactive : quelqu'un regarde le chat, la réponse peut attendre son accord avant de continuer.
-export async function startConversation({ user, row, text, signal, via = "web", from = "user", fromId = null, extra = {}, files = [], replace = null, interactive = false }: { replace?: number | null; interactive?: boolean; files?: any[]; user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
+export async function startConversation({ user, row, text, signal, via = "web", from = "user", fromId = null, extra = {}, files = [], replace = null, interactive = false, group = null }: { group?: { id: string; prompt: string; history: any[]; save: (reply: AgentReply) => void } | null; replace?: number | null; interactive?: boolean; files?: any[]; user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
   const config = JSON.parse(row.config);
   if (config.paused) throw new Error("Ce Pok est en pause.");
   if (AGENT_TYPES[config.type].offline) throw new Error(AGENT_TYPES[config.type].offline);
@@ -116,7 +117,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   // Salon Discord d'où vient la conversation. `outsider` : la personne n'est pas le propriétaire du bot.
   const channel = extra.discordChannel?.id ?? null;
   const outsider = !!extra.outsider;
-  const history = db()
+  const history = group ? group.history : db()
     // Une mission compare avec ses anciens comptes rendus : un nouveau sujet ne les efface pas.
     // Chacun sa conversation : un membre d'équipe ne voit pas celle du propriétaire, et inversement.
     // Un invité sur Discord ne reprend que ce qui s'est déjà dit à des invités dans ce salon.
@@ -135,7 +136,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   let model = modelFor(line.provider, config.model);
   const open = (withTools?: any) => openStream(line.provider, { model, messages, tools: withTools, signal, onWait, patience: line.patience });
   const messages = [
-    { role: "system", content: systemPrompt(config, via, colleagues(row)) },
+    { role: "system", content: systemPrompt(config, via, group ? [] : colleagues(row)) + (group?.prompt ?? "") },
     ...history,
     { role: "user", content: (files.length ? messageWithFiles(user.id, text, files) : from === "user" ? text : `${from} (agent) : ${text}`) as any },
   ];
@@ -165,9 +166,9 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   if (config.computer && !guest && !noTools && !cautious) messages[0].content += computerPrompt(user.id, config);
   const library = documentsOf(row, guest);
   messages[0].content += documentsPrompt(library, text, !noTools);
-  const tagged = from === "user" && mentionsColleague(row, text);
-  // Les outils de lecture ne sont proposés qu'à un Pok qui a de quoi lire.
-  const useless = new Set([...(hasDocuments(user.id, row.id) ? [] : ["read_file"]), ...(library.length ? [] : ["search_documents", "read_document"])]);
+  const tagged = !group && from === "user" && mentionsColleague(row, text);
+  // Les outils de lecture ne sont proposés qu'à un Pok qui a de quoi lire. Dans un groupe, les Poks se parlent directement.
+  const useless = new Set([...(hasDocuments(user.id, group?.id ?? row.id) ? [] : ["read_file"]), ...(library.length ? [] : ["search_documents", "read_document"]), ...(group ? ["ask_agent", "group_discussion", "team_vote", "suggest_replies"] : [])]);
   const offered = () => toolDefinitions(via, guest, guest ? {} : extraTools(user.id, row), cautious).filter((t) => !useless.has(t.function.name));
   const available = offered();
   let tools = !noTools ? available : tagged ? available.filter((t) => ["ask_agent", "group_discussion"].includes(t.function.name)) : undefined;
@@ -175,7 +176,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
     messages[0].content += "\nL'utilisateur a tagué un ou plusieurs collègues avec @ : consulte chacun d'eux avec l'outil ask_agent avant de répondre, puis rapporte ce qu'ils ont dit. S'il demande que vous discutiez ensemble, utilise plutôt group_discussion.";
   }
   // Demande de brancher un service : on lance le parcours sans attendre que le modèle y pense.
-  const wanted = interactive && from === "user" && tools?.some((t) => t.function.name === "connector_connect") && user.role === "admin" ? wantedService(text) : null;
+  const wanted = interactive && !group && from === "user" && tools?.some((t) => t.function.name === "connector_connect") && user.role === "admin" ? wantedService(text) : null;
   const shortcut = wanted && !listConnectors(user.id).some((c) => c.catalog === wanted && !c.outdated) ? { id: "auto_connect", name: "connector_connect", arguments: JSON.stringify({ connector: wanted }) } : null;
   // Les attentes du contrôle de débit sont signalées au chat (« nouvel essai dans 8 s »).
   let notify: (wait: any) => void = () => {};
@@ -203,7 +204,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
     return first;
   }
   if (replace) forgetFrom(user.id, row.id, replace);
-  logActivity(user.id, row.id, "message", {
+  if (!group) logActivity(user.id, row.id, "message", {
     from: "user",
     // `text` garde le nom du Pok pour l'historique du modèle ; `said` est le message seul, pour l'affichage.
     text: from === "user" ? text : `${from} : ${text}`,
@@ -447,7 +448,8 @@ export async function startConversation({ user, row, text, signal, via = "web", 
       reply.tokens = tokens;
       logActivity(user.id, row.id, "tokens", { ...tokens, model });
     }
-    logActivity(user.id, row.id, "reply", reply);
+    if (group) group.save(reply);
+    else logActivity(user.id, row.id, "reply", reply);
     busy().delete(row.id);
     return reply;
   };

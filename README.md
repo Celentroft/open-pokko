@@ -81,6 +81,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 |---|---|
 | 🎭 **Have a personality** | A role, your own instructions and a face you design |
 | 💬 **Team up** | Consult each other, hold debates, vote, meet every day |
+| 👯 **Join a group chat** | Put up to six Poks in one conversation: they answer in turn, read each other, or carry on by themselves |
 | 🧠 **Remember** | Notes and reminders that carry across conversations |
 | 🕳️ **Have its own computer** | A virtual desktop on your server with [Pokko Burrow](https://github.com/open-pokko/burrow): it sees the screen, clicks and types, and you can take over |
 | 💻 **Work on yours** | With the [Pokko Nest](https://github.com/open-pokko/nest) desktop app, in plan, ask, auto or no-limit mode, mouse and keyboard included if you allow it |

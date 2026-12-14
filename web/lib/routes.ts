@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 
-// Vue courante dans l'URL : #/team, #/agent/<id>… Le rechargement et « Précédent » fonctionnent.
+// Vue courante dans l'URL : #/team, #/agent/<id>, #/group/<id>… Le rechargement et « Précédent » fonctionnent.
 // « overview » et « band » montrent la même page sur grand écran ; sur mobile, « overview » est la liste des Poks.
 export const PAGES = ["overview", "band", "agenda", "documents", "shop", "connectors", "computers", "team"];
 export const isPage = (view: string) => PAGES.includes(view);
 
+// Un groupe a sa propre forme de vue, pour ne jamais être pris pour un Pok.
+export const groupView = (id: string) => `group/${id}`;
+
 const parseRoute = (hash: string) => {
   const [page, id] = hash.replace(/^#\/?/, "").split("/");
   if (page === "agent" && id) return id;
+  if (page === "group" && id) return groupView(id);
   return isPage(page) ? page : "overview";
 };
-const routeHash = (view: string) => (view === "overview" ? "#/" : isPage(view) ? `#/${view}` : `#/agent/${view}`);
+const routeHash = (view: string) => (view === "overview" ? "#/" : isPage(view) || view.startsWith("group/") ? `#/${view}` : `#/agent/${view}`);
 
 export function useRoute(): [string, (next: string) => void] {
   const [view, setView] = useState(() => (typeof window === "undefined" ? "overview" : parseRoute(window.location.hash)));

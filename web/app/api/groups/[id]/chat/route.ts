@@ -1,0 +1,29 @@
+import { authed, eventStream, fail } from "@/lib/server/api";
+import { relay } from "@/lib/server/relay";
+import { saveFiles } from "@/lib/server/files";
+import { findGroup, startRound, stopGroup } from "@/lib/server/groups";
+
+// Un message au groupe, ou `chat: true` pour laisser les Poks continuer entre eux. Les réponses arrivent l'une après l'autre.
+export const POST = authed(async ({ user, body, params }) => {
+  const group = findGroup(user.id, params.id);
+  if (!group) return fail("Groupe introuvable.", 404);
+  const chat = body.chat === true;
+  const uploads = !chat && Array.isArray(body.files) ? body.files : [];
+  const text = String(body.text ?? "").trim().slice(0, 4000) || (uploads.length ? "Regardez ce que je vous envoie." : "");
+  if (!text && !chat) return fail("Message invalide.");
+  if (!relay().provider) return fail("Aucun fournisseur IA n'est configuré (Réglages → Fournisseurs IA).", 502);
+  const abort = new AbortController();
+  try {
+    const files = uploads.length ? await saveFiles(user.id, group.id, uploads) : [];
+    // Plusieurs Poks, leurs outils et tes accords : il faut du temps.
+    return eventStream(abort, startRound({ user, group, text, files, chat, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30 * 60_000)]) }));
+  } catch (error) {
+    return fail(error.message, 409);
+  }
+});
+
+// Arrête la réponse en cours, même si elle a été lancée depuis un autre onglet.
+export const DELETE = authed(({ user, params }) => {
+  if (findGroup(user.id, params.id)) stopGroup(params.id);
+  return Response.json({ ok: true });
+});

@@ -225,6 +225,20 @@ conclut. Sur Discord, chaque Pok qui a son bot poste lui-même ; les autres sont
 Jusqu'à 5 Poks et 12 messages. Chaque message est une requête au modèle : avec une offre gratuite,
 la discussion marque des pauses pour respecter la limite de débit.
 
+## Groupes
+
+« + » → **Nouveau groupe** : choisis de 2 à 6 Poks. Tu écris au groupe, et chacun répond à son tour en
+lisant ce que les autres viennent de dire. Un Pok qui n'a rien à ajouter se tait.
+
+- `@Nom` : seuls les Poks cités répondent. `@tous` : tout le monde.
+- Un Pok peut en appeler un autre avec `@Nom` : il répond à la suite (4 réponses de plus au maximum).
+- **Les laisser discuter** : ils continuent entre eux, 10 messages au plus. Le bouton d'arrêt les coupe.
+- Chaque Pok garde ses outils et ses souvenirs. Ses demandes d'accord s'affichent dans le groupe.
+- Le groupe a sa propre conversation : celle que tu as avec chaque Pok n'est pas mêlée.
+
+Chaque Pok qui répond consomme des tokens : à six, une question coûte environ six réponses. Un Pok en
+mode prudent (venu du Shop) ne peut pas entrer dans un groupe avant que tu lui fasses confiance.
+
 ## Réunion quotidienne
 
 Dis à un Pok « fais une réunion tous les jours à 9 h » (sujet au choix), puis valide. Chaque jour à

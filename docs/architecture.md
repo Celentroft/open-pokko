@@ -46,6 +46,7 @@ web/
 │       ├── documents.ts   documents confiés aux Poks : découpe, recherche FTS5, sources
 │       ├── push.ts        notifications sur les appareils (Web Push, table push_devices)
 │       ├── backup.ts     une copie de la base par jour (data/backups, 7 gardées)
+│       ├── groups.ts      groupes : tours de parole, tables groups et group_messages
 │       ├── history.ts     messages : chargement, recherche, remplacement du dernier
 │       ├── scheduler.ts   réveil toutes les 30 s : rappels, réunions, discussions
 │       ├── bots.ts        envoi Telegram/Discord, vérification des tokens
@@ -103,6 +104,8 @@ l'en-tête `Origin`.
 | `POST /api/agents`, `PATCH`/`DELETE /api/agents/[id]` | Agents et leurs bots |
 | `POST /api/agents/[id]/test` | Message de test sur un bot |
 | `POST /api/bots/verify` | Vérifier un token |
+| `POST /api/groups`, `GET`/`PATCH`/`DELETE /api/groups/[id]` | Groupes de Poks, messages plus anciens |
+| `POST`/`DELETE /api/groups/[id]/chat` | Message au groupe (flux NDJSON), arrêter la réponse |
 | `GET /api/messages?agentId&before` | Messages plus anciens d'une conversation |
 | `POST`/`DELETE /api/agents/[id]/topic` | Nouveau sujet (l'annuler tant que rien n'est dit) |
 | `GET /api/agents/[id]/transcript` | Sa conversation, en Markdown |

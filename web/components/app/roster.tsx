@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, Laptop, Library, LogOut, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
+import { CalendarClock, Laptop, Library, LogOut, MessagesSquare, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
 import { AgentAvatar, AvatarCluster } from "@/components/agents/agent-avatar";
 import { Wordmark } from "@/components/brand/pok";
 import { UserAvatar } from "@/components/settings/user-avatar";
@@ -11,6 +11,7 @@ import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES } from "@/lib/agents";
 import { clock, dayLabel, excerpt, shortDate } from "@/lib/format";
 import { store, useMedia, usePins } from "@/lib/hooks";
+import { groupView } from "@/lib/routes";
 import { agentStatus, lastFailed } from "@/lib/status";
 import { isDark } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -78,7 +79,7 @@ function Row({ active, avatar, name, time, preview, live, dot, pinned, onClick }
 }
 
 // Le roster : la bande, puis chaque Pok avec son état et son dernier message. C'est aussi l'accueil sur mobile.
-export function Roster({ data, view, activity, pendingFor, onGo, onNew, onSearch, onSettings, onTheme, onLogout, handsFreeSlot, className }: { data: any; view: string; activity: Record<string, string | null>; pendingFor: (id: string) => number; onGo: (id: string) => void; onNew: () => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
+export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGroup, onSearch, onSettings, onTheme, onLogout, handsFreeSlot, className }: { data: any; view: string; activity: Record<string, string | null>; pendingFor: (id: string) => number; onGo: (id: string) => void; onNew: () => void; onNewGroup: () => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -95,10 +96,37 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onSearch
     for (const m of data.messages) (map[m.agentId] ??= []).push(m);
     return map;
   }, [data.messages]);
-  const lastReply = useMemo(() => Object.fromEntries(agents.map((a) => [a.id, threads[a.id]?.findLast((m) => m.from === "agent")?.id ?? 0])), [agents, threads]);
+  const lastReply = useMemo(
+    () => Object.fromEntries([...agents.map((a) => [a.id, threads[a.id] ?? []]), ...data.groups.map((g) => [groupView(g.id), g.messages])].map(([id, thread]: any) => [id, thread.findLast((m) => m.from === "agent")?.id ?? 0])),
+    [agents, threads, data.groups],
+  );
   const unread = useSeen(view, lastReply);
 
   const q = normalize(query.trim());
+  const signal = (id: string, pending: number) => (pending ? { className: "bg-[#F59E0B]", label: t("Attend ta validation") } : unread(id) ? { className: "bg-foreground", label: t("Nouveau message") } : null);
+  const groups = data.groups.map((g) => {
+    const id = groupView(g.id);
+    const members = g.agents.map((a) => agents.find((x) => x.id === a)).filter(Boolean);
+    const last = g.messages.at(-1);
+    const named = !q || normalize(`${g.name} ${members.map((a) => a.name).join(" ")}`).includes(q);
+    const hit = named ? null : g.messages.findLast((m) => normalize(m.text ?? "").includes(q));
+    if (!named && !hit) return null;
+    const shown = hit ?? last;
+    const pending = pendingFor(id);
+    const live = !hit && (g.busy || !!activity[id]);
+    const by = shown?.from === "user" ? t("Toi : ") : shown ? `${agents.find((a) => a.id === shown.agentId)?.name ?? shown.name} : ` : "";
+    return {
+      id,
+      name: g.name,
+      avatar: <AvatarCluster agents={members} size={36} />,
+      time: shown ? when(shown.time) : "",
+      // Un groupe tout neuf se range en haut.
+      at: last?.time ?? g.createdAt,
+      live: live || (!hit && !!pending),
+      preview: pending && !hit ? t("Attend ta validation") : live ? t("Le groupe discute…") : shown ? `${by}${excerpt(shown.text ?? "", 80) || (shown.error ? t("La réponse n’a pas abouti") : t(shown.tools?.at(-1)?.label ?? "Pièce jointe"))}` : members.map((a) => a.name).join(", "),
+      dot: signal(id, pending),
+    };
+  });
   const rows = agents
     .map((a) => {
       const thread = threads[a.id] ?? [];
@@ -114,17 +142,19 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onSearch
       const text = shown ? `${shown.from === "user" && !shown.agent ? t("Toi : ") : ""}${excerpt(shown.said ?? shown.text ?? "", 80) || (shown.error ? t("La réponse n’a pas abouti") : t("Pièce jointe"))}` : "";
       const speaks = !hit && ["thinking", "working", "waiting"].includes(status.mood);
       return {
-        agent: a,
-        status,
+        id: a.id,
+        name: a.name,
+        avatar: <AgentAvatar agent={a} size={36} mood={status.mood} />,
         time: shown ? when(shown.time) : "",
         at: last?.time ?? 0,
         live: speaks,
         preview: speaks || (!hit && status.mood === "offline") ? status.label : text || (a.shared ? t("chez {0}", a.shared.ownerName) : AGENT_TYPES[a.type]?.label),
-        dot: pending ? { className: "bg-[#F59E0B]", label: t("Attend ta validation") } : unread(a.id) ? { className: "bg-foreground", label: t("Nouveau message") } : null,
+        dot: signal(a.id, pending),
       };
     })
+    .concat(groups)
     .filter(Boolean)
-    .sort((a, b) => Number(pins.includes(b.agent.id)) - Number(pins.includes(a.agent.id)) || b.at - a.at);
+    .sort((a, b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)) || b.at - a.at);
 
   const bandShown = agents.length > 1 && (!q || normalize(t("La bande")).includes(q));
   const reminders = data.agenda.reminders.filter((r) => dayLabel(r.at) === t("Aujourd’hui")).length + data.agenda.meetings.filter((m) => m.time >= clock(Date.now())).length;
@@ -152,6 +182,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onSearch
           width={200}
           items={[
             { label: t("Nouveau Pok"), icon: Plus, onSelect: onNew },
+            { label: t("Nouveau groupe"), icon: MessagesSquare, disabled: data.agents.length < 2, onSelect: onNewGroup },
             { label: t("Parcourir le Shop"), icon: Store, onSelect: () => onGo("shop") },
           ]}
           trigger={<Button variant="ghost" icon aria-label={t("Ajouter")}><Plus size={19} /></Button>}
@@ -171,7 +202,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onSearch
               if (e.key === "Enter" && rows[0]) {
                 // Sans ça, la touche finit dans la zone de saisie qui prend le focus.
                 e.preventDefault();
-                onGo(rows[0].agent.id);
+                onGo(rows[0].id);
               }
             }}
             placeholder={t("Rechercher")}
@@ -193,16 +224,16 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onSearch
           )}
           {rows.map((r) => (
             <Row
-              key={r.agent.id}
-              active={view === r.agent.id}
-              avatar={<AgentAvatar agent={r.agent} size={36} mood={r.status.mood} />}
-              name={r.agent.name}
+              key={r.id}
+              active={view === r.id}
+              avatar={r.avatar}
+              name={r.name}
               time={r.time}
               preview={r.preview}
               live={r.live}
               dot={r.dot}
-              pinned={pins.includes(r.agent.id)}
-              onClick={() => onGo(r.agent.id)}
+              pinned={pins.includes(r.id)}
+              onClick={() => onGo(r.id)}
             />
           ))}
         </ul>

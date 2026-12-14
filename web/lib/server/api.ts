@@ -82,6 +82,28 @@ export function sameOrigin(request) {
   }
 }
 
+// Réponse au fil de l'eau : une ligne JSON par événement. `run` reçoit de quoi en envoyer, et de quoi savoir si l'on est parti.
+export function eventStream(abort: AbortController, run: (emit: (event: any) => void, aborted: () => boolean) => Promise<unknown>) {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const emit = (event) => {
+        try {
+          controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+        } catch {}
+      };
+      await run(emit, () => abort.signal.aborted);
+      try {
+        controller.close();
+      } catch {}
+    },
+    cancel() {
+      abort.abort();
+    },
+  });
+  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
 export const admin = (handler) =>
   authed((context) => (context.user.role === "admin" ? handler(context) : fail("Réservé à l'administrateur.", 403)));
 

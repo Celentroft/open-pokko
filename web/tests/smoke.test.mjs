@@ -278,3 +278,18 @@ test("sans compte ou depuis un autre site, rien ne passe", async () => {
   assert.equal((await fetch(`${origin}/api/messages?agentId=x&before=1`)).status, 401);
   assert.equal((await call("api/auth", "POST", { mode: "register", name: "Léo", email: "leo@example.com", password: "motdepasse" })).status, 403);
 });
+
+test("un groupe : chacun répond, et la page d'après s'en souvient", async () => {
+  const agents = [await hire("Uno"), await hire("Duo")];
+  const { id } = await json("api/groups", "POST", { name: "Duo de choc", agents });
+  const response = await call(`api/groups/${id}/chat`, "POST", { text: "Bonjour vous deux" });
+  const events = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
+  assert.deepEqual(events.filter((e) => e.type === "end").map((e) => e.message.name), ["Uno", "Duo"]);
+  const find = async () => (await json("api/state")).groups.find((g) => g.id === id);
+  assert.deepEqual((await find()).messages.map((m) => m.text), ["Bonjour vous deux", "Bien reçu.", "Bien reçu."]);
+  await json(`api/groups/${id}`, "PATCH", { clearMessages: true });
+  assert.deepEqual((await find()).messages, []);
+  await json(`api/groups/${id}`, "DELETE");
+  assert.equal(await find(), undefined);
+  assert.equal((await call(`api/groups/${id}/chat`, "POST", { text: "?" })).status, 404);
+});

@@ -264,7 +264,7 @@ export async function runTool(call, context) {
       db()
         .prepare("INSERT INTO approvals VALUES (?, ?, ?, ?, ?, 'pending', NULL, ?)")
         .run(id, context.user.id, context.row.id, call.name, JSON.stringify(prepared), createdAt);
-      void tell.approval(context.user.id, { id: context.row.id, name: JSON.parse(context.row.config).name }, prepared.title);
+      void tell.approval(context.user.id, { id: context.row.id, name: JSON.parse(context.row.config).name, group: context.group }, prepared.title);
       return {
         // Rien n'est fait : l'action attend la validation de l'utilisateur.
         view: { ...base, ok: true, pending: true, approvalId: id, lines: ["En attente de ta validation"], ms: Date.now() - started },

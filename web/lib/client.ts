@@ -29,11 +29,13 @@ export async function api(path, method = "GET", body?) {
 }
 
 // Réponse d'un agent : une ligne JSON par événement, au fil de l'eau.
-export async function streamChat(agentId, text, onEvent, signal, files = [], replace: number | null = null) {
-  const response = await request("/api/chat", {
+export const streamChat = (agentId, text, onEvent, signal, files = [], replace: number | null = null) => stream("chat", { agentId, text, files, replace }, onEvent, signal);
+
+export async function stream(path: string, body: any, onEvent: (event: any) => void, signal?: AbortSignal) {
+  const response = await request(`/api/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ agentId, text, files, replace }),
+    body: JSON.stringify(body),
     signal,
   });
   if (!response.ok) {

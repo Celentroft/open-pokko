@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Home, LogOut, Plus, Settings, UsersRound, WifiOff } from "lucide-react";
+import { ArrowLeft, Home, LogOut, MessagesSquare, Plus, Settings, UsersRound, WifiOff } from "lucide-react";
 import { AgentWorkspace } from "@/components/agents/agent-workspace";
 import { Hatch } from "@/components/agents/hatch";
 import { CommandPalette } from "@/components/app/command-palette";
@@ -11,6 +11,7 @@ import { Computers } from "@/components/app/computers";
 import { Connectors } from "@/components/app/connectors";
 import { Documents } from "@/components/app/documents";
 import { DocumentViewer } from "@/components/app/document-viewer";
+import { GroupDialog, GroupWorkspace } from "@/components/app/group";
 import { Place, pickPok } from "@/components/app/place";
 import { QUICK, Roster, THEME_MODES } from "@/components/app/roster";
 import { AuthScreen } from "@/components/auth/auth-screen";
@@ -27,7 +28,7 @@ import { api } from "@/lib/client";
 import { scheduleLabel } from "@/lib/format";
 import { disablePush, pushState } from "@/lib/push";
 import { useShortcut } from "@/lib/hooks";
-import { isPage, joinFromHash, useRoute } from "@/lib/routes";
+import { groupView, isPage, joinFromHash, useRoute } from "@/lib/routes";
 import { applyTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { language, t } from "@/lib/i18n";
@@ -232,6 +233,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   const [view, go] = useRoute();
   const [settings, setSettings] = useState(null); // { tab, agentId }
   const [creating, setCreating] = useState(false);
+  const [grouping, setGrouping] = useState<{ group?: any } | null>(null); // créer ou modifier un groupe
   const [palette, setPalette] = useState(false);
   const [drafts, setDrafts] = useState(() => (typeof window === "undefined" ? {} : JSON.parse(sessionStorage.getItem("pokko-drafts") ?? "{}")));
   const [activity, setActivity] = useState({}); // agentId → thinking | working | done
@@ -254,6 +256,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
 
   // Le sien, ou celui d'une équipe rejointe.
   const agent = data.agents.find((a) => a.id === view) ?? data.shared.find((a) => a.id === view);
+  const group = data.groups.find((g) => groupView(g.id) === view);
   const isAdmin = data.user.role === "admin";
 
   useEffect(() => {
@@ -262,20 +265,22 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
 
   // Un Pok supprimé ou inconnu dans l'URL : retour à l'accueil.
   useEffect(() => {
-    if (!isPage(view) && !agent) go("overview");
-  }, [view, agent, go]);
+    if (!isPage(view) && !agent && !group) go("overview");
+  }, [view, agent, group, go]);
 
-  const pendingFor = useCallback((id) => data.approvals.filter((a) => a.agentId === id && a.status === "pending").length, [data.approvals]);
+  // Une demande faite dans un groupe se règle dans le groupe, pas dans la conversation du Pok.
+  const asking = useMemo(() => new Map<string, string>(data.groups.flatMap((g) => g.messages.flatMap((m) => (m.approvals ?? []).map((id) => [id, groupView(g.id)] as const)))), [data.groups]);
+  const pendingFor = useCallback((id) => data.approvals.filter((a) => a.status === "pending" && (asking.get(a.id) ?? a.agentId) === id).length, [data.approvals, asking]);
 
   // Titre de l'onglet : page courante.
   useEffect(() => {
-    const page = agent?.name ?? NAV.find((n) => n.id === view)?.label ?? "Open-Pokko";
+    const page = agent?.name ?? group?.name ?? NAV.find((n) => n.id === view)?.label ?? "Open-Pokko";
     const instance = data.instance.name !== "Open-Pokko" ? ` · ${data.instance.name}` : "";
     // Ce qui attend un accord se voit dans l'onglet, et sur l'icône de l'app installée.
     const waiting = data.approvals.filter((a) => a.status === "pending").length;
     (navigator as any).setAppBadge?.(waiting).catch(() => {});
     document.title = `${waiting ? `(${waiting}) ` : ""}${view === "overview" || view === "band" ? "Open-Pokko" : `${page} · Open-Pokko`}${instance}`;
-  }, [agent, view, data.instance.name, data.approvals]);
+  }, [agent, group, view, data.instance.name, data.approvals]);
 
   useShortcut("k", useCallback(() => setPalette((p) => !p), []));
 
@@ -296,6 +301,17 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
 
   const togglePause = useCallback((a) => patchAgent(a, { paused: !a.paused }, a.paused ? t("{0} est relancé", a.name) : t("{0} est en pause", a.name)), [patchAgent]);
 
+  async function decide(id, approve, args) {
+    // Optimiste : la carte passe tout de suite à « approuvé » ou « refusé ».
+    setData((d) => ({ ...d, approvals: d.approvals.map((a) => (a.id === id ? { ...a, status: approve ? "approved" : "rejected" } : a)) }));
+    try {
+      await api(`approvals/${id}`, "POST", { approve, args });
+    } catch (e) {
+      toast(approve ? t("Action non exécutée") : t("Refus non enregistré"), { tone: "error", detail: e.message });
+    }
+    await reload();
+  }
+
   async function logout() {
     if (await confirm({ title: t("Se déconnecter ?"), body: t("Tes Poks continuent de tourner sur ton serveur."), action: t("Se déconnecter") })) onLogout();
   }
@@ -315,17 +331,19 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   const commands = useMemo(
     () => [
       ...[...data.agents, ...data.shared].map((a) => ({ group: t("Poks"), label: a.name, hint: a.shared ? t("chez {0}", a.shared.ownerName) : AGENT_TYPES[a.type]?.label, avatar: a, run: () => go(a.id) })),
+      ...data.groups.map((g) => ({ group: t("Groupes"), label: g.name, icon: MessagesSquare, run: () => go(groupView(g.id)) })),
       ...NAV.filter((n) => !n.admin || isAdmin).map((n) => ({ group: t("Aller à"), label: n.label, icon: n.icon, run: () => go(n.id) })),
       { group: t("Actions"), label: t("Nouveau Pok"), icon: Plus, run: () => setCreating(true) },
+      ...(data.agents.length > 1 ? [{ group: t("Actions"), label: t("Nouveau groupe"), icon: MessagesSquare, run: () => setGrouping({}) }] : []),
       { group: t("Actions"), label: t("Réglages"), icon: Settings, run: () => openSettings("account") },
       ...THEME_MODES.map((m) => ({ group: t("Thème"), label: t("Thème {0}", m.label.toLowerCase()), icon: m.icon, run: () => onTheme({ ...data.user.theme, mode: m.id }) })),
       { group: t("Actions"), label: t("Se déconnecter"), icon: LogOut, run: logout },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data.agents, data.shared, data.user.theme, go, openSettings, onTheme],
+    [data.agents, data.shared, data.groups, data.user.theme, go, openSettings, onTheme],
   );
 
-  const page = agent ? null : view;
+  const page = agent || group ? null : view;
   const everyone = [...data.agents, ...data.shared];
   const ask = (target, text) => {
     setOutbox({ agentId: target.id, text });
@@ -355,6 +373,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         pendingFor={pendingFor}
         onGo={go}
         onNew={() => setCreating(true)}
+        onNewGroup={() => setGrouping({})}
         onSearch={() => setPalette(true)}
         onSettings={openSettings}
         onTheme={(mode) => onTheme({ ...data.user.theme, mode })}
@@ -373,7 +392,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
           data.team.invitations.map((i) => (
             <Invitation key={i.id} className="mx-3 mt-3 shrink-0" from={i.from} onAccept={() => invitations.accept(i)} onDecline={() => invitations.decline(i)} />
           ))}
-        {!agent && (
+        {!agent && !group && (
           <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-2 md:hidden">
             <Button variant="ghost" icon onClick={() => go("overview")} aria-label={t("Retour aux Poks")}><ArrowLeft size={19} /></Button>
             <span className="font-medium">{NAV.find((n) => n.id === view)?.label}</span>
@@ -411,16 +430,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                   setActivity((m) => ({ ...m, [agent.id]: state }));
                   if (state === "done") setTimeout(() => setActivity((m) => (m[agent.id] === "done" ? { ...m, [agent.id]: null } : m)), 1500);
                 }}
-                onDecide={async (id, approve, args) => {
-                  // Optimiste : la carte passe tout de suite à « approuvé » ou « refusé ».
-                  setData((d) => ({ ...d, approvals: d.approvals.map((a) => (a.id === id ? { ...a, status: approve ? "approved" : "rejected" } : a)) }));
-                  try {
-                    await api(`approvals/${id}`, "POST", { approve, args });
-                  } catch (e) {
-                    toast(approve ? t("Action non exécutée") : t("Refus non enregistré"), { tone: "error", detail: e.message });
-                  }
-                  await reload();
-                }}
+                onDecide={decide}
                 onSent={reload}
                 topics={data.topics.filter((x) => x.agentId === agent.id).map((x) => x.id)}
                 shortcuts={data.user.shortcuts}
@@ -435,6 +445,25 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onComputer={data.computers.length ? () => patchAgent(agent, { computer: !agent.computer }, agent.computer ? t("{0} n’a plus accès à tes ordinateurs", agent.name) : t("{0} peut travailler sur tes ordinateurs", agent.name)) : undefined}
                 onBrowser={() => patchAgent(agent, { browser: !agent.browser }, agent.browser ? t("{0} n’a plus de navigateur", agent.name) : t("{0} a un navigateur", agent.name))}
                 onProviders={isAdmin ? () => openSettings("providers") : null}
+              />
+            ) : group ? (
+              <GroupWorkspace
+                key={group.id}
+                group={group}
+                agents={data.agents}
+                approvals={data.approvals}
+                shortcuts={data.user.shortcuts}
+                draft={drafts[view] ?? ""}
+                onDraft={(text) => setDrafts((d) => ({ ...d, [view]: text }))}
+                onActivity={(state) => setActivity((m) => ({ ...m, [view]: state }))}
+                onDecide={decide}
+                onChange={reload}
+                onEdit={() => setGrouping({ group })}
+                onBack={() => go("overview")}
+                onDeleted={() => {
+                  go("overview");
+                  reload();
+                }}
               />
             ) : view === "team" ? (
               <TeamView data={data} joinToken={joinToken} onJoinDone={joinDone} onChange={reload} />
@@ -497,6 +526,18 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
             await reload();
             setCreating(false);
             go(id);
+          }}
+        />
+      )}
+      {grouping && (
+        <GroupDialog
+          group={grouping.group}
+          agents={data.agents}
+          onClose={() => setGrouping(null)}
+          onSaved={async (id) => {
+            await reload();
+            setGrouping(null);
+            go(groupView(id));
           }}
         />
       )}

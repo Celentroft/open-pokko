@@ -12,7 +12,7 @@ const MAX_TURNS = 12;
 const MEMORY = 8;
 
 // Qui parle ensuite : celui qu'on vient de taguer, sinon celui qui a le moins parlé.
-function nextSpeaker(speakers, said) {
+export function nextSpeaker(speakers, said) {
   const last = said.at(-1);
   const count = (s) => said.filter((m) => m.agentId === s.id).length;
   const others = speakers.filter((s) => s.id !== last?.agentId);

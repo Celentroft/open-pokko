@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import http from "node:http";
+import { after, test } from "node:test";
+import { sanitizeConfig } from "@/lib/agents";
+import { insertProvider } from "@/lib/server/ai";
+import { insertAgent } from "@/lib/server/agents";
+import { db } from "@/lib/server/db";
+import { createGroup, editGroup, findGroup, gate, listGroups, olderGroupMessages, removeGroup, startRound, stopGroup, viewOf } from "@/lib/server/groups";
+
+const account = (name: string): any => db().prepare("SELECT * FROM users WHERE id = ?").get(db().prepare("INSERT INTO users (email, name, salt, hash, created_at, role) VALUES (?, ?, '', '', 0, 'admin')").run(`${name}@example.com`, name).lastInsertRowid);
+const hire = (user: any, name: string, more = {}) => insertAgent(user.id, { ...sanitizeConfig({ name }), ...more });
+
+// Faux fournisseur : `lines` dit ce que répond chaque Pok, reconnu à son nom.
+let lines: Record<string, string[]> = {};
+const asked: { name: string; messages: any[]; tools: string[] }[] = [];
+const ai = http.createServer(async (request, response) => {
+  let raw = "";
+  for await (const chunk of request) raw += chunk;
+  const { messages, tools } = JSON.parse(raw);
+  const name = messages[0].content.match(/Tu t'appelles (\S+)\./)[1];
+  asked.push({ name, messages, tools: (tools ?? []).map((t) => t.function.name) });
+  const text = lines[name]?.shift() ?? "PASSE";
+  response.setHeader("content-type", "text/event-stream");
+  if (text === "ATTENDS") return; // ne répond jamais
+  for (const piece of text.match(/[\s\S]{1,4}/g)) response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
+  response.end(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`);
+});
+await new Promise<void>((done) => ai.listen(0, "127.0.0.1", done));
+insertProvider({ name: "Faux", baseUrl: `http://127.0.0.1:${(ai.address() as any).port}/v1`, apiKey: "x", models: ["demo"], defaultModel: "demo" } as any);
+after(() => (ai.close(), ai.closeAllConnections()));
+
+const never = new AbortController().signal;
+async function round(user: any, group: any, input: any) {
+  const events: any[] = [];
+  await startRound({ user, group, signal: never, ...input })((e) => events.push(e));
+  return events;
+}
+const spoken = (events: any[]) => events.filter((e) => e.type === "end" && e.message).map((e) => e.message.name);
+
+test("groupes : qui peut y entrer", () => {
+  const ana = account("ana");
+  const [pip, nori] = [hire(ana, "Pip"), hire(ana, "Nori")];
+  const other = hire(account("autre"), "Espion");
+  assert.throws(() => createGroup(ana.id, { agents: [pip] }), /deux Poks/);
+  assert.throws(() => createGroup(ana.id, { agents: [pip, pip] }), /deux Poks/);
+  assert.throws(() => createGroup(ana.id, { agents: [pip, other] }), /introuvable/);
+  assert.throws(() => createGroup(ana.id, { agents: [pip, hire(ana, "Inconnu", { untrusted: true })] }), /mode prudent/);
+  const id = createGroup(ana.id, { agents: [pip, nori] });
+  assert.equal(listGroups(ana.id)[0].name, "Pip, Nori");
+  assert.equal(findGroup(account("curieux").id, id), undefined);
+  editGroup(findGroup(ana.id, id), { name: "Projet", agents: [nori, pip] });
+  assert.deepEqual(listGroups(ana.id).map((g) => [g.name, g.agents]), [["Projet", [nori, pip]]]);
+  // Un Pok supprimé quitte le groupe, et un groupe supprimé ne laisse rien.
+  db().prepare("DELETE FROM agents WHERE id = ?").run(pip);
+  assert.deepEqual(listGroups(ana.id)[0].agents, [nori]);
+  removeGroup(findGroup(ana.id, id));
+  assert.deepEqual(listGroups(ana.id), []);
+});
+
+test("groupes : chacun répond à son tour, lit les autres, et peut passer", async () => {
+  const user = account("bea");
+  const ids = ["Pip", "Nori", "Zed"].map((name) => hire(user, name));
+  const group = findGroup(user.id, createGroup(user.id, { name: "Bande", agents: ids }));
+  asked.length = 0;
+  lines = { Pip: ["**Pip** : Bonjour à toutes et à tous."], Nori: ["PASSE"], Zed: ["Moi aussi, salut."] };
+  const events = await round(user, group, { text: "Salut !" });
+  assert.deepEqual(spoken(events), ["Pip", "Zed"]);
+  // Ni le nom en tête, ni « PASSE » n'arrivent à l'écran.
+  assert.equal(events.filter((e) => e.type === "text").map((e) => e.text).join(""), "Bonjour à toutes et à tous.Moi aussi, salut.");
+  assert.match(asked[2].messages.at(-1).content, /bea : Salut !\n\nPip : Bonjour/);
+  assert.ok(!asked[0].tools.includes("ask_agent") && asked[0].tools.includes("remember"));
+  assert.deepEqual(listGroups(user.id)[0].messages.map((m) => m.text), ["Salut !", "Bonjour à toutes et à tous.", "Moi aussi, salut."]);
+  // La conversation privée de chaque Pok reste à part.
+  assert.equal((db().prepare("SELECT COUNT(*) AS n FROM activity WHERE user_id = ? AND kind IN ('message', 'reply')").get(user.id) as any).n, 0);
+
+  // Avec @, seul le Pok cité répond, puis ceux qu'il appelle.
+  lines = { Nori: ["Je ne sais pas, @Pip ?"], Pip: ["C'est mardi."] };
+  assert.deepEqual(spoken(await round(user, group, { text: "@Nori quel jour ?" })), ["Nori", "Pip"]);
+  lines = { Pip: ["un"], Nori: ["deux"], Zed: ["trois"] };
+  assert.deepEqual(spoken(await round(user, group, { text: "@tous comptez" })), ["Pip", "Nori", "Zed"]);
+  const [oldest] = listGroups(user.id)[0].messages;
+  assert.equal(olderGroupMessages(group, oldest.id + 2).length, 2);
+});
+
+test("groupes : les Poks qui s'appellent sans fin s'arrêtent", async () => {
+  const user = account("eva");
+  const group = findGroup(user.id, createGroup(user.id, { agents: [hire(user, "Pip"), hire(user, "Nori")] }));
+  lines = { Pip: Array(30).fill("Et toi @Nori ?"), Nori: Array(30).fill("Et toi @Pip ?") };
+  assert.equal(spoken(await round(user, group, { text: "@Pip vas-y" })).length, 5);
+  // Entre eux : jamais deux fois de suite le même, et un nombre de messages fixé.
+  const names = spoken(await round(user, group, { chat: true }));
+  assert.equal(names.length, 4);
+  assert.ok(names.every((n, i) => n !== names[i - 1]));
+  // Plus rien à dire : on en reste là.
+  lines = {};
+  assert.equal(spoken(await round(user, group, { chat: true })).length, 0);
+});
+
+test("groupes : une seule réponse à la fois, et on peut l'arrêter", async () => {
+  const user = account("flo");
+  const paused = hire(user, "Dodo", { paused: true });
+  const group = findGroup(user.id, createGroup(user.id, { agents: [hire(user, "Pip"), paused] }));
+  lines = { Pip: ["ATTENDS"] };
+  const going = round(user, group, { text: "Hé" });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(listGroups(user.id)[0].busy, true);
+  assert.throws(() => startRound({ user, group, text: "Encore", signal: never }), /déjà en train/);
+  stopGroup(group.id);
+  await going;
+  assert.equal(listGroups(user.id)[0].busy, false);
+  assert.deepEqual(listGroups(user.id)[0].messages.map((m) => m.text), ["Hé"]);
+  assert.throws(() => startRound({ user, group, chat: true, signal: never }), /deux Poks disponibles/);
+});
+
+test("groupes : la conversation vue par un Pok", () => {
+  const messages = [{ from: "user", text: "Salut" }, { agentId: "a", name: "Pip", text: "Yo" }, { agentId: "b", name: "Nori", text: "Hey" }, { from: "user", text: "Alors ?" }];
+  assert.deepEqual(viewOf(messages, "a", "Ana"), [{ role: "user", content: "Ana : Salut" }, { role: "assistant", content: "Yo" }, { role: "user", content: "Nori : Hey\n\nAna : Alors ?" }]);
+  const out: any[] = [];
+  const door = gate("Pip", (e) => out.push(e));
+  door.emit({ type: "text", text: "Oui." });
+  door.end();
+  assert.deepEqual(out, [{ type: "text", text: "Oui." }]);
+});

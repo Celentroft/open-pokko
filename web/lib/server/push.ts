@@ -9,7 +9,7 @@ import { decrypt, encrypt } from "./secret";
 const SERVICES = [/(^|\.)googleapis\.com$/, /^jmt17\.google\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)push\.apple\.com$/];
 const MAX_DEVICES = 10;
 
-type Note = { title: string; body: string; agentId?: string; tag?: string };
+type Note = { title: string; body: string; agentId?: string; group?: string; tag?: string };
 
 function keys() {
   const saved = getSetting("vapid", null);
@@ -72,5 +72,5 @@ const english = (userId: number) => (db().prepare("SELECT lang FROM users WHERE 
 export const tell = {
   reminder: (userId: number, agent: { id: string; name: string }, text: string) => notify(userId, { title: english(userId) ? `⏰ ${agent.name} reminds you` : `⏰ ${agent.name} te rappelle`, body: text, agentId: agent.id }),
   mission: (userId: number, agent: { id: string; name: string }, title: string, text: string) => notify(userId, { title: `${agent.name} · ${title}`, body: text, agentId: agent.id }),
-  approval: (userId: number, agent: { id: string; name: string }, title: string) => notify(userId, { title: english(userId) ? `${agent.name} needs your approval` : `${agent.name} attend ton accord`, body: title, agentId: agent.id, tag: `approval-${agent.id}` }),
+  approval: (userId: number, agent: { id: string; name: string; group?: string }, title: string) => notify(userId, { title: english(userId) ? `${agent.name} needs your approval` : `${agent.name} attend ton accord`, body: title, agentId: agent.id, group: agent.group, tag: `approval-${agent.id}` }),
 };

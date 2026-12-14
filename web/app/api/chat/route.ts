@@ -1,10 +1,10 @@
-import { authed, fail } from "@/lib/server/api";
+import { authed, eventStream, fail } from "@/lib/server/api";
 import { startConversation } from "@/lib/server/conversation";
 import { saveFiles } from "@/lib/server/files";
 import { replaceable } from "@/lib/server/history";
 import { accessibleAgent } from "@/lib/server/team";
 
-// Réponse envoyée au navigateur : une ligne JSON par événement.
+// Un message à un Pok, et sa réponse au fil de l'eau.
 export const POST = authed(async ({ user, body }) => {
   const row = accessibleAgent(user.id, String(body.agentId));
   const uploads = Array.isArray(body.files) ? body.files : [];
@@ -31,22 +31,5 @@ export const POST = authed(async ({ user, body }) => {
     return fail(error.message, 502);
   }
 
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    async start(controller) {
-      const emit = (event) => {
-        try {
-          controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
-        } catch {}
-      };
-      await run(emit, () => abort.signal.aborted);
-      try {
-        controller.close();
-      } catch {}
-    },
-    cancel() {
-      abort.abort();
-    },
-  });
-  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
+  return eventStream(abort, run);
 });

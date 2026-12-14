@@ -32,8 +32,9 @@ import { api } from "@/lib/client";
 import { clock, dayLabel, integer, of, plural, seconds } from "@/lib/format";
 import { togglePin, usePins } from "@/lib/hooks";
 import { agentStatus, lastFailed } from "@/lib/status";
-import { GuestStage, Mentioned, splitMentions, type Guest } from "@/components/agents/mention";
+import { GuestStage, Mentioned, type Guest } from "@/components/agents/mention";
 import { cn } from "@/lib/utils";
+import { splitMentions } from "@/lib/mentions";
 import { t } from "@/lib/i18n";
 
 // Les autres Poks disponibles, qu'on peut taguer avec « @ » pour que celui-ci les consulte.
@@ -117,11 +118,11 @@ const TOOL_LABELS = {
   convert_currency: t("Devises"),
   read_feed: t("Lire un flux"),
 };
-const EMPTY = { text: "", reasoning: "", tools: [], approvals: [] };
+export const EMPTY = { text: "", reasoning: "", tools: [], approvals: [] };
 const FOLLOW_PX = 80;
 
 // Applique un événement du serveur à la réponse en cours.
-function apply(reply, event) {
+export function apply(reply, event) {
   // Le modèle a repris : l'attente de débit est finie.
   if (reply.wait && ["reasoning", "text", "tool_start"].includes(event.type)) reply = { ...reply, wait: null };
   switch (event.type) {
@@ -160,7 +161,7 @@ const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: t("une mi
 // Un message qui contient des blocs ```…``` : le texte reste en bulles, le code prend son cadre.
 const FENCED = /(^```[^\n`]*\n[\s\S]*?^```[ \t]*$)/m;
 
-function UserMessage({ id, onEdit, onKeep, text, time, via, files, agents = [], above, below }: { id?: number; onKeep?: (file: any) => Promise<void>; onEdit?: () => void; agents?: any[]; files?: any[]; text?: any; time?: any; via?: any; above?: boolean; below?: boolean }) {
+export function UserMessage({ id, onEdit, onKeep, text, time, via, files, agents = [], above, below }: { id?: number; onKeep?: (file: any) => Promise<void>; onEdit?: () => void; agents?: any[]; files?: any[]; text?: any; time?: any; via?: any; above?: boolean; below?: boolean }) {
   const [copied, setCopied] = useState(false);
   const parts = String(text ?? "").split(FENCED).map((part) => part.trim()).filter(Boolean);
   return (
@@ -207,11 +208,11 @@ function UserMessage({ id, onEdit, onKeep, text, time, via, files, agents = [], 
 }
 
 // Fiche d'un Pok par son id (ou son nom), pour afficher son avatar.
-const peerOf = (agents, id, name) => agents.find((a) => a.id === id) ?? agents.find((a) => a.name === name) ?? { name: name ?? "Pok", color: "#8A8A8A", shape: "circle", accessory: "none" };
-const calm = (a) => ({ ...a, paused: false, offline: null });
+export const peerOf = (agents, id, name?) => agents.find((a) => a.id === id) ?? agents.find((a) => a.name === name) ?? { name: name ?? "Pok", color: "#8A8A8A", shape: "circle", accessory: "none" };
+export const calm = (a) => ({ ...a, paused: false, offline: null });
 
 // Ligne centrée sans boîte : une date, une discussion, une routine créée.
-function Separator({ children, className }: { children: React.ReactNode; className?: string }) {
+export function Separator({ children, className }: { children: React.ReactNode; className?: string }) {
   return <p className={cn("my-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 self-center px-4 text-center text-caption text-ink-3", className)}>{children}</p>;
 }
 
@@ -314,7 +315,7 @@ const EVENTS = {
 };
 const eventOf = (tool) => (tool.running || tool.pending || tool.ok === false ? null : EVENTS[tool.name]?.(tool));
 
-function ErrorBox({ message, onRetry }: { message?: any; onRetry?: (...args: any[]) => any }) {
+export function ErrorBox({ message, onRetry }: { message?: any; onRetry?: (...args: any[]) => any }) {
   return (
     <div role="alert" className="flex w-full max-w-md items-start gap-3 self-start rounded-card border border-destructive/30 px-4 py-3">
       <TriangleAlert size={17} className="mt-0.5 shrink-0 text-destructive" />
@@ -344,7 +345,8 @@ function WaitNotice({ wait }: { wait?: any }) {
   );
 }
 
-function AgentMessage({ agent, agents = [], message, streaming, approvals, onDecide, onRetry, onScreen, onPick }: { onPick?: (text: string) => void; agent?: any; agents?: any; message?: any; streaming?: any; approvals?: any; onDecide?: (...args: any[]) => any; onRetry?: (...args: any[]) => any; onScreen?: () => void }) {
+// inGroup : son avatar et son nom sont déjà affichés à côté.
+export function AgentMessage({ agent, agents = [], message, streaming, approvals, onDecide, onRetry, onScreen, onPick, inGroup = false }: { inGroup?: boolean; onPick?: (text: string) => void; agent?: any; agents?: any; message?: any; streaming?: any; approvals?: any; onDecide?: (...args: any[]) => any; onRetry?: (...args: any[]) => any; onScreen?: () => void }) {
   const tools = message.tools ?? [];
   const running = tools.some((t) => t.running);
   const thinking = streaming && !message.text && !!message.reasoning && !tools.length;
@@ -361,7 +363,7 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
   const events = tools.map(eventOf).filter(Boolean);
   const people = [agent, ...agents.filter((a) => a.id !== agent.id)];
   return (
-    <div data-message={message.id} className="mt-3 flex w-full min-w-0 flex-col items-start gap-1">
+    <div data-message={message.id} className={cn("flex w-full min-w-0 flex-col items-start gap-1", !inGroup && "mt-3")}>
       {streaming && message.wait && <WaitNotice key={message.wait.until} wait={message.wait} />}
       {message.reasoning && <Thinking text={message.reasoning} working={thinking} ms={message.thinkMs} />}
       {waited > 0 && <p className="px-1 text-caption text-ink-3">{t("A réfléchi pendant")} {waited} s</p>}
@@ -392,7 +394,7 @@ function AgentMessage({ agent, agents = [], message, streaming, approvals, onDec
       )}
       {/* La ligne d'outil ou de réflexion parle déjà : l'avatar suffit. */}
       {streaming && (asking || !message.text) && (
-        <LoadingState agent={agent} mood={asking ? "waiting" : running ? "working" : "thinking"} label={asking ? t("J’attends ton accord") : running || thinking ? null : t("Réflexion")} />
+        <LoadingState agent={inGroup ? undefined : agent} mood={asking ? "waiting" : running ? "working" : "thinking"} label={asking ? t("J’attends ton accord") : running || thinking ? null : t("Réflexion")} />
       )}
       {message.relay && <p className="flex items-center gap-1.5 px-1 text-caption text-ink-3"><LifeBuoy size={12} aria-hidden /> {t("Réponse par {0}. {1} : {2}", message.relay.to, message.relay.from, (TROUBLES[message.relay.why] ?? TROUBLES.other).toLowerCase())}</p>}
       {message.notice && <p className="px-1 text-caption text-muted-foreground">{message.notice}</p>}
@@ -433,9 +435,9 @@ function OfflineBanner({ agent, reason, onResume, onProviders }: { agent?: any; 
   );
 }
 
-const HOUR = 3600e3;
+export const HOUR = 3600e3;
 // L'heure se lit dès qu'une conversation reprend après une pause, comme dans une messagerie.
-const moment = (time) => `${dayLabel(time)} ${clock(time)}`;
+export const moment = (time) => `${dayLabel(time)} ${clock(time)}`;
 
 export function AgentWorkspace({
   agent, agents = [], messages: recent, approvals, focus, onFocused, firstMessage, draft, onDraft, activity, pending: pendingCount,
