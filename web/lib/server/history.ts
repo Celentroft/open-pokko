@@ -1,4 +1,4 @@
-import { db } from "./db";
+import { db, logActivity } from "./db";
 
 // L'historique des conversations : ce que l'app charge, ce qu'elle retrouve, ce qu'elle remplace.
 
@@ -34,6 +34,25 @@ export function olderMessages(userId: number, agentId: string, before: number, f
   if (!from) return db().prepare(`SELECT * FROM activity WHERE ${where} ORDER BY id DESC LIMIT 50`).all(userId, agentId, before).reverse().map(shape);
   const start: any = db().prepare(`SELECT MIN(id) AS id FROM (SELECT id FROM activity WHERE ${where} ORDER BY id DESC LIMIT ${CONTEXT})`).get(userId, agentId, from);
   return db().prepare(`SELECT * FROM activity WHERE ${where} AND id >= ? ORDER BY id DESC LIMIT ${MAX_JUMP}`).all(userId, agentId, before, start.id ?? from).reverse().map(shape);
+}
+
+// ── Sujets ── Une ligne « topic » dans l'activité : tout ce qui la précède n'est plus envoyé au modèle.
+const lastOf = (userId: number, agentId: string, kinds: string) => (db().prepare(`SELECT MAX(id) AS id FROM activity WHERE user_id = ? AND agent_id = ? AND ${kinds}`).get(userId, agentId) as any).id ?? 0;
+export const topicStart = (userId: number, agentId: string): number => lastOf(userId, agentId, "kind = 'topic'");
+
+export const listTopics = (userId: number) =>
+  db().prepare("SELECT id, agent_id AS agentId FROM activity WHERE user_id = ? AND kind = 'topic' ORDER BY id DESC LIMIT 200").all(userId).map((r) => ({ ...r }));
+
+export function startTopic(userId: number, agentId: string) {
+  const spoken = lastOf(userId, agentId, SPOKEN);
+  // Rien à oublier, ou déjà fait.
+  if (spoken && topicStart(userId, agentId) < spoken) logActivity(userId, agentId, "topic");
+}
+
+export function undoTopic(userId: number, agentId: string) {
+  const start = topicStart(userId, agentId);
+  if (!start || start < lastOf(userId, agentId, SPOKEN)) return false;
+  return db().prepare("DELETE FROM activity WHERE id = ?").run(start).changes > 0;
 }
 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -75,7 +94,8 @@ export function transcript(userId: number, agentId: string) {
 // La question que l'on réécrit : seulement la dernière de la conversation, et seulement la sienne.
 export function replaceable(userId: number, agentId: string, id: number) {
   const last: any = db().prepare("SELECT id, data FROM activity WHERE user_id = ? AND agent_id = ? AND kind = 'message' ORDER BY id DESC LIMIT 1").get(userId, agentId);
-  if (!last || last.id !== id) return null;
+  // Un nouveau sujet a commencé depuis : on ne touche plus à l'ancien.
+  if (!last || last.id !== id || topicStart(userId, agentId) > id) return null;
   const data = JSON.parse(last.data);
   return data.agent || data.via || data.outsider !== undefined ? null : data;
 }

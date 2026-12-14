@@ -5,7 +5,7 @@ import { adminUser, badgesFor } from "@/lib/server/badges";
 import { db, getSetting } from "@/lib/server/db";
 import { listComputers } from "@/lib/server/devices";
 import { listTodos } from "@/lib/server/handy-tools";
-import { firstMessages, recentMessages } from "@/lib/server/history";
+import { firstMessages, listTopics, recentMessages } from "@/lib/server/history";
 import { listMissions } from "@/lib/server/missions";
 import { dataDir } from "@/lib/server/secret";
 import { sharedAgents, teamState } from "@/lib/server/team";
@@ -23,7 +23,7 @@ export const GET = authed(({ user }) => {
         CASE WHEN kind = 'tokens' THEN json_extract(data, '$.input') END AS input,
         CASE WHEN kind = 'tokens' THEN json_extract(data, '$.output') END AS output,
         CASE WHEN kind = 'tokens' THEN json_extract(data, '$.model') END AS model
-       FROM activity WHERE user_id = ? AND created_at > ?`,
+       FROM activity WHERE user_id = ? AND kind != 'topic' AND created_at > ?`,
     )
     .all(user.id, Date.now() - 366 * 864e5);
   const isAdmin = user.role === "admin";
@@ -37,6 +37,7 @@ export const GET = authed(({ user }) => {
       avatar: user.avatar,
       role: user.role,
       lang: user.lang ?? null,
+      shortcuts: JSON.parse(user.shortcuts ?? "[]"),
       theme: sanitizeTheme(user.theme ? JSON.parse(user.theme) : getSetting("theme", null)),
       createdAt: user.created_at,
     },
@@ -77,6 +78,7 @@ export const GET = authed(({ user }) => {
       .all(user.id)
       .map((r) => ({ ...r })),
     messages: recentMessages(user.id),
+    topics: listTopics(user.id),
     firstMessages: firstMessages(user.id),
     log: log.map((r) => ({ ...r })),
     approvals: db()

@@ -52,6 +52,27 @@ export function readVote(text) {
   };
 }
 
+// Un rappel vérifié : un texte, et un moment à venir.
+function readReminder(text: unknown, at: number) {
+  const said = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
+  if (!said) throw new Error("Rappel vide.");
+  if (!(at > Date.now())) throw new Error("Choisis un moment à venir.");
+  if (at > Date.now() + (MAX_REMINDER_MINUTES + 1) * 60_000) throw new Error("Délai invalide (entre 1 minute et 90 jours).");
+  return { said, at: Math.round(at) };
+}
+
+export function addReminder(userId: number, agentId: string, text: unknown, time: number) {
+  const { said, at } = readReminder(text, time);
+  const { n } = db().prepare("SELECT COUNT(*) AS n FROM reminders WHERE user_id = ?").get(userId) as any;
+  if (n >= MAX_REMINDERS) throw new Error(`Déjà ${MAX_REMINDERS} rappels en attente.`);
+  return { id: Number(db().prepare("INSERT INTO reminders (user_id, agent_id, text, due_at, created_at) VALUES (?, ?, ?, ?, ?)").run(userId, agentId, said, at, Date.now()).lastInsertRowid) };
+}
+
+export function editReminder(userId: number, id: number, agentId: string, text: unknown, time: number) {
+  const { said, at } = readReminder(text, time);
+  return db().prepare("UPDATE reminders SET agent_id = ?, text = ?, due_at = ? WHERE id = ? AND user_id = ?").run(agentId, said, at, id, userId).changes > 0;
+}
+
 export const POK_TOOLS = {
   remember: {
     label: "Mémoriser",
@@ -110,11 +131,9 @@ export const POK_TOOLS = {
       const wait = Math.round(Number(args.in_minutes));
       if (!message) throw new Error("Rappel vide.");
       if (!(wait >= 1 && wait <= MAX_REMINDER_MINUTES)) throw new Error("Délai invalide (entre 1 minute et 90 jours).");
-      const { n } = db().prepare("SELECT COUNT(*) AS n FROM reminders WHERE user_id = ?").get(user.id);
-      if (n >= MAX_REMINDERS) throw new Error(`Déjà ${MAX_REMINDERS} rappels en attente.`);
       const due = Date.now() + wait * 60_000;
-      const { lastInsertRowid } = db().prepare("INSERT INTO reminders (user_id, agent_id, text, due_at, created_at) VALUES (?, ?, ?, ?, ?)").run(user.id, row.id, message, due, Date.now());
-      return { data: { id: Number(lastInsertRowid), at: when(due) }, lines: [`Rappel ${when(due)} : ${message}`] };
+      const { id } = addReminder(user.id, row.id, message, due);
+      return { data: { id, at: when(due) }, lines: [`Rappel ${when(due)} : ${message}`] };
     },
   },
   list_reminders: {

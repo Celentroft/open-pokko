@@ -11,7 +11,7 @@ import { newTask } from "./web-memory";
 import { resumeAfterLogin, wantedService } from "./web-flows";
 import { listConnectors } from "./mcp";
 import { hasDocuments, messageWithFiles } from "./files";
-import { forgetFrom } from "./history";
+import { forgetFrom, topicStart } from "./history";
 import { denPrompt } from "./den";
 import { memoryPrompt } from "./pok-tools";
 import { isGuest, runTool, toolDefinitions } from "./tools";
@@ -109,13 +109,14 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   const channel = extra.discordChannel?.id ?? null;
   const outsider = !!extra.outsider;
   const history = db()
+    // Une mission compare avec ses anciens comptes rendus : un nouveau sujet ne les efface pas.
     // Chacun sa conversation : un membre d'équipe ne voit pas celle du propriétaire, et inversement.
     // Un invité sur Discord ne reprend que ce qui s'est déjà dit à des invités dans ce salon.
     .prepare(
-      `SELECT kind, data FROM activity WHERE agent_id = ? AND user_id = ? AND kind IN ('message', 'reply') ${replace ? "AND id < ?" : ""}
+      `SELECT kind, data FROM activity WHERE agent_id = ? AND user_id = ? AND kind IN ('message', 'reply') AND id > ? ${replace ? "AND id < ?" : ""}
        ${outsider ? "AND json_extract(data, '$.outsider') = ?" : ""} ORDER BY id DESC LIMIT 12`,
     )
-    .all(row.id, user.id, ...(replace ? [replace] : []), ...(outsider ? [channel ?? ""] : []))
+    .all(row.id, user.id, via === "mission" ? 0 : topicStart(user.id, row.id), ...(replace ? [replace] : []), ...(outsider ? [channel ?? ""] : []))
     .reverse()
     .map((r) => {
       const data = JSON.parse(r.data);

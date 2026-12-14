@@ -245,3 +245,11 @@ Un Pok entier tient dans un fichier. Menu du Pok → **Exporter en .pok** :
 Les clés, les bots Discord et Telegram et les connecteurs ne sont jamais dans le fichier : rebranche-les après le déménagement.
 
 Pour l'accueillir : clique sur **+**, **Nouveau Pok**, puis **J'ai déjà un fichier .pok**. Tu vois qui c'est avant de l'accepter. Son navigateur est désactivé à l'arrivée. Un .pok reçu de quelqu'un contient ses consignes : lis-les avant de l'accueillir.
+
+## Nouveau sujet
+
+Un Pok relit tes derniers messages avant de répondre. Pour parler d'autre chose, choisis **Nouveau sujet** dans le menu « … » : la conversation reste à l'écran, mais il ne la relit plus. Ses souvenirs restent, et ses missions voient toujours leurs anciens comptes rendus. Tu peux annuler tant que tu n'as rien écrit.
+
+## Raccourcis
+
+Tape `/` dans une conversation pour les demandes toutes faites. Les tiennes s'ajoutent dans **Réglages → Raccourcis**.

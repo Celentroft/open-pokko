@@ -8,6 +8,9 @@ export type PushState = "on" | "off" | "blocked" | "insecure" | "install" | "uns
 const bytes = (key: string) => Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const current = async () => (await navigator.serviceWorker.getRegistration("/"))?.pushManager.getSubscription() ?? null;
 
+// Ce qui désigne cet appareil auprès du serveur, s'il reçoit des notifications.
+export const pushEndpoint = async () => ("serviceWorker" in navigator ? (await current().catch(() => null))?.endpoint : undefined);
+
 export async function pushState(): Promise<PushState> {
   if (!window.isSecureContext) return "insecure";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || typeof Notification === "undefined") return /iPhone|iPad/.test(navigator.userAgent) ? "install" : "unsupported";

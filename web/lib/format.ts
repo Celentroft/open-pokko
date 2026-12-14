@@ -76,3 +76,20 @@ export function excerpt(markdown: string, max = 70) {
   const cut = text.slice(0, max);
   return `${cut.slice(0, cut.lastIndexOf(" ") > max / 2 ? cut.lastIndexOf(" ") : max).replace(/[\s,;:.«(—-]+$/, "")}…`;
 }
+
+// L'horaire d'une mission, dans la langue de l'interface. 1 : lundi … 7 : dimanche (le 1er janvier 2024 était un lundi).
+export const dayName = (day, weekday: "narrow" | "long" = "long") => new Date(2024, 0, day).toLocaleDateString(loc(), { weekday });
+export function scheduleLabel({ every, time, days }: { every?: number; time?: string; days?: number[] }) {
+  if (every) return every === 1 ? t("Toutes les heures") : t("Toutes les {0} heures", every);
+  const missing = [1, 2, 3, 4, 5, 6, 7].filter((d) => !days.includes(d));
+  const which = !missing.length
+    ? t("Tous les jours")
+    : missing.join() === "6,7"
+      ? t("En semaine")
+      : days.join() === "6,7"
+        ? t("Le week-end")
+        : missing.length === 1
+          ? t("Tous les jours sauf le {0}", dayName(missing[0]))
+          : t("Chaque {0}", list(days.map((d) => dayName(d))));
+  return t("{0} à {1}", which, time);
+}

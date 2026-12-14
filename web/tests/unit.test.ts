@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { t } from "@/lib/i18n";
 import { sanitizeConfig } from "@/lib/agents";
@@ -8,10 +9,12 @@ import { isCutOff } from "@/lib/server/ai";
 import { budgetFor, estimateTokens, fit, lighten, unburden } from "@/lib/server/budget";
 import { dates, evaluate } from "@/lib/server/calc";
 import { db } from "@/lib/server/db";
-import { firstMessages, forgetFrom, olderMessages, recentMessages, replaceable, searchMessages, transcript } from "@/lib/server/history";
-import { parseSchedule } from "@/lib/server/missions";
+import { firstMessages, forgetFrom, olderMessages, recentMessages, replaceable, searchMessages, startTopic, topicStart, transcript, undoTopic } from "@/lib/server/history";
+import { addMission, describe, editMission, listMissions, parseSchedule } from "@/lib/server/missions";
 import { addDevice, hasDevice, removeDevice } from "@/lib/server/push";
 import { decrypt, encrypt } from "@/lib/server/secret";
+import { backup, listBackups } from "@/lib/server/backup";
+import { addReminder, editReminder } from "@/lib/server/pok-tools";
 import { catalog, forgetCatalog, inspect } from "@/lib/server/shop";
 import snapshot from "@/lib/server/shop-snapshot.json";
 import { callFilter } from "@/lib/server/text-calls";
@@ -98,6 +101,52 @@ test("conversations : pages, recherche, export, et chacun chez soi", () => {
   forgetFrom(ana, pip, last);
   assert.equal(recentMessages(ana).at(-1).text, "réponse 128");
   assert.ok(firstMessages(ana)[pip] < last);
+});
+
+test("nouveau sujet : une coupure, qu'on peut défaire tant que rien n'est dit", () => {
+  const zoe = account("zoe");
+  const pip = insertAgent(zoe, sanitizeConfig({ name: "Pip" }));
+  startTopic(zoe, pip);
+  assert.equal(topicStart(zoe, pip), 0); // rien à oublier
+  const asked = say(zoe, pip, "message", { text: "avant" });
+  startTopic(zoe, pip);
+  const start = topicStart(zoe, pip);
+  assert.ok(start > asked);
+  startTopic(zoe, pip);
+  assert.equal(topicStart(zoe, pip), start);
+  assert.equal(replaceable(zoe, pip, asked), null);
+  assert.ok(undoTopic(zoe, pip) && replaceable(zoe, pip, asked));
+  startTopic(zoe, pip);
+  say(zoe, pip, "message", { text: "après" });
+  assert.equal(undoTopic(zoe, pip), false);
+  assert.equal(recentMessages(zoe).length, 2); // la coupure n'est pas un message
+});
+
+test("missions et rappels : modifiés par leur propriétaire seulement", () => {
+  const [noa, eva] = [account("noa"), account("eva")];
+  const pip = insertAgent(noa, sanitizeConfig({ name: "Pip" }));
+  addMission(noa, pip, { title: "Veille", task: "Cherche", schedule: parseSchedule({ time: "08:00", days: [1, 3] }) });
+  const [mission] = listMissions(noa);
+  const next = { agentId: pip, title: "Veille du soir", task: "Cherche", schedule: parseSchedule({ time: "20:00", days: [5, 2] }) };
+  assert.equal(editMission(eva, mission.id, next), false);
+  assert.ok(editMission(noa, mission.id, next));
+  assert.equal(describe(listMissions(noa)[0].schedule), "Chaque mardi, vendredi à 20:00");
+  assert.throws(() => parseSchedule({ time: "08:00", days: [] }));
+
+  const soon = Date.now() + 3_600_000;
+  const { id } = addReminder(noa, pip, "Appeler Léa", soon);
+  assert.equal(editReminder(eva, id, pip, "x", soon), false);
+  assert.ok(editReminder(noa, id, pip, "Appeler Léo", soon));
+  for (const at of [Date.now() - 1, NaN, Date.now() + 365 * 864e5]) assert.throws(() => addReminder(noa, pip, "x", at));
+});
+
+test("sauvegarde : une copie lisible, une seule par jour", () => {
+  const file = backup();
+  backup();
+  assert.equal(listBackups().length, 1);
+  const copy = new DatabaseSync(file, { readOnly: true });
+  assert.ok((copy.prepare("SELECT COUNT(*) AS n FROM users").get() as any).n > 0);
+  copy.close();
 });
 
 test("notifications : seulement vers les services des navigateurs", () => {

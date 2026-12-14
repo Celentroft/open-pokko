@@ -43,6 +43,7 @@ web/
 │       ├── crew-tools.ts  outils pour créer, modifier, supprimer un Pok
 │       ├── handy-tools.ts liste, fichiers, graphiques, calcul, météo, change, flux
 │       ├── push.ts        notifications sur les appareils (Web Push, table push_devices)
+│       ├── backup.ts     une copie de la base par jour (data/backups, 7 gardées)
 │       ├── history.ts     messages : chargement, recherche, remplacement du dernier
 │       ├── scheduler.ts   réveil toutes les 30 s : rappels, réunions, discussions
 │       ├── bots.ts        envoi Telegram/Discord, vérification des tokens
@@ -93,10 +94,14 @@ l'en-tête `Origin`.
 | `POST /api/agents/[id]/test` | Message de test sur un bot |
 | `POST /api/bots/verify` | Vérifier un token |
 | `GET /api/messages?agentId&before` | Messages plus anciens d'une conversation |
+| `POST`/`DELETE /api/agents/[id]/topic` | Nouveau sujet (l'annuler tant que rien n'est dit) |
 | `GET /api/agents/[id]/transcript` | Sa conversation, en Markdown |
 | `/api/push` | Notifications de cet appareil |
 | `GET /api/search?q` | Recherche dans ses conversations |
-| `POST /api/missions` | Programmer une mission toute prête |
+| `POST /api/missions`, `PATCH`/`POST`/`DELETE /api/missions/[id]` | Programmer, modifier, lancer, arrêter une mission |
+| `POST /api/reminders`, `PATCH`/`DELETE /api/reminders/[id]` | Rappels |
+| `GET`/`DELETE /api/sessions` | Autres appareils connectés : les compter, les déconnecter |
+| `GET`/`POST /api/backups`, `GET /api/backups/[nom]` | Sauvegardes (admin) |
 | `POST /api/todos`, `PATCH`/`DELETE /api/todos/[id]` | Liste de choses à faire |
 | `GET /api/calendar` | Les 7 prochains jours de Google Agenda, s'il est branché |
 | `POST /api/approvals/[id]` | Accepter ou refuser une action |

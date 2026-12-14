@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpen, CalendarCheck, ChevronRight, Eye, Newspaper, PenLine, Sun } from "lucide-react";
+import { BookOpen, CalendarCheck, ChevronRight, Eye, MessageSquare, Newspaper, PenLine, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { useToast } from "@/components/ui/feedback";
 import { Modal, ModalHeader } from "@/components/ui/modal";
-import { AGENT_TYPES, offlineReason } from "@/lib/agents";
+import { canWork } from "@/components/app/agenda-editors";
+import { AGENT_TYPES } from "@/lib/agents";
 import { api } from "@/lib/client";
 import { t } from "@/lib/i18n";
 
@@ -47,10 +48,8 @@ const DAYS = [
   ...["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"].map((id) => ({ id, label: t("Chaque {0}", t(id)) })),
 ];
 
-const canWork = (a: any) => !offlineReason(a) && !a.untrusted && AGENT_TYPES[a.type]?.tools !== "none";
-
 // Des missions toutes prêtes : on en choisit une, on règle l'heure et le Pok, c'est programmé.
-export function MissionIdeas({ agents, onClose, onOther, onAdded }: { agents: any[]; onClose: () => void; onOther: () => void; onAdded: () => Promise<void> }) {
+export function MissionIdeas({ agents, onClose, onOther, onWrite, onAdded }: { agents: any[]; onClose: () => void; onOther: () => void; onWrite: () => void; onAdded: () => Promise<void> }) {
   const able = agents.filter(canWork);
   const [idea, setIdea] = useState<Idea | null>(null);
   const [form, setForm] = useState({ answer: "", time: "", days: "", agentId: "" });
@@ -97,9 +96,9 @@ export function MissionIdeas({ agents, onClose, onOther, onAdded }: { agents: an
         </form>
       ) : (
         <ul className="flex flex-col gap-0.5 px-3 pb-4 max-sm:px-1">
-          {[...(able.length ? IDEAS : []), { id: "other", icon: PenLine, title: t("Autre chose"), what: t("Dis-le avec tes mots à un Pok.") }].map((i: any) => (
+          {[...(able.length ? [...IDEAS, { id: "write", icon: PenLine, title: t("Écrire ma mission"), what: t("Tu décris le travail, les jours et l’heure."), open: onWrite }] : []), { id: "other", icon: MessageSquare, title: t("Autre chose"), what: t("Dis-le avec tes mots à un Pok."), open: onOther }].map((i: any) => (
             <li key={i.id}>
-              <button type="button" onClick={() => (i.task ? choose(i) : (onClose(), onOther()))} className="flex w-full items-center gap-3.5 rounded-card px-3 py-2.5 text-left hover:bg-accent">
+              <button type="button" onClick={() => (i.task ? choose(i) : (onClose(), i.open()))} className="flex w-full items-center gap-3.5 rounded-card px-3 py-2.5 text-left hover:bg-accent">
                 <span className="grid size-10 shrink-0 place-items-center rounded-control bg-muted text-muted-foreground"><i.icon size={18} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-ui font-medium">{i.title}</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { AudioLines, BellRing, Plug, Bot, ChartColumn, Database, LogOut, Palette, Server, Sparkles, UserRound, Users } from "lucide-react";
+import { AudioLines, BellRing, Plug, Bot, ChartColumn, Database, LogOut, Palette, Server, Sparkles, UserRound, Users, Zap } from "lucide-react";
 import { AccountPanel, ActivityPanel } from "@/components/settings/account-panel";
 import { AgentsPanel } from "@/components/settings/agents-panel";
 import { AppearancePanel } from "@/components/settings/appearance-panel";
@@ -10,6 +10,7 @@ import { InstancePanel } from "@/components/settings/instance-panel";
 import { LanguagePanel } from "@/components/settings/language-panel";
 import { NotificationsPanel } from "@/components/settings/notifications-panel";
 import { ProvidersPanel } from "@/components/settings/providers-panel";
+import { ShortcutsPanel } from "@/components/settings/shortcuts-panel";
 import { StoragePanel } from "@/components/settings/storage-panel";
 import { UpdatePanel } from "@/components/settings/update-panel";
 import { UsagePanel } from "@/components/settings/usage-panel";
@@ -28,6 +29,7 @@ const SECTIONS = [
   { id: "appearance", label: t("Apparence"), icon: Palette, panels: [{ id: "appearance", Panel: AppearancePanel }, { id: "language", title: t("Langue"), Panel: LanguagePanel }] },
   { id: "notifications", label: t("Notifications"), icon: BellRing, panels: [{ id: "notifications", Panel: NotificationsPanel }] },
   { id: "agents", label: t("Poks"), icon: Bot, panels: [{ id: "agents", Panel: AgentsPanel }] },
+  { id: "shortcuts", label: t("Raccourcis"), icon: Zap, panels: [{ id: "shortcuts", Panel: ShortcutsPanel }] },
   { id: "applications", label: t("Services"), icon: Plug, panels: [{ id: "applications", Panel: ApplicationsPanel }] },
   { id: "providers", label: t("Fournisseurs IA"), icon: Sparkles, adminOnly: true, panels: [{ id: "providers", Panel: ProvidersPanel }] },
   { id: "voice", label: t("Voix"), icon: AudioLines, adminOnly: true, panels: [{ id: "voice", Panel: VoicePanel }] },
@@ -43,6 +45,12 @@ export function SettingsDialog({ tab, onClose, onLogout, data, initialId, ...pan
   const sections = SECTIONS.filter((s) => !s.adminOnly || data.user.role === "admin");
   const [active, setActive] = useState(sections[0].id);
   const scroller = useRef<HTMLDivElement>(null);
+  // Le contenu du dialogue arrive après le premier rendu : on attend qu'il soit là pour y défiler.
+  const [ready, setReady] = useState(false);
+  const attach = useCallback((el: HTMLDivElement | null) => {
+    scroller.current = el;
+    setReady(!!el);
+  }, []);
   // La section demandée reste allumée pendant le défilement qui y mène.
   const heading = useRef<string | null>(null);
   const confirm = useConfirm();
@@ -66,9 +74,10 @@ export function SettingsDialog({ tab, onClose, onLogout, data, initialId, ...pan
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     if (initialId) goTo(`pok-${initialId}`, false);
     else if (tab && tab !== "account") goTo(tab, false);
-  }, [tab, initialId, goTo]);
+  }, [ready, tab, initialId, goTo]);
 
   // Sur mobile, la pastille de la section en cours reste visible.
   useEffect(() => {
@@ -119,7 +128,7 @@ export function SettingsDialog({ tab, onClose, onLogout, data, initialId, ...pan
           </nav>
 
           <div
-            ref={scroller}
+            ref={attach}
             data-autofocus
             tabIndex={-1}
             onScroll={onScroll}

@@ -23,7 +23,7 @@ const POP = { animation: "pop-in 160ms var(--ease-out) both" };
 // Zone de saisie : « + » pour joindre ou lancer quelque chose, « @ » pour citer un Pok, « / » pour une commande.
 // À droite, le micro quand elle est vide, l'envoi dès qu'on tape.
 // Le brouillon est contrôlé par le parent : il survit à une erreur d'envoi et au changement d'agent.
-export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop, draft, onDraft, autoFocus, files = [], onFiles, onRemoveFile, onVoice, actions = [] }: { onVoice?: (text: string) => void; actions?: MenuItem[]; files?: any[]; onFiles?: (files: File[]) => void; onRemoveFile?: (index: number) => void; placeholder?: any; sources?: any; commands?: any; busy?: any; onSend?: (...args: any[]) => any; onStop?: (...args: any[]) => any; draft?: any; onDraft?: (...args: any[]) => any; autoFocus?: any }) {
+export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop, draft, onDraft, autoFocus, files = [], onFiles, onRemoveFile, onVoice, onEditCommands, actions = [] }: { onEditCommands?: () => void; onVoice?: (text: string) => void; actions?: MenuItem[]; files?: any[]; onFiles?: (files: File[]) => void; onRemoveFile?: (index: number) => void; placeholder?: any; sources?: any; commands?: any; busy?: any; onSend?: (...args: any[]) => any; onStop?: (...args: any[]) => any; draft?: any; onDraft?: (...args: any[]) => any; autoFocus?: any }) {
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef(null);
@@ -129,7 +129,7 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
           {data.map((row) => option(row, rows.indexOf(row)))}
           {!rows.length && <div className="flex h-9 items-center px-2 text-ui text-ink-3">{t("Aucun résultat pour «")} {query} »</div>}
           <div className="mt-1 flex items-center gap-3 border-t border-line px-2 pb-1 pt-1.5 text-micro text-ink-3">
-            <span className="flex-1">{menu === "at" ? t("Poks à consulter") : t("Commandes rapides")}</span>
+            <span className="flex-1">{menu === "at" ? t("Poks à consulter") : onEditCommands ? <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onEditCommands} className="rounded-chip hover:text-foreground">{t("Mes raccourcis…")}</button> : t("Commandes rapides")}</span>
             <span className="hidden items-center gap-1 sm:flex"><kbd className="kbd">↑</kbd><kbd className="kbd">↓</kbd> {t("naviguer")}</span>
             <span className="hidden items-center gap-1 sm:flex"><kbd className="kbd">↵</kbd> {t("choisir")}</span>
           </div>

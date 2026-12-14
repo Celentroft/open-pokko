@@ -141,3 +141,11 @@ Pour un serveur en production sans Docker, le build produit aussi un serveur aut
 cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/
 HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js
 ```
+
+## Sauvegardes
+
+Chaque jour, Open-Pokko copie sa base dans `backups/`, à côté d'elle, et garde les 7 dernières copies. L'administrateur peut aussi en faire une et la télécharger dans **Réglages → Données**. Une conversation effacée reste donc dans ces copies pendant une semaine.
+
+Ces copies sont sur le même disque : télécharges-en une de temps en temps, avec le fichier `secret.key` (ou la valeur de `POKKO_SECRET`). Sans cette clé, les clés API et les tokens des bots sont illisibles.
+
+Pour revenir à une copie : arrête Open-Pokko, remplace `pokko.db` par la copie, vérifie que `secret.key` est toujours à côté, puis relance.

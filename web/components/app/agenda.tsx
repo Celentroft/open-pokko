@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, Check, Plus } from "lucide-react";
+import { CalendarClock, Check, Pencil, Plus } from "lucide-react";
 import { GoogleAgenda } from "@/components/app/google-agenda";
+import { MissionEditor, ReminderEditor } from "@/components/app/agenda-editors";
 import { MissionIdeas } from "@/components/app/mission-ideas";
 import { Todos } from "@/components/app/todos";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
@@ -11,11 +12,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useConfirm, useToast } from "@/components/ui/feedback";
 import { Page, SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
-import { clock, dayLabel, longDate } from "@/lib/format";
+import { clock, dayLabel, longDate, scheduleLabel } from "@/lib/format";
 import { enablePush, pushState, type PushState } from "@/lib/push";
 import { language, t } from "@/lib/i18n";
 
-function Entry({ time, title, detail, agent, children }: { time: string; title: string; detail: string; agent?: any; children?: React.ReactNode }) {
+function Entry({ time, title, detail, agent, onEdit, children }: { onEdit?: () => void; time: string; title: string; detail: string; agent?: any; children?: React.ReactNode }) {
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <span className="w-11 shrink-0 text-ui tabular-nums text-muted-foreground">{time}</span>
@@ -24,6 +25,7 @@ function Entry({ time, title, detail, agent, children }: { time: string; title: 
         <span className="block text-ui font-medium [overflow-wrap:anywhere]">{title}</span>
         <span className="block text-caption text-muted-foreground">{detail}</span>
       </span>
+      {onEdit && <Button variant="ghost" size="sm" icon aria-label={t("Modifier {0}", title)} onClick={onEdit} className="text-ink-3"><Pencil size={15} /></Button>}
       {children}
     </li>
   );
@@ -40,9 +42,10 @@ function futureDay(time: number) {
 }
 
 // Les missions, les rappels et les réunions de la bande, au même endroit.
-export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onComputers, onOpen, onAdd, onMission, onChange }: { computers: any[]; isAdmin: boolean; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onComputers: () => void; onMission: () => void; agenda: any; agents: any[]; onOpen: (id: string) => void; onAdd: () => void; onChange: () => Promise<void> }) {
+export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onComputers, onOpen, onNewAgent, onMission, onChange }: { computers: any[]; isAdmin: boolean; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onComputers: () => void; onMission: () => void; agenda: any; agents: any[]; onOpen: (id: string) => void; onNewAgent: () => void; onChange: () => Promise<void> }) {
   const [done, setDone] = useState<number[]>([]);
   const [ideas, setIdeas] = useState(false);
+  const [editing, setEditing] = useState<{ mission?: any; reminder?: any } | null>(null); // { mission: null } : une nouvelle
   const toast = useToast();
   const confirm = useConfirm();
   const [notifications, setNotifications] = useState<PushState | null>(null);
@@ -107,12 +110,14 @@ export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onC
       subtitle={t("Missions, rappels et réunions. Pour en ajouter, dis-le simplement à un Pok.")}
       action={
         <div className="flex gap-2">
-          <Button onClick={onAdd}><Plus size={15} /> {t("Rappel")}</Button>
+          <Button onClick={() => (agents.length ? setEditing({ reminder: null }) : onNewAgent())}><Plus size={15} /> {t("Rappel")}</Button>
           <Button onClick={() => setIdeas(true)}><Plus size={15} /> {t("Mission")}</Button>
         </div>
       }
     >
-      {ideas && <MissionIdeas agents={agents} onClose={() => setIdeas(false)} onOther={onMission} onAdded={onChange} />}
+      {ideas && <MissionIdeas agents={agents} onClose={() => setIdeas(false)} onOther={onMission} onWrite={() => setEditing({ mission: null })} onAdded={onChange} />}
+      {editing && "mission" in editing && <MissionEditor mission={editing.mission} agents={agents} onClose={() => setEditing(null)} onChange={onChange} />}
+      {editing && "reminder" in editing && <ReminderEditor reminder={editing.reminder} agents={agents} onClose={() => setEditing(null)} onChange={onChange} />}
       <div className="flex flex-col gap-8">
         <GoogleAgenda agents={agents} computers={computers} isAdmin={isAdmin} onAsk={onAsk} onAllow={onAllow} onComputers={onComputers} />
         <Todos todos={agenda.todos} onChange={onChange} />
@@ -121,7 +126,7 @@ export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onC
             <SectionTitle action={notifications === "off" && <Button variant="ghost" size="sm" onClick={allowNotifications}>{t("Me prévenir quand c’est fait")}</Button>}>{t("Missions")}</SectionTitle>
             <ul className={LIST}>
               {agenda.missions.map((m) => (
-                <Entry key={m.id} time={clock(m.nextAt)} title={m.title} detail={t("{0} · {1} · prochaine : {2}", m.when, m.team?.length ? m.team.join(" → ") : (owner(m.agentId)?.name ?? t("un Pok")), futureDay(m.nextAt).toLowerCase())} agent={owner(m.agentId)}>
+                <Entry key={m.id} time={clock(m.nextAt)} onEdit={() => setEditing({ mission: m })} title={m.title} detail={t("{0} · {1} · prochaine : {2}", scheduleLabel(m.schedule), m.team?.length ? m.team.join(" → ") : (owner(m.agentId)?.name ?? t("un Pok")), language() === "fr" ? futureDay(m.nextAt).toLowerCase() : futureDay(m.nextAt))} agent={owner(m.agentId)}>
                   <span className="flex shrink-0 gap-1 max-sm:flex-col">
                     <Button size="sm" onClick={() => mission(m.id, "POST")}>{t("Lancer")}</Button>
                     <Button size="sm" variant="ghost" onClick={() => mission(m.id, "DELETE")}>{t("Arrêter")}</Button>
@@ -141,7 +146,7 @@ export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onC
                     <Button size="sm" variant="ghost" onClick={() => onOpen(m.agentId)}>{t("Ouvrir")}</Button>
                   </Entry>
                 ) : (
-                  <Entry key={r.id} time={time} title={r.text} detail={t("Rappel de {0}", owner(r.agentId)?.name ?? t("un Pok"))} agent={owner(r.agentId)}>
+                  <Entry key={r.id} time={time} onEdit={() => setEditing({ reminder: r })} title={r.text} detail={t("Rappel de {0}", owner(r.agentId)?.name ?? t("un Pok"))} agent={owner(r.agentId)}>
                     <Button size="sm" onClick={() => tick(r.id)} disabled={done.includes(r.id)}><Check size={14} /> {done.includes(r.id) ? t("Fait !") : t("C’est fait")}</Button>
                   </Entry>
                 ),

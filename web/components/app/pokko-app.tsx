@@ -22,6 +22,7 @@ import { IconDefaults } from "@/components/ui/icon-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AGENT_TYPES } from "@/lib/agents";
 import { api } from "@/lib/client";
+import { scheduleLabel } from "@/lib/format";
 import { disablePush, pushState } from "@/lib/push";
 import { useShortcut } from "@/lib/hooks";
 import { isPage, joinFromHash, useRoute } from "@/lib/routes";
@@ -268,8 +269,11 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   useEffect(() => {
     const page = agent?.name ?? NAV.find((n) => n.id === view)?.label ?? "Open-Pokko";
     const instance = data.instance.name !== "Open-Pokko" ? ` · ${data.instance.name}` : "";
-    document.title = `${view === "overview" || view === "band" ? "Open-Pokko" : `${page} · Open-Pokko`}${instance}`;
-  }, [agent, view, data.instance.name]);
+    // Ce qui attend un accord se voit dans l'onglet, et sur l'icône de l'app installée.
+    const waiting = data.approvals.filter((a) => a.status === "pending").length;
+    (navigator as any).setAppBadge?.(waiting).catch(() => {});
+    document.title = `${waiting ? `(${waiting}) ` : ""}${view === "overview" || view === "band" ? "Open-Pokko" : `${page} · Open-Pokko`}${instance}`;
+  }, [agent, view, data.instance.name, data.approvals]);
 
   useShortcut("k", useCallback(() => setPalette((p) => !p), []));
 
@@ -326,13 +330,6 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
     go(target.id);
   };
   // Depuis l'agenda : ouvre le bon Pok avec le début de la phrase.
-  const addToAgenda = () => {
-    const target = pickPok(t("Rappelle-moi"), everyone);
-    if (!target) return setCreating(true);
-    setDrafts((d) => ({ ...d, [target.id]: t("Rappelle-moi de ") }));
-    go(target.id);
-  };
-
   const addMission = () => {
     const target = pickPok(t("Tous les matins"), everyone);
     if (!target) return setCreating(true);
@@ -388,7 +385,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 memories={data.memories.filter((m) => m.agentId === agent.id)}
                 reminders={data.agenda.reminders.filter((r) => r.agentId === agent.id)}
                 routines={[
-                  ...data.agenda.missions.filter((m) => m.agentId === agent.id).map((m) => ({ key: m.id, title: m.title, detail: m.when })),
+                  ...data.agenda.missions.filter((m) => m.agentId === agent.id).map((m) => ({ key: m.id, title: m.title, detail: scheduleLabel(m.schedule) })),
                   ...data.agenda.meetings.filter((m) => m.agentId === agent.id).map((m) => ({ key: "meeting", title: t("Réunion de la bande"), detail: t("Tous les jours à {0}", m.time) })),
                 ]}
                 onAgenda={() => go("agenda")}
@@ -421,6 +418,9 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                   await reload();
                 }}
                 onSent={reload}
+                topics={data.topics.filter((x) => x.agentId === agent.id).map((x) => x.id)}
+                shortcuts={data.user.shortcuts}
+                onShortcuts={() => openSettings("shortcuts")}
                 isAdmin={isAdmin}
                 onChange={reload}
                 onConfigure={() => openSettings("agents", agent.id)}
@@ -441,7 +441,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
             ) : view === "computers" ? (
               <Computers computers={data.computers} onChange={reload} />
             ) : view === "agenda" ? (
-              <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} computers={data.computers} isAdmin={isAdmin} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onComputers={() => go("computers")} onOpen={go} onAdd={addToAgenda} onMission={addMission} />
+              <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} computers={data.computers} isAdmin={isAdmin} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onComputers={() => go("computers")} onOpen={go} onNewAgent={() => setCreating(true)} onMission={addMission} />
             ) : (
               <Place
                 user={data.user}

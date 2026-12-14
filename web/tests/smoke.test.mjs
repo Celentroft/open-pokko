@@ -12,6 +12,7 @@ const data = mkdtempSync(path.join(os.tmpdir(), "pokko-smoke-"));
 let app, ai, origin;
 let cookie = "";
 let cuts = 0;
+let seen = []; // ce que le modèle a reçu en dernier
 
 // « outil nom {…} » fait appeler cet outil ; « coupe » casse les deux premières réponses.
 async function answer(request, response) {
@@ -20,6 +21,7 @@ async function answer(request, response) {
   if (request.url.endsWith("/models")) return response.setHeader("content-type", "application/json").end(JSON.stringify({ data: [{ id: "demo" }] }));
   const { messages, stream } = JSON.parse(raw);
   const asked = String(messages.findLast((m) => m.role === "user")?.content ?? "");
+  seen = messages;
   if (!stream) return response.setHeader("content-type", "application/json").end(JSON.stringify({ choices: [{ message: { role: "assistant", content: "D’accord." } }] }));
   response.setHeader("content-type", "text/event-stream");
   const send = (delta, finish_reason) => response.write(`data: ${JSON.stringify({ choices: [{ delta, finish_reason }] })}\n\n`);
@@ -108,6 +110,33 @@ test("le fournisseur coupe : le Pok réessaie tout seul", async () => {
   assert.ok(events.some((e) => e.type === "wait"));
   assert.ok(!events.some((e) => e.type === "error"));
   assert.equal((await json("api/state")).messages.at(-1).text, "Bien reçu.");
+});
+
+test("nouveau sujet : le modèle ne reçoit plus l'ancien", async () => {
+  const id = await hire("Tora");
+  await chat(id, "Mon chat s'appelle Biscuit");
+  await chat(id, "Et après ?");
+  assert.match(JSON.stringify(seen), /Biscuit/);
+  await json(`api/agents/${id}/topic`, "POST");
+  await chat(id, "Autre chose");
+  assert.doesNotMatch(JSON.stringify(seen), /Biscuit/);
+});
+
+test("changer de mot de passe ferme les autres appareils", async () => {
+  const here = cookie;
+  await json("api/auth", "POST", { mode: "login", email: "ana@example.com", password: "motdepasse" });
+  const there = cookie;
+  cookie = here;
+  assert.equal((await json("api/sessions")).others, 1);
+  await json("api/account", "PATCH", { currentPassword: "motdepasse", password: "nouveaumotdepasse" });
+  assert.equal((await call("api/state")).status, 200);
+  assert.equal((await call("api/state", "GET", undefined, { cookie: there })).status, 401);
+});
+
+test("sauvegardes : téléchargées par leur nom, et rien d'autre", async () => {
+  const [{ name }] = (await json("api/backups", "POST")).backups;
+  assert.match(await (await call(`api/backups/${name}`)).text(), /^SQLite format 3/);
+  for (const other of ["..%2Fsecret.key", "..%2Fpokko.db", "nope"]) assert.equal((await call(`api/backups/${other}`)).status, 404);
 });
 
 test("sans compte ou depuis un autre site, rien ne passe", async () => {

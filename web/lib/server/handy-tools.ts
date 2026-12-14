@@ -35,10 +35,19 @@ export const listTodos = (userId: number): any[] =>
     .all(userId, Date.now() - 86_400_000)
     .map((r: any) => ({ ...r }));
 
-export function addTodo(userId: number, agentId: string | null, text: unknown, due?: unknown) {
+function readTodo(text: unknown, due: unknown) {
   const said = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (!said) throw new Error("Il manque la chose à faire.");
-  const date = due ? dates({ from: due }).from.date : null;
+  return { said, date: due ? dates({ from: due }).from.date : null };
+}
+
+export function editTodo(userId: number, id: number, text: unknown, due: unknown) {
+  const { said, date } = readTodo(text, due);
+  return db().prepare("UPDATE todos SET text = ?, due = ? WHERE id = ? AND user_id = ?").run(said, date, id, userId).changes > 0;
+}
+
+export function addTodo(userId: number, agentId: string | null, text: unknown, due?: unknown) {
+  const { said, date } = readTodo(text, due);
   const { n } = db().prepare("SELECT COUNT(*) AS n FROM todos WHERE user_id = ? AND done_at IS NULL").get(userId);
   if (n >= MAX_TODOS) throw new Error(`La liste est pleine (${MAX_TODOS}).`);
   return Number(db().prepare("INSERT INTO todos (user_id, agent_id, text, due, created_at) VALUES (?, ?, ?, ?, ?)").run(userId, agentId, said, date, Date.now()).lastInsertRowid);

@@ -1,19 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import NumberFlow from "@number-flow/react";
-import { Camera, Check, Copy, KeyRound, Pencil, X } from "lucide-react";
+import { Camera, Check, Copy, KeyRound, MonitorSmartphone, Pencil, X } from "lucide-react";
 import { BadgeIcon, UserBadges } from "@/components/settings/user-badges";
 import { UserAvatar } from "@/components/settings/user-avatar";
 import { BADGES, BADGE_IDS } from "@/lib/badges";
 import { Button } from "@/components/ui/button";
-import { copyText, useToast } from "@/components/ui/feedback";
+import { copyText, useConfirm, useToast } from "@/components/ui/feedback";
 import { Field, SecretInput } from "@/components/ui/field";
 import { SectionTitle } from "@/components/ui/page";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tip";
 import { useTooltip } from "@/components/ui/chart-tip";
 import { api } from "@/lib/client";
+import { pushEndpoint } from "@/lib/push";
 import { compact, integer, longDate, plural } from "@/lib/format";
 import { dayKey, tokenLabel, tokenStats } from "@/lib/stats";
 import { t } from "@/lib/i18n";
@@ -105,8 +106,8 @@ function PasswordForm({ onDone }: { onDone?: (...args: any[]) => any }) {
     setBusy(true);
     setError("");
     try {
-      await api("account", "PATCH", { password: next, currentPassword: current });
-      toast(t("Mot de passe modifié"));
+      await api("account", "PATCH", { password: next, currentPassword: current, endpoint: await pushEndpoint() });
+      toast(t("Mot de passe modifié"), { detail: t("Les autres appareils sont déconnectés.") });
       onDone();
     } catch (failure) {
       setError(failure.message);
@@ -125,6 +126,38 @@ function PasswordForm({ onDone }: { onDone?: (...args: any[]) => any }) {
         <Button type="submit" variant="primary" busy={busy}>{t("Changer le mot de passe")}</Button>
       </div>
     </form>
+  );
+}
+
+// Les autres navigateurs où le compte est ouvert.
+function OtherSessions() {
+  const [others, setOthers] = useState(0);
+  const toast = useToast();
+  const confirm = useConfirm();
+  useEffect(() => {
+    api("sessions").then((r) => setOthers(r.others), () => {});
+  }, []);
+
+  async function close() {
+    if (!(await confirm({ title: t("Déconnecter les autres appareils ?"), body: t("Il faudra y remettre ton mot de passe. Ils ne recevront plus de notifications."), action: t("Déconnecter"), danger: true }))) return;
+    try {
+      await api("sessions", "DELETE", { endpoint: await pushEndpoint() });
+      setOthers(0);
+      toast(t("Autres appareils déconnectés"));
+    } catch (e) {
+      toast(t("Impossible"), { tone: "error", detail: e.message });
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-3 rounded-card border border-border p-4">
+      <MonitorSmartphone size={18} className="shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1 text-ui">
+        {t("Autres appareils connectés")}
+        <span className="block text-caption text-muted-foreground">{others ? plural(others, "session ouverte", "sessions ouvertes") : t("Aucun : seulement celui-ci.")}</span>
+      </span>
+      {others > 0 && <Button size="sm" onClick={close}>{t("Déconnecter")}</Button>}
+    </div>
   );
 }
 
@@ -205,7 +238,7 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
         </div>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6 flex flex-col gap-3">
         {password ? (
           <PasswordForm onDone={() => setPassword(false)} />
         ) : (
@@ -215,6 +248,8 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
             <Button size="sm" onClick={() => setPassword(true)}>{t("Modifier")}</Button>
           </div>
         )}
+        {/* Changer de mot de passe ferme les autres sessions : on recompte ensuite. */}
+        <OtherSessions key={String(password)} />
       </div>
     </div>
   );

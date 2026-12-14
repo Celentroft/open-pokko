@@ -50,6 +50,17 @@ export async function currentUser() {
   );
 }
 
+const currentToken = async () => sha((await cookies()).get(COOKIE)?.value ?? "");
+
+export const otherSessions = async (userId) =>
+  (db().prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND token_hash != ? AND expires_at > ?").get(userId, await currentToken(), Date.now()) as any).n;
+
+// Ferme le compte sur les autres navigateurs, notifications comprises. `endpoint` : les notifications à garder.
+export async function closeOtherSessions(userId, endpoint?) {
+  db().prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?").run(userId, await currentToken());
+  db().prepare("DELETE FROM push_devices WHERE user_id = ? AND endpoint != ?").run(userId, String(endpoint ?? ""));
+}
+
 const attempts = new Map<string, number[]>();
 
 // Au plus 8 essais de mot de passe par minute et par compte.

@@ -192,7 +192,7 @@ h1, h2, h3 { letter-spacing: -0.012em; }
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 ::selection { background: color-mix(in oklab, var(--foreground) 22%, transparent); }
 button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, label:has(> input[type="checkbox"]) { cursor: pointer; }
-:where(a, button, summary, [tabindex], [role="switch"], [role="option"]):focus-visible {
+:where(a, button, summary, [tabindex]:not([tabindex="-1"]), [role="switch"], [role="option"]):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }

@@ -8,7 +8,7 @@ import { decrypt } from "@/lib/server/secret";
 import { accessibleAgent } from "@/lib/server/team";
 
 const clearMessages = (userId, agentId) => {
-  db().prepare("DELETE FROM activity WHERE agent_id = ? AND user_id = ? AND kind IN ('message', 'reply')").run(agentId, userId);
+  db().prepare("DELETE FROM activity WHERE agent_id = ? AND user_id = ? AND kind IN ('message', 'reply', 'topic')").run(agentId, userId);
   db().prepare("DELETE FROM files WHERE agent_id = ? AND user_id = ?").run(agentId, userId);
 };
 

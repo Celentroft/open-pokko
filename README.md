@@ -101,7 +101,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 
 ## Your data stays yours
 
-Everything lives in one SQLite file on your machine. API keys and bot tokens are encrypted. It talks to what you set up (your AI provider, web search, Discord or Telegram), to Open-Meteo and Frankfurter when a Pok looks up the weather or a currency, and to GitHub for the Shop and when you check for updates. If you turn on notifications, they travel through your browser's push service, encrypted for your device.
+Everything lives in one SQLite file on your machine, with a daily backup next to it. API keys and bot tokens are encrypted. It talks to what you set up (your AI provider, web search, Discord or Telegram), to Open-Meteo and Frankfurter when a Pok looks up the weather or a currency, and to GitHub for the Shop and when you check for updates. If you turn on notifications, they travel through your browser's push service, encrypted for your device.
 
 ## Documentation
 

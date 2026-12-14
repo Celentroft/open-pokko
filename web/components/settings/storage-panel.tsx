@@ -1,12 +1,53 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Download, FolderOpen, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useConfirm, useToast } from "@/components/ui/feedback";
 import { SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
-import { integer } from "@/lib/format";
+import { clock, dayLabel, integer, num } from "@/lib/format";
 import { t } from "@/lib/i18n";
+
+const megabytes = (size: number) => t("{0} Mo", num(size / 1e6, { maximumFractionDigits: 1 }));
+
+// Une copie de la base par jour, pour l'admin.
+function Backups() {
+  const [all, setAll] = useState<any[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  useEffect(() => {
+    api("backups").then((r) => setAll(r.backups), () => {});
+  }, []);
+
+  async function now() {
+    setBusy(true);
+    try {
+      setAll((await api("backups", "POST")).backups);
+      toast(t("Sauvegarde faite"));
+    } catch (e) {
+      toast(t("Sauvegarde impossible"), { tone: "error", detail: e.message });
+    }
+    setBusy(false);
+  }
+
+  return (
+    <section>
+      <SectionTitle action={<Button size="sm" variant="ghost" busy={busy} onClick={now}>{t("Sauvegarder maintenant")}</Button>}>{t("Sauvegardes")}</SectionTitle>
+      <p className="mb-3 text-caption text-muted-foreground">{t("Une copie de toute la base chaque jour ; les 7 dernières sont gardées, sur le même disque. Télécharges-en une de temps en temps, avec le fichier secret.key du dossier ci-dessus : il faut les deux pour tout retrouver.")}</p>
+      {all?.length > 0 && (
+        <ul className="divide-y divide-border rounded-card border border-border">
+          {all.map((b) => (
+            <li key={b.name} className="flex items-center gap-3 py-2 pl-4 pr-2 text-ui">
+              <span className="min-w-0 flex-1 truncate">{dayLabel(b.at)} <span className="text-caption text-muted-foreground">{clock(b.at)} · {megabytes(b.size)}</span></span>
+              <Button size="sm" variant="ghost" icon aria-label={t("Télécharger {0}", b.name)} onClick={() => window.location.assign(`/api/backups/${b.name}`)}><Download size={15} /></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export function StoragePanel({ data, onChange }: { data?: any; onChange?: (...args: any[]) => any }) {
   const confirm = useConfirm();
@@ -66,6 +107,7 @@ export function StoragePanel({ data, onChange }: { data?: any; onChange?: (...ar
           ))}
         </dl>
       </section>
+      {data.user.role === "admin" && <Backups />}
       <section className="flex flex-col gap-3">
         <div className="flex items-center gap-3 rounded-card border border-border p-4">
           <div className="flex-1">

@@ -18,6 +18,8 @@ Le compte rendu arrive dans sa conversation, et sur Discord ou Telegram si le Po
 
 Il lit sans te demander (agenda, mails, web). Pour ce qui modifie ou envoie quelque chose, une carte t'attend dans la conversation.
 
+Le crayon, dans l'Agenda, change le travail, le Pok, les jours ou l'heure. « Écrire ma mission » en crée une de zéro. Les rappels se règlent de la même façon.
+
 Open-Pokko doit tourner à l'heure prévue. S'il était éteint, la mission part à son retour, sauf si elle a plus de 6 heures de retard. Pour les missions qui utilisent le navigateur de ton PC, Pokko Nest doit être ouvert.
 
 ## En équipe

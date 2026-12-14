@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, Lightbulb, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, Lightbulb, MessageSquarePlus, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote, Zap } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
@@ -27,6 +27,7 @@ import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
 import { useHistory } from "@/components/agents/use-history";
 import { streamChat } from "@/lib/client";
+import { api } from "@/lib/client";
 import { clock, dayLabel, integer, of, plural, seconds } from "@/lib/format";
 import { togglePin, usePins } from "@/lib/hooks";
 import { agentStatus, lastFailed } from "@/lib/status";
@@ -430,9 +431,9 @@ const moment = (time) => `${dayLabel(time)} ${clock(time)}`;
 
 export function AgentWorkspace({
   agent, agents = [], messages: recent, approvals, focus, onFocused, firstMessage, draft, onDraft, activity, pending: pendingCount,
-  computers = [], onPickComputer,
+  computers = [], onPickComputer, topics = [], shortcuts = [], onShortcuts,
   memories = [], reminders = [], routines = [], onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, isAdmin, onChange, onConfigure, onPause, onClear, onProviders, onBrowser, onComputer,
-}: { focus?: number | null; onFocused?: () => void; firstMessage?: number; onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
+}: { topics?: number[]; shortcuts?: { name: string; text: string }[]; onShortcuts?: () => void; focus?: number | null; onFocused?: () => void; firstMessage?: number; onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   const [panel, setPanel] = useInspector();
   const { messages, loadOlder, loading, more } = useHistory(agent.id, recent, firstMessage);
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
@@ -597,7 +598,7 @@ export function AgentWorkspace({
   const mine = (m) => m?.from === "user" && !m.agent;
   // Seule la dernière question se réécrit : la suite de la conversation en dépend.
   const lastAsked = shown.findLast((m) => m.from === "user");
-  const editable = !pending && !offline && mine(lastAsked) && !lastAsked.via && lastAsked.outsider === undefined ? lastAsked.id : null;
+  const editable = !pending && !offline && mine(lastAsked) && !lastAsked.via && lastAsked.outsider === undefined && !topics.some((id) => id > lastAsked.id) ? lastAsked.id : null;
 
   // Message retrouvé par la recherche : on le charge s'il est vieux, puis on le montre.
   const searched = useRef<number | null>(null);
@@ -633,9 +634,30 @@ export function AgentWorkspace({
   }
   const screen = agent.shared ? undefined : () => setPanel("screen");
   const items = [];
+  // Un nouveau sujet commence ici : le Pok ne tient plus compte de ce qui est au-dessus.
+  const fresh = !pending && !!shown.length && topics.some((id) => id > shown.at(-1).id);
+  const newTopic = async (undo = false) => {
+    try {
+      await api(`agents/${agent.id}/topic`, undo ? "DELETE" : "POST");
+      follow.current = true;
+      await onChange();
+      if (!undo) composer.current?.querySelector("textarea")?.focus();
+    } catch (e) {
+      toast(t("Impossible"), { tone: "error", detail: e.message });
+    }
+  };
+  const topicLine = (key: string, action?: React.ReactNode) => (
+    <div key={key} role="separator" className="my-4 flex w-full items-center gap-3 text-caption text-ink-3">
+      <span className="h-px flex-1 bg-border" />
+      <MessageSquarePlus size={13} aria-hidden /> {t("Nouveau sujet")}
+      {action}
+      <span className="h-px flex-1 bg-border" />
+    </div>
+  );
   shown.forEach((m, i) => {
     const before = shown[i - 1];
     const next = shown[i + 1];
+    if (before && topics.some((id) => id > before.id && id < m.id)) items.push(topicLine(`s${m.id}`));
     if (m.time && (!before?.time || m.time - before.time > HOUR)) items.push(<Separator key={`t${m.id}`} className="tabular-nums">{moment(m.time)}</Separator>);
     const follows = (a, b) => mine(a) && mine(b) && b.time - a.time <= HOUR;
     items.push(
@@ -671,11 +693,13 @@ export function AgentWorkspace({
   const read: MenuItem = { label: t("Lire les réponses à voix haute"), icon: Volume2, checked: reading, onSelect: () => setRead(!reading) };
   const clear: MenuItem = { label: t("Effacer la conversation"), icon: Eraser, danger: true, onSelect: onClear };
   const pins = usePins();
+  const topic: MenuItem = { label: t("Nouveau sujet"), icon: MessageSquarePlus, disabled: empty || fresh || !!pending, onSelect: () => newTopic() };
   const save: MenuItem = { label: t("Télécharger la conversation"), icon: Download, disabled: empty, onSelect: () => window.location.assign(`/api/agents/${agent.id}/transcript`) };
   const pin: MenuItem = { label: pins.includes(agent.id) ? t("Ne plus épingler") : t("Épingler"), icon: pins.includes(agent.id) ? PinOff : Pin, onSelect: () => togglePin(agent.id) };
   const menuItems: MenuItem[] = agent.shared
-    ? [pin, read, save, "separator", clear]
+    ? [topic, pin, read, save, "separator", clear]
     : [
+        topic,
         { label: t("Configurer"), icon: Settings2, onSelect: onConfigure },
         pin,
         read,
@@ -685,6 +709,8 @@ export function AgentWorkspace({
         "separator",
         clear,
       ];
+  // Les siens d'abord ; un raccourci du même nom remplace celui d'origine.
+  const commands = [...shortcuts.map((s) => ({ name: `/${s.name}`, desc: s.text, prompt: s.text, icon: Zap })), ...(agent.shared ? SHARED_COMMANDS : COMMANDS).filter((c) => !shortcuts.some((s) => `/${s.name}` === c.name))];
   const start = (prompt) => () => {
     onDraft(prompt);
     // Le menu rend le focus à son bouton : on le reprend juste après.
@@ -754,6 +780,7 @@ export function AgentWorkspace({
                 <>
                   {more && <Button size="sm" variant="ghost" busy={loading} onClick={showOlder} className="my-2 self-center">{t("Voir les messages précédents")}</Button>}
                   {items}
+                  {fresh && <>{topicLine("fresh", <button type="button" onClick={() => newTopic(true)} className="rounded-chip font-medium underline underline-offset-2 hover:text-foreground">{t("Annuler")}</button>)}<p className="-mt-2 mb-2 self-center text-center text-caption text-ink-3">{t("{0} repart de zéro. Ses souvenirs restent.", agent.name)}</p></>}
                   {pending && (
                     <>
                       <UserMessage text={pending.question} files={pending.files} agents={agents} />
@@ -797,7 +824,8 @@ export function AgentWorkspace({
             <PromptBar
               placeholder={t("Écrire à {0}…", agent.name)}
               sources={peerSources(agents, agent)}
-              commands={agent.shared ? SHARED_COMMANDS : COMMANDS}
+              commands={commands}
+              onEditCommands={onShortcuts}
               busy={!!pending}
               draft={draft}
               onDraft={onDraft}

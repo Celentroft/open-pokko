@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { AGENT_TYPES } from "@/lib/agents";
 import { PLATFORMS, sendMessage } from "./bots";
+import { findAgent } from "./agents";
 import { db, logActivity } from "./db";
 import { tell } from "./push";
 
@@ -30,8 +31,9 @@ export function nextRun(schedule: Schedule, from = Date.now()) {
 export function describe(schedule: Schedule) {
   if ("every" in schedule) return schedule.every === 1 ? "Toutes les heures" : `Toutes les ${schedule.every} heures`;
   const { days, time } = schedule;
+  const off = ALL.filter((d) => !days.includes(d));
   const which =
-    days.length === 7 ? "Tous les jours" : days.join() === "1,2,3,4,5" ? "En semaine" : days.join() === "6,7" ? "Le week-end" : `Chaque ${days.map((d) => DAYS[d - 1]).join(", ")}`;
+    days.length === 7 ? "Tous les jours" : days.join() === "1,2,3,4,5" ? "En semaine" : days.join() === "6,7" ? "Le week-end" : off.length === 1 ? `Tous les jours sauf le ${DAYS[off[0] - 1]}` : `Chaque ${days.map((d) => DAYS[d - 1]).join(", ")}`;
   return `${which} à ${time}`;
 }
 
@@ -45,6 +47,11 @@ export function parseSchedule(args: any): Schedule {
   const hours = Number(match?.[1]);
   const mins = Number(match?.[2] ?? 0);
   if (!match || hours > 23 || mins > 59) throw new Error("Donne une heure (ex. 08:00) ou un intervalle en heures.");
+  if (Array.isArray(args.days)) {
+    const days = ALL.filter((d) => args.days.includes(d));
+    if (!days.length) throw new Error("Aucun jour choisi.");
+    return { time: `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`, days };
+  }
   const text = String(args.days ?? "").toLowerCase();
   const named = DAYS.flatMap((name, i) => (text.includes(name) ? [i + 1] : []));
   const days = named.length ? named : /semaine|ouvr/.test(text) ? [1, 2, 3, 4, 5] : /week/.test(text) ? [6, 7] : ALL;
@@ -58,7 +65,7 @@ const stepsOf = (mission: any): Step[] => (mission.steps ? JSON.parse(mission.st
 const mine = (userId: number) => db().prepare("SELECT * FROM missions WHERE user_id = ? ORDER BY next_at").all(userId) as any[];
 
 export const listMissions = (userId: number) =>
-  mine(userId).map((m) => ({ id: m.id, agentId: m.agent_id, title: m.title, task: m.task, when: describe(JSON.parse(m.schedule)), nextAt: m.next_at, lastAt: m.last_at, team: stepsOf(m).map((s) => s.name) }));
+  mine(userId).map((m) => ({ id: m.id, agentId: m.agent_id, title: m.title, task: m.task, schedule: JSON.parse(m.schedule), when: describe(JSON.parse(m.schedule)), nextAt: m.next_at, lastAt: m.last_at, team: stepsOf(m).map((s) => s.name) }));
 
 // Ajoute une mission : pour un Pok du Shop, que l'utilisateur a cochée à l'installation.
 export function addMission(userId: number, agentId: string, m: { title: string; task: string; schedule: Schedule }) {
@@ -66,6 +73,30 @@ export function addMission(userId: number, agentId: string, m: { title: string; 
   db()
     .prepare("INSERT INTO missions (id, user_id, agent_id, title, task, schedule, next_at, last_at, created_at, steps) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)")
     .run(randomUUID(), userId, agentId, m.title, m.task, JSON.stringify(m.schedule), nextRun(m.schedule), Date.now());
+}
+
+// Ce que le formulaire de l'agenda envoie, vérifié.
+export function readMission(userId: number, body: any) {
+  const row = findAgent(userId, String(body.agentId)) as any;
+  if (!row || AGENT_TYPES[JSON.parse(row.config).type]?.tools === "none") throw new Error("Choisis un Pok qui a des outils.");
+  const title = String(body.title ?? "").trim().slice(0, 80);
+  const task = String(body.task ?? "").trim().slice(0, 2000);
+  if (!title || !task) throw new Error("Décris la mission.");
+  return { agentId: row.id as string, title, task, schedule: parseSchedule({ time: body.time, days: body.days, every_hours: body.every }) };
+}
+
+// Corrige une mission depuis l'agenda. En équipe, chaque étape garde son travail et son Pok.
+export function editMission(userId: number, id: string, m: { agentId: string; title: string; task: string; schedule: Schedule }) {
+  const mission = mine(userId).find((x) => x.id === id);
+  if (!mission) return false;
+  const team = stepsOf(mission).length > 0;
+  const schedule = JSON.stringify(m.schedule);
+  // Même horaire : la prochaine fois ne bouge pas.
+  const next = schedule === mission.schedule ? mission.next_at : nextRun(m.schedule);
+  db()
+    .prepare("UPDATE missions SET agent_id = ?, title = ?, task = ?, schedule = ?, next_at = ? WHERE id = ?")
+    .run(team ? mission.agent_id : m.agentId, m.title, team ? mission.task : m.task, schedule, next, id);
+  return true;
 }
 
 export const removeMission = (userId: number, id: string) => db().prepare("DELETE FROM missions WHERE id = ? AND user_id = ?").run(id, userId).changes > 0;
