@@ -5,6 +5,7 @@ import { db, logActivity } from "./db";
 import { DISCUSSION_TOOLS } from "./discussion";
 import { runMissions } from "./missions";
 import { dailyBackup } from "./backup";
+import { copyDue, copyNow } from "./backup-copy";
 import { sendReminders } from "./pok-tools";
 
 // La vie des Poks : la réunion quotidienne et leurs discussions entre potes.
@@ -222,6 +223,7 @@ export async function chimeIn({ row, channelId, question, answer, chance = CHIME
 export async function runRoutines(now = new Date()) {
   await sendReminders(now.getTime());
   dailyBackup();
+  if (copyDue()) void copyNow();
   // Une mission peut durer plusieurs minutes : le reste n'attend pas.
   void runMissions(now.getTime()).catch((e) => console.warn("[pokko] missions :", e.message));
   for (const meeting of db().prepare("SELECT * FROM meetings").all()) {

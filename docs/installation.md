@@ -146,6 +146,8 @@ HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js
 
 Chaque jour, Open-Pokko copie sa base dans `backups/`, à côté d'elle, et garde les 7 dernières copies. L'administrateur peut aussi en faire une et la télécharger dans **Réglages → Données**. Une conversation effacée reste donc dans ces copies pendant une semaine.
 
-Ces copies sont sur le même disque : télécharges-en une de temps en temps, avec le fichier `secret.key` (ou la valeur de `POKKO_SECRET`). Sans cette clé, les clés API et les tokens des bots sont illisibles.
+Ces copies sont sur le même disque. Pour en garder ailleurs, branche un serveur (Connecteurs → Serveurs), puis choisis-le dans **Réglages → Données → Copier aussi sur un serveur** : chaque copie y part par SSH, dans `~/open-pokko-backups/`, et les 14 dernières y restent. Si le serveur est éteint, Open-Pokko réessaie toutes les heures. « Avec la clé de chiffrement » envoie aussi `secret.key` : pratique pour tout retrouver, mais qui lit ce dossier peut alors tout lire.
+
+Sans serveur, télécharge une copie de temps en temps, avec le fichier `secret.key` (ou la valeur de `POKKO_SECRET`). Sans cette clé, les clés API et les tokens des bots sont illisibles.
 
 Pour revenir à une copie : arrête Open-Pokko, remplace `pokko.db` par la copie, vérifie que `secret.key` est toujours à côté, puis relance.

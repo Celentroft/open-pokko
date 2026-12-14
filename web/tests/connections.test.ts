@@ -8,6 +8,8 @@ import { sanitizeConfig } from "@/lib/agents";
 import { CATALOG } from "@/lib/connectors";
 import { insertAgent } from "@/lib/server/agents";
 import { db, setSetting } from "@/lib/server/db";
+import { backup } from "@/lib/server/backup";
+import { chooseCopy, copyDue, copyNow, copyState } from "@/lib/server/backup-copy";
 import { addHook, editHook, HookError, listHooks, readPayload, receive } from "@/lib/server/hooks";
 import { encrypt } from "@/lib/server/secret";
 import { addConnector, addHost, callTool, connectorTools, finishLogin, listConnectors, learnSystems, listHosts, removeHost } from "@/lib/server/mcp";
@@ -197,6 +199,23 @@ test("serveurs : une machine qui change d'identité est refusée", async () => {
   const row: any = db().prepare("SELECT * FROM connectors WHERE user_id = ?").get(user);
   await assert.rejects(() => callTool(row, "server_run", { server: "web", command: "ls" }), /a changé/);
   assert.deepEqual(impostor.ran, []);
+});
+
+test("sauvegardes : la copie attend un serveur, et réessaie une heure après", async () => {
+  const user = account("copie");
+  backup();
+  assert.equal(copyDue(), false);
+  await assert.rejects(() => chooseCopy(user, { server: "ailleurs" }), /n’existe plus/);
+  // Un serveur retiré depuis : l'échec se voit, et on ne s'acharne pas.
+  setSetting("backupCopy", { userId: user, server: "parti", key: false });
+  assert.equal(copyDue(), true);
+  await copyNow();
+  assert.match(copyState(user).copy.error, /n’existe plus/);
+  assert.equal(copyState(account("autre-admin")).copy.folder, null);
+  assert.equal(copyDue(), false);
+  assert.equal(copyDue(Date.now() + 2 * 3600_000), true);
+  await chooseCopy(user, {});
+  assert.equal(copyState(user).copy, null);
 });
 
 test("serveurs : le système, pour son logo", () => {

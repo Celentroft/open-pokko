@@ -106,7 +106,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 
 ## Your data stays yours
 
-Everything lives in one SQLite file on your machine, with a daily backup next to it. API keys and bot tokens are encrypted. It talks to what you set up (your AI provider, web search, connectors, Discord or Telegram), to Open-Meteo and Frankfurter when a Pok looks up the weather or a currency, and to GitHub for the Shop and when you check for updates. If you turn on notifications, they travel through your browser's push service, encrypted for your device.
+Everything lives in one SQLite file on your machine, with a daily backup next to it, and on one of your servers if you want. API keys and bot tokens are encrypted. It talks to what you set up (your AI provider, web search, connectors, Discord or Telegram), to Open-Meteo and Frankfurter when a Pok looks up the weather or a currency, and to GitHub for the Shop and when you check for updates. If you turn on notifications, they travel through your browser's push service, encrypted for your device.
 
 ## Documentation
 
@@ -118,8 +118,8 @@ Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui and the SQLite built
 
 ## Roadmap
 
-- [ ] Windows and macOS builds of Pokko Nest
-- [ ] Voice, and Poks on your phone
+- [ ] First public release of Pokko Nest for Linux, Windows and macOS
+- [ ] Poks on your phone
 
 ## Contributing
 

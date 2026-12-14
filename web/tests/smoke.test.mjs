@@ -125,6 +125,8 @@ async function chat(agentId, text) {
 
 test("la page et le fichier des notifications sont servis", async () => {
   assert.match(await (await call("")).text(), /<html/);
+  // Aucun autre site ne peut encadrer l'app.
+  assert.match((await call("")).headers.get("content-security-policy"), /frame-ancestors 'self'/);
   assert.match((await call("sw.js")).headers.get("content-type"), /javascript/);
 });
 
@@ -268,7 +270,10 @@ test("changer de mot de passe ferme les autres appareils", async () => {
 });
 
 test("sauvegardes : téléchargées par leur nom, et rien d'autre", async () => {
-  const [{ name }] = (await json("api/backups", "POST")).backups;
+  const { backups, servers, copy } = await json("api/backups", "POST");
+  assert.deepEqual([servers, copy], [[], null]);
+  assert.equal((await call("api/backups", "PATCH", { server: "inconnu" })).status, 400);
+  const [{ name }] = backups;
   assert.match(await (await call(`api/backups/${name}`)).text(), /^SQLite format 3/);
   for (const other of ["..%2Fsecret.key", "..%2Fpokko.db", "nope"]) assert.equal((await call(`api/backups/${other}`)).status, 404);
 });
@@ -287,7 +292,8 @@ test("un groupe : chacun répond, et la page d'après s'en souvient", async () =
   assert.deepEqual(events.filter((e) => e.type === "end").map((e) => e.message.name), ["Uno", "Duo"]);
   const find = async () => (await json("api/state")).groups.find((g) => g.id === id);
   assert.deepEqual((await find()).messages.map((m) => m.text), ["Bonjour vous deux", "Bien reçu.", "Bien reçu."]);
-  await json(`api/groups/${id}`, "PATCH", { clearMessages: true });
+  // « Effacer l'historique » vide aussi les groupes.
+  await json("api/activity", "DELETE");
   assert.deepEqual((await find()).messages, []);
   await json(`api/groups/${id}`, "DELETE");
   assert.equal(await find(), undefined);

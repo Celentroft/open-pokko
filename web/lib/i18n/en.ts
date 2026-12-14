@@ -1553,6 +1553,16 @@ const en: Record<string, string> = {
   "Le groupe est déjà en train de répondre.": "The group is already answering.",
   "Groupe introuvable.": "Group not found.",
   "Il faut au moins deux Poks dans un groupe.": "A group needs at least two Poks.",
+  "Copier aussi sur un serveur": "Also copy to a server",
+  "Envoyée chaque jour par SSH ; les 14 dernières y sont gardées.": "Sent every day over SSH; the last 14 are kept there.",
+  "Nulle part": "Nowhere",
+  "Avec la clé de chiffrement": "With the encryption key",
+  "Sans elle, tes conversations se retrouvent, mais pas tes clés API ni tes connexions. Avec elle, qui lit ce dossier du serveur peut tout lire.": "Without it, you get your conversations back, but not your API keys or connections. With it, anyone who can read that folder on the server can read everything.",
+  "Envoi…": "Sending…",
+  "Dernier essai raté, nouvel essai dans l’heure.": "The last try failed, trying again within the hour.",
+  "Dernier envoi : {0} à {1}.": "Last sent: {0} at {1}.",
+  "En attente du premier envoi.": "Waiting for the first copy.",
+  "Branche un serveur dans Connecteurs → Serveurs pour y envoyer aussi une copie, au cas où ce disque lâche.": "Connect a server in Connectors → Servers to send a copy there too, in case this disk fails.",
 };
 
 export default en;

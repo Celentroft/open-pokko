@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, FolderOpen, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useConfirm, useToast } from "@/components/ui/feedback";
+import { SwitchRow } from "@/components/ui/switch";
 import { SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { clock, dayLabel, integer, num } from "@/lib/format";
@@ -13,17 +14,18 @@ const megabytes = (size: number) => t("{0} Mo", num(size / 1e6, { maximumFractio
 
 // Une copie de la base par jour, pour l'admin.
 function Backups() {
-  const [all, setAll] = useState<any[] | null>(null);
+  const [state, setState] = useState<any>(null);
+  const all = state?.backups;
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   useEffect(() => {
-    api("backups").then((r) => setAll(r.backups), () => {});
+    api("backups").then(setState, () => {});
   }, []);
 
   async function now() {
     setBusy(true);
     try {
-      setAll((await api("backups", "POST")).backups);
+      setState(await api("backups", "POST"));
       toast(t("Sauvegarde faite"));
     } catch (e) {
       toast(t("Sauvegarde impossible"), { tone: "error", detail: e.message });
@@ -45,7 +47,51 @@ function Backups() {
           ))}
         </ul>
       )}
+      {state && <Copy state={state} onState={setState} />}
     </section>
+  );
+}
+
+// Chaque sauvegarde, aussi sur un de tes serveurs.
+function Copy({ state, onState }: { state: any; onState: (state: any) => void }) {
+  const { copy, servers, hasKey } = state;
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+
+  async function choose(server: string, key: boolean) {
+    setBusy(true);
+    try {
+      onState(await api("backups", "PATCH", { server, key }));
+    } catch (e) {
+      toast(t("Action impossible"), { tone: "error", detail: e.message });
+    }
+    setBusy(false);
+  }
+
+  if (!servers.length && !copy) return <p className="mt-3 text-caption text-muted-foreground">{t("Branche un serveur dans Connecteurs → Serveurs pour y envoyer aussi une copie, au cas où ce disque lâche.")}</p>;
+  // Choisi par un autre administrateur : ses serveurs ne sont pas les nôtres.
+  const names = copy && !servers.includes(copy.server) ? [copy.server, ...servers] : servers;
+  return (
+    <div className="mt-3 flex flex-col gap-3 rounded-card border border-border p-4">
+      <label className="flex flex-wrap items-center gap-3">
+        <span className="min-w-0 flex-1 basis-52">
+          <span className="block text-ui font-medium">{t("Copier aussi sur un serveur")}</span>
+          <span className="block text-caption text-muted-foreground">{t("Envoyée chaque jour par SSH ; les 14 dernières y sont gardées.")}</span>
+        </span>
+        <select className="field w-auto min-w-36" disabled={busy} value={copy?.server ?? ""} onChange={(e) => choose(e.target.value, copy?.key ?? false)}>
+          <option value="">{t("Nulle part")}</option>
+          {names.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
+      {copy?.mine && hasKey && (
+        <SwitchRow plain className="-mx-3.5" disabled={busy} checked={copy.key} onChange={(on) => choose(copy.server, on)} title={t("Avec la clé de chiffrement")} description={t("Sans elle, tes conversations se retrouvent, mais pas tes clés API ni tes connexions. Avec elle, qui lit ce dossier du serveur peut tout lire.")} />
+      )}
+      {copy && (
+        <p role="status" className={copy.error ? "text-caption text-destructive" : "text-caption text-muted-foreground"}>
+          {busy ? t("Envoi…") : copy.error ? `${t("Dernier essai raté, nouvel essai dans l’heure.")} ${t(copy.error)}` : copy.at ? `${t("Dernier envoi : {0} à {1}.", dayLabel(copy.at), clock(copy.at))} ${copy.folder ?? ""}` : t("En attente du premier envoi.")}
+        </p>
+      )}
+    </div>
   );
 }
 

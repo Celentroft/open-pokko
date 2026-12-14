@@ -1,8 +1,10 @@
 import { authed } from "@/lib/server/api";
 import { db } from "@/lib/server/db";
+import { clearGroup } from "@/lib/server/groups";
 
 export const DELETE = authed(({ user }) => {
   db().prepare("DELETE FROM activity WHERE user_id = ? AND kind != 'account'").run(user.id);
   db().prepare("DELETE FROM approvals WHERE user_id = ?").run(user.id);
+  for (const group of db().prepare("SELECT * FROM groups WHERE user_id = ?").all(user.id) as any[]) clearGroup(group);
   return Response.json({ ok: true });
 });

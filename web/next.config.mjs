@@ -14,8 +14,20 @@ function commit() {
 const nextConfig = {
   /* config options here */
   env: { NEXT_PUBLIC_COMMIT: commit() },
+  // Aucun autre site ne peut afficher l'app dans un cadre (faux boutons par-dessus), ni apprendre d'où l'on vient.
   // Aucun cadre vers l'extérieur : une page écrite par un Pok (components/agents/page-view.tsx) ne peut pas emmener ses données ailleurs.
-  headers: async () => [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-src 'self'" }] }],
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "Content-Security-Policy", value: "frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
+        { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "same-origin" },
+      ],
+    },
+  ],
+  poweredByHeader: false,
   // Serveur autonome (.next/standalone) : l'image Docker n'embarque que les fichiers utiles.
   output: "standalone",
   // Playwright lit des fichiers que l'analyse des imports ne voit pas : on embarque tout le paquet.

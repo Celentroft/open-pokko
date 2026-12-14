@@ -171,6 +171,35 @@ export async function checkHost(userId: number, host: Host, password?: string): 
   return password ? checkHost(userId, known) : known;
 }
 
+// Dépose des fichiers dans un dossier du serveur, lisibles par son seul utilisateur.
+// Parmi ceux qui ressemblent à `pattern`, ne garde que les `keep` derniers (leur nom contient la date). `drop` : ceux à effacer.
+export async function sendFiles(userId: number, host: Host, folder: string, files: { from: string; name: string }[], { pattern, keep, drop }: { pattern: RegExp; keep: number; drop: string[] }) {
+  const { client } = await open(userId, host);
+  const timer = setTimeout(() => client.destroy(), 10 * 60_000);
+  try {
+    const made = await exec(client, `umask 077 && mkdir -p ${quote(folder)} && chmod 700 ${quote(folder)}`, 15);
+    if (made.code !== 0) throw new Error(`Impossible de créer le dossier sur ${host.name} : ${made.text.slice(0, 200)}`);
+    const sftp = await new Promise<any>((resolve, reject) => client.sftp((error, s) => (error ? reject(new Error(`${host.name} n’accepte pas l’envoi de fichiers (SFTP).`)) : resolve(s))));
+    for (const { from, name } of files) {
+      const target = `${folder}/${name}`;
+      await new Promise<void>((resolve, reject) => {
+        // Connexion coupée en route : sans ça, l'envoi resterait en attente pour toujours.
+        client.once("close", () => reject(new Error(`${host.name} a coupé pendant l’envoi.`)));
+        sftp.fastPut(from, `${target}.tmp`, { mode: 0o600 }, (error) => (error ? reject(new Error(`Envoi vers ${host.name} impossible : ${error.message}`)) : resolve()));
+      });
+      // La copie précédente n'est remplacée qu'une fois la nouvelle arrivée en entier.
+      const moved = await exec(client, `mv -f ${quote(`${target}.tmp`)} ${quote(target)}`, 15);
+      if (moved.code !== 0) throw new Error(`Envoi vers ${host.name} impossible : ${moved.text.slice(0, 200)}`);
+    }
+    const names: string[] = await new Promise((resolve, reject) => sftp.readdir(folder, (error, list) => (error ? reject(error) : resolve(list.map((f) => f.filename)))));
+    const extra = [...names.filter((n) => pattern.test(n)).sort().reverse().slice(keep), ...drop.filter((n) => names.includes(n))];
+    for (const old of extra) await new Promise<void>((resolve) => sftp.unlink(`${folder}/${old}`, () => resolve()));
+  } finally {
+    clearTimeout(timer);
+    client.end();
+  }
+}
+
 const STATUS = [
   'echo "## Système"; (. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME"); uname -srm; uptime',
   'echo "## Mémoire"; free -h 2>/dev/null || vm_stat 2>/dev/null',
