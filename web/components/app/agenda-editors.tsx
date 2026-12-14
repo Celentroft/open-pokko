@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 export const canWork = (a: any) => !offlineReason(a) && !a.untrusted && AGENT_TYPES[a.type]?.tools !== "none";
 
-function WhichPok({ label, agents, value, onChange }: { label: string; agents: any[]; value: string; onChange: (id: string) => void }) {
+export function WhichPok({ label, agents, value, onChange }: { label: string; agents: any[]; value: string; onChange: (id: string) => void }) {
   return (
     <Field label={label}>
       {(p) => <select {...p} className="field" value={value} onChange={(e) => onChange(e.target.value)}>{agents.map((a) => <option key={a.id} value={a.id}>{a.name} · {AGENT_TYPES[a.type]?.label}</option>)}</select>}

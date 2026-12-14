@@ -9,6 +9,8 @@ const TARGET = {
   telegram: /^(-?\d{4,20}|@[A-Za-z0-9_]{4,32})$/,
   discord: /^\d{15,25}$/,
 };
+// Remplaçable : Telegram permet d'héberger son propre serveur d'API.
+export const telegramApi = () => process.env.POKKO_TELEGRAM_API || "https://api.telegram.org";
 export const PLATFORMS = ["telegram", "discord"];
 
 async function call(url, options?) {
@@ -26,7 +28,7 @@ async function call(url, options?) {
 export async function verifyBot(platform, token) {
   if (!TOKEN[platform]?.test(token)) throw new Error("Format de token invalide.");
   if (platform === "telegram") {
-    const { result } = await call(`https://api.telegram.org/bot${token}/getMe`);
+    const { result } = await call(`${telegramApi()}/bot${token}/getMe`);
     return `@${result.username}`;
   }
   const me = await call("https://discord.com/api/v10/users/@me", { headers: { Authorization: `Bot ${token}` } });
@@ -56,7 +58,7 @@ export async function sendMessage(platform, stored, message) {
   const channel = { ...stored, token: decrypt(stored.token) };
   const { text, html, embed } = typeof message === "string" ? { text: message } : message;
   if (platform === "telegram") {
-    await call(`https://api.telegram.org/bot${channel.token}/sendMessage`, {
+    await call(`${telegramApi()}/bot${channel.token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(html ? { chat_id: channel.target, text: html, parse_mode: "HTML" } : { chat_id: channel.target, text }),

@@ -268,7 +268,7 @@ export const PLATFORM = {
     name: "Telegram",
     target: "Chat ID",
     example: "-1001234567890",
-    guide: [t("Ouvre @BotFather dans Telegram et envoie /newbot."), t("Copie le token qu’il te donne."), t("Ajoute le bot à ta conversation, puis récupère son ID (via @userinfobot par exemple).")],
+    guide: [t("Ouvre @BotFather dans Telegram et envoie /newbot."), t("Copie le token qu’il te donne."), t("Colle-le ici, ouvre ton bot dans Telegram et appuie sur Démarrer."), t("Clique sur « Vérifier le token » : ta conversation est trouvée toute seule."), t("Tu peux alors discuter avec ton Pok : texte, messages vocaux, photos, documents. Dans un groupe, il ne fait qu’envoyer.")],
     link: "https://core.telegram.org/bots/tutorial#obtain-your-bot-token",
   },
   discord: {
@@ -290,8 +290,9 @@ export function ChannelFields({ platform, value, onChange, keepToken = false }: 
   async function verify() {
     setCheck({ busy: true });
     try {
-      const { botName } = await api("bots/verify", "POST", { platform, token: value.token });
-      setCheck({ ok: true, text: t("Bot trouvé : {0}", botName) });
+      const { botName, chats } = await api("bots/verify", "POST", { platform, token: value.token });
+      setCheck({ ok: true, text: t("Bot trouvé : {0}", botName), chats });
+      if (chats.length === 1 && !value.target) onChange({ ...value, target: chats[0].id });
     } catch (e) {
       setCheck({ ok: false, text: e.message });
     }
@@ -347,6 +348,10 @@ export function ChannelFields({ platform, value, onChange, keepToken = false }: 
           <div className="flex flex-wrap items-center gap-3">
             <Button size="sm" onClick={verify} disabled={!value.token} busy={check?.busy}>{t("Vérifier le token")}</Button>
             {check?.text && <span role="status" className={cn("text-caption", check.ok ? "text-success" : "text-destructive")}>{check.text}</span>}
+            {check?.chats?.map((c) => (
+              <Button key={c.id} size="sm" variant={c.id === value.target ? "primary" : undefined} onClick={() => onChange({ ...value, target: c.id })}>{c.id === value.target ? t("C’est toi : {0} ✓", c.name) : t("C’est toi : {0} ?", c.name)}</Button>
+            ))}
+            {platform === "telegram" && check?.ok && !check.chats.length && !value.target && <span className="basis-full text-caption text-muted-foreground">{t("Ouvre ton bot dans Telegram, appuie sur Démarrer, puis vérifie à nouveau.")}</span>}
           </div>
         </div>
       )}

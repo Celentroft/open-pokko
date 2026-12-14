@@ -1,12 +1,16 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { CATALOG } from "@/lib/connectors";
+import { type Connector, CATALOG } from "@/lib/connectors";
 import { db } from "./db";
 import { callGoogle, GOOGLE } from "./google";
+import { LoginNeeded, REFUSED, type OAuthState, oauthProvider, tidyOAuthError } from "./mcp-oauth";
 import { callApi, compile, fetchSpec } from "./openapi";
 import { decrypt, encrypt } from "./secret";
+import { authorizeCommand, callServer, checkHost, type Host, readHost, serverTools, sshKey } from "./servers";
+import { callService, SERVICES } from "./services";
+import { privateFetch } from "./tailnet";
 
 // Connecteurs MCP : des services extérieurs dont les outils sont proposés aux Poks.
 // Chaque outil a un mode : « auto » (utilisé directement), « ask » (validation) ou « off ».
@@ -18,7 +22,8 @@ export const MODES = ["auto", "ask", "off"];
 
 const clients = (): Map<string, Promise<Client>> => ((globalThis as any).__pokkoMcp ??= new Map());
 
-async function open(config: any): Promise<Client> {
+// `provider` : pour un service où l'utilisateur s'est connecté avec son compte (OAuth).
+async function open(config: any, provider?: ReturnType<typeof oauthProvider>): Promise<Client> {
   const client = new Client({ name: "open-pokko", version: "0.1.0" });
   let errors = "";
   let transport;
@@ -28,13 +33,14 @@ async function open(config: any): Promise<Client> {
     transport = new StdioClientTransport({ command: config.command, args: config.args, env: config.env, stderr: "pipe" });
     transport.stderr?.on("data", (chunk) => (errors = (errors + chunk).slice(-600)));
   } else {
-    transport = new StreamableHTTPClientTransport(new URL(config.url), { requestInit: { headers: config.headers } });
+    transport = new StreamableHTTPClientTransport(new URL(config.url), { requestInit: { headers: config.headers }, fetch: privateFetch, authProvider: provider });
   }
   try {
     await client.connect(transport, { timeout: CONNECT_MS });
   } catch (error) {
     await client.close().catch(() => {});
     const message = String(error.message ?? error);
+    if (error instanceof LoginNeeded || (provider && REFUSED.test(message))) throw error;
     if (/401|403|unauthorized|forbidden|invalid_token|authorization header/i.test(message)) throw new Error("Le service refuse la connexion : vérifie la clé.");
     if (/ENOENT/.test(message)) throw new Error(`Commande « ${config.command} » introuvable sur le serveur.`);
     throw new Error(`Connexion impossible : ${(errors.trim().split("\n").at(-1) || message).slice(0, 300)}`);
@@ -42,11 +48,18 @@ async function open(config: any): Promise<Client> {
   return client;
 }
 
+// Les jetons se renouvellent tout seuls : on garde les derniers.
+function patchConfig(id: string, change: any) {
+  const row: any = db().prepare("SELECT config FROM connectors WHERE id = ?").get(id);
+  if (row) db().prepare("UPDATE connectors SET config = ? WHERE id = ?").run(encrypt(JSON.stringify({ ...JSON.parse(decrypt(row.config)), ...change })), id);
+}
+
 // Une connexion par connecteur, gardée ouverte entre deux appels.
 function connected(row: any): Promise<Client> {
   let client = clients().get(row.id);
   if (!client) {
-    client = open(JSON.parse(decrypt(row.config))).then((c) => {
+    const config = JSON.parse(decrypt(row.config));
+    client = open(config, config.oauth ? oauthProvider(config.oauth, { save: (oauth) => patchConfig(row.id, { oauth }) }) : undefined).then((c) => {
       c.onclose = () => clients().delete(row.id);
       return c;
     });
@@ -87,6 +100,8 @@ async function call(row: any, name: string, args: any) {
   // Un service branché en OAuth2 : pas de serveur MCP, on appelle son API.
   if (config.transport === "oauth") return callGoogle(row, name, args);
   if (config.transport === "openapi") return callApi(config, name, args);
+  if (config.transport === "ssh") return callServer(row.user_id, config, name, args);
+  if (config.transport === "service") return (await callService(config, name, args)).slice(0, MAX_RESULT);
   const client = await connected(row);
   let result: any;
   try {
@@ -94,6 +109,7 @@ async function call(row: any, name: string, args: any) {
   } catch (error) {
     // Pas de nouvel essai : l'action a peut-être déjà eu lieu.
     await disconnect(row.id);
+    if (error instanceof LoginNeeded) throw error;
     throw new Error(`${row.name} : ${String(error.message).slice(0, 300)}`);
   }
   const text = (result.content ?? [])
@@ -112,6 +128,9 @@ const rowsOf = (userId: number): any[] => db().prepare("SELECT * FROM connectors
 // Nom d'outil accepté par les fournisseurs IA : lettres, chiffres, _ et -, 64 caractères au plus.
 const clean = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^a-zA-Z0-9_-]+/g, "_");
 export const toolId = (row: any, name: string) => `${clean(row.name).slice(0, 14).toLowerCase()}_${row.id.slice(0, 4)}__${clean(name)}`.slice(0, 64);
+
+// La carte à valider d'une commande se lit sans connaître les noms des paramètres.
+const SERVER_LABELS: Record<string, string> = { server: "Serveur", command: "Commande", seconds: "Durée maximale (s)" };
 
 // Les outils des connecteurs d'un Pok, sous la même forme que les outils intégrés (voir tools.ts).
 export function connectorTools(userId: number, agentId: string): Record<string, any> {
@@ -139,13 +158,25 @@ export function connectorTools(userId: number, agentId: string): Record<string, 
           args,
           title: `${row.name} : ${t.title}`,
           action: "Autoriser",
-          details: Object.entries(args ?? {}).slice(0, 8).map(([k, v]) => [k, (typeof v === "string" ? v : JSON.stringify(v)).slice(0, 600)]),
+          details: Object.entries(args ?? {}).slice(0, 8).map(([k, v]) => [row.catalog === "servers" ? (SERVER_LABELS[k] ?? k) : k, (typeof v === "string" ? v : JSON.stringify(v)).slice(0, 600)]),
         }),
-        execute: async (args) => (await call(row, t.name, args)).slice(0, 1500),
+        execute: async (args) => {
+          const result = await call(row, t.name, args);
+          return { text: result.slice(0, 1500), data: { result } };
+        },
       };
     }
   }
   return tools;
+}
+
+// D'où vient un connecteur : l'adresse sans ses paramètres (ils peuvent contenir une clé), ou le seul nom du programme.
+function sourceOf(config: any) {
+  if (config.transport === "oauth") return "Connecté avec ton compte Google";
+  if (config.transport === "stdio") return config.command;
+  if (config.transport === "ssh") return config.hosts.map((h: Host) => h.name).join(", ");
+  if (config.transport === "service") return config.values.address || config.values.profile || config.values.server || (config.values.url ? new URL(config.values.url.replace(/^webcals?:/i, "https:")).hostname : "Avec ta clé");
+  return new URL(config.url ?? config.base).origin;
 }
 
 // Ce que le navigateur voit d'un connecteur : jamais ses clés.
@@ -156,10 +187,12 @@ function publicConnector(row: any) {
     id: row.id,
     catalog: row.catalog,
     name: row.name,
-    // L'adresse sans ses paramètres (ils peuvent contenir une clé), ou le seul nom du programme.
-    source: config.transport === "oauth" ? "Connecté avec ton compte Google" : config.transport === "stdio" ? config.command : new URL(config.url ?? config.base).origin,
+    source: sourceOf(config),
     // Droits Google élargis depuis : il faut rebrancher pour les obtenir.
     outdated: config.transport === "oauth" && config.scope !== GOOGLE[config.service]?.scope,
+    // Connexion refusée ou périmée : il faut se reconnecter.
+    expired: !!config.oauth?.expired,
+    ...(config.hosts ? { hosts: config.hosts } : {}),
     agents: row.agents ? JSON.parse(row.agents) : null,
     tools: JSON.parse(row.tools).map((t) => ({ name: t.name, title: t.title, description: t.description, mode: modes[t.name] ?? "ask" })),
   };
@@ -192,22 +225,32 @@ function pairs(text: string, separator: RegExp) {
   return result;
 }
 
+// Ceux qu'on branche plusieurs fois portent le nom qui les distingue.
+const nameOf = (entry: Connector, values: Record<string, string>) => (!entry.many ? entry.name : values.label || (values.address ? `Mail ${values.address.split("@").at(-1)}` : entry.name)).slice(0, 40);
+
 // La configuration demandée : une fiche de la marketplace, ou un connecteur personnalisé.
 function configFrom(input: any) {
   if (input.catalog) {
     const entry = CATALOG.find((c) => c.id === input.catalog);
     if (!entry) throw new Error("Connecteur inconnu.");
+    if (entry.transport === "ssh") throw new Error("Ajoute un serveur depuis « Mes serveurs ».");
     if (entry.transport === "oauth") throw new Error(`Demande à un Pok qui a un ordinateur : « Branche ${entry.name} ».`);
+    // Deux façons d'entrer : avec son compte, ou avec une clé.
+    const way: Pick<Connector, "transport" | "url" | "headers" | "command" | "args" | "env" | "fields"> = entry.key && input.values ? entry.key : entry;
     const values: Record<string, string> = {};
-    for (const field of entry.fields ?? []) {
+    for (const field of way.fields ?? []) {
       values[field.key] = String(input.values?.[field.key] ?? "").trim();
-      if (!values[field.key]) throw new Error(`Il manque : ${field.label}.`);
+      if (!values[field.key] && !field.optional) throw new Error(`Il manque : ${field.label}.`);
     }
+    // Une adresse tapée sans http:// : celle d'une machine de la maison.
+    if (values.address && way.transport === "http") values.address = (/^https?:\/\//.test(values.address) ? values.address : `http://${values.address}`).replace(/\/+$/, "");
     const config =
-      entry.transport === "http"
-        ? { transport: "http", url: fill(entry.url, values).replace(/\/+mcp$/, "/mcp"), headers: fillAll(entry.headers, values) }
-        : { transport: "stdio", command: entry.command, args: entry.args.map((a) => fill(a, values)), env: fillAll(entry.env, values) };
-    return { name: entry.name, catalog: entry.id, readOnly: !!entry.readOnly, auto: entry.autoTools ?? [], config };
+      way.transport === "service"
+        ? { transport: "service", service: entry.id, values }
+        : way.transport === "http"
+          ? { transport: "http", url: fill(way.url, values), headers: fillAll(way.headers, values), ...(entry.login && way === entry ? { oauth: {} } : {}) }
+          : { transport: "stdio", command: way.command, args: way.args.map((a) => fill(a, values)), env: fillAll(way.env, values) };
+    return { name: nameOf(entry, values), catalog: entry.id, readOnly: !!entry.readOnly, auto: entry.autoTools ?? [], config };
   }
   const name = String(input.name ?? "").trim().slice(0, 40);
   if (!name) throw new Error("Donne un nom au connecteur.");
@@ -226,19 +269,10 @@ function configFrom(input: any) {
   return { name, catalog: null, readOnly: false, auto: [], config: { transport: "http", url: url.href, headers: pairs(input.headers, /^([^:]+):(.*)$/) } };
 }
 
-// Se connecte, lit la liste des outils, et n'enregistre que si tout marche.
-export async function addConnector(userId: number, input: any) {
-  if (input.transport === "openapi") return addApi(userId, { name: input.name, spec: input.url, base: input.base, headers: pairs(input.headers, /^([^:]+):(.*)$/) });
-  const { name, catalog, readOnly, auto, config } = configFrom(input);
-  const client = await open(config);
-  let tools;
-  try {
-    tools = await listTools(client);
-  } finally {
-    await client.close().catch(() => {});
-  }
-  if (!tools.length) throw new Error("Ce serveur ne propose aucun outil.");
-  // Par prudence, seul ce qui est annoncé comme une simple lecture s'utilise sans demander.
+type Draft = { name: string; catalog: string | null; config: any; readOnly?: boolean; auto?: string[] };
+
+// Par prudence, seul ce qui est annoncé comme une simple lecture s'utilise sans demander.
+function save(userId: number, { name, catalog, config, readOnly = false, auto = [] }: Draft, tools: any[]) {
   const modes = Object.fromEntries(tools.map((t) => [t.name, readOnly || t.readOnly || auto.includes(t.name) ? "auto" : "ask"]));
   const id = randomUUID();
   db()
@@ -247,28 +281,136 @@ export async function addConnector(userId: number, input: any) {
   return id;
 }
 
+// La liste des outils a changé : ceux qu'on connaît gardent leur mode.
+function replaceTools(row: any, config: any, tools: any[]) {
+  const before = JSON.parse(row.modes);
+  const modes = Object.fromEntries(tools.map((t) => [t.name, before[t.name] ?? (t.readOnly ? "auto" : "ask")]));
+  db().prepare("UPDATE connectors SET config = ?, tools = ?, modes = ? WHERE id = ?").run(encrypt(JSON.stringify(config)), JSON.stringify(tools), JSON.stringify(modes), row.id);
+}
+
+async function toolsOf(client: Client) {
+  try {
+    const tools = await listTools(client);
+    if (!tools.length) throw new Error("Ce serveur ne propose aucun outil.");
+    return tools;
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
+// Connexions en cours : l'utilisateur est parti chez le service, il va revenir avec un code.
+type Pending = { userId: number; draft: Draft; row: string | null; at: number };
+const pending = (): Map<string, Pending> => ((globalThis as any).__pokkoOAuth ??= new Map());
+const PENDING_MS = 15 * 60_000;
+
+// Se connecte, lit la liste des outils, et n'enregistre que si tout marche.
+// `origin` : l'adresse de l'app dans le navigateur, où le service renverra l'utilisateur.
+export async function addConnector(userId: number, input: any, origin = ""): Promise<{ id?: string; redirect?: string }> {
+  if (input.transport === "openapi") return { id: await addApi(userId, { name: input.name, spec: input.url, base: input.base, headers: pairs(input.headers, /^([^:]+):(.*)$/) }) };
+  const draft: Draft = configFrom(input);
+  if (draft.config.transport === "service") {
+    const service = SERVICES[draft.config.service];
+    draft.config.values = (await service.check(draft.config.values)) ?? draft.config.values;
+    return { id: save(userId, draft, service.tools.map(({ run, ...t }) => t)) };
+  }
+  // Un serveur personnalisé, sans clé, peut lui aussi demander de se connecter avec un compte.
+  const login = draft.config.oauth || (!draft.catalog && draft.config.transport === "http" && !Object.keys(draft.config.headers).length && origin);
+  if (login) return logIn(userId, draft, origin);
+  return { id: save(userId, draft, await toolsOf(await open(draft.config))) };
+}
+
+// Refait la connexion d'un connecteur dont l'accès a expiré.
+export async function reconnect(userId: number, id: string, origin: string) {
+  const row = find(userId, id);
+  const config = row && JSON.parse(decrypt(row.config));
+  if (!config?.oauth) throw new Error("Connecteur introuvable.");
+  return logIn(userId, { name: row.name, catalog: row.catalog, config }, origin, id);
+}
+
+async function logIn(userId: number, draft: Draft, origin: string, row: string | null = null) {
+  if (!origin) throw new Error(`${draft.name} demande de se connecter avec son compte : clique « Se connecter » sur l’écran Connecteurs.`);
+  const state = randomBytes(24).toString("base64url");
+  const oauth: OAuthState = (draft.config.oauth = { redirectUrl: `${origin}/api/connectors/callback` });
+  let redirect = "";
+  const provider = oauthProvider(oauth, { state, go: (url) => (redirect = url) });
+  let client;
+  try {
+    client = await open(draft.config, provider);
+  } catch (error) {
+    if (!redirect) throw tidyOAuthError(error, draft);
+    for (const [key, p] of pending()) if (Date.now() - p.at > PENDING_MS) pending().delete(key);
+    pending().set(state, { userId, draft, row, at: Date.now() });
+    return { redirect };
+  }
+  // Finalement, pas besoin de compte.
+  if (!oauth.tokens) delete draft.config.oauth;
+  return { id: save(userId, draft, await toolsOf(client)) };
+}
+
+// Retour du service : on échange le code contre un accès, et on enregistre.
+export async function finishLogin(userId: number, { state, code, error }: { state?: string; code?: string; error?: string }) {
+  const going = pending().get(String(state ?? ""));
+  if (!going || going.userId !== userId || Date.now() - going.at > PENDING_MS) throw new Error("Cette connexion a expiré : recommence.");
+  pending().delete(String(state));
+  const { draft } = going;
+  if (error || !code) throw new Error(error === "access_denied" ? `Tu as refusé l’accès à ${draft.name}.` : `${draft.name} n’a pas donné l’accès${error ? ` (${String(error).slice(0, 80)})` : ""}.`);
+  const provider = oauthProvider(draft.config.oauth, {});
+  const transport = new StreamableHTTPClientTransport(new URL(draft.config.url), { authProvider: provider, fetch: privateFetch });
+  try {
+    await transport.finishAuth(String(code));
+  } catch (e) {
+    throw tidyOAuthError(e, draft);
+  }
+  delete draft.config.oauth.verifier;
+  const tools = await toolsOf(await open(draft.config, provider));
+  const row = going.row && find(userId, going.row);
+  if (!row) return save(userId, draft, tools);
+  await disconnect(row.id);
+  replaceTools(row, draft.config, tools);
+  return row.id as string;
+}
+
+// Les serveurs de l'utilisateur : un seul connecteur, « Mes serveurs », avec plusieurs machines.
+const serversRow = (userId: number) => rowsOf(userId).find((r) => r.catalog === "servers");
+export const listHosts = (userId: number): Host[] => {
+  const row = serversRow(userId);
+  return row ? JSON.parse(decrypt(row.config)).hosts : [];
+};
+export const keyCommand = (userId: number) => authorizeCommand(sshKey(userId).public);
+
+export async function addHost(userId: number, input: any) {
+  const host = readHost(input);
+  if (listHosts(userId).some((h) => h.name.toLowerCase() === host.name.toLowerCase())) throw new Error(`Tu as déjà un serveur « ${host.name} ».`);
+  const checked = await checkHost(userId, host, String(input.password ?? "") || undefined);
+  // Relu après la vérification, qui prend du temps.
+  const hosts = [...listHosts(userId).filter((h) => h.name !== checked.name), checked];
+  const config = { transport: "ssh", hosts };
+  const row = serversRow(userId);
+  if (row) replaceTools(row, config, serverTools(hosts));
+  else save(userId, { name: "Mes serveurs", catalog: "servers", config }, serverTools(hosts));
+}
+
+export function removeHost(userId: number, name: string) {
+  const row = serversRow(userId);
+  const hosts = listHosts(userId).filter((h) => h.name !== name);
+  if (!row) return;
+  if (hosts.length) replaceTools(row, { transport: "ssh", hosts }, serverTools(hosts));
+  else db().prepare("DELETE FROM connectors WHERE id = ?").run(row.id);
+}
+
 // N'importe quelle API web, à partir de sa description OpenAPI.
 export async function addApi(userId: number, { name, spec, base, headers }: { name: string; spec: string; base?: string; headers?: Record<string, string> }) {
   const label = String(name ?? "").trim().slice(0, 40);
   if (!label) throw new Error("Donne un nom au connecteur.");
   const loaded = await fetchSpec(String(spec ?? "").trim());
   const { base: root, tools, ops } = compile(loaded.spec, loaded.from, base);
-  const modes = Object.fromEntries(tools.map((t) => [t.name, t.readOnly ? "auto" : "ask"]));
-  const id = randomUUID();
-  db()
-    .prepare("INSERT INTO connectors (id, user_id, catalog, name, config, tools, modes, agents, created_at) VALUES (?, ?, NULL, ?, ?, ?, ?, NULL, ?)")
-    .run(id, userId, label, encrypt(JSON.stringify({ transport: "openapi", base: root, headers: headers ?? {}, ops })), JSON.stringify(tools), JSON.stringify(modes), Date.now());
-  return id;
+  return save(userId, { name: label, catalog: null, config: { transport: "openapi", base: root, headers: headers ?? {}, ops } }, tools);
 }
 
 // Un service autorisé en OAuth2 : ses outils sont connus d'avance.
 export function addOAuthConnector(userId: number, catalog: string, service: { name: string; tools: any[] }, config: any) {
-  const tools = service.tools.map(({ run, ...t }) => t);
-  const modes = Object.fromEntries(tools.map((t) => [t.name, t.readOnly ? "auto" : "ask"]));
   db().prepare("DELETE FROM connectors WHERE user_id = ? AND catalog = ?").run(userId, catalog);
-  db()
-    .prepare("INSERT INTO connectors (id, user_id, catalog, name, config, tools, modes, agents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)")
-    .run(randomUUID(), userId, catalog, service.name, encrypt(JSON.stringify(config)), JSON.stringify(tools), JSON.stringify(modes), Date.now());
+  save(userId, { name: service.name, catalog, config }, service.tools.map(({ run, ...t }) => t));
 }
 
 const find = (userId: number, id: string): any => db().prepare("SELECT * FROM connectors WHERE id = ? AND user_id = ?").get(id, userId);

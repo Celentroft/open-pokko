@@ -1,0 +1,307 @@
+// Les connexions : OAuth, serveurs SSH, Tailscale, agendas, déclencheurs, Telegram. Tout est faux et local.
+import assert from "node:assert/strict";
+import http from "node:http";
+import net from "node:net";
+import { after, test } from "node:test";
+import ssh2 from "ssh2";
+import { sanitizeConfig } from "@/lib/agents";
+import { CATALOG } from "@/lib/connectors";
+import { insertAgent } from "@/lib/server/agents";
+import { db } from "@/lib/server/db";
+import { addHook, editHook, HookError, listHooks, readPayload, receive } from "@/lib/server/hooks";
+import { addConnector, addHost, callTool, connectorTools, finishLogin, listConnectors, listHosts, removeHost } from "@/lib/server/mcp";
+import { authorizeCommand, KeyNeeded, readHost, sshKey } from "@/lib/server/servers";
+import { SERVICES } from "@/lib/server/services";
+import { readCalendar } from "@/lib/server/services/ical";
+import { guessServers } from "@/lib/server/services/mail";
+import { dial, readStatus } from "@/lib/server/tailnet";
+import { parts, toHtml } from "@/lib/server/telegram";
+
+const account = (name: string) => Number(db().prepare("INSERT INTO users (email, name, salt, hash, created_at, role) VALUES (?, ?, '', '', 0, 'admin')").run(`${name}@example.com`, name).lastInsertRowid);
+const opened: any[] = [];
+const listen = (server: any): Promise<number> => new Promise((done) => server.listen(0, "127.0.0.1", () => (opened.push(server), done(server.address().port))));
+after(() => opened.forEach((s) => (s.close(), s.closeAllConnections?.())));
+const body = async (request: any) => {
+  let text = "";
+  for await (const chunk of request) text += chunk;
+  return text;
+};
+
+// Un serveur MCP protégé par OAuth, avec son serveur d'autorisation.
+function mcpServer() {
+  const state = { valid: "jeton-1", refreshed: 0, refuse: false, registered: null as any };
+  const server = http.createServer(async (request, response) => {
+    const base = `http://127.0.0.1:${(server.address() as any).port}`;
+    const url = new URL(request.url, base);
+    const json = (data: any, status = 200, headers = {}) => response.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(data));
+    if (url.pathname.startsWith("/.well-known/oauth-protected-resource")) return json({ resource: `${base}/mcp`, authorization_servers: [base] });
+    if (url.pathname === "/.well-known/oauth-authorization-server") return json({ issuer: base, authorization_endpoint: `${base}/authorize`, token_endpoint: `${base}/token`, registration_endpoint: `${base}/register`, response_types_supported: ["code"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"] });
+    if (url.pathname === "/register") {
+      state.registered = JSON.parse(await body(request));
+      return json({ ...state.registered, client_id: "client-1" }, 201);
+    }
+    if (url.pathname === "/token") {
+      const form = new URLSearchParams(await body(request));
+      if (form.get("grant_type") === "refresh_token") {
+        if (state.refuse) return json({ error: "invalid_grant" }, 400);
+        state.valid = `jeton-${++state.refreshed + 1}`;
+      } else if (form.get("code") !== "bon-code" || !form.get("code_verifier")) return json({ error: "invalid_grant" }, 400);
+      return json({ access_token: state.valid, token_type: "Bearer", expires_in: 3600, ...(form.get("grant_type") === "refresh_token" ? {} : { refresh_token: "retour" }) });
+    }
+    if (request.headers.authorization !== `Bearer ${state.valid}`) return json({ error: "invalid_token" }, 401, { "www-authenticate": `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"` });
+    if (request.method !== "POST") return response.writeHead(405).end();
+    const message = JSON.parse(await body(request));
+    if (message.id === undefined) return response.writeHead(202).end();
+    const results: Record<string, any> = {
+      initialize: { protocolVersion: message.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "faux", version: "1" } },
+      "tools/list": { tools: [{ name: "lire", description: "Lit.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } }, { name: "écrire", inputSchema: { type: "object", properties: {} } }] },
+      "tools/call": { content: [{ type: "text", text: "Voilà." }] },
+    };
+    json({ jsonrpc: "2.0", id: message.id, result: results[message.method] ?? {} });
+  });
+  return { server, state };
+}
+
+test("se connecter avec son compte : enregistrement, retour, renouvellement, expiration", async () => {
+  const user = account("oauth");
+  const other = account("oauth-autre");
+  const { server, state } = mcpServer();
+  const url = `http://127.0.0.1:${await listen(server)}/mcp`;
+  const origin = "http://localhost:3000";
+  const { redirect } = await addConnector(user, { name: "Faux", transport: "http", url }, origin);
+  const going = new URL(redirect);
+  assert.equal(going.pathname, "/authorize");
+  assert.equal(going.searchParams.get("redirect_uri"), `${origin}/api/connectors/callback`);
+  assert.equal(going.searchParams.get("code_challenge_method"), "S256");
+  assert.deepEqual(state.registered.redirect_uris, [`${origin}/api/connectors/callback`]);
+  assert.equal(listConnectors(user).length, 0);
+  const back = going.searchParams.get("state");
+  // Le retour n'est valable que pour la personne qui est partie, et une seule fois.
+  await assert.rejects(() => finishLogin(other, { state: back, code: "bon-code" }), /expiré/);
+  const id = await finishLogin(user, { state: back, code: "bon-code" });
+  await assert.rejects(() => finishLogin(user, { state: back, code: "bon-code" }), /expiré/);
+  const [connector] = listConnectors(user);
+  assert.equal(connector.id, id);
+  assert.deepEqual(connector.tools.map((t) => t.mode), ["auto", "ask"]);
+  assert.ok(!JSON.stringify(connector).includes("jeton"));
+  const row: any = () => db().prepare("SELECT * FROM connectors WHERE id = ?").get(id);
+  assert.ok(!row().config.includes("jeton"));
+  assert.equal(await callTool(row(), "lire", {}), "Voilà.");
+  // Jeton périmé : renouvelé sans déranger personne.
+  state.valid = "autre";
+  assert.equal(await callTool(row(), "lire", {}), "Voilà.");
+  assert.equal(state.refreshed, 1);
+  // Accès retiré : on le dit, et l'écran propose de se reconnecter.
+  state.valid = "encore-autre";
+  state.refuse = true;
+  await assert.rejects(() => callTool(row(), "lire", {}), /a expiré/);
+  assert.equal(listConnectors(user)[0].expired, true);
+});
+
+test("se connecter : accès refusé, et serveur qui veut une clé", async () => {
+  const user = account("oauth-refus");
+  const { server } = mcpServer();
+  const url = `http://127.0.0.1:${await listen(server)}/mcp`;
+  const { redirect } = await addConnector(user, { name: "Faux", transport: "http", url }, "http://localhost:3000");
+  await assert.rejects(() => finishLogin(user, { state: new URL(redirect).searchParams.get("state"), error: "access_denied" }), /refusé l’accès/);
+  const closed = `http://127.0.0.1:${await listen(http.createServer((_, r) => void r.writeHead(401).end()))}/mcp`;
+  await assert.rejects(() => addConnector(user, { name: "Clé", transport: "http", url: closed }, "http://localhost:3000"), /demande une clé/);
+  // Sans écran (un Pok qui branche), on ne part pas dans le vide.
+  await assert.rejects(() => addConnector(user, { catalog: "todoist" }), /Se connecter/);
+});
+
+// Un serveur SSH : `accept` dit quelle clé ou quel mot de passe passe.
+function sshServer(hostKey: string, { password = "", keys = [] as string[] } = {}) {
+  const ran: string[] = [];
+  const server = new ssh2.Server({ hostKeys: [hostKey] }, (client) => {
+    client.on("error", () => {});
+    client.on("authentication", (ctx) => {
+      if (ctx.method === "password" && password && ctx.password === password) return ctx.accept();
+      if (ctx.method === "publickey" && keys.some((k) => k.split(" ")[1] === ctx.key.data.toString("base64"))) return ctx.accept();
+      ctx.reject(["publickey", "password"]);
+    });
+    client.on("ready", () =>
+      client.on("session", (accept) =>
+        accept().on("exec", (ok, _no, { command }) => {
+          ran.push(command);
+          const stream = ok();
+          const added = command.match(/ssh-ed25519 \S+/)?.[0];
+          if (added) keys.push(added);
+          stream.write(command.includes("docker logs") ? "ligne 1\nligne 2\n" : "tout va bien\n");
+          stream.exit(command.includes("échoue") ? 3 : 0);
+          stream.end();
+        }),
+      ),
+    );
+  });
+  return { server, ran, keys };
+}
+
+test("serveurs : la clé, le mot de passe une seule fois, les outils", async () => {
+  const user = account("ssh");
+  const identity = ssh2.utils.generateKeyPairSync("ed25519").private;
+  const fake = sshServer(identity, { password: "sésame" });
+  const port = await listen(fake.server);
+  const input = { name: "maison", host: "127.0.0.1", user: "moi", port };
+  await assert.rejects(() => addHost(user, input), KeyNeeded);
+  await assert.rejects(() => addHost(user, { ...input, password: "faux" }), /Mot de passe refusé/);
+  assert.deepEqual(listHosts(user), []);
+  await addHost(user, { ...input, password: "sésame" });
+  assert.equal(fake.keys.length, 1);
+  const [host] = listHosts(user);
+  assert.match(host.fingerprint, /^SHA256:/);
+  const row: any = db().prepare("SELECT * FROM connectors WHERE user_id = ? AND catalog = 'servers'").get(user);
+  assert.ok(!row.config.includes("sésame") && !JSON.stringify(listConnectors(user)).includes("PRIVATE"));
+  // Les outils connaissent le nom des serveurs ; les commandes demandent l'accord, pas la lecture.
+  const tools = Object.values(connectorTools(user, "pok"));
+  assert.deepEqual(tools.map((t) => t.approval), [false, false, true]);
+  assert.deepEqual(tools[0].parameters.properties.server.enum, ["maison"]);
+  assert.equal(await callTool(row, "server_run", { server: "maison", command: "uptime" }), "tout va bien");
+  assert.match(await callTool(row, "server_run", { server: "maison", command: "échoue" }), /code de sortie 3/);
+  assert.match(await callTool(row, "server_logs", { server: "maison", kind: "container", name: "nginx" }), /ligne 2/);
+  // Cet outil est libre : il ne doit jamais laisser passer un bout de commande.
+  for (const name of ["nginx; rm -rf /", "$(id)", "-f", "a b", "`id`", ""]) await assert.rejects(() => callTool(row, "server_logs", { server: "maison", kind: "container", name }), /invalide/);
+  await assert.rejects(() => callTool(row, "server_run", { server: "ailleurs", command: "ls" }), /Serveur inconnu/);
+  await assert.rejects(() => addHost(user, input), /déjà un serveur/);
+  removeHost(user, "maison");
+  assert.equal(listConnectors(user).length, 0);
+});
+
+test("serveurs : une machine qui change d'identité est refusée", async () => {
+  const user = account("ssh-identite");
+  const keys = [sshKey(user).public];
+  const first = sshServer(ssh2.utils.generateKeyPairSync("ed25519").private, { keys });
+  const port = await listen(first.server);
+  await addHost(user, { name: "web", host: "127.0.0.1", user: "moi", port });
+  await new Promise((done) => first.server.close(done));
+  const impostor = sshServer(ssh2.utils.generateKeyPairSync("ed25519").private, { keys });
+  await new Promise<void>((done) => impostor.server.listen(port, "127.0.0.1", () => (opened.push(impostor.server), done())));
+  const row: any = db().prepare("SELECT * FROM connectors WHERE user_id = ?").get(user);
+  await assert.rejects(() => callTool(row, "server_run", { server: "web", command: "ls" }), /a changé/);
+  assert.deepEqual(impostor.ran, []);
+});
+
+test("serveurs : adresses lues, commande à coller", () => {
+  assert.deepEqual(readHost({ host: "ivy@nas:2222" }), { name: "nas", host: "nas", port: 2222, user: "ivy", fingerprint: "" });
+  assert.equal(readHost({ host: "fd7a:115c:a1e0::1" }).host, "fd7a:115c:a1e0::1");
+  assert.equal(readHost({ host: "100.64.0.1", port: "" }).user, "root");
+  for (const host of ["", "a b", "nas; ls", "-oProxy", "nas:99999"]) assert.throws(() => (host === "-oProxy" ? readHost({ host: "nas", user: "-oProxy" }) : readHost({ host })));
+  assert.match(authorizeCommand("ssh-ed25519 AAAA pokko"), /grep -qF 'ssh-ed25519 AAAA pokko'/);
+});
+
+test("Tailscale : état lu, et passage par le proxy", async () => {
+  const peer = (name: string, ip: string, Online: boolean, more = {}) => ({ HostName: name, DNSName: `${name}.reseau.ts.net.`, TailscaleIPs: [ip], OS: "linux", Online, ...more });
+  const status = { BackendState: "Running", AuthURL: "", CurrentTailnet: { Name: "reseau" }, Peer: { a: peer("zeta", "100.64.0.3", true, { sshHostKeys: ["x"] }), b: peer("alpha", "100.64.0.2", false), c: peer("beta", "100.64.0.4", true) } };
+  const read = readStatus(status, true);
+  assert.deepEqual(read.machines.map((m) => m.name), ["beta", "zeta", "alpha"]);
+  assert.equal(read.machines[1].ssh, true);
+  assert.equal(readStatus({ BackendState: "NeedsLogin", AuthURL: "https://login.tailscale.com/a/x" }, true).state, "login");
+
+  // Un faux Tailscale : son socket, son proxy, et une machine qu'on ne joint que par lui.
+  const target = net.createServer((s) => void s.end("bonjour"));
+  const port = await listen(target);
+  let asked = "";
+  const proxy = http.createServer();
+  proxy.on("connect", (request, socket) => {
+    asked = request.url;
+    const onward = net.connect(port, "127.0.0.1", () => {
+      socket.write("HTTP/1.1 200 OK\r\n\r\n");
+      onward.pipe(socket).pipe(onward);
+    });
+  });
+  const file = `${process.env.POKKO_DATA_DIR}/ts.sock`;
+  const daemon = http.createServer((_, r) => void r.end(JSON.stringify(status)));
+  await new Promise<void>((done) => daemon.listen(file, () => (opened.push(daemon), done())));
+  process.env.POKKO_TAILSCALE_SOCKET = file;
+  process.env.POKKO_TAILSCALE_PROXY = `http://127.0.0.1:${await listen(proxy)}`;
+  try {
+    const hello = async (host: string) => {
+      let text = "";
+      for await (const chunk of await dial(host, port)) text += chunk;
+      return text;
+    };
+    assert.equal(await hello("zeta"), "bonjour");
+    assert.equal(asked, `100.64.0.3:${port}`);
+    // Une adresse ordinaire ne passe jamais par le proxy.
+    asked = "";
+    assert.equal(await hello("127.0.0.1"), "bonjour");
+    assert.equal(asked, "");
+  } finally {
+    delete process.env.POKKO_TAILSCALE_SOCKET;
+    delete process.env.POKKO_TAILSCALE_PROXY;
+  }
+});
+
+test("agenda par lien : répétitions, exceptions, journées entières", () => {
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0",
+    "BEGIN:VEVENT", "UID:cours", "DTSTART:20260302T080000Z", "DTEND:20260302T090000Z", "RRULE:FREQ=WEEKLY;COUNT=4", "EXDATE:20260309T080000Z", "SUMMARY:Maths", "LOCATION:B12", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:cours", "RECURRENCE-ID:20260316T080000Z", "DTSTART:20260317T100000Z", "DTEND:20260317T110000Z", "SUMMARY:Maths (déplacé)", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:conge", "DTSTART;VALUE=DATE:20260320", "DTEND;VALUE=DATE:20260321", "SUMMARY:Férié", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:annule", "STATUS:CANCELLED", "DTSTART:20260310T080000Z", "DTEND:20260310T090000Z", "SUMMARY:Annulé", "END:VEVENT",
+    "END:VCALENDAR"].join("\r\n");
+  const events = readCalendar(ics, new Date("2026-03-01"), new Date("2026-03-31"));
+  assert.deepEqual(events.map((e) => [e.title, e.start]), [["Maths", "2026-03-02T08:00:00.000Z"], ["Maths (déplacé)", "2026-03-17T10:00:00.000Z"], ["Férié", "2026-03-20"], ["Maths", "2026-03-23T08:00:00.000Z"]]);
+  assert.equal(events[0].location, "B12");
+  assert.equal(events[2].allDay, true);
+});
+
+test("boîte mail : serveurs devinés", async () => {
+  assert.equal((await guessServers("moi@icloud.com")).imap, "imap.mail.me.com");
+  assert.equal((await guessServers("moi@orange.fr")).smtp, "smtp.orange.fr");
+  await assert.rejects(() => guessServers("moi@outlook.com"), /Microsoft/);
+});
+
+test("catalogue : chaque fiche se tient", () => {
+  assert.equal(new Set(CATALOG.map((c) => c.id)).size, CATALOG.length);
+  for (const c of CATALOG) {
+    assert.ok(c.tagline && c.category, c.id);
+    assert.equal(c.transport === "service", c.id in SERVICES, c.id);
+    if (c.login) assert.match(c.url, /^https:\/\//, c.id);
+  }
+});
+
+test("déclencheurs : adresse secrète, pause, données lisibles", async () => {
+  const user = account("hooks");
+  const other = account("hooks-autre");
+  const agent = insertAgent(user, sanitizeConfig({ name: "Nova", type: "assistant" }));
+  const id = addHook(user, { agentId: agent, name: "Alerte", task: "Résume." });
+  assert.throws(() => addHook(other, { agentId: agent, name: "Vol", task: "x" }), /Choisis un Pok/);
+  const [hook] = listHooks(user);
+  assert.ok(hook.token.length >= 32);
+  assert.ok(!(db().prepare("SELECT token FROM hooks WHERE id = ?").get(id) as any).token.includes(hook.token));
+  const status = (work: () => unknown) => {
+    try {
+      work();
+    } catch (error) {
+      return error instanceof HookError ? error.status : error;
+    }
+  };
+  assert.equal(status(() => receive("inconnu", "", "")), 404);
+  assert.equal(status(() => receive(hook.token, "", "x".repeat(64_001))), 413);
+  editHook(user, id, { paused: true });
+  assert.equal(status(() => receive(hook.token, "", "")), 409);
+  editHook(user, id, { paused: false });
+  editHook(user, id, { renew: true });
+  assert.equal(status(() => receive(hook.token, "", "")), 404);
+  assert.equal(editHook(other, id, { paused: true }), false);
+  // Sans fournisseur d'IA, le Pok dit qu'il n'a pas pu ; l'appel est compté, et les suivants limités.
+  const { token } = listHooks(user)[0];
+  assert.match(await receive(token, "application/json", '{"a":1}'), /pas pu/);
+  assert.equal(listHooks(user)[0].count, 1);
+  for (let i = 0; i < 29; i++) await receive(token, "", "");
+  assert.equal(status(() => receive(token, "", "")), 429);
+  assert.equal(readPayload("application/json", '{"a":[1]}'), '{\n "a": [\n  1\n ]\n}');
+  assert.equal(readPayload("application/x-www-form-urlencoded", "texte=Salut+%C3%A0+toi"), "texte : Salut à toi");
+  assert.equal(readPayload("text/plain", " brut "), "brut");
+});
+
+test("Telegram : mise en forme et découpage", () => {
+  assert.equal(toHtml("# Titre\n**gras** et *fin* <b>"), "<b>Titre</b>\n<b>gras</b> et <i>fin</i> &lt;b&gt;");
+  assert.equal(toHtml("`a < b` [lien](https://x.fr/?a=1&b=2)"), '<code>a &lt; b</code> <a href="https://x.fr/?a=1&amp;b=2">lien</a>');
+  assert.equal(toHtml("```js\nif (a && b) {}\n```"), "<pre>if (a &amp;&amp; b) {}</pre>");
+  assert.equal(toHtml("- un\n- deux"), "• un\n• deux");
+  assert.equal(toHtml("2 * 3 * 4"), "2 * 3 * 4");
+  const long = parts(`\`\`\`\n${"ligne de code\n".repeat(60)}\`\`\``, 300);
+  assert.ok(long.length > 2 && long.every((p) => (p.match(/```/g) ?? []).length % 2 === 0));
+  assert.deepEqual(parts("court"), ["court"]);
+});

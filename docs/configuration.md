@@ -12,6 +12,10 @@ déploiement. Avec Docker, mets-les dans `.env` à la racine (modèle : `.env.ex
 | `POKKO_SECRET` | Clé de chiffrement des tokens de bots et des clés API | générée dans `secret.key` |
 | `POKKO_DATA_DIR` | Dossier de la base SQLite et de la clé | `/data` (Docker), `./data` sinon |
 | `POKKO_PUBLIC_URL` | Adresse publique, pour l'aperçu des liens partagés (Discord, Telegram, X…) | adresse de la requête (`Host`, `X-Forwarded-Host/Proto`) |
+| `COMPOSE_PROFILES` | `tailscale` : lance le conteneur [Tailscale](connectors.md#tailscale) (Docker) | vide |
+| `POKKO_TAILSCALE_SOCKET` | Socket de Tailscale | `/var/run/tailscale/tailscaled.sock` |
+| `POKKO_TAILSCALE_PROXY` | Proxy HTTP de Tailscale ; s'il est donné, l'app peut aussi s'y connecter et le quitter | réglé par Docker |
+| `POKKO_TELEGRAM_API` | Ton propre serveur d'API Telegram | `https://api.telegram.org` |
 | `TZ` | Fuseau horaire des dates données aux agents | `Europe/Paris` |
 | `POKKO_COMMIT` | Version affichée dans Réglages (argument de build Docker) | commit git, ou `docker` |
 

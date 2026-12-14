@@ -1,9 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, FolderOpen, Plug, Plus } from "lucide-react";
+import { ExternalLink, KeyRound, Plug, Plus, Search, Server, Zap } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
+import { ConnectorLogo } from "@/components/app/connector-logo";
+import { Hooks } from "@/components/app/hooks";
+import { Servers } from "@/components/app/servers";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useConfirm, useToast } from "@/components/ui/feedback";
 import { Field, SecretInput } from "@/components/ui/field";
 import { Modal, ModalHeader } from "@/components/ui/modal";
@@ -11,18 +15,8 @@ import { Page, SectionTitle } from "@/components/ui/page";
 import { Segmented } from "@/components/ui/segmented";
 import { CATALOG, type Connector } from "@/lib/connectors";
 import { api } from "@/lib/client";
+import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import brave from "./logos/brave-search.png";
-import context7 from "./logos/context7.png";
-import deepwiki from "./logos/deepwiki.png";
-import github from "./logos/github.png";
-import gmail from "./logos/gmail.png";
-import googleCalendar from "./logos/google-calendar.png";
-import googleDrive from "./logos/google-drive.png";
-import huggingface from "./logos/huggingface.png";
-import linear from "./logos/linear.jpg";
-import microsoft from "./logos/microsoft-learn.png";
-import notion from "./logos/notion.png";
 import { t } from "@/lib/i18n";
 
 const CARD = "rounded-card border border-border";
@@ -33,40 +27,35 @@ const MODES = [
 ];
 const CATEGORIES = [...new Set(CATALOG.map((c) => c.category))];
 
-// Logos des services de la marketplace. `full` : l'image remplit déjà tout son carré.
-const LOGOS: Record<string, { image: { src: string }; full?: boolean }> = {
-  deepwiki: { image: deepwiki, full: true },
-  context7: { image: context7, full: true },
-  "microsoft-learn": { image: microsoft },
-  huggingface: { image: huggingface },
-  github: { image: github },
-  notion: { image: notion },
-  linear: { image: linear, full: true },
-  "brave-search": { image: brave },
-  "google-calendar": { image: googleCalendar },
-  gmail: { image: gmail },
-  "google-drive": { image: googleDrive },
-};
+const TABS = [
+  { id: "services", label: t("Services"), icon: Plug },
+  { id: "servers", label: t("Serveurs"), icon: Server },
+  { id: "hooks", label: t("Déclencheurs"), icon: Zap },
+];
+const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
-// Le logo du service ; une icône pour les fichiers et les serveurs personnalisés.
-function Logo({ id, size = 40 }: { id?: string | null; size?: number }) {
-  const logo = id ? LOGOS[id] : null;
-  const Icon = id === "files" ? FolderOpen : Plug;
-  return (
-    <span aria-hidden className="grid shrink-0 place-items-center overflow-hidden rounded-control bg-[#F4F4F5] text-[#18181B]" style={{ width: size, height: size }}>
-      {logo ? <img src={logo.image.src} alt="" className={cn("size-full object-contain", !logo.full && "p-[7px]")} /> : <Icon size={size * 0.5} />}
-    </span>
-  );
+// On part se connecter chez le service ; il nous renverra ici (voir api/connectors/callback).
+async function connect(body: any) {
+  const result = await api("connectors", "POST", body);
+  if (result.redirect) {
+    location.assign(result.redirect);
+    // La page va changer : le bouton reste occupé d'ici là.
+    await new Promise((resolve) => setTimeout(resolve, 10_000));
+  }
+  return result.id as string | undefined;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
-
-// La marketplace : brancher des services (serveurs MCP) pour donner de nouveaux outils aux Poks.
+// Tout ce qui relie les Poks au reste : des services, les serveurs de l'utilisateur, et des adresses qui les déclenchent.
 export function Connectors({ agents }: { agents: any[] }) {
   const [list, setList] = useState<any[] | null>(null);
   const [error, setError] = useState("");
   const [installing, setInstalling] = useState<Connector | "custom" | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [tab, setTab] = useState("services");
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const [busy, setBusy] = useState("");
+  const toast = useToast();
 
   const load = useCallback(async () => {
     try {
@@ -78,28 +67,58 @@ export function Connectors({ agents }: { agents: any[] }) {
   }, []);
   useEffect(() => {
     load();
-  }, [load]);
+    // Retour d'un service après « Se connecter ».
+    const back = sessionStorage.getItem("pokko-connected");
+    sessionStorage.removeItem("pokko-connected");
+    if (!back) return;
+    const { id, error } = JSON.parse(back);
+    if (id) setOpenId(id);
+    else toast(t("Connexion impossible"), { tone: "error", detail: t(error ?? "") });
+  }, [load, toast]);
 
+  async function install(c: Connector) {
+    if (c.transport === "ssh") return setTab("servers");
+    if (!c.login) return setInstalling(c);
+    setBusy(c.id);
+    try {
+      const id = await connect({ catalog: c.id });
+      await load();
+      if (id) setOpenId(id);
+    } catch (e) {
+      toast(t("Connexion impossible"), { tone: "error", detail: e.message });
+    }
+    setBusy("");
+  }
+
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const shown = CATALOG.filter((c) => (!category || c.category === category) && words.every((w) => fold(`${c.name} ${c.tagline} ${c.category}`).includes(w)));
   const open = list?.find((c) => c.id === openId);
-  const installed = new Set(list?.map((c) => c.catalog));
 
   return (
-    <Page wide title={t("Connecteurs")} subtitle={t("Branche un service, et tes Poks savent s’en servir.")} action={<Button onClick={() => setInstalling("custom")}><Plus size={15} /> {t("Mon serveur MCP")}</Button>}>
+    <Page wide title={t("Connecteurs")} subtitle={t("Branche un service, et tes Poks savent s’en servir.")} action={tab === "services" && <Button onClick={() => setInstalling("custom")}><Plus size={15} /> {t("Mon serveur MCP")}</Button>}>
+      <Segmented label={t("Connecteurs")} options={TABS} value={tab} onChange={setTab} className="mb-6 max-w-full overflow-x-auto" />
+      {tab === "servers" && <Servers onChange={load} onTools={() => setOpenId(list?.find((c) => c.catalog === "servers")?.id ?? null)} />}
+      {tab === "hooks" && <Hooks agents={agents} />}
+      {tab === "services" && (
       <div className="flex flex-col gap-8">
         {error && <p role="alert" className="text-ui text-destructive">{error}</p>}
 
-        {!!list?.length && (
+        {!!list?.length && !words.length && !category && (
           <section>
             <SectionTitle>{t("Branchés")}</SectionTitle>
             <ul className={cn(CARD, "divide-y divide-border")}>
               {list.map((c) => (
                 <li key={c.id} className="flex items-center gap-3 px-3.5 py-3">
-                  <Logo id={c.catalog} size={32} />
+                  <ConnectorLogo id={c.catalog} size={32} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-ui font-medium">{c.name}</span>
-                    <span className="block truncate text-caption text-muted-foreground">
-                      {plural(c.tools.filter((t) => t.mode !== "off").length, "outil")} · {c.agents ? (c.agents.length ? plural(c.agents.length, "Pok") : t("aucun Pok")) : t("toute la bande")}
-                    </span>
+                    <span className="block truncate text-ui font-medium">{t(c.name)}</span>
+                    {c.expired ? (
+                      <span className="block truncate text-caption text-warning">{t("Accès expiré : reconnecte-toi.")}</span>
+                    ) : (
+                      <span className="block truncate text-caption text-muted-foreground">
+                        {plural(c.tools.filter((t) => t.mode !== "off").length, "outil")} · {c.agents ? (c.agents.length ? plural(c.agents.length, "Pok") : t("aucun Pok")) : t("toute la bande")}
+                      </span>
+                    )}
                   </span>
                   <Button size="sm" onClick={() => setOpenId(c.id)}>{t("Gérer")}</Button>
                 </li>
@@ -108,29 +127,56 @@ export function Connectors({ agents }: { agents: any[] }) {
           </section>
         )}
 
-        {CATEGORIES.map((category) => (
-          <section key={category}>
-            <SectionTitle>{t(category)}</SectionTitle>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {CATALOG.filter((c) => c.category === category).map((c) => (
-                <li key={c.id} className={cn(CARD, "flex items-start gap-3 p-4")}>
-                  <Logo id={c.id} />
-                  <span className="flex min-w-0 flex-1 flex-col items-start self-stretch">
-                    <span className="text-ui font-medium">{c.name}</span>
-                    <span className="mb-3 mt-0.5 text-caption text-muted-foreground">{c.tagline}</span>
-                    <span className="mt-auto">{installed.has(c.id) ? (
-                    <Button size="sm" variant="ghost" onClick={() => setOpenId(list.find((x) => x.catalog === c.id).id)}>{t("Branché ✓")}</Button>
-                  ) : (
-                    <Button size="sm" disabled={!list} onClick={() => setInstalling(c)}>{t("Brancher")}</Button>
-                  )}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-
+        <section>
+          <div className="relative mb-3">
+            <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+            <input type="search" className="field w-full pl-9" aria-label={t("Chercher un service")} placeholder={t("Chercher parmi {0} services", CATALOG.length)} value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <div role="group" aria-label={t("Catégories")} className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+            {["", ...CATEGORIES].map((c) => (
+              <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)} className={cn("h-8 shrink-0 rounded-full border px-3 text-caption font-medium", category === c ? "border-border-strong bg-active" : "border-border text-muted-foreground hover:text-foreground")}>
+                {c ? t(c) : t("Tout")}
+              </button>
+            ))}
+          </div>
+          {!shown.length && (
+            <EmptyState compact icon={Search} title={t("Aucun service trouvé")} action={tab === "services" && <Button onClick={() => setInstalling("custom")}>{t("Brancher mon serveur MCP")}</Button>}>
+              {t("Un serveur MCP ou une API web se branchent aussi par leur adresse.")}
+            </EmptyState>
+          )}
+          <div className="flex flex-col gap-8">
+            {CATEGORIES.filter((c) => shown.some((s) => s.category === c)).map((c) => (
+              <section key={c}>
+                <SectionTitle>{t(c)}</SectionTitle>
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {shown.filter((s) => s.category === c).map((s) => {
+                    const mine = list?.find((x) => x.catalog === s.id);
+                    return (
+                      <li key={s.id} className={cn(CARD, "flex items-start gap-3 p-4")}>
+                        <ConnectorLogo id={s.id} />
+                        <span className="flex min-w-0 flex-1 flex-col items-start self-stretch">
+                          <span className="text-ui font-medium">{s.name}</span>
+                          <span className="mb-3 mt-0.5 text-caption text-muted-foreground">{s.tagline}</span>
+                          <span className="mt-auto flex flex-wrap gap-1">
+                            {mine && <Button size="sm" variant="ghost" onClick={() => setOpenId(mine.id)}>{t("Branché ✓")}</Button>}
+                            {(!mine || s.many) && (
+                              <Button size="sm" disabled={!list} busy={busy === s.id} aria-label={`${s.login ? t("Se connecter") : t("Brancher")} · ${s.name}`} onClick={() => install(s)}>
+                                {mine ? t("Un autre") : s.login ? t("Se connecter") : s.transport === "ssh" ? t("Ajouter") : t("Brancher")}
+                              </Button>
+                            )}
+                            {!mine && s.key && <Button size="sm" variant="ghost" icon aria-label={t("Brancher {0} avec une clé", s.name)} title={t("Avec une clé")} onClick={() => setInstalling(s)}><KeyRound size={14} /></Button>}
+                          </span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </section>
       </div>
+      )}
 
       {installing && (
         <Install
@@ -154,15 +200,17 @@ function Install({ entry, onClose, onDone }: { entry: Connector | null; onClose:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (key: string) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const local = (entry?.transport ?? form.transport) === "stdio";
+  // Avec une clé, quand on peut aussi se connecter avec son compte.
+  const way = entry?.key ?? entry;
+  const local = (way?.transport ?? form.transport) === "stdio";
 
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
     setError("");
     try {
-      const { id } = await api("connectors", "POST", entry ? { catalog: entry.id, values } : form);
-      await onDone(id);
+      const id = await connect(entry ? { catalog: entry.id, values } : form);
+      if (id) await onDone(id);
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -181,19 +229,20 @@ function Install({ entry, onClose, onDone }: { entry: Connector | null; onClose:
                 {t("Tes Poks s’en chargent : ouvre la discussion avec un Pok qui a un ordinateur (navigateur activé dans Pokko Nest) et dis-lui")} <strong>{t("« Branche")} {entry.name} »</strong>.
               </p>
             )}
-            {entry.fields?.map((f) => (
-              <Field key={f.key} label={f.label}>
+            {entry.steps && <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-caption text-muted-foreground">{entry.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
+            {way.help && (
+              <a href={way.help.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start text-ui font-medium underline underline-offset-2">
+                {way.help.text} <ExternalLink size={14} />
+              </a>
+            )}
+            {way.fields?.map((f) => (
+              <Field key={f.key} label={f.optional ? t("{0} (facultatif)", f.label) : f.label} hint={f.hint}>
                 {(props) => {
-                  const common = { ...props, required: true, placeholder: f.placeholder, value: values[f.key] ?? "", onChange: (e) => setValues((v) => ({ ...v, [f.key]: e.target.value })) };
+                  const common = { ...props, required: !f.optional, placeholder: f.placeholder, value: values[f.key] ?? "", onChange: (e) => setValues((v) => ({ ...v, [f.key]: e.target.value })) };
                   return f.secret ? <SecretInput {...common} autoComplete="off" /> : <input {...common} className="field" />;
                 }}
               </Field>
             ))}
-            {entry.help && (
-              <a href={entry.help.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start text-ui font-medium underline underline-offset-2">
-                {entry.help.text} <ExternalLink size={14} />
-              </a>
-            )}
           </>
         ) : (
           <>
@@ -202,7 +251,7 @@ function Install({ entry, onClose, onDone }: { entry: Connector | null; onClose:
             {form.transport !== "stdio" ? (
               <>
                 <Field label={form.transport === "openapi" ? t("Description de l’API") : t("Adresse")} hint={form.transport === "openapi" ? t("Le fichier OpenAPI (JSON) du service : chaque opération devient un outil. Lire est libre, le reste te demande.") : undefined}>{(p) => <input {...p} required type="url" className="field" placeholder={form.transport === "openapi" ? "https://exemple.com/openapi.json" : "https://exemple.com/mcp"} value={form.url} onChange={set("url")} />}</Field>
-                <Field label={t("En-têtes (facultatif)")} hint={t("Un par ligne.")}>{(p) => <textarea {...p} rows={2} className="field resize-y" placeholder={t("Authorization: Bearer ma-clé")} value={form.headers} onChange={set("headers")} />}</Field>
+                <Field label={t("En-têtes (facultatif)")} hint={form.transport === "http" ? t("Un par ligne. Laisse vide si le service te fait te connecter avec ton compte.") : t("Un par ligne.")}>{(p) => <textarea {...p} rows={2} className="field resize-y" placeholder={t("Authorization: Bearer ma-clé")} value={form.headers} onChange={set("headers")} />}</Field>
               </>
             ) : (
               <>
@@ -245,6 +294,14 @@ function Manage({ connector, agents, onClose, onChange }: { connector: any; agen
     // Toute la bande cochée : les futurs Poks l'auront aussi.
     save({ agents: agents.every((a) => next.includes(a.id)) ? null : next });
   }
+  async function reconnect() {
+    try {
+      const id = await connect({ reconnect: connector.id });
+      if (id) await onChange();
+    } catch (e) {
+      toast(t("Connexion impossible"), { tone: "error", detail: e.message });
+    }
+  }
   async function remove() {
     if (!(await confirm({ title: t("Débrancher {0} ?", connector.name), body: t("Tes Poks perdront ses outils et sa clé sera effacée."), action: t("Débrancher"), danger: true }))) return;
     try {
@@ -257,9 +314,15 @@ function Manage({ connector, agents, onClose, onChange }: { connector: any; agen
   }
 
   return (
-    <Modal label={connector.name} onClose={onClose} className="max-w-[620px]">
-      <ModalHeader title={connector.name} onClose={onClose} />
+    <Modal label={t(connector.name)} onClose={onClose} className="max-w-[620px]">
+      <ModalHeader title={t(connector.name)} onClose={onClose} />
       <div className="flex max-h-[calc(92dvh-72px)] flex-col gap-5 overflow-y-auto px-6 pb-6 pt-2 max-sm:px-4">
+        {connector.expired && (
+          <div className="flex items-center justify-between gap-3 rounded-card border border-warning/30 bg-warning-tint px-4 py-3 text-ui text-warning">
+            {t("L’accès a expiré : tes Poks ne peuvent plus s’en servir.")}
+            <Button size="sm" onClick={reconnect}>{t("Se reconnecter")}</Button>
+          </div>
+        )}
         <section>
           <h3 className="mb-2 font-semibold">{t("Qui peut s’en servir ?")}</h3>
           <div className="flex flex-wrap gap-2">
@@ -287,7 +350,7 @@ function Manage({ connector, agents, onClose, onChange }: { connector: any; agen
           </ul>
         </section>
         <div className="flex items-center justify-between gap-3">
-          <span className="min-w-0 truncate text-caption text-muted-foreground">{connector.source}</span>
+          <span className="min-w-0 truncate text-caption text-muted-foreground">{t(connector.source)}</span>
           <Button variant="danger" onClick={remove}>{t("Débrancher")}</Button>
         </div>
       </div>

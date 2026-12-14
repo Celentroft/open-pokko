@@ -17,13 +17,18 @@ services:
       POKKO_PUBLIC_URL: ${POKKO_PUBLIC_URL:-}
       POKKO_GIT_TOKEN: ${POKKO_GIT_TOKEN:-}
       POKKO_SEARXNG_URL: ${POKKO_SEARXNG_URL:-http://searxng:8080}
+      # Tailscale : le conteneur plus bas, s'il est lancé. Sinon, celui de la machine suffit souvent.
+      POKKO_TAILSCALE_SOCKET: /run/tailnet/tailscaled.sock
+      POKKO_TAILSCALE_PROXY: http://tailscale:1055
       TZ: ${TZ:-Europe/Paris}
+    networks: [default, tailnet]
     volumes:
       - pokko-data:/data
       # Code et builds : conservés d'un redémarrage à l'autre.
       - pokko-app:/srv/app
       # Dépôt de l'hôte, en lecture seule : sert à la première copie du code.
       - ./.git:/repo.git:ro
+      - tailnet-socket:/run/tailnet
 
   # Moteur de recherche des Poks (outil web_search). Aucun port publié : seul Open-Pokko y accède.
   searxng:
@@ -35,6 +40,34 @@ services:
     volumes:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
 
+  # Tailscale, facultatif : les Poks rejoignent tes serveurs par ton réseau privé.
+  # COMPOSE_PROFILES=tailscale dans .env, docker compose up -d, puis Connecteurs → Serveurs → Se connecter.
+  # C'est un appareil à part, que tu peux révoquer depuis Tailscale. Rien n'est ouvert vers l'extérieur.
+  tailscale:
+    profiles: [tailscale]
+    image: tailscale/tailscale:stable
+    container_name: pokko-tailscale
+    restart: unless-stopped
+    init: true
+    networks: [tailnet]
+    volumes:
+      - tailnet-state:/state
+      - tailnet-socket:/run/tailnet
+    # Même identifiant d'utilisateur qu'Open-Pokko (1000) : c'est ce qui l'autorise à demander la connexion.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        id pokko >/dev/null 2>&1 || adduser -D -H -u 1000 pokko
+        chown -R pokko /state /run/tailnet
+        exec su pokko -s /bin/sh -c "exec tailscaled --tun=userspace-networking --statedir=/state --socket=/run/tailnet/tailscaled.sock --outbound-http-proxy-listen=0.0.0.0:1055"
+
+networks:
+  default:
+  # À part : seul Open-Pokko passe par le réseau privé.
+  tailnet:
+
 volumes:
   pokko-data:
   pokko-app:
+  tailnet-state:
+  tailnet-socket:

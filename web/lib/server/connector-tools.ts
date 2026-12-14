@@ -14,6 +14,9 @@ const admin = (user: any) => {
   if (user.role !== "admin") throw new Error("Seul l'administrateur peut ajouter un connecteur.");
 };
 
+// Ouvrent un dossier ou une machine : l'utilisateur les branche à la main.
+const BY_HAND = new Set(["files", "servers"]);
+
 const string = (description: string) => ({ type: "string", description });
 
 // Une API web : on lit sa description avant de demander l'accord, pour montrer ce qu'elle permettra.
@@ -53,12 +56,11 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
       return {
         data: {
           connected: connected.map((c) => c.name),
-          available: CATALOG.filter((c) => !connected.some((x) => x.catalog === c.id) && c.id !== "files").map((c) => ({
+          available: CATALOG.filter((c) => !connected.some((x) => x.catalog === c.id) && !BY_HAND.has(c.id)).map((c) => ({
             id: c.id,
             name: c.name,
             for: c.tagline,
-            needsKey: !!c.fields,
-            ...(c.transport === "oauth" ? { how: "connector_connect" } : {}),
+            ...(c.transport === "oauth" || (c.login && Object.hasOwn(SERVICES, c.id)) ? { how: "connector_connect" } : c.login || (c.fields?.length ?? 0) > 1 ? { how: "L'utilisateur le branche lui-même : écran Connecteurs, en deux clics." } : { needsKey: !!c.fields }),
             ...(c.help ? { createKeyAt: c.help.url } : {}),
           })),
         },
@@ -99,7 +101,7 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
       const entry = CATALOG.find((c) => c.id === connector);
       if (Object.hasOwn(GOOGLE, connector)) return connectGoogle(user.id, JSON.parse(row.config), connector);
       const key = await fetchKey(user.id, JSON.parse(row.config), SERVICES[connector]);
-      await addConnector(user.id, { catalog: connector, values: { [entry.fields[0].key]: key } });
+      await addConnector(user.id, { catalog: connector, values: { [(entry.key ?? entry).fields[0].key]: key } });
       return `${entry.name} est branché. Ses outils sont disponibles à partir du prochain message.`;
     },
   },
@@ -121,11 +123,13 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
       const entry = args.connector ? CATALOG.find((c) => c.id === args.connector) : null;
       // « Fichiers » ouvre un dossier du serveur : à brancher à la main.
       if (entry?.transport === "oauth") throw new Error("Pour ce service, utilise connector_connect.");
-      if (args.connector && (!entry || entry.id === "files")) throw new Error("Connecteur inconnu : regarde connector_list.");
+      if (entry && ((entry.login && !entry.key) || entry.transport === "ssh" || (entry.fields?.length ?? 0) > 1)) throw new Error(`L'utilisateur branche ${entry.name} lui-même : écran Connecteurs.`);
+      if (args.connector && (!entry || BY_HAND.has(entry.id))) throw new Error("Connecteur inconnu : regarde connector_list.");
       const label = String(args.key ?? "").trim();
       const key = label ? keyNamed(user.id, label) : undefined;
       if (label && !key) throw new Error("Ce repère ne correspond à aucune clé vue : ouvre la page où la clé s'affiche, avec computer_web_open ou computer_web_read.");
-      if (entry?.fields && !key) throw new Error(`Il faut une clé. Crée-la sur ${entry.help?.url ?? "le site du service"} et donne son repère.`);
+      const way = entry?.key ?? entry;
+      if (way?.fields && !key) throw new Error(`Il faut une clé. Crée-la sur ${way.help?.url ?? "le site du service"} et donne son repère.`);
       let url = "";
       if (!entry) {
         // Seulement un serveur distant : jamais un programme à lancer sur le serveur.
@@ -140,7 +144,7 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
         action: "Brancher",
         details: [
           ["Service", name],
-          ["Adresse", entry ? (entry.url ?? `${entry.command} ${entry.args.join(" ")}`) : url],
+          ["Adresse", way ? (way.url ?? (way.command ? `${way.command} ${way.args.join(" ")}` : entry.name)) : url],
           ...(key ? [["Clé", `${key.slice(0, 7)}…${key.slice(-4)}`]] : []),
           // La clé ne doit partir que chez le service qui l'a donnée.
           ...(key && !entry ? [["Attention", "La clé sera envoyée à cette adresse."]] : []),
@@ -156,7 +160,8 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
         return `${name} est branché. Ses outils sont disponibles à partir du prochain message.`;
       }
       if (connector) {
-        const field = CATALOG.find((c) => c.id === connector)?.fields?.[0];
+        const entry = CATALOG.find((c) => c.id === connector);
+        const field = (entry?.key ?? entry)?.fields?.[0];
         await addConnector(user.id, { catalog: connector, values: field ? { [field.key]: value } : {} });
       } else {
         await addConnector(user.id, { name, transport: "http", url, headers: value ? `Authorization: Bearer ${value}` : "" });

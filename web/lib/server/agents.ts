@@ -14,6 +14,12 @@ function botStatus(agentId) {
   return bot ? { status: bot.status, error: bot.error ?? null } : null;
 }
 
+// Même principe pour Telegram. Vers un groupe, le bot ne fait qu'envoyer : pas d'état.
+function telegramStatus(agentId) {
+  const bot = (globalThis as any).__pokkoTelegram?.bots.get(agentId);
+  return bot ? { status: bot.status, error: bot.error ?? null } : null;
+}
+
 export type Channels = { telegram?: any; discord?: any };
 
 export function insertAgent(userId, config, channels: Channels = {}) {
@@ -48,7 +54,7 @@ export function publicAgent(row, aiReady) {
     id: row.id,
     ...config,
     offline: type.offline ?? (aiReady ? null : "Aucun fournisseur IA n'est configuré."),
-    telegram: channel(row.telegram),
+    telegram: channel(row.telegram, telegramStatus(row.id)),
     // busy : l'agent répond ailleurs (Discord, consultation par un collègue).
     busy: busyState(row.id),
     // live : état de la connexion du bot au Gateway (null quand l'agent est en pause).

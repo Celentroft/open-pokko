@@ -1,0 +1,152 @@
+import http from "node:http";
+import net from "node:net";
+import type { Duplex } from "node:stream";
+import { Agent, fetch as undiciFetch, ProxyAgent } from "undici";
+
+// Tailscale : le réseau privé qui relie Open-Pokko aux machines de l'utilisateur.
+// Avec Docker, un conteneur à part (voir docker-compose.yml) est un appareil du réseau, révocable dans Tailscale :
+// on lui parle par son socket, et on passe par son proxy. Sans lui, on se contente du Tailscale de la machine,
+// en lecture seule : on ne touche jamais à ses réglages.
+
+const socket = () => process.env.POKKO_TAILSCALE_SOCKET || "/var/run/tailscale/tailscaled.sock";
+const proxy = () => process.env.POKKO_TAILSCALE_PROXY || "";
+
+export type Machine = { name: string; dns: string; ip: string; os: string; online: boolean; ssh: boolean };
+export type Tailnet = { state: "absent" | "off" | "login" | "approval" | "on"; managed: boolean; authUrl: string; network: string; machines: Machine[] };
+
+function local(method: string, route: string, body?: unknown): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const request = http.request(
+      { socketPath: socket(), method, path: `/localapi/v0/${route}`, headers: { Host: "local-tailscaled.sock", "Content-Type": "application/json" }, timeout: 8000 },
+      (response) => {
+        let text = "";
+        response.on("data", (chunk) => (text += chunk));
+        response.on("end", () => {
+          if ((response.statusCode ?? 500) >= 400) return reject(new Error(`Tailscale : ${text.trim().slice(0, 200) || response.statusCode}`));
+          try {
+            resolve(text ? JSON.parse(text) : null);
+          } catch {
+            resolve(null);
+          }
+        });
+      },
+    );
+    request.on("timeout", () => request.destroy(new Error("Tailscale ne répond pas.")));
+    request.on("error", reject);
+    request.end(body === undefined ? undefined : JSON.stringify(body));
+  });
+}
+
+const STATES: Record<string, Tailnet["state"]> = { Running: "on", NeedsLogin: "login", NeedsMachineAuth: "approval" };
+
+export function readStatus(status: any, managed: boolean): Tailnet {
+  const machines = Object.values<any>(status.Peer ?? {})
+    .filter((p) => p.TailscaleIPs?.length && !p.ShareeNode)
+    .map((p) => {
+      const dns = String(p.DNSName ?? "").replace(/\.$/, "");
+      return { name: dns.split(".")[0] || p.HostName, dns, ip: p.TailscaleIPs[0], os: String(p.OS ?? ""), online: !!p.Online, ssh: !!p.sshHostKeys?.length };
+    })
+    .sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
+  return { state: STATES[status.BackendState] ?? "off", managed, authUrl: String(status.AuthURL ?? ""), network: String(status.CurrentTailnet?.Name ?? ""), machines };
+}
+
+export async function tailnet(): Promise<Tailnet> {
+  const managed = !!proxy();
+  try {
+    return readStatus(await local("GET", "status"), managed);
+  } catch {}
+  return { state: "absent", managed, authUrl: "", network: "", machines: [] };
+}
+
+// Réservé à notre propre appareil : jamais le Tailscale de la machine.
+const ours = () => {
+  if (!proxy()) throw new Error("Ce Tailscale est celui de la machine : règle-le depuis la machine.");
+};
+
+// Demande à entrer dans le réseau : Tailscale donne une adresse où l'utilisateur se connecte lui-même.
+export async function joinTailnet(): Promise<Tailnet> {
+  ours();
+  // ShieldsUp : on sort vers les machines, rien n'entre.
+  await local("PATCH", "prefs", { WantRunning: true, WantRunningSet: true, ShieldsUp: true, ShieldsUpSet: true, Hostname: "pokko", HostnameSet: true });
+  let now = await tailnet();
+  if (now.state === "login" && !now.authUrl) await local("POST", "login-interactive");
+  for (let i = 0; i < 20 && now.state !== "on" && !now.authUrl; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    now = await tailnet();
+  }
+  return now;
+}
+
+export async function leaveTailnet() {
+  ours();
+  await local("POST", "logout");
+}
+
+const tailscaleIp = (host: string) => {
+  const [a, b] = host.split(".").map(Number);
+  return (net.isIPv4(host) && a === 100 && b >= 64 && b <= 127) || host.toLowerCase().startsWith("fd7a:115c:a1e0:");
+};
+
+// Par où joindre une machine : son adresse, et le proxy s'il le faut.
+async function route(host: string): Promise<{ host: string; proxy: string }> {
+  const name = host.replace(/^\[|\]$/g, "");
+  const short = !net.isIP(name) && !name.includes(".") && name !== "localhost";
+  if (!tailscaleIp(name) && !name.endsWith(".ts.net") && !short) return { host: name, proxy: "" };
+  const network = await tailnet();
+  const known = network.machines.find((m) => m.name === name.toLowerCase() || m.dns === name.toLowerCase());
+  // Un nom court inconnu est une machine du réseau local (ou un conteneur voisin).
+  if (short && !known) return { host: name, proxy: "" };
+  return { host: known?.ip ?? name, proxy: network.managed && network.state === "on" ? proxy() : "" };
+}
+
+// Ouvre une connexion TCP vers une machine, du réseau Tailscale ou non.
+export async function dial(host: string, port: number, ms = 12_000): Promise<Duplex> {
+  const to = await route(host);
+  return new Promise((resolve, reject) => {
+    const unreachable = () => reject(new Error(`Machine injoignable : ${host}. Vérifie qu’elle est allumée et que l’adresse est bonne.`));
+    if (!to.proxy) {
+      const direct = net.connect({ host: to.host, port });
+      direct.setTimeout(ms, () => direct.destroy(new Error("délai")));
+      direct.once("connect", () => {
+        direct.setTimeout(0);
+        direct.removeListener("error", unreachable);
+        resolve(direct);
+      });
+      return direct.once("error", unreachable);
+    }
+    const url = new URL(to.proxy);
+    const request = http.request({ host: url.hostname, port: url.port, method: "CONNECT", path: `${net.isIPv6(to.host) ? `[${to.host}]` : to.host}:${port}`, timeout: ms });
+    request.once("connect", (response, tunnel, head) => {
+      if (response.statusCode !== 200) {
+        tunnel.destroy();
+        return unreachable();
+      }
+      if (head.length) tunnel.unshift(head);
+      tunnel.setTimeout(0);
+      resolve(tunnel);
+    });
+    // Une réponse ordinaire : le proxy a refusé le tunnel.
+    request.once("response", unreachable);
+    request.once("timeout", () => request.destroy(new Error("délai")));
+    request.once("error", unreachable);
+    request.end();
+  });
+}
+
+// Comme fetch, mais sait joindre les machines du réseau Tailscale.
+export const privateFetch = (async (input: any, init?: any) => {
+  const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url);
+  const to = await route(url.hostname);
+  if (!to.proxy && to.host === url.hostname.replace(/^\[|\]$/g, "")) return fetch(input, init);
+  const key = to.proxy || to.host;
+  const agents: Map<string, any> = ((globalThis as any).__pokkoTailAgents ??= new Map());
+  let dispatcher = agents.get(key);
+  if (!dispatcher) {
+    const family = net.isIPv6(to.host) ? 6 : 4;
+    dispatcher = to.proxy
+      ? new ProxyAgent(to.proxy)
+      : new Agent({ connect: { lookup: (_: string, options: any, done: any) => (options.all ? done(null, [{ address: to.host, family }]) : done(null, to.host, family)) } as any });
+    agents.set(key, dispatcher);
+  }
+  return undiciFetch(url, { ...init, dispatcher });
+}) as unknown as typeof fetch;

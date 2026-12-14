@@ -95,15 +95,17 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 🛟 **Keep going** | Line up several AI providers: if one fails or hits its limit, the next finishes the answer |
 | 🌐 **Read the web** | Search, open pages and cite sources |
 | 🖥️ **Use a real browser** | Switch it on and watch the Pok's screen right in the chat. It asks before submitting, buying or signing in |
-| 🔌 **Plug into your tools** | A built-in marketplace of [MCP](https://modelcontextprotocol.io) connectors (GitHub, Notion, Linear and more), or bring your own |
+| 🔌 **Plug into your tools** | 60 services, most with a simple "Sign in": Notion, Todoist, Canva, Slack, Jira, Home Assistant, any mailbox or calendar… or bring your own [MCP](https://modelcontextprotocol.io) server |
+| 🖧 **Look after your servers** | Over SSH or your private [Tailscale](https://tailscale.com) network: status and logs on their own, commands once you say yes |
+| ⚡ **Wake up when something happens** | A secret address for Zapier, n8n, GitHub or an iPhone shortcut, and a Pok gets to work |
 | ✋ **Ask first** | Sending a message or setting up a daily routine waits for your yes |
-| 🎮 **Leave the browser** | Each Pok can be its own Discord or Telegram bot |
+| 💬 **Leave the browser** | Each Pok can be its own Discord or Telegram bot: text, voice messages, photos, and buttons to approve |
 | 👥 **Be shared** | Invite friends to talk to your crew |
 | 📦 **Pack up and travel** | A whole Pok in one `.pok` file: move it to another server, or share its personality with a friend |
 
 ## Your data stays yours
 
-Everything lives in one SQLite file on your machine, with a daily backup next to it. API keys and bot tokens are encrypted. It talks to what you set up (your AI provider, web search, Discord or Telegram), to Open-Meteo and Frankfurter when a Pok looks up the weather or a currency, and to GitHub for the Shop and when you check for updates. If you turn on notifications, they travel through your browser's push service, encrypted for your device.
+Everything lives in one SQLite file on your machine, with a daily backup next to it. API keys and bot tokens are encrypted. It talks to what you set up (your AI provider, web search, connectors, Discord or Telegram), to Open-Meteo and Frankfurter when a Pok looks up the weather or a currency, and to GitHub for the Shop and when you check for updates. If you turn on notifications, they travel through your browser's push service, encrypted for your device.
 
 ## Documentation
 
@@ -115,7 +117,6 @@ Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui and the SQLite built
 
 ## Roadmap
 
-- [ ] More connectors, including OAuth sign-in for services like Gmail
 - [ ] Windows and macOS builds of Pokko Nest
 - [ ] Voice, and Poks on your phone
 

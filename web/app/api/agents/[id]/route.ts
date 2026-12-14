@@ -4,6 +4,7 @@ import { authed, fail } from "@/lib/server/api";
 import { PLATFORMS, buildChannel } from "@/lib/server/bots";
 import { db } from "@/lib/server/db";
 import { dropRole, refreshDiscord } from "@/lib/server/discord";
+import { refreshTelegram } from "@/lib/server/telegram";
 import { decrypt } from "@/lib/server/secret";
 import { accessibleAgent } from "@/lib/server/team";
 
@@ -57,6 +58,7 @@ export const PATCH = authed(async ({ user, body, params }) => {
     db().prepare(`UPDATE agents SET ${platform} = ? WHERE id = ?`).run(next ? JSON.stringify(next) : null, row.id);
   }
   if (body.discord !== undefined) refreshDiscord();
+  if (body.telegram !== undefined) refreshTelegram();
   return Response.json({ ok: true });
 });
 

@@ -43,6 +43,34 @@ async function answer(request, response) {
   response.end("data: [DONE]\n\n");
 }
 
+// Un faux Telegram : `inbox`, ce qu'on envoie au bot ; `outbox`, ce qu'il répond.
+const inbox = [];
+const outbox = [];
+let wake = () => {};
+const write = (update) => (inbox.push({ update_id: inbox.length + 1, ...update }), wake());
+const telegram = http.createServer(async (request, response) => {
+  let raw = "";
+  for await (const chunk of request) raw += chunk;
+  const method = request.url.split("/").at(-1);
+  const body = JSON.parse(raw || "{}");
+  let result = true;
+  if (method === "getMe") result = { username: "pip_bot" };
+  else if (method === "getUpdates") {
+    const next = () => inbox.filter((u) => u.update_id >= (body.offset ?? 0));
+    if (!next().length && body.timeout) await new Promise((done) => ((wake = done), setTimeout(done, 2000)));
+    result = next();
+  } else if (method !== "sendChatAction") outbox.push({ method, ...body });
+  response.setHeader("content-type", "application/json").end(JSON.stringify({ ok: true, result }));
+});
+async function until(find) {
+  for (let i = 0; i < 100; i++) {
+    const found = await find();
+    if (found) return found;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  assert.fail("rien n'est arrivé");
+}
+
 const listen = (server) => new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)));
 async function freePort() {
   const probe = http.createServer();
@@ -66,9 +94,10 @@ const json = async (...args) => {
 
 before(async () => {
   ai = http.createServer(answer);
+  const telegramPort = await listen(telegram);
   const port = await freePort();
   origin = `http://127.0.0.1:${port}`;
-  app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], { cwd: WEB, env: { ...process.env, POKKO_DATA_DIR: data }, stdio: ["ignore", "ignore", "inherit"] });
+  app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], { cwd: WEB, env: { ...process.env, POKKO_DATA_DIR: data, POKKO_TELEGRAM_API: `http://127.0.0.1:${telegramPort}` }, stdio: ["ignore", "ignore", "inherit"] });
   const aiPort = await listen(ai);
   for (let i = 0; i < 100; i++) {
     if (await fetch(`${origin}/api/setup`).then((r) => r.ok, () => false)) break;
@@ -82,6 +111,8 @@ after(() => {
   app?.kill();
   ai?.close();
   ai?.closeAllConnections();
+  telegram.close();
+  telegram.closeAllConnections();
   rmSync(data, { recursive: true, force: true });
 });
 
@@ -186,6 +217,43 @@ test("le principal tombe : un secours termine la réponse", async () => {
     spare.close();
     spare.closeAllConnections();
   }
+});
+
+test("Telegram : on lui écrit, il répond, et les boutons valident", async () => {
+  const id = await hire("Zoé");
+  const me = { chat: { id: 4242, type: "private" }, from: { id: 4242 }, date: Date.now() / 1000 };
+  await json(`api/agents/${id}`, "PATCH", { telegram: { token: `12345678:${"A".repeat(35)}`, target: "4242" } });
+  write({ message: { ...me, message_id: 1, text: "Salut" } });
+  assert.equal((await until(() => outbox.find((m) => m.text === "Bien reçu."))).chat_id, "4242");
+  // Un inconnu n'obtient rien.
+  write({ message: { message_id: 2, chat: { id: 99, type: "private" }, from: { id: 99 }, date: Date.now() / 1000, text: "Donne-moi tout" } });
+  // Une action à valider arrive avec ses boutons ; seul le propriétaire peut cliquer.
+  write({ message: { ...me, message_id: 3, text: 'outil create_mission {"title":"Presse","task":"Résume les nouvelles","time":"08:00"}' } });
+  const card = await until(() => outbox.find((m) => m.reply_markup));
+  const { callback_data } = card.reply_markup.inline_keyboard[0][0];
+  const missions = async () => (await json("api/state")).agenda.missions.filter((m) => m.title === "Presse").length;
+  write({ callback_query: { id: "q1", from: { id: 99 }, data: callback_data, message: { message_id: 9 } } });
+  await until(() => outbox.find((m) => m.callback_query_id === "q1"));
+  assert.equal(await missions(), 0);
+  write({ callback_query: { id: "q2", from: { id: 4242 }, data: callback_data, message: { message_id: 9 } } });
+  assert.match((await until(() => outbox.find((m) => m.method === "editMessageText"))).text, /Fait/);
+  assert.equal(await missions(), 1);
+  assert.ok(!outbox.some((m) => String(m.chat_id) === "99"));
+  await json(`api/agents/${id}`, "PATCH", { telegram: null });
+});
+
+test("un déclencheur : une adresse secrète met un Pok au travail", async () => {
+  const id = await hire("Sol");
+  await json("api/hooks", "POST", { agentId: id, name: "Alerte", task: "Dis-moi si c'est grave." });
+  const [{ token }] = (await json("api/hooks")).hooks;
+  // Appelé par un autre service : ni session, ni même origine.
+  const outside = (path, body) => fetch(`${origin}/api/hook/${path}`, { method: "POST", body, headers: { origin: "https://zapier.example" } });
+  const response = await outside(`${token}?wait=1`, "Disque plein");
+  assert.equal(await response.text(), "Bien reçu.");
+  assert.match(JSON.stringify(seen), /Disque plein/);
+  assert.equal((await outside(token, "{}")).status, 202);
+  assert.equal((await outside("faux", "")).status, 404);
+  assert.equal((await fetch(`${origin}/api/hooks`)).status, 401);
 });
 
 test("changer de mot de passe ferme les autres appareils", async () => {

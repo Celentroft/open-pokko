@@ -155,7 +155,7 @@ const metaDetail = (m) =>
 
 const mission = (agent) => AGENT_TYPES[agent.type]?.intro ?? AGENT_TYPES[agent.type]?.hint ?? "";
 
-const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: t("une mission") };
+const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: t("une mission"), hook: t("un déclencheur") };
 
 // Un message qui contient des blocs ```…``` : le texte reste en bulles, le code prend son cadre.
 const FENCED = /(^```[^\n`]*\n[\s\S]*?^```[ \t]*$)/m;
@@ -199,7 +199,7 @@ function UserMessage({ id, onEdit, onKeep, text, time, via, files, agents = [], 
       </div>
       {VIA_LABEL[via] && (
         <span className="flex items-center gap-1 pr-1 text-micro text-ink-3">
-          {via === "mission" ? <CalendarClock size={11} aria-hidden /> : <ServiceIcon service={via} size={11} />} {t("Depuis")} {VIA_LABEL[via]}
+          {via === "mission" ? <CalendarClock size={11} aria-hidden /> : via === "hook" ? <Zap size={11} aria-hidden /> : <ServiceIcon service={via} size={11} />} {t("Depuis")} {VIA_LABEL[via]}
         </span>
       )}
     </div>

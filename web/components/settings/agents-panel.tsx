@@ -18,13 +18,13 @@ import { t } from "@/lib/i18n";
 const FIELDS = ["name", "color", "shape", "eyes", "mouth", "pattern", "banner", "accessory", "type", "prompt", "model", "voice", "untrusted", "wake"];
 const pick = (a) => JSON.stringify(FIELDS.map((k) => a[k]));
 
-// État du bot Discord (connexion au Gateway) ; Telegram n'en a pas : « ok ».
+// État du bot. Vers un groupe Telegram, il ne fait qu'envoyer : « ok ».
 const LIVE = {
   ok: { dot: "bg-success", text: (c) => `Envoie vers ${c.target}` },
-  online: { dot: "bg-success", text: (c) => t("En ligne · salon {0}", c.target) },
-  connecting: { dot: "animate-pulse bg-warning", text: () => t("Connexion à Discord…") },
-  reconnecting: { dot: "animate-pulse bg-warning", text: () => t("Reconnexion à Discord…") },
-  refused: { dot: "bg-destructive", text: (c) => `${c.live.error ?? t("Connexion refusée")} : modifie le token.` },
+  online: { dot: "bg-success", text: (c, platform) => (platform === "telegram" ? t("En ligne : écris-lui en message privé") : t("En ligne · salon {0}", c.target)) },
+  connecting: { dot: "animate-pulse bg-warning", text: () => t("Connexion…") },
+  reconnecting: { dot: "animate-pulse bg-warning", text: () => t("Reconnexion…") },
+  refused: { dot: "bg-destructive", text: (c) => c.live.error ? t(c.live.error) : t("Connexion refusée") },
 };
 
 export function Channel({ agent, platform, onChange }: { agent?: any; platform?: any; onChange?: (...args: any[]) => any }) {
@@ -107,7 +107,7 @@ export function Channel({ agent, platform, onChange }: { agent?: any; platform?:
           <span className={cn("size-1.5 rounded-full", LIVE[live ?? "ok"].dot)} />
         </div>
         <div className={cn("truncate text-caption", live === "refused" ? "text-destructive" : "text-muted-foreground")}>
-          {LIVE[live ?? "ok"].text(current)}
+          {LIVE[live ?? "ok"].text(current, platform)}
         </div>
       </div>
       <div className="flex gap-2">

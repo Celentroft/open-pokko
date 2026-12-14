@@ -1,9 +1,13 @@
 import { authed, fail } from "@/lib/server/api";
 import { verifyBot } from "@/lib/server/bots";
+import { recentChats } from "@/lib/server/telegram";
 
 export const POST = authed(async ({ body }) => {
+  const token = String(body.token ?? "").trim();
   try {
-    return Response.json({ botName: await verifyBot(body.platform, String(body.token ?? "").trim()) });
+    const botName = await verifyBot(body.platform, token);
+    // Telegram : qui vient d'écrire au bot ? Ça évite de chercher son identifiant.
+    return Response.json({ botName, chats: body.platform === "telegram" ? await recentChats(token) : [] });
   } catch (error) {
     return fail(error.message);
   }

@@ -4,6 +4,7 @@ import { authed, fail } from "@/lib/server/api";
 import { PLATFORMS, buildChannel } from "@/lib/server/bots";
 import { logActivity } from "@/lib/server/db";
 import { refreshDiscord } from "@/lib/server/discord";
+import { refreshTelegram } from "@/lib/server/telegram";
 
 export const POST = authed(async ({ user, body }) => {
   const config = sanitizeConfig(body.config);
@@ -20,5 +21,6 @@ export const POST = authed(async ({ user, body }) => {
   logActivity(user.id, id, "agent");
   // Le bot Discord démarre tout de suite, sans attendre le prochain passage.
   if (channels.discord) refreshDiscord();
+  if (channels.telegram) refreshTelegram();
   return Response.json({ id });
 });

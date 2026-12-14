@@ -17,7 +17,7 @@ registerHooks({
       const file = [base, `${base}.ts`].find((f) => path.extname(f) && existsSync(f));
       if (file) return { url: pathToFileURL(file).href, shortCircuit: true, ...(file.endsWith(".ts") && { format: "module-typescript" }), ...(file.endsWith(".json") && { importAttributes: { type: "json" } }) };
     }
-    if (specifier.startsWith("next/")) return next(`${specifier}.js`, context);
+    if (/^next\/[\w-]+$/.test(specifier)) return next(`${specifier}.js`, context);
     return next(specifier, context);
   },
 });

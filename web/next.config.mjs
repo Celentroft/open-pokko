@@ -20,6 +20,8 @@ const nextConfig = {
   output: "standalone",
   // Playwright lit des fichiers que l'analyse des imports ne voit pas : on embarque tout le paquet.
   outputFileTracingIncludes: { "/*": ["./node_modules/playwright-core/**/*"] },
+  // Chargés tels quels : ssh2 a un module natif, les autres n'aiment pas être empaquetés.
+  serverExternalPackages: ["ssh2", "imapflow", "nodemailer", "undici"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

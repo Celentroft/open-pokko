@@ -81,6 +81,14 @@ Un changement de token ou de salon ferme l'ancienne connexion et en ouvre une no
 reconnexion après 1 s, puis délai doublé jusqu'à 30 s. Token refusé (code 4004) : arrêt, état
 `refused` affiché dans l'app.
 
+## Connexions
+
+- `mcp.ts` : les connecteurs. `config.transport` dit comment les appeler : `http` et `stdio` (MCP), `oauth` (Google), `openapi`, `service` (`services/`), `ssh` (`servers.ts`).
+- `mcp-oauth.ts` : « Se connecter avec… ». Open-Pokko s'enregistre auprès du service, l'utilisateur revient sur `/api/connectors/callback`, les jetons sont chiffrés dans `config` et renouvelés tout seuls.
+- `tailnet.ts` : parle à Tailscale par son socket, et fait passer par son proxy ce qui va vers ce réseau.
+- `telegram.ts` : une écoute (`getUpdates`) par Pok dont le bot vise une conversation privée. Comme Discord, elle s'arrête et reprend pendant une mise à jour à chaud.
+- `hooks.ts` : les déclencheurs. Le jeton est cherché par son empreinte ; les appels d'un même déclencheur se suivent.
+
 ## API
 
 Toutes les routes sauf `auth` et `setup` demandent une session. Les requêtes qui modifient vérifient
@@ -107,6 +115,10 @@ l'en-tête `Origin`.
 | `POST /api/todos`, `PATCH`/`DELETE /api/todos/[id]` | Liste de choses à faire |
 | `GET`/`POST /api/documents`, `GET`/`PATCH`/`DELETE /api/documents/[id]` | Chercher, ajouter, lire une page, régler l'accès, supprimer |
 | `GET /api/calendar` | Les 7 prochains jours de Google Agenda, s'il est branché |
+| `/api/connectors…`, `/api/connectors/callback` | Connecteurs, retour après « Se connecter » (admin) |
+| `GET`/`POST`/`DELETE /api/servers`, `/api/tailscale` | Serveurs SSH, réseau Tailscale (admin) |
+| `/api/hooks…` | Déclencheurs |
+| `POST /api/hook/[token]` | L'adresse secrète d'un déclencheur (sans session) |
 | `POST /api/approvals/[id]` | Accepter ou refuser une action |
 | `/api/providers…` | Fournisseurs IA (admin) |
 | `PATCH /api/instance` | Réglages de l'instance (admin) |
@@ -122,6 +134,7 @@ l'en-tête `Origin`.
 | `approvals` | Actions en attente de validation |
 | `team_members`, `team_invites` | Équipes : membres et invitations en attente |
 | `memories`, `reminders`, `meetings` | Ce que les Poks retiennent et planifient |
+| `connectors`, `hooks` | Services et serveurs branchés (accès chiffrés), déclencheurs (jeton chiffré et haché) |
 | `documents`, `document_agents`, `passages` | Documents, Poks qui y ont accès, texte indexé (FTS5) |
 | `providers`, `settings` | Fournisseurs IA (clé chiffrée), réglages de l’instance |
 
