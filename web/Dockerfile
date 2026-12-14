@@ -9,7 +9,9 @@ FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates chromium fonts-noto-color-emoji && rm -rf /var/lib/apt/lists/* \
   && git config --system safe.directory '*' \
   && mkdir -p /data /srv/app && chown node:node /data /srv/app
-COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/pokko
+# Pas de COPY --chmod : il exige BuildKit, absent de certaines installations de Docker.
+COPY docker-entrypoint.sh /usr/local/bin/pokko
+RUN chmod 755 /usr/local/bin/pokko
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NODE_NO_WARNINGS=1 \
     PORT=3000 \
