@@ -1,6 +1,7 @@
 import { Sparkles } from "lucide-react";
 import { SERVICE_PATHS } from "@/components/brand/glyphs";
 import cerebras from "./logos/cerebras.svg";
+import claude from "./logos/claude.svg";
 import deepseek from "./logos/deepseek.svg";
 import fireworks from "./logos/fireworks.svg";
 import gemini from "./logos/gemini.svg";
@@ -16,7 +17,7 @@ import together from "./logos/together.svg";
 import { cn } from "@/lib/utils";
 
 // Logos officiels en couleur (Lobe Icons, MIT ; OmniRoute : son propre dépôt).
-const LOGOS: Record<string, { src: string }> = { cerebras, deepseek, fireworks, gemini, groq, huggingface, lmstudio, mistral, nvidia, omniroute, openrouter, perplexity, together };
+const LOGOS: Record<string, { src: string }> = { cerebras, claude, deepseek, fireworks, gemini, groq, huggingface, lmstudio, mistral, nvidia, omniroute, openrouter, perplexity, together };
 
 // Le logo d'un service : en couleur s'il en a un, sinon son tracé dans la couleur du texte
 // (OpenAI, Ollama et xAI sont noirs ou blancs), sinon une icône générique.
@@ -37,6 +38,7 @@ export const SERVICE_COLORS = { telegram: "#26A5E4", discord: "#5865F2" };
 // On reconnaît un fournisseur à son adresse, même renommé ; sinon à son nom.
 const HOSTS: [string, string][] = [
   ["openai.com", "openai"],
+  ["anthropic.com", "claude"],
   ["openrouter.ai", "openrouter"],
   ["groq.com", "groq"],
   ["mistral.ai", "mistral"],

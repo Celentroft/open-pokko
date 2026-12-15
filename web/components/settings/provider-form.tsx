@@ -103,7 +103,7 @@ export function ProviderForm({ onSaved, onCancel, choice, submitLabel }: { choic
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const found = await api("providers/probe", "POST", { baseUrl, apiKey });
+        const found = await api("providers/probe", "POST", { baseUrl, apiKey, kind: preset.kind });
         if (!cancelled) setResult({ key, models: found.models });
       } catch (e) {
         if (!cancelled) setResult({ key, error: e.message });
@@ -113,7 +113,7 @@ export function ProviderForm({ onSaved, onCancel, choice, submitLabel }: { choic
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [ready, key, baseUrl, apiKey]);
+  }, [ready, key, baseUrl, apiKey, preset]);
 
   function choose(p) {
     setPreset(p);
@@ -131,7 +131,7 @@ export function ProviderForm({ onSaved, onCancel, choice, submitLabel }: { choic
     setSaving(true);
     setError("");
     try {
-      await api("providers", "POST", { name: name.trim(), baseUrl, apiKey, defaultModel: chosen, backup });
+      await api("providers", "POST", { name: name.trim(), baseUrl, apiKey, defaultModel: chosen, backup, kind: preset.kind });
       setPreset(null);
       await onSaved(backup);
     } catch (e) {
@@ -185,7 +185,7 @@ export function ProviderForm({ onSaved, onCancel, choice, submitLabel }: { choic
           <Field
             label={t("Clé API")}
             aside={!preset.needsKey && <span className="text-caption text-ink-3">{t("Facultative")}</span>}
-            hint={preset.needsKey ? t("Chiffrée et stockée sur ton serveur uniquement.") : t("Utile seulement si ton serveur local en demande une.")}
+            hint={preset.kind === "anthropic" ? t("Une clé de la Console Claude (platform.claude.com). Avec un forfait Max, Ultra ou Team, les crédits API inclus sont utilisés. Chiffrée et stockée sur ton serveur uniquement.") : preset.needsKey ? t("Chiffrée et stockée sur ton serveur uniquement.") : t("Utile seulement si ton serveur local en demande une.")}
           >
             {(p) => <SecretInput {...p} autoComplete="off" spellCheck={false} value={apiKey} onChange={(e) => setApiKey(e.target.value)} />}
           </Field>

@@ -6,7 +6,8 @@ import { backups, setBackup, swapBackup, troubleOf } from "./relay";
 import { decrypt, encrypt } from "./secret";
 import { callFilter } from "./text-calls";
 import { accessToken, chatgptEmail, chatgptModels } from "./chatgpt";
-import { fromResponses, toResponses } from "./responses";
+import { fromResponses, toResponses, wholeAnswer } from "./responses";
+import { CLAUDE_URL, claudeChat, claudeModels } from "./anthropic";
 
 // Client minimal pour toute API compatible OpenAI (/models et /chat/completions).
 
@@ -115,7 +116,8 @@ async function slot(provider, signal, onWait, patience = Infinity) {
 }
 
 // Récupère la liste des modèles. Ajoute /v1 si l'utilisateur l'a oublié.
-export async function fetchModels(input, apiKey) {
+export async function fetchModels(input, apiKey, kind = "openai") {
+  if (kind === "anthropic") return { baseUrl: CLAUDE_URL, models: await claudeModels(apiKey) };
   const base = cleanBaseUrl(input);
   const candidates = /\/v\d/.test(base) ? [base] : [base, `${base}/v1`];
   let failure;
@@ -162,7 +164,8 @@ export function activate(id) {
   db().prepare("UPDATE providers SET active = (id = ?)").run(id);
 }
 
-// kind : « openai » (API compatible OpenAI, clé) ou « chatgpt » (abonnement, voir chatgpt.ts).
+// kind : « openai » (API compatible OpenAI, clé), « anthropic » (Claude, voir anthropic.ts)
+// ou « chatgpt » (abonnement, voir chatgpt.ts).
 export function insertProvider({ name, baseUrl, apiKey, models, defaultModel, backup, kind = "openai" }: { backup?: boolean; name?: any; baseUrl?: any; apiKey?: any; models?: any; defaultModel?: any; kind?: string }) {
   const id = randomUUID();
   db()
@@ -177,7 +180,7 @@ export async function refreshModels(provider) {
   const { baseUrl, models } =
     provider.kind === "chatgpt"
       ? { baseUrl: provider.base_url, models: await chatgptModels(await accessToken(provider)) }
-      : await fetchModels(provider.base_url, decrypt(provider.api_key));
+      : await fetchModels(provider.base_url, decrypt(provider.api_key), provider.kind);
   const keep = models.includes(provider.default_model) ? provider.default_model : models[0];
   db()
     .prepare("UPDATE providers SET base_url = ?, models = ?, default_model = ? WHERE id = ?")
@@ -208,6 +211,11 @@ async function post(provider, body, limit, onWait?, patience?: number) {
       if (provider.kind === "chatgpt") {
         const options = { method: "POST", headers: headers(await accessToken(provider)), body: JSON.stringify(toResponses(body)) };
         return await fromResponses(await request(`${provider.base_url}/responses`, options, any), body.stream !== false);
+      }
+      // Claude : l'API Messages d'Anthropic, traduite de la même façon.
+      if (provider.kind === "anthropic") {
+        const answer = await claudeChat(decrypt(provider.api_key), body, any);
+        return body.stream === false ? await wholeAnswer(answer) : answer;
       }
       return await request(`${provider.base_url}/chat/completions`, { method: "POST", headers: headers(decrypt(provider.api_key)), body: JSON.stringify(body) }, any);
     } catch (error) {

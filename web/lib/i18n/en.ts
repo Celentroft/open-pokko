@@ -1625,6 +1625,7 @@ const en: Record<string, string> = {
   "Se reconnecter à ChatGPT": "Sign in to ChatGPT again",
   "Abonnement ChatGPT": "ChatGPT subscription",
   "{0} est reconnecté": "{0} is connected again",
+  "Une clé de la Console Claude (platform.claude.com). Avec un forfait Max, Ultra ou Team, les crédits API inclus sont utilisés. Chiffrée et stockée sur ton serveur uniquement.": "A Claude Console key (platform.claude.com). With a Max, Ultra or Team plan, the included API credits are used. Encrypted and stored on your server only.",
 };
 
 export default en;

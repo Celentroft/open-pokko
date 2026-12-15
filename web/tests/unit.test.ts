@@ -388,6 +388,7 @@ test("abonnement ChatGPT : la conversation traduite vers l'API responses, et la 
     sent.push({ url, auth: options.headers?.Authorization, body: options.body });
     if (url.endsWith("/oauth/token")) return Response.json({ access_token: "neuf", refresh_token: "r2", expires_in: 3600 });
     return sse([
+      { type: "response.created", response: {} }, // ignoré : le flux ne doit pas s'arrêter là
       { type: "response.reasoning_summary_text.delta", delta: "Je " },
       { type: "response.output_text.delta", delta: "Il est " },
       { type: "response.output_text.delta", delta: "midi." },
@@ -421,3 +422,66 @@ test("abonnement ChatGPT : la conversation traduite vers l'API responses, et la 
 });
 
 const getProviderRow = (id: string): any => db().prepare("SELECT * FROM providers WHERE id = ?").get(id);
+
+test("Claude : la conversation traduite vers l'API Messages, la réflexion signée rendue au tour suivant", async (context) => {
+  const { toMessages } = await import("@/lib/server/anthropic");
+  const { openStream, readStream, testProvider } = await import("@/lib/server/ai");
+  const thought = { type: "thinking", thinking: "Je regarde l'heure.", signature: "sig" };
+  const body = toMessages({
+    model: "claude-opus-5-5",
+    messages: [
+      { role: "system", content: "Tu es Pok." },
+      { role: "user", content: [{ type: "text", text: "Regarde" }, { type: "image_url", image_url: { url: "data:image/png;base64,AA" } }] },
+      { role: "assistant", content: "Je vérifie.", tool_calls: [{ id: "c1", type: "function", function: { name: "heure", arguments: '{"zone":"Paris"}' }, extra_content: { anthropic: [thought] } }] },
+      { role: "tool", tool_call_id: "c1", content: "midi" },
+      { role: "user", content: "Et alors ?" },
+    ],
+    tools: [{ type: "function", function: { name: "heure", description: "L'heure", parameters: { type: "object", properties: {} } } }],
+  });
+  assert.equal(body.system, "Tu es Pok.");
+  assert.deepEqual(body.messages, [
+    { role: "user", content: [{ type: "text", text: "Regarde" }, { type: "image", source: { type: "base64", media_type: "image/png", data: "AA" } }] },
+    { role: "assistant", content: [thought, { type: "text", text: "Je vérifie." }, { type: "tool_use", id: "c1", name: "heure", input: { zone: "Paris" } }] },
+    { role: "user", content: [{ type: "tool_result", tool_use_id: "c1", content: "midi" }, { type: "text", text: "Et alors ?" }] },
+  ]);
+  assert.equal(body.tools[0].input_schema.type, "object");
+
+  const id = insertProvider({ name: "Claude", baseUrl: "https://api.anthropic.com/v1", kind: "anthropic", backup: true, models: ["claude-opus-5-5"], defaultModel: "claude-opus-5-5", apiKey: "sk-ant-test" });
+  const sent: any[] = [];
+  const sse = (events: any[]) => new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } });
+  context.mock.method(globalThis, "fetch", async (url: any, options: any) => {
+    sent.push({ url: String(url), body: JSON.parse(options.body) });
+    return sse([
+      { type: "message_start", message: { id: "m", type: "message", role: "assistant", model: "claude-opus-5-5", content: [], usage: { input_tokens: 8, cache_read_input_tokens: 2, output_tokens: 0 } } },
+      { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "", signature: "" } },
+      { type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "Hmm." } },
+      { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "s1" } },
+      { type: "content_block_stop", index: 0 },
+      { type: "content_block_start", index: 1, content_block: { type: "text", text: "" } },
+      { type: "content_block_delta", index: 1, delta: { type: "text_delta", text: "Il est midi." } },
+      { type: "content_block_stop", index: 1 },
+      { type: "content_block_start", index: 2, content_block: { type: "tool_use", id: "t1", name: "heure", input: {} } },
+      { type: "content_block_delta", index: 2, delta: { type: "input_json_delta", partial_json: '{"zone":' } },
+      { type: "content_block_delta", index: 2, delta: { type: "input_json_delta", partial_json: '"Paris"}' } },
+      { type: "content_block_stop", index: 2 },
+      { type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 5 } },
+      { type: "message_stop" },
+    ]);
+  });
+  const { response } = await openStream(getProviderRow(id), { model: "claude-opus-5-5", messages: [{ role: "user", content: "Quelle heure ?" }], tools: [] });
+  const out: any = {};
+  const parts: any[] = [];
+  for await (const part of readStream(response, out)) parts.push(part);
+  assert.equal(parts.filter((p) => p.type === "text").map((p) => p.text).join(""), "Il est midi.");
+  assert.equal(parts.find((p) => p.type === "reasoning").text, "Hmm.");
+  assert.deepEqual(out.toolCalls.map((c: any) => [c.id, c.name, c.arguments]), [["t1", "heure", '{"zone":"Paris"}']]);
+  assert.deepEqual(out.toolCalls[0].extra, { anthropic: [{ type: "thinking", thinking: "Hmm.", signature: "s1" }] });
+  assert.deepEqual(out.usage, { input: 10, output: 5, total: 15 });
+  assert.match(sent[0].url, /api\.anthropic\.com\/v1\/messages/);
+  assert.equal(sent[0].body.stream, true);
+  assert.equal(sent[0].body.fallbacks, "default");
+
+  assert.ok((await testProvider(getProviderRow(id))) >= 0);
+  db().prepare("DELETE FROM providers WHERE id = ?").run(id);
+  setBackup(id, false);
+});

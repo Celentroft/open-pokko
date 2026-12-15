@@ -100,36 +100,41 @@ async function* events(response) {
 // Réponse responses → réponse chat/completions : un flux, ou un JSON si on n'avait pas demandé de flux.
 export async function fromResponses(response, stream = true) {
   const convert = chunker();
-  if (stream) {
-    const encoder = new TextEncoder();
-    const source = events(response);
-    const body = new ReadableStream({
-      async pull(controller) {
+  const encoder = new TextEncoder();
+  const source = events(response);
+  const body = new ReadableStream({
+    // Un appel doit fournir au moins un morceau, sinon le flux attend pour toujours.
+    async pull(controller) {
+      for (;;) {
         const { value, done } = await source.next();
         if (done) {
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           return controller.close();
         }
         const chunk = convert(value);
-        if (chunk) controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
-      },
-      async cancel() {
-        await source.return(undefined);
-      },
-    });
-    return new Response(body, { headers: { "content-type": "text/event-stream" } });
-  }
+        if (chunk) return controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+      }
+    },
+    async cancel() {
+      await source.return(undefined);
+    },
+  });
+  const chat = new Response(body, { headers: { "content-type": "text/event-stream" } });
+  return stream ? chat : wholeAnswer(chat);
+}
+
+// Flux chat/completions → réponse entière, pour qui n'a pas demandé de flux.
+export async function wholeAnswer(response) {
   const message = { role: "assistant", content: "", tool_calls: [] };
   let usage;
-  for await (const event of events(response)) {
-    const chunk = convert(event);
+  for await (const chunk of events(response)) {
     if (chunk?.error) throw new Error(String(chunk.error.message).slice(0, 200));
     usage = chunk?.usage ?? usage;
     const delta = chunk?.choices?.[0]?.delta;
     if (delta?.content) message.content += delta.content;
     for (const part of delta?.tool_calls ?? []) {
-      const call = (message.tool_calls[part.index] ??= { id: part.id, type: "function", function: { name: part.function.name, arguments: "" } });
-      call.function.arguments += part.function.arguments ?? "";
+      const call = (message.tool_calls[part.index] ??= { id: part.id, type: "function", function: { name: part.function?.name, arguments: "" } });
+      call.function.arguments += part.function?.arguments ?? "";
     }
   }
   if (!message.tool_calls.length) delete message.tool_calls;

@@ -2,8 +2,10 @@ import { t } from "@/lib/i18n";
 
 // Préréglages : tout service exposant une API compatible OpenAI fonctionne.
 // `subscription` : connexion avec un abonnement, sans clé (voir lib/server/chatgpt.ts).
-export const PRESETS: { name: string; baseUrl: string; needsKey: boolean; subscription?: boolean }[] = [
+// `kind: "anthropic"` : l'API Messages d'Anthropic (voir lib/server/anthropic.ts).
+export const PRESETS: { name: string; baseUrl: string; needsKey: boolean; subscription?: boolean; kind?: string }[] = [
   { name: "ChatGPT", baseUrl: "https://api.openai.com/v1", needsKey: false, subscription: true },
+  { name: "Claude", baseUrl: "https://api.anthropic.com/v1", needsKey: true, kind: "anthropic" },
   { name: "OpenAI", baseUrl: "https://api.openai.com/v1", needsKey: true },
   { name: "OpenCode Zen", baseUrl: "https://opencode.ai/zen/v1", needsKey: true },
   { name: "OpenCode Go", baseUrl: "https://opencode.ai/zen/go/v1", needsKey: true },

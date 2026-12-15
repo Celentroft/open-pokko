@@ -87,6 +87,10 @@ Exemples : OpenAI, Groq, OpenRouter, Mistral, un serveur local (Ollama, LM Studi
 des modèles est récupérée automatiquement. Le fournisseur principal sert à tous les Poks ; chaque Pok
 peut choisir son modèle.
 
+**Claude** passe par l'API Messages d'Anthropic, avec une clé de la Console Claude
+(platform.claude.com). La réflexion du modèle s'affiche dans le chat, et le cache des requêtes est activé. Les forfaits
+Max, Ultra et Team incluent des crédits API mensuels, que cette clé utilise.
+
 On trouve aussi tout prêts **OpenCode Zen** et **OpenCode Go** (l'abonnement d'OpenCode), avec
 une clé API OpenCode.
 
@@ -103,8 +107,8 @@ L'usage compte dans les limites de ton abonnement.
 Ça marche aussi quand Open-Pokko tourne sur un serveur. Open-Pokko garde la connexion chiffrée et la renouvelle tout seul.
 Si elle expire, utilise **Se reconnecter à ChatGPT** dans le menu du fournisseur.
 
-Les abonnements Claude et Gemini ne sont pas proposés. Anthropic et Google les interdisent dans les autres applis,
-et des comptes ont été suspendus pour ça. Pour ces services, utilise une clé API.
+La connexion avec un abonnement Claude ou Gemini n'est pas proposée. Anthropic et Google l'interdisent dans les autres applis,
+et des comptes ont été suspendus pour ça. Utilise une clé API à la place (voir **Claude** plus haut).
 
 Le modèle doit gérer l'appel d'outils (« function calling »). Sinon, le Pok répond quand même,
 mais sans outils, et l'app le signale.

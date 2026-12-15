@@ -659,6 +659,7 @@ const server: Record<string, string> = {
   "Limite de l'abonnement atteinte, ou abonnement non éligible.": "Subscription limit reached, or subscription not eligible.",
   "Limite de l'abonnement atteinte, ou abonnement non éligible. {0}": "Subscription limit reached, or subscription not eligible. {0}",
   "La réponse a échoué.": "The answer failed.",
+  "Claude a refusé de répondre à cette demande.": "Claude declined to answer this request.",
 };
 
 // « Tous les jours sauf le lundi à 08:00 », « Chaque lundi, jeudi à 08:00 » (describe, lib/server/missions.ts).

@@ -87,6 +87,10 @@ Examples: OpenAI, Groq, OpenRouter, Mistral, a local server (Ollama, LM Studio, 
 of models is fetched automatically. The main provider serves all the Poks; each Pok
 can choose its model.
 
+**Claude** goes through Anthropic's own Messages API, with a key from the Claude Console
+(platform.claude.com). The model's reasoning shows in the chat, and prompt caching is on. The Max, Ultra and
+Team plans include monthly API credits, which this key uses.
+
 Ready-made choices also include **OpenCode Zen** and **OpenCode Go** (OpenCode's subscription), with
 an OpenCode API key.
 
@@ -103,8 +107,8 @@ Usage counts toward your plan's limits.
 This also works when Open-Pokko runs on a server. Open-Pokko keeps the sign-in encrypted and renews it on its own.
 If it expires, use **Sign in to ChatGPT again** in the provider's menu.
 
-Claude and Gemini subscriptions are not offered. Anthropic and Google don't allow them in other apps,
-and accounts have been suspended for it. Use an API key for these services.
+Signing in with a Claude or Gemini subscription is not offered. Anthropic and Google don't allow it in other apps,
+and accounts have been suspended for it. Use an API key instead (see **Claude** above).
 
 The model must support tool calls (“function calling”). Otherwise the Pok still answers,
 but without tools, and the app says so.
