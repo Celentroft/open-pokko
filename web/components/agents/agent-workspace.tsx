@@ -359,9 +359,10 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
   const running = tools.some((t) => t.running);
   const thinking = streaming && !message.text && !!message.reasoning && !tools.length;
   const waited = !message.reasoning && message.waitMs >= 2000 ? Math.round(message.waitMs / 1000) : 0;
+  // Une demande déjà tranchée et rattachée à une étape se lit dans cette étape : seules les demandes en attente restent sous la réponse.
   const cards = message.approvals
     ?.map((id) => approvals.find((a) => a.id === id))
-    .filter(Boolean)
+    .filter((a) => a && (a.status === "pending" || !tools.some((t) => t.approvalId === a.id)))
     .map((approval) => <div key={approval.id} className="mt-1.5 w-full"><ApprovalCard approval={approval} onDecide={onDecide} /></div>);
   const asking = streaming && message.approvals?.some((id) => approvals.find((a) => a.id === id)?.status === "pending");
   const stopped = message.error === "Réponse arrêtée.";

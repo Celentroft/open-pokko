@@ -23,7 +23,9 @@ const STATE_TONE = { pending: "text-warning", approved: "text-success", rejected
 function Row({ tool, approvals }: { tool?: any; approvals?: any }) {
   const [open, setOpen] = useState(false);
   const state = toolState(tool, approvals);
-  const lines = tool.lines?.length ? tool.lines : null;
+  // Une action validée garde son résultat ici, dans la ligne dépliable : plus besoin de le répéter sous la réponse.
+  const result = tool.pending ? approvals.find((a) => a.id === tool.approvalId && a.status !== "pending")?.result : null;
+  const lines = result ? [String(result)] : tool.lines?.length ? tool.lines : null;
   return (
     <li style={{ animation: "fade-up 260ms var(--ease-out) both" }}>
       <button
@@ -46,7 +48,7 @@ function Row({ tool, approvals }: { tool?: any; approvals?: any }) {
         {STATE_NOTE[state] && <span className={cn("shrink-0 text-caption", STATE_TONE[state])}>· {STATE_NOTE[state]}</span>}
       </button>
       {open && lines && (
-        <div className="mb-1.5 ml-[7px] mt-1 flex flex-col gap-0.5 border-l border-border-strong pl-3.5">
+        <div className="mb-1.5 ml-[7px] mt-1 flex max-h-56 flex-col gap-0.5 overflow-y-auto border-l border-border-strong pl-3.5">
           {lines.map((line, i) => (
             <span key={i} className={cn("text-caption tabular-nums [overflow-wrap:anywhere]", state === "failed" ? "text-red" : "text-muted-foreground")}>{fromServer(line)}</span>
           ))}
