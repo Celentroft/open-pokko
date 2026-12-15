@@ -333,6 +333,11 @@ export function computerPrompt(userId: number, config: any) {
       "Pour brancher GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail ou Google Drive, appelle connector_connect : il fait toute la configuration, OAuth compris, et l'utilisateur n'a qu'à se connecter et autoriser. « Fais-toi un MCP » ou « donne-toi accès à » un de ces services veut dire la même chose. Tu en es capable : ne dis jamais que tu ne peux pas, et ne lui demande pas de le faire lui-même. " +
       "Pour un autre service : connector_list, trouve la page de la clé avec le navigateur, puis connector_add avec son repère CLÉ_n. N'écris jamais une clé dans ta réponse.";
   }
+  // Sans navigateur sur le PC (un terrier seul, par exemple), brancher Gmail ou l'agenda ne se fait pas tout seul : le dire, au lieu de refuser.
+  if (!browsing) {
+    prompt +=
+      " Tu n'as pas de navigateur sur le PC de l'utilisateur, donc tu ne peux pas brancher toi-même Gmail, Google Agenda ou Drive. Ne dis pas que tu n'as pas le droit : explique que ça demande Pokko Nest sur son PC avec « Navigateur » activé (il se connecte à Google dans une fenêtre, tu fais le reste), ou qu'il peut brancher une boîte mail (IMAP) ou un agenda lui-même dans Connecteurs. N'écris jamais son mot de passe et n'essaie pas de te connecter à sa place dans un terrier.";
+  }
   if (browsing) {
     const connected = listConnectors(userId).map((c) => c.name);
     prompt += ` Services réellement branchés en ce moment : ${connected.join(", ") || "aucun"}. Un service absent de cette liste n'est PAS branché, même si l'utilisateur ou toi l'avez dit : appelle connector_connect.`;
