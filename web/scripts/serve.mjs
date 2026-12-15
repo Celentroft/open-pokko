@@ -276,6 +276,28 @@ async function onRequest(action) {
   } else apply({ retry: action === "retry" });
 }
 
+// POKKO_AUTO_UPDATE=1 : toutes les 6 heures, s'il y a du nouveau, on met à jour à chaud (sans coupure).
+// Un échec n'est pas retenté avant le prochain passage, et ne touche pas à la version en ligne.
+function autoUpdate() {
+  if (process.env.POKKO_AUTO_UPDATE !== "1") return;
+  const every = 6 * 3600_000;
+  const pass = async () => {
+    if (status.state === "running" || status.state === "checking") return;
+    try {
+      const found = await check();
+      setStatus({ check: found });
+      if (found.behind > 0) {
+        log(`mise à jour automatique : ${found.behind} nouveauté(s)`);
+        await apply({ retry: false });
+      }
+    } catch (error) {
+      log("mise à jour automatique impossible :", error.message.split("\n")[0]);
+    }
+  };
+  setTimeout(pass, 10 * 60_000).unref();
+  setInterval(pass, every).unref();
+}
+
 // ── Relais HTTP ──
 
 const server = http.createServer((req, res) => {
@@ -361,6 +383,7 @@ server.listen(PORT, HOST, async () => {
       }
     }
     await boot(release);
+    autoUpdate();
   } catch (error) {
     log("démarrage impossible :", error.message);
     process.exit(1);

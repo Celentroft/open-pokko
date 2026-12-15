@@ -38,6 +38,8 @@ On an existing installation: `git pull && docker compose up -d --build`.
 
 ### Updating
 
+**Automatically**: put `POKKO_AUTO_UPDATE=1` in `.env` and run `docker compose up -d`. Every 6 hours, if there is something new, it updates itself with no downtime (a failed update leaves the running version alone).
+
 **From the app, with no downtime**: Settings → Instance → Updates → **Update**. The container runs
 `git pull`, builds next to the live version, then switches over (details in
 [the section below](#hosting-with-live-updates)).

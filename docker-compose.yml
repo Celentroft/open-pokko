@@ -16,6 +16,8 @@ services:
       POKKO_SECRET: ${POKKO_SECRET:-}
       POKKO_PUBLIC_URL: ${POKKO_PUBLIC_URL:-}
       POKKO_GIT_TOKEN: ${POKKO_GIT_TOKEN:-}
+      # 1 : se met à jour tout seul (toutes les 6 h, sans coupure). Sinon : Réglages → Mises à jour.
+      POKKO_AUTO_UPDATE: ${POKKO_AUTO_UPDATE:-}
       POKKO_SEARXNG_URL: ${POKKO_SEARXNG_URL:-http://searxng:8080}
       # Tailscale : le conteneur plus bas, s'il est lancé. Sinon, celui de la machine suffit souvent.
       POKKO_TAILSCALE_SOCKET: /run/tailnet/tailscaled.sock

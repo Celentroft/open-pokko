@@ -39,6 +39,8 @@ Sur une installation existante : `git pull && docker compose up -d --build`.
 
 ### Mettre à jour
 
+**Automatiquement** : mets `POKKO_AUTO_UPDATE=1` dans `.env` puis `docker compose up -d`. Toutes les 6 heures, s'il y a du nouveau, il se met à jour sans coupure (une mise à jour qui échoue laisse la version en ligne tranquille).
+
 **Depuis l'app, sans coupure** : Réglages → Instance → Mises à jour → **Mettre à jour**. Le conteneur fait le
 `git pull`, compile à côté de la version en ligne, puis bascule (détail dans
 [la section suivante](#héberger-avec-mises-à-jour-à-chaud)).
