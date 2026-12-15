@@ -946,3 +946,16 @@ test("voix : la dictée part au service cloud, le mot de réveil reste chez soi"
     cloud.close();
   }
 });
+
+test("connexion guidée : le code à valider sur le téléphone, et quand on est connecté", async () => {
+  const { shownCode, signedIn } = await import("@/lib/server/signin");
+  assert.equal(shownCode("Approuver la demande de connexion\nOuvrez Authenticator et entrez le nombre affiché pour vous connecter.\n42\nJe ne peux pas utiliser mon application"), "42");
+  assert.equal(shownCode("Check your phone\nTap 87 on your phone to verify it's you"), "87");
+  assert.equal(shownCode("Boîte de réception\n12\nMessages non lus"), "");
+  const login = { url: "https://login.microsoftonline.com/common/oauth2/authorize", text: "Se connecter", elements: ["[1] champ « Entrez votre e-mail »"], login: true };
+  assert.equal(signedIn(login, "https://outlook.office.com/mail/"), false);
+  const stay = { url: "https://login.microsoftonline.com/kmsi", text: "Rester connecté ?", elements: ["[1] bouton « Oui »"] };
+  assert.equal(signedIn(stay, "https://outlook.office.com/mail/"), false);
+  const inbox = { url: "https://outlook.office.com/mail/", text: "Boîte de réception", elements: ["[1] bouton « Nouveau courrier »"] };
+  assert.equal(signedIn(inbox, "https://outlook.office.com/mail/"), true);
+});

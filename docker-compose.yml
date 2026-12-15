@@ -22,6 +22,9 @@ services:
       # Tailscale : le conteneur plus bas, s'il est lancé. Sinon, celui de la machine suffit souvent.
       POKKO_TAILSCALE_SOCKET: /run/tailnet/tailscaled.sock
       POKKO_TAILSCALE_PROXY: http://tailscale:1055
+      # Terriers créés depuis l'interface : le service « burrows-docker » plus bas, s'il est lancé.
+      POKKO_DOCKER_URL: http://burrows-docker:2375
+      POKKO_BURROW_IMAGE: ${POKKO_BURROW_IMAGE:-}
       TZ: ${TZ:-Europe/Paris}
     networks: [default, tailnet]
     volumes:
@@ -62,6 +65,24 @@ services:
         id pokko >/dev/null 2>&1 || adduser -D -H -u 1000 pokko
         chown -R pokko /state /run/tailnet
         exec su pokko -s /bin/sh -c "exec tailscaled --tun=userspace-networking --statedir=/state --socket=/run/tailnet/tailscaled.sock --outbound-http-proxy-listen=0.0.0.0:1055"
+
+  # Terriers en un clic, facultatif : COMPOSE_PROFILES=burrows dans .env, puis docker compose up -d.
+  # Open-Pokko peut alors créer un bureau (Pokko Burrow) pour un Pok depuis l'interface.
+  # Il ne voit pas Docker directement : cet intermédiaire ne laisse passer que les conteneurs, les
+  # images et les volumes, et n'est joignable que par Open-Pokko. Attention : qui contrôle Docker
+  # contrôle la machine. Active-le seulement si ton compte administrateur est bien protégé.
+  burrows-docker:
+    profiles: [burrows]
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: pokko-burrows-docker
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      VOLUMES: 1
+      POST: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
 
 networks:
   default:

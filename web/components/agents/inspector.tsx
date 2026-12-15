@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Camera, Check, Globe, Laptop, Lightbulb, Monitor, MousePointerClick, Pencil, Plug, Plus, Share2, Trash2, X } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { FileCard } from "@/components/agents/file-card";
+import { CreateDesk, useBurrows } from "@/components/app/desk";
 import { AddDocuments, Uploads, useDocuments } from "@/components/app/document-upload";
 import { KIND_ICONS, lengthOf } from "@/components/app/documents";
 import { LiveScreen } from "@/components/app/live-screen";
@@ -234,6 +235,9 @@ function Summary({ agent, last }: { agent: any; last?: number }) {
 }
 
 function Notes({ messages, agent, memories, reminders, routines = [], documents = [], onDocuments, computers, crew, isAdmin, onChange, onAgenda, onExport, onBrowser, onInitiative, onComputer, onPickComputer }: Props) {
+  const burrows = useBurrows();
+  // Il a déjà un terrier à lui : pas besoin d'en proposer un autre.
+  const ownDesk = agent.computer && computers?.some((c) => c.burrow && c.id === agent.computerId);
   const tools = AGENT_TYPES[agent.type]?.tools !== "none";
   const [all, setAll] = useState(false);
   const files = filesOf(messages);
@@ -298,6 +302,7 @@ function Notes({ messages, agent, memories, reminders, routines = [], documents 
             {isAdmin && <ConnectorSwitches agent={agent} crew={crew} />}
           </div>
         )}
+        {tools && !agent.shared && burrows && !ownDesk && <CreateDesk agentId={agent.id} onDone={onChange} className="mb-2.5 w-full" />}
         <p className="text-caption text-muted-foreground">{(tools ? can : [t("Discuter")]).join(" · ")}</p>
       </Section>
       {!agent.shared && (

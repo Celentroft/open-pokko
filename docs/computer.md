@@ -21,9 +21,15 @@ cd burrow
 ./burrow new pip http://localhost:3000
 ```
 
+Or, without a terminal: add `burrows` to `COMPOSE_PROFILES` in `.env`, then `docker compose up -d`. Open-Pokko can then create desktops itself: “Give it a desktop” when you create a Pok, “Create a desktop for it” in its notebook, or “Create a desktop” in **Computers**. The desktop is linked to your account and given to the Pok right away. Removing it in **Computers** deletes it with its files. Open-Pokko reaches Docker through a proxy that only allows containers, images and volumes; still, whoever controls Docker controls the machine, so protect your admin account well. The image is `ghcr.io/open-pokko/burrow` (x86-64; set `POKKO_BURROW_IMAGE` to use another one).
+
 In **Computers**, “Open the desktop” shows the screen live. You can click and type in it to take over.
 
-The burrow also has the **browser** the Poks drive (the same as Nest's): ask a Pok “Connect Gmail and Google Agenda”. A window opens on the burrow's desktop: sign in there yourself, from “Open the desktop”, then close it. Your password and 2-step code never go through the Pok.
+The burrow also has the **browser** the Poks drive (the same as Nest's): ask a Pok “Connect Gmail and Google Agenda”. A window opens on the burrow's desktop with your address already typed: finish signing in yourself, from “Open the desktop”, then close it. Your password never goes through the Pok.
+
+### Signing in to a site
+
+“Sign in to my school mail with jo@school.eu”: the Pok signs in in its browser (Outlook, Microsoft 365, school or company SSO, Google…). Open-Pokko leads the sign-in itself, step by step, so even a small model gets it right: it types your address, shows the number to approve on your phone right in the chat, answers “Yes” to “Stay signed in?”, and waits. If a password is asked for, you type it yourself on the desktop. The session is kept: next time, the Pok reads your mail directly.
 
 For the Pok to see the screen, choose a model that reads images.
 

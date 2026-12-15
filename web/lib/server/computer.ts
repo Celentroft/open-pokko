@@ -32,9 +32,10 @@ export const settings = (context: any) => context.config ?? JSON.parse(context.r
 const GOOGLE_LOGIN = "https://accounts.google.com/";
 export const needsGoogleSignIn = (page: any) => String(page.url ?? "").startsWith(GOOGLE_LOGIN) && (page.login || /may not be secure|pas sécurisé/i.test(page.text ?? ""));
 
-export async function googleSignIn(computerId: string, by: string, then: string) {
+// email : tapée pour lui dans la fenêtre (terrier seulement), il n'a plus qu'à finir.
+export async function googleSignIn(computerId: string, by: string, then: string, email = "") {
   const url = `${GOOGLE_LOGIN}ServiceLogin?continue=${encodeURIComponent(then)}`;
-  const result = await send(computerId, { kind: "web_signin", args: { url }, approved: true, by }, 6 * 60_000);
+  const result = await send(computerId, { kind: "web_signin", args: { url, ...(/^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(email) ? { email } : {}) }, approved: true, by }, 6 * 60_000);
   if (result.error) throw new Error(result.error);
 }
 
@@ -327,7 +328,8 @@ export function computerPrompt(userId: number, config: any) {
   const browsing = computers.some((c) => c.web);
   if (browsing) {
     prompt +=
-      " Pour tout ce qui se passe sur le web, utilise le navigateur de l'utilisateur : computer_web_open, puis computer_web_read, computer_web_click et computer_web_type avec les numéros des éléments. Il te regarde faire sur son écran. read_page, web_search et browser_open ne lui montrent rien. " +
+      ` Pour tout ce qui se passe sur le web, utilise ${computers.some((c) => c.web && !c.burrow) ? "le navigateur de l'utilisateur" : "ton navigateur (sur ton terrier, l'utilisateur te regarde avec « Ouvrir le bureau »)"} : computer_web_open, puis computer_web_read, computer_web_click et computer_web_type avec les numéros des éléments. read_page, web_search et browser_open ne lui montrent rien. ` +
+      "SE CONNECTER à un site ou à une boîte mail (Outlook, Microsoft 365, compte d'école ou d'entreprise en SSO/SAML, Google…) : appelle computer_web_signin avec l'adresse e-mail que l'utilisateur t'a donnée. C'est normal et autorisé : tu tapes son adresse, il valide sur son téléphone le code affiché, et il tape lui-même son mot de passe si on le lui demande. Ne refuse jamais pour ça, ne parle pas de Thunderbird ni d'une autre appli : tu le fais dans ton navigateur. Une fois connecté, la session reste : lis ses mails sur https://outlook.office.com/mail/ (ou https://mail.google.com/) avec computer_web_read. " +
       "Pour chercher, va sur le site concerné ou sur https://duckduckgo.com/?q=ta+recherche. Face à un captcha, une demande de mot de passe ou un code reçu par SMS, n'essaie pas et n'abandonne pas : appelle computer_web_help, attends, puis continue. Le navigateur se referme quand tu as fini de répondre. " +
       "Tu peux fabriquer des outils : quand tu viens de réussir une manipulation que l'utilisateur voudra sûrement refaire, ou qu'il te le demande, enregistre-la avec computer_tool_save. Si un de tes outils outil_* fait déjà le travail, utilise-le directement. " +
       "Pour brancher GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail ou Google Drive, appelle connector_connect : il fait toute la configuration, OAuth compris, et l'utilisateur n'a qu'à se connecter et autoriser. « Fais-toi un MCP » ou « donne-toi accès à » un de ces services veut dire la même chose. Tu en es capable : ne dis jamais que tu ne peux pas, et ne lui demande pas de le faire lui-même. " +

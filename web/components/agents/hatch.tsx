@@ -4,9 +4,11 @@ import { useMemo, useState } from "react";
 import { Dices } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { ImportPok } from "@/components/agents/pok-file";
+import { createDesk, useBurrows } from "@/components/app/desk";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
 import { Modal, ModalHeader } from "@/components/ui/modal";
+import { SwitchRow } from "@/components/ui/switch";
 import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES, COLORS, DEFAULT_CONFIG, soulPrompt } from "@/lib/agents";
 import { api } from "@/lib/client";
@@ -32,6 +34,9 @@ export function Hatch({ agents, onClose, onCreated }: { agents: any[]; onClose: 
   const [role, setRole] = useState(() => ROLES.find((r) => !agents.some((a) => a.type === r.type)) ?? ROLES[0]);
   const [name, setName] = useState(() => randomName(taken));
   const [busy, setBusy] = useState(false);
+  // Un bureau à lui (terrier) : navigateur et écran, prêt à piloter. Proposé si le serveur sait le créer.
+  const burrows = useBurrows();
+  const [desk, setDesk] = useState(true);
   const toast = useToast();
 
   // Une couleur déjà portée par quelqu'un d'autre : on en prend une libre, pour les reconnaître d'un coup d'œil.
@@ -47,6 +52,7 @@ export function Hatch({ agents, onClose, onCreated }: { agents: any[]; onClose: 
     setBusy(true);
     try {
       const { id } = await api("agents", "POST", { config });
+      if (burrows && desk) await createDesk(id).catch((error) => toast(t("Son bureau n’a pas pu être créé"), { tone: "error", detail: error.message }));
       await onCreated(id);
     } catch (error) {
       toast(t("Il n’a pas pu naître"), { tone: "error", detail: error.message });
@@ -93,6 +99,11 @@ export function Hatch({ agents, onClose, onCreated }: { agents: any[]; onClose: 
             </Tip>
           </div>
         </div>
+        {burrows && (
+          <div className="mt-4 w-full max-w-[320px] text-left">
+            <SwitchRow title={t("Lui donner un bureau")} description={t("Un ordinateur à lui, avec un navigateur : il peut se connecter à tes sites et tu le regardes faire.")} checked={desk} onChange={setDesk} className="p-3" />
+          </div>
+        )}
         <Button type="submit" variant="primary" size="lg" busy={busy} disabled={!name.trim()} className="mt-5 w-full max-w-[320px]">{t("Faire éclore {0}", name.trim() || t("ton Pok"))}</Button>
         <div className="mt-2"><ImportPok onImported={onCreated} /></div>
       </form>

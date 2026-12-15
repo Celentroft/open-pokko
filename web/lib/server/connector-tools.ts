@@ -74,7 +74,7 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
     icon: "run",
     description:
       "Branche GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail ou Google Drive de bout en bout : ouvre les pages dans le navigateur, fait la configuration (y compris OAuth chez Google), attend que l'utilisateur se connecte et autorise. C'est l'outil à utiliser dès qu'on te demande de connecter un de ces services.",
-    parameters: { type: "object", properties: { connector: { type: "string", enum: [...Object.keys(SERVICES), "google-calendar", "gmail", "google-drive"] } }, required: ["connector"], additionalProperties: false },
+    parameters: { type: "object", properties: { connector: { type: "string", enum: [...Object.keys(SERVICES), "google-calendar", "gmail", "google-drive"] }, email: { type: "string", description: "Pour Google : l'adresse Gmail de l'utilisateur, si tu la connais (elle est tapée pour lui à la connexion)" } }, required: ["connector"], additionalProperties: false },
     chip: (a: any) => String(a.connector ?? ""),
     approval: true,
     // Dure le temps que l'utilisateur se connecte : le bouton n'attend pas la fin.
@@ -99,10 +99,10 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
         details: [["Ensuite", service.todo], ["Droits", service.rights], ...(google && burrow ? [["Où", "Sur le bureau du terrier : page Ordinateurs, « Ouvrir le bureau »"]] : [])],
       };
     },
-    async execute({ connector }: any, { user, row }: any) {
+    async execute({ connector, email }: any, { user, row }: any) {
       admin(user);
       const entry = CATALOG.find((c) => c.id === connector);
-      if (Object.hasOwn(GOOGLE, connector)) return connectGoogle(user.id, JSON.parse(row.config), connector);
+      if (Object.hasOwn(GOOGLE, connector)) return connectGoogle(user.id, JSON.parse(row.config), connector, String(email ?? ""));
       const key = await fetchKey(user.id, JSON.parse(row.config), SERVICES[connector]);
       await addConnector(user.id, { catalog: connector, values: { [(entry.key ?? entry).fields[0].key]: key } });
       return `${entry.name} est branché. Ses outils sont disponibles à partir du prochain message.`;

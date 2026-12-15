@@ -1,4 +1,5 @@
 import { authed, fail } from "@/lib/server/api";
+import { deleteBurrow } from "@/lib/server/burrows";
 import { listComputers, removeComputer, send } from "@/lib/server/devices";
 
 // Contrôle à distance depuis le web : voir l'écran, taper une commande, et pour un terrier
@@ -28,4 +29,9 @@ export const POST = authed(async ({ user, body, params }) => {
   }
 });
 
-export const DELETE = authed(({ user, params }) => (removeComputer(user.id, params.id) ? Response.json({ ok: true }) : fail("Ordinateur introuvable.", 404)));
+export const DELETE = authed(async ({ user, params }) => {
+  if (!removeComputer(user.id, params.id)) return fail("Ordinateur introuvable.", 404);
+  // Un terrier créé par Open-Pokko est supprimé avec ses fichiers.
+  await deleteBurrow(params.id).catch(() => false);
+  return Response.json({ ok: true });
+});

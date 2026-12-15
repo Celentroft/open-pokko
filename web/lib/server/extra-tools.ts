@@ -3,6 +3,7 @@ import { COMPUTER_TOOLS, computersOf, DESKTOP_TOOLS, WEB_TOOLS } from "./compute
 import { CONNECTOR_TOOLS } from "./connector-tools";
 import { connectorTools } from "./mcp";
 import { recipeTools } from "./recipes";
+import { SIGNIN_TOOLS } from "./signin";
 
 // Les outils propres à un Pok, en plus des outils intégrés : ses connecteurs, son navigateur, ses ordinateurs.
 export function extraTools(userId: number, row: any): Record<string, any> {
@@ -13,6 +14,6 @@ export function extraTools(userId: number, row: any): Record<string, any> {
     ...(config.browser ? BROWSER_TOOLS : {}),
     ...(computers.length ? COMPUTER_TOOLS : {}),
     ...(computers.some((c) => c.desktop) ? DESKTOP_TOOLS : {}),
-    ...(computers.some((c) => c.web) ? { ...WEB_TOOLS, ...CONNECTOR_TOOLS, ...recipeTools(userId, config) } : {}),
+    ...(computers.some((c) => c.web) ? { ...WEB_TOOLS, ...SIGNIN_TOOLS, ...CONNECTOR_TOOLS, ...recipeTools(userId, config) } : {}),
   };
 }

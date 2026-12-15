@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Camera, Monitor, MonitorPlay, Plus, Terminal, Wrench, X } from "lucide-react";
 import { ConnectComputer } from "@/components/app/connect-computer";
+import { CreateDesk, useBurrows } from "@/components/app/desk";
 import { LiveScreen } from "@/components/app/live-screen";
 import { TeachTask } from "@/components/app/teach-task";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,13 @@ const MODES = { plan: t("Plan"), ask: t("Demander"), auto: t("Auto"), bypass: t(
 // Les ordinateurs reliés (Pokko Nest et Pokko Burrow), et de quoi les piloter à distance.
 export function Computers({ computers, onChange }: { computers: any[]; onChange: () => Promise<void> }) {
   const [connecting, setConnecting] = useState(false);
-  const connect = <Button variant={computers.length ? "secondary" : "primary"} onClick={() => setConnecting(true)}><Plus size={16} /> {t("Relier un ordinateur")}</Button>;
+  const burrows = useBurrows();
+  const connect = (
+    <div className="flex flex-wrap justify-center gap-2">
+      {burrows && <CreateDesk onDone={onChange} />}
+      <Button variant={computers.length ? "secondary" : "primary"} onClick={() => setConnecting(true)}><Plus size={16} /> {t("Relier un ordinateur")}</Button>
+    </div>
+  );
   return (
     <Page action={computers.length > 0 && connect} title={t("Ordinateurs")} subtitle={t("Là où tes Poks peuvent travailler : ton ordinateur, ou leur propre terrier.")}>
       <div className="flex flex-col gap-3">
@@ -120,7 +127,7 @@ function Computer({ computer: c, onChange }: { computer: any; onChange: () => Pr
   }
 
   async function remove() {
-    if (!(await confirm({ title: t("Retirer {0} ?", c.name), body: c.burrow ? t("Tes Poks n’y auront plus accès. Le terrier continue de tourner : supprime-le sur le serveur avec « burrow rm ».") : t("Tes Poks n’y auront plus accès. Tu pourras le reconnecter depuis Pokko Nest."), action: "Retirer", danger: true }))) return;
+    if (!(await confirm({ title: t("Retirer {0} ?", c.name), body: c.burrow && c.made ? t("Le terrier est supprimé avec ses fichiers et ses connexions.") : c.burrow ? t("Tes Poks n’y auront plus accès. Le terrier continue de tourner : supprime-le sur le serveur avec « burrow rm ».") : t("Tes Poks n’y auront plus accès. Tu pourras le reconnecter depuis Pokko Nest."), action: "Retirer", danger: true }))) return;
     try {
       await api(`computers/${c.id}`, "DELETE");
       await onChange();

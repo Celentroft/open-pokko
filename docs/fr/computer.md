@@ -21,9 +21,15 @@ cd burrow
 ./burrow new pip http://localhost:3000
 ```
 
+Ou, sans terminal : ajoute `burrows` à `COMPOSE_PROFILES` dans `.env`, puis `docker compose up -d`. Open-Pokko peut alors créer des bureaux lui-même : « Lui donner un bureau » à la création d'un Pok, « Lui créer un bureau » dans son carnet, ou « Créer un bureau » dans **Ordinateurs**. Le bureau est relié à ton compte et donné au Pok tout de suite. Le retirer dans **Ordinateurs** le supprime avec ses fichiers. Open-Pokko passe par un intermédiaire qui ne laisse passer que les conteneurs, les images et les volumes ; mais qui contrôle Docker contrôle la machine : protège bien ton compte administrateur. L'image est `ghcr.io/open-pokko/burrow` (x86-64 ; `POKKO_BURROW_IMAGE` pour en utiliser une autre).
+
 Dans **Ordinateurs**, « Ouvrir le bureau » montre l'écran en direct. Tu peux y cliquer et taper pour prendre la main.
 
-Le terrier a aussi le **navigateur** que pilotent les Poks (le même que celui de Nest) : demande à un Pok « Connecte Gmail et Google Agenda ». Une fenêtre s'ouvre sur le bureau du terrier : connecte-toi dedans toi-même, depuis « Ouvrir le bureau », puis ferme-la. Ton mot de passe et ton code à deux facteurs ne passent jamais par le Pok.
+Le terrier a aussi le **navigateur** que pilotent les Poks (le même que celui de Nest) : demande à un Pok « Connecte Gmail et Google Agenda ». Une fenêtre s'ouvre sur le bureau du terrier, ton adresse déjà tapée : finis la connexion toi-même, depuis « Ouvrir le bureau », puis ferme-la. Ton mot de passe ne passe jamais par le Pok.
+
+### Se connecter à un site
+
+« Connecte-toi à mes mails de l'école avec jo@ecole.fr » : le Pok se connecte dans son navigateur (Outlook, Microsoft 365, SSO d'école ou d'entreprise, Google…). C'est Open-Pokko qui mène la connexion, pas à pas, pour qu'un petit modèle ne se perde pas : il tape ton adresse, affiche dans le chat le nombre à valider sur ton téléphone, répond « Oui » à « Rester connecté ? », et attend. Si un mot de passe est demandé, tu le tapes toi-même sur le bureau. La session reste : la fois suivante, le Pok lit tes mails directement.
 
 Pour que le Pok voie l'écran, choisis un modèle qui lit les images.
 

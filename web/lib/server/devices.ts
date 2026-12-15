@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { fail } from "./api";
-import { db } from "./db";
+import { db, getSetting } from "./db";
 
 // Les ordinateurs reliés : ton PC avec Pokko Nest, ou un bureau virtuel avec Pokko Burrow. C'est l'ordinateur qui appelle le serveur : il demande
 // « du travail ? », reçoit une tâche, la fait et renvoie le résultat. Rien à ouvrir sur la box.
@@ -64,7 +64,8 @@ export function listComputers(userId: number) {
       // desktop : le Pok voit l'écran et contrôle la souris et le clavier. Toujours le cas d'un
       // terrier ; sur un PC, seulement si son propriétaire l'a activé dans Pokko Nest.
       const burrow = d.platform === "burrow";
-      return { id: d.id, name: d.name, platform: d.platform, burrow, desktop: burrow || !!live?.control, web: !!live?.web, online: online(d.id), mode: live?.mode ?? "ask", remote: !!live?.remote, paused: !!live?.paused };
+      // made : terrier créé par Open-Pokko lui-même (supprimé avec ses fichiers quand on le retire).
+      return { id: d.id, name: d.name, platform: d.platform, burrow, made: burrow && !!getSetting(`burrow_container_${d.id}`, null), desktop: burrow || !!live?.control, web: !!live?.web, online: online(d.id), mode: live?.mode ?? "ask", remote: !!live?.remote, paused: !!live?.paused };
     });
 }
 
