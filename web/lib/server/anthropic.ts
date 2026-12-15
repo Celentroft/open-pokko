@@ -30,9 +30,14 @@ function httpError(error) {
 export async function claudeModels(apiKey) {
   try {
     const models = [];
-    for await (const model of client(apiKey).models.list()) models.push(model.id);
+    const contexts: Record<string, number> = {};
+    for await (const model of client(apiKey).models.list()) {
+      models.push(model.id);
+      const size = Number((model as any).max_input_tokens);
+      if (size > 0) contexts[model.id] = size;
+    }
     if (!models.length) throw new Error("Aucun modèle renvoyé par /models.");
-    return models;
+    return { models, contexts };
   } catch (error) {
     throw error instanceof Anthropic.APIError || error?.name === "APIConnectionError" ? httpError(error) : error;
   }

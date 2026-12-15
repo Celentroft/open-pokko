@@ -7,9 +7,9 @@ export const POST = admin(async ({ body }) => {
   const apiKey = String(body.apiKey ?? "").trim();
   const kind = body.kind === "anthropic" ? "anthropic" : "openai";
   try {
-    const { baseUrl, models } = await fetchModels(body.baseUrl, apiKey, kind);
+    const { baseUrl, models, contexts } = await fetchModels(body.baseUrl, apiKey, kind);
     const defaultModel = models.includes(body.defaultModel) ? body.defaultModel : models[0];
-    return Response.json({ id: insertProvider({ name, baseUrl, apiKey, models, defaultModel, backup: body.backup === true, kind }) });
+    return Response.json({ id: insertProvider({ name, baseUrl, apiKey, models, contexts, defaultModel, backup: body.backup === true, kind }) });
   } catch (error) {
     return fail(error.message);
   }

@@ -14,6 +14,8 @@ import { activate, insertProvider, listProviders } from "@/lib/server/ai";
 import { addFile, documentsOf, documentsPrompt, editDocument, keepFile, listDocuments, pageText, readableDocument, removeDocument, saveDocument, searchPassages, split } from "@/lib/server/documents";
 import { saveFiles, transcriptText } from "@/lib/server/files";
 import { HANDY_TOOLS } from "@/lib/server/handy-tools";
+import { contextSize, requestBudget } from "@/lib/server/ai";
+import { parseWindow } from "@/lib/format";
 import { filterRows, numberOf, numericColumns, sortRows, toCsv } from "@/lib/table";
 import { exportPok, importPok } from "@/lib/server/pok-file";
 import { backups, noteTrouble, moveBackup, recovered, relay, setBackup, troubleKind } from "@/lib/server/relay";
@@ -817,4 +819,21 @@ test("graphiques, chiffres clés et tableaux : ce que le Pok envoie est vérifi�
   assert.equal((await run("show_table", { title: "Gros", columns: ["n"], rows: Array.from({ length: 900 }, (_, i) => [i]) })).view.table.rows.length, 500);
   await assert.rejects(run("show_table", { title: "Vide", columns: [], rows: [[1]] }), /une colonne/);
   await assert.rejects(run("show_table", { title: "Vide", columns: ["a"], rows: [] }), /une ligne/);
+});
+
+test("fenêtre de contexte : les noms de chaque fournisseur, et ce qu'on tape", () => {
+  assert.equal(contextSize({ id: "a", context_length: 131072 }), 131072);
+  assert.equal(contextSize({ id: "a", context_window: 8192 }), 8192);
+  assert.equal(contextSize({ id: "a", max_model_len: "32768" }), 32768);
+  assert.equal(contextSize({ id: "a", top_provider: { context_length: 200000 } }), 200000);
+  assert.equal(contextSize({ id: "a" }), null);
+  assert.equal(contextSize({ id: "a", context_length: 12 }), null);
+  assert.equal(parseWindow("128k"), 128000);
+  assert.equal(parseWindow("1,5 M"), 1500000);
+  assert.equal(parseWindow("131072"), 131072);
+  assert.equal(parseWindow("beaucoup"), null);
+  // Une requête ne doit pas remplir toute la fenêtre : il faut de quoi répondre.
+  const small = { id: "q", contexts: JSON.stringify({ m: 8192 }) };
+  assert.equal(requestBudget(small, "m"), Math.floor(8192 * 0.85) - 1500);
+  assert.equal(requestBudget({ id: "q2", contexts: "{}" }, "m"), undefined);
 });

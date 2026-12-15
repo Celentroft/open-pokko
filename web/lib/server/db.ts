@@ -234,6 +234,8 @@ function migrate(db) {
   // Fournisseurs : « openai » (clé API) ou « chatgpt » (abonnement, voir chatgpt.ts).
   if (!db.prepare("PRAGMA table_info(agents)").all().some((c) => c.name === "slack")) db.exec("ALTER TABLE agents ADD COLUMN slack TEXT");
   if (!db.prepare("PRAGMA table_info(agents)").all().some((c) => c.name === "teams")) db.exec("ALTER TABLE agents ADD COLUMN teams TEXT");
+  // La fenêtre de contexte de chaque modèle, quand le fournisseur l'indique : { modèle: tokens }.
+  if (!db.prepare("PRAGMA table_info(providers)").all().some((c) => c.name === "contexts")) db.exec("ALTER TABLE providers ADD COLUMN contexts TEXT NOT NULL DEFAULT '{}'");
   if (!db.prepare("PRAGMA table_info(providers)").all().some((c) => c.name === "kind")) db.exec("ALTER TABLE providers ADD COLUMN kind TEXT NOT NULL DEFAULT 'openai'");
   // Missions en équipe : la chaîne de Poks, dans l'ordre (vide : le Pok seul).
   if (!db.prepare("PRAGMA table_info(missions)").all().some((c) => c.name === "steps")) db.exec("ALTER TABLE missions ADD COLUMN steps TEXT");

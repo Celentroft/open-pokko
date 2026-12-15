@@ -1690,6 +1690,17 @@ const en: Record<string, string> = {
   "mauvais signe": "bad sign",
   "Chiffres clés": "Key figures",
   "Tableau": "Table",
+  "Contexte maximum": "Maximum context",
+  "tokens": "tokens",
+  "Non indiqué": "Not stated",
+  "fixé par toi": "set by you",
+  "indiqué par le fournisseur": "stated by the provider",
+  "le fournisseur ne le dit pas": "the provider doesn't say",
+  "Le renseigner": "Set it",
+  "Reprendre celui du fournisseur": "Use the provider's",
+  "ex. 128k": "e.g. 128k",
+  "Contexte de {0} : {1} tokens": "Context of {0}: {1} tokens",
+  "Contexte de {0} : celui du fournisseur": "Context of {0}: the provider's",
 };
 
 export default en;

@@ -116,8 +116,16 @@ async function slot(provider, signal, onWait, patience = Infinity) {
 }
 
 // Récupère la liste des modèles. Ajoute /v1 si l'utilisateur l'a oublié.
-export async function fetchModels(input, apiKey, kind = "openai") {
-  if (kind === "anthropic") return { baseUrl: CLAUDE_URL, models: await claudeModels(apiKey) };
+// La fenêtre de contexte d'un modèle, sous le nom que lui donne chaque fournisseur (OpenRouter, Groq, vLLM, LiteLLM…).
+export function contextSize(entry: any): number | null {
+  const found = [entry?.context_length, entry?.context_window, entry?.max_model_len, entry?.max_context_length, entry?.max_input_tokens, entry?.context_size, entry?.top_provider?.context_length, entry?.inputTokenLimit, entry?.meta?.n_ctx_train]
+    .map(Number)
+    .find((n) => Number.isFinite(n) && n >= 512);
+  return found ? Math.round(found) : null;
+}
+
+export async function fetchModels(input, apiKey, kind = "openai"): Promise<{ baseUrl: string; models: string[]; contexts: Record<string, number> }> {
+  if (kind === "anthropic") return { baseUrl: CLAUDE_URL, ...(await claudeModels(apiKey)) };
   const base = cleanBaseUrl(input);
   const candidates = /\/v\d/.test(base) ? [base] : [base, `${base}/v1`];
   let failure;
@@ -126,13 +134,11 @@ export async function fetchModels(input, apiKey, kind = "openai") {
       const response = await request(`${baseUrl}/models`, { headers: headers(apiKey) }, 10_000);
       const json = await response.json().catch(() => null);
       const list = Array.isArray(json) ? json : json?.data;
-      const models = (Array.isArray(list) ? list : [])
-        .map((m) => m?.id)
-        .filter((id) => typeof id === "string" && id.length <= 200)
-        .sort()
-        .slice(0, 2000);
+      const entries = (Array.isArray(list) ? list : []).filter((m) => typeof m?.id === "string" && m.id.length <= 200);
+      const models = entries.map((m) => m.id).sort().slice(0, 2000);
       if (!models.length) throw new Error("Aucun modèle renvoyé par /models.");
-      return { baseUrl, models };
+      const contexts = Object.fromEntries(entries.flatMap((m) => { const size = contextSize(m); return size ? [[m.id, size]] : []; }));
+      return { baseUrl, models, contexts };
     } catch (error) {
       failure = error;
     }
@@ -144,6 +150,17 @@ export const listProviders = () => db().prepare("SELECT * FROM providers ORDER B
 export const getProvider = (id) => db().prepare("SELECT * FROM providers WHERE id = ?").get(id);
 export const activeProvider = () => db().prepare("SELECT * FROM providers WHERE active = 1").get();
 
+// La fenêtre de contexte d'un modèle : celle qu'on a fixée à la main, sinon celle que le fournisseur annonce.
+export function contextOf(provider, model): number | null {
+  const mine = Number(getSetting(`context:${provider.id}`, {})?.[model]);
+  if (mine > 0) return mine;
+  try {
+    return Number(JSON.parse(provider.contexts ?? "{}")[model]) || null;
+  } catch {
+    return null;
+  }
+}
+
 export const publicProvider = (p) => ({
   id: p.id,
   name: p.name,
@@ -152,6 +169,8 @@ export const publicProvider = (p) => ({
   baseUrl: p.base_url,
   hasKey: !!p.api_key,
   models: JSON.parse(p.models),
+  contexts: Object.fromEntries(JSON.parse(p.models).flatMap((m) => { const size = contextOf(p, m); return size ? [[m, size]] : []; })),
+  customContexts: Object.keys(getSetting(`context:${p.id}`, {}) ?? {}),
   defaultModel: p.default_model,
   active: !!p.active,
   backup: p.active ? 0 : backups().indexOf(p.id) + 1, // son rang parmi les secours, 0 : aucun
@@ -166,25 +185,25 @@ export function activate(id) {
 
 // kind : « openai » (API compatible OpenAI, clé), « anthropic » (Claude, voir anthropic.ts)
 // ou « chatgpt » (abonnement, voir chatgpt.ts).
-export function insertProvider({ name, baseUrl, apiKey, models, defaultModel, backup, kind = "openai" }: { backup?: boolean; name?: any; baseUrl?: any; apiKey?: any; models?: any; defaultModel?: any; kind?: string }) {
+export function insertProvider({ name, baseUrl, apiKey, models, contexts = {}, defaultModel, backup, kind = "openai" }: { contexts?: Record<string, number>; backup?: boolean; name?: any; baseUrl?: any; apiKey?: any; models?: any; defaultModel?: any; kind?: string }) {
   const id = randomUUID();
   db()
-    .prepare("INSERT INTO providers (id, name, base_url, api_key, models, default_model, active, created_at, kind) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)")
-    .run(id, name, baseUrl, apiKey ? encrypt(apiKey) : null, JSON.stringify(models), defaultModel, Date.now(), kind);
+    .prepare("INSERT INTO providers (id, name, base_url, api_key, models, contexts, default_model, active, created_at, kind) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)")
+    .run(id, name, baseUrl, apiKey ? encrypt(apiKey) : null, JSON.stringify(models), JSON.stringify(contexts), defaultModel, Date.now(), kind);
   if (backup && activeProvider()) setBackup(id, true);
   else activate(id);
   return id;
 }
 
 export async function refreshModels(provider) {
-  const { baseUrl, models } =
+  const { baseUrl, models, contexts } =
     provider.kind === "chatgpt"
-      ? { baseUrl: provider.base_url, models: await chatgptModels(await accessToken(provider)) }
+      ? { baseUrl: provider.base_url, models: await chatgptModels(await accessToken(provider)), contexts: {} }
       : await fetchModels(provider.base_url, decrypt(provider.api_key), provider.kind);
   const keep = models.includes(provider.default_model) ? provider.default_model : models[0];
   db()
-    .prepare("UPDATE providers SET base_url = ?, models = ?, default_model = ? WHERE id = ?")
-    .run(baseUrl, JSON.stringify(models), keep, provider.id);
+    .prepare("UPDATE providers SET base_url = ?, models = ?, contexts = ?, default_model = ? WHERE id = ?")
+    .run(baseUrl, JSON.stringify(models), JSON.stringify(contexts), keep, provider.id);
 }
 
 // Modèle de l'agent s'il existe chez le fournisseur actif, sinon modèle par défaut.
@@ -251,12 +270,20 @@ export async function testProvider(provider) {
 // Le modèle a appelé un outil qui n'existe pas (ou mal formé) : Groq et d'autres rejettent alors toute la réponse.
 export const isBadToolCall = (error) => /tool call validation failed|tool_use_failed|not in request\.tools|failed to call a function/i.test(error?.message ?? "");
 
+// Ce qu'une requête peut peser : la limite apprise des refus, et la fenêtre de contexte connue (moins de quoi répondre).
+export function requestBudget(provider, model) {
+  const learned = budgetFor(provider, model);
+  const window = contextOf(provider, model);
+  const fromWindow = window ? Math.max(1000, Math.floor(window * 0.85) - 1500) : undefined;
+  return learned && fromWindow ? Math.min(learned, fromWindow) : (learned ?? fromWindow);
+}
+
 // Ouvre une réponse en streaming. Si le fournisseur refuse un paramètre, on réessaie sans.
 // onWait({ ms, reason }) : prévient quand la requête attend son tour ou la fin d'une limite.
 // Une requête trop grosse pour le fournisseur est réduite puis renvoyée.
 export async function openStream(provider, options) {
   for (let attempt = 0; ; attempt++) {
-    const sized = fit(options.messages, options.tools, budgetFor(provider, options.model));
+    const sized = fit(options.messages, options.tools, requestBudget(provider, options.model));
     const sent = estimateTokens(sized.messages, sized.tools);
     try {
       return { ...(await openSized(provider, { ...options, ...sized })), sent };

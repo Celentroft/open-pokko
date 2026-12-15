@@ -19,7 +19,7 @@ let broken = null; // la panne du fournisseur principal : "limite", "milieu"
 async function answer(request, response) {
   let raw = "";
   for await (const chunk of request) raw += chunk;
-  if (request.url.endsWith("/models")) return response.setHeader("content-type", "application/json").end(JSON.stringify({ data: [{ id: "demo" }] }));
+  if (request.url.endsWith("/models")) return response.setHeader("content-type", "application/json").end(JSON.stringify({ data: [{ id: "demo", context_length: 8192 }, { id: "autre" }] }));
   const { messages, stream } = JSON.parse(raw);
   const asked = String(messages.findLast((m) => m.role === "user")?.content ?? "");
   seen = messages;
@@ -342,4 +342,24 @@ test("le bouton Arrêter coupe une réponse en cours, même depuis une autre pag
     await new Promise((done) => setTimeout(done, 100));
   }
   assert.fail("la réponse n'a pas été arrêtée");
+});
+
+test("la fenêtre de contexte : celle du fournisseur, ou celle qu'on fixe", async () => {
+  const provider = async () => (await json("api/state")).providers.find((p) => p.active);
+  const main = await provider();
+  // Annoncée par /models : connue pour demo, pas pour autre.
+  assert.deepEqual(main.contexts, { demo: 8192 });
+  assert.deepEqual(main.customContexts, []);
+  // Fixée à la main, puis reprise du fournisseur.
+  await json(`api/providers/${main.id}`, "PATCH", { context: { model: "autre", tokens: 131072 } });
+  assert.deepEqual((await provider()).contexts, { demo: 8192, autre: 131072 });
+  assert.deepEqual((await provider()).customContexts, ["autre"]);
+  await json(`api/providers/${main.id}`, "PATCH", { context: { model: "autre", tokens: null } });
+  assert.deepEqual((await provider()).contexts, { demo: 8192 });
+  // Absurde ou modèle inconnu : refusé.
+  assert.equal((await call(`api/providers/${main.id}`, "PATCH", { context: { model: "autre", tokens: 12 } })).status, 400);
+  assert.equal((await call(`api/providers/${main.id}`, "PATCH", { context: { model: "nimporte", tokens: 4096 } })).status, 400);
+  // Une actualisation garde ce que le fournisseur annonce.
+  await json(`api/providers/${main.id}`, "PATCH", { refresh: true });
+  assert.deepEqual((await provider()).contexts, { demo: 8192 });
 });

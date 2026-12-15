@@ -8,7 +8,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Field, SecretInput } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { api } from "@/lib/client";
-import { plural } from "@/lib/format";
+import { contextLabel, plural } from "@/lib/format";
 import { PRESETS } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { fromServer, t } from "@/lib/i18n";
@@ -76,7 +76,7 @@ export function ChatgptSignIn({ providerId, backup, onDone, onCancel }: { provid
 }
 
 // Ajout d'un fournisseur : les modèles sont récupérés dès que l'URL (et la clé) sont saisies.
-type ModelProbe = { key?: string; models?: string[]; error?: string };
+type ModelProbe = { key?: string; models?: string[]; contexts?: Record<string, number>; error?: string };
 
 // `choice` : un principal répond déjà, celui-ci peut se contenter de le secourir.
 export function ProviderForm({ onSaved, onCancel, choice, submitLabel }: { choice?: boolean; onSaved?: (...args: any[]) => any; onCancel?: (...args: any[]) => any; submitLabel?: any }) {
@@ -104,7 +104,7 @@ export function ProviderForm({ onSaved, onCancel, choice, submitLabel }: { choic
     const timer = setTimeout(async () => {
       try {
         const found = await api("providers/probe", "POST", { baseUrl, apiKey, kind: preset.kind });
-        if (!cancelled) setResult({ key, models: found.models });
+        if (!cancelled) setResult({ key, models: found.models, contexts: found.contexts ?? {} });
       } catch (e) {
         if (!cancelled) setResult({ key, error: e.message });
       }
@@ -205,7 +205,7 @@ export function ProviderForm({ onSaved, onCancel, choice, submitLabel }: { choic
           </div>
           {models.length > 0 && (
             <Field label={t("Modèle par défaut")} hint={t("Chaque Pok peut en choisir un autre.")}>
-              {(p) => <Combobox id={p.id} value={chosen} onChange={setModel} options={models.map((m) => ({ value: m, label: m }))} searchLabel={t("Chercher un modèle…")} />}
+              {(p) => <Combobox id={p.id} value={chosen} onChange={setModel} options={models.map((m) => ({ value: m, label: m, ...(current.contexts?.[m] ? { hint: contextLabel(current.contexts[m]) } : {}) }))} searchLabel={t("Chercher un modèle…")} />}
             </Field>
           )}
           {choice && models.length > 0 && (

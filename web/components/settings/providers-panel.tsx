@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, KeyRound, LifeBuoy, Plus, RefreshCw, Star, Trash2, TriangleAlert, Zap } from "lucide-react";
 import { ServiceIcon, providerService } from "@/components/brand/services";
 import { ChatgptSignIn, ProviderForm } from "@/components/settings/provider-form";
@@ -10,7 +10,7 @@ import { useConfirm, useToast } from "@/components/ui/feedback";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { Tip } from "@/components/ui/tip";
 import { api } from "@/lib/client";
-import { plural, seconds } from "@/lib/format";
+import { contextLabel, integer, parseWindow, plural, seconds } from "@/lib/format";
 import { TROUBLES } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { fromServer, t } from "@/lib/i18n";
@@ -54,6 +54,39 @@ function RateLimits({ provider, covered, onSave }: { covered?: boolean; provider
       <p className="text-caption text-muted-foreground">
         {covered ? t("Si un autre fournisseur peut répondre, on lui passe la main sans attendre.") : t("En cas d’erreur 429, Open-Pokko attend le délai demandé par le fournisseur puis réessaie ; tous les Poks patientent ensemble.")}
       </p>
+    </div>
+  );
+}
+
+// La fenêtre de contexte du modèle par défaut : celle du fournisseur, ou celle qu'on fixe à la main.
+function ContextRow({ provider: p, onSave }: { provider: any; onSave: (tokens: number | null) => void }) {
+  const model = p.defaultModel;
+  const size: number | undefined = p.contexts[model];
+  const mine = p.customContexts.includes(model);
+  const [text, setText] = useState("");
+  const [editing, setEditing] = useState(false);
+  useEffect(() => setEditing(false), [model, size]);
+  const save = () => {
+    const tokens = text.trim() ? parseWindow(text) : null;
+    if (text.trim() && (!tokens || tokens < 512)) return setEditing(false);
+    setEditing(false);
+    onSave(tokens);
+  };
+  return (
+    <div className="mt-3 flex items-center gap-3 max-sm:flex-col max-sm:items-stretch">
+      <span className="text-caption text-muted-foreground sm:w-32">{t("Contexte maximum")}</span>
+      <div className="flex min-w-0 flex-1 items-center gap-2 text-ui">
+        {editing ? (
+          <input autoFocus className="field h-8 w-40" inputMode="decimal" placeholder={t("ex. 128k")} aria-label={t("Contexte maximum")} value={text} onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setEditing(false); }} />
+        ) : (
+          <>
+            <span className={cn("tabular-nums", size ? "font-medium" : "text-ink-3")}>{size ? `${contextLabel(size)} ${t("tokens")}` : t("Non indiqué")}</span>
+            <span className="text-caption text-ink-3">{size ? (mine ? t("fixé par toi") : t("indiqué par le fournisseur")) : t("le fournisseur ne le dit pas")}</span>
+            <button type="button" className="rounded-chip text-caption text-ink-2 underline underline-offset-2 hover:text-foreground" onClick={() => { setText(size ? String(size) : ""); setEditing(true); }}>{size ? t("Modifier") : t("Le renseigner")}</button>
+            {mine && <button type="button" className="rounded-chip text-caption text-ink-3 underline underline-offset-2 hover:text-foreground" onClick={() => onSave(null)}>{t("Reprendre celui du fournisseur")}</button>}
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -154,18 +187,19 @@ function ProviderCard({ provider: p, rank, total, covered, busy, run, onDelete, 
                 className="sm:flex-1"
                 value={p.defaultModel}
                 onChange={(m) => run({ defaultModel: m }, t("Modèle par défaut : {0}", m))}
-                options={p.models.map((m) => ({ value: m, label: m }))}
+                options={p.models.map((m) => ({ value: m, label: m, ...(p.contexts[m] ? { hint: contextLabel(p.contexts[m]) } : {}) }))}
                 searchLabel={t("Chercher un modèle…")}
               />
             </div>
           )}
+          {p.models.length > 0 && <ContextRow provider={p} onSave={(tokens) => run({ context: { model: p.defaultModel, tokens } }, tokens ? t("Contexte de {0} : {1} tokens", p.defaultModel, integer(tokens)) : t("Contexte de {0} : celui du fournisseur", p.defaultModel))} />}
           <RateLimits provider={p} covered={covered} onSave={(limits, label) => run({ limits }, label)} />
         </>
       )}
       {!p.active && (
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-2 flex max-w-full items-center gap-1 rounded-chip text-caption text-ink-3 hover:text-foreground">
           <ChevronDown size={13} className={cn("shrink-0 transition-transform", open && "rotate-180")} />
-          <span className="truncate">{open ? t("Réduire") : t("Modèle et débit · {0}", p.defaultModel)}</span>
+          <span className="truncate">{open ? t("Réduire") : t("Modèle et débit · {0}", p.defaultModel)}{!open && p.contexts[p.defaultModel] ? ` · ${contextLabel(p.contexts[p.defaultModel])}` : ""}</span>
         </button>
       )}
     </div>

@@ -1,6 +1,6 @@
 import { activate, activeProvider, getProvider, providerLimits, refreshModels, testProvider } from "@/lib/server/ai";
 import { admin, fail } from "@/lib/server/api";
-import { db, setSetting } from "@/lib/server/db";
+import { db, getSetting, setSetting } from "@/lib/server/db";
 import { backups, moveBackup, noteTrouble, recovered, setBackup } from "@/lib/server/relay";
 
 export const PATCH = admin(async ({ body, params }) => {
@@ -10,6 +10,17 @@ export const PATCH = admin(async ({ body, params }) => {
   if (body.defaultModel !== undefined) {
     if (!JSON.parse(provider.models).includes(body.defaultModel)) return fail("Modèle inconnu.");
     db().prepare("UPDATE providers SET default_model = ? WHERE id = ?").run(body.defaultModel, provider.id);
+  }
+  // La fenêtre de contexte d'un modèle, fixée à la main (vide : on reprend celle du fournisseur).
+  if (body.context) {
+    const model = String(body.context.model ?? "");
+    if (!JSON.parse(provider.models).includes(model)) return fail("Modèle inconnu.");
+    const mine = { ...(getSetting(`context:${provider.id}`, {}) ?? {}) };
+    const tokens = Math.round(Number(body.context.tokens));
+    if (body.context.tokens === null || body.context.tokens === "") delete mine[model];
+    else if (tokens >= 512 && tokens <= 10_000_000) mine[model] = tokens;
+    else return fail("Contexte invalide : un nombre de tokens entre 512 et 10 000 000.");
+    setSetting(`context:${provider.id}`, mine);
   }
   // Contrôle du débit : délai entre requêtes (0 à 2 min), attente maximale sur des 429 (0 à 10 min).
   if (body.limits) {

@@ -20,6 +20,13 @@ export const num = (n, options?) => minus(nf(options).format(Number(n) || 0));
 export const integer = (n) => num(Math.round(Number(n) || 0));
 
 // Sous 10 000, le nombre complet ; au-delà, la notation compacte (« 12,4 k »).
+// Une fenêtre de contexte : « 8 k », « 131 k », « 1 M ».
+export const contextLabel = (tokens: number) => (tokens >= 1_000_000 ? `${num(tokens / 1_000_000, { maximumFractionDigits: 1 })}${NBSP}M` : `${integer(Math.round(tokens / 1000))}${NBSP}k`);
+// Ce que l'utilisateur a tapé : « 128k », « 1,5M », « 131072 ».
+export function parseWindow(text: string): number | null {
+  const m = String(text).trim().toLowerCase().replace(/\s/g, "").replace(",", ".").match(/^(\d+(?:\.\d+)?)(k|m)?$/);
+  return m ? Math.round(Number(m[1]) * (m[2] === "m" ? 1_000_000 : m[2] === "k" ? 1000 : 1)) : null;
+}
 export const compact = (n) => (Math.abs(n) < 10_000 ? integer(n) : minus(nf({ notation: "compact", maximumFractionDigits: 1 }).format(n)));
 
 export const seconds = (ms) => (ms < 100 ? `<${NBSP}0${decimal()}1${NBSP}s` : `${num(ms / 1000, { maximumFractionDigits: 1 })}${NBSP}s`);

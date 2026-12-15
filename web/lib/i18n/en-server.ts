@@ -436,6 +436,7 @@ const server: Record<string, string> = {
   "Il faut au moins une colonne.": "At least one column is needed.",
   "Il faut au moins une ligne.": "At least one row is needed.",
   "Ce Pok est déjà en train de répondre.": "This Pok is already answering.",
+  "Contexte invalide : un nombre de tokens entre 512 et 10 000 000.": "Invalid context: a number of tokens between 512 and 10,000,000.",
   "Il faut au moins deux points.": "At least two points are needed.",
   "Propose au moins deux réponses.": "Offer at least two answers.",
   "un Pok parti": "a Pok that left",
