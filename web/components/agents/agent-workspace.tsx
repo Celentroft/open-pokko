@@ -166,7 +166,7 @@ export function UserMessage({ id, onEdit, onKeep, text, time, via, files, agents
   const [copied, setCopied] = useState(false);
   const parts = String(text ?? "").split(FENCED).map((part) => part.trim()).filter(Boolean);
   return (
-    <div data-message={id} className={cn("flex max-w-[72%] flex-col items-end gap-1 self-end max-sm:max-w-[84%]", above ? "mt-[3px] joined-above" : "mt-3", below && "joined-below")}>
+    <div data-message={id} className={cn("flex max-w-[min(72%,40rem)] flex-col items-end gap-1 self-end max-sm:max-w-[84%]", above ? "mt-[3px] joined-above" : "mt-3", below && "joined-below")}>
       {files?.length > 0 && <Attachments files={files} onKeep={onKeep} />}
       <div className={cn("group flex items-center justify-end gap-1", above && "joined-above", below && "joined-below")}>
         {onEdit && (
@@ -798,7 +798,7 @@ export function AgentWorkspace({
 
         <div className="relative min-h-0 flex-1">
           <div ref={scroller} onScroll={onScroll} className="relative h-full overflow-y-auto px-3 sm:px-6">
-            <div className="mx-auto flex min-h-full max-w-[760px] flex-col justify-end pb-3 pt-4">
+            <div className="flex min-h-full w-full flex-col justify-end pb-3 pt-4">
               {empty ? (
                 <EmptyChat agent={agent} onSend={send} disabled={!!offline} />
               ) : (
@@ -835,7 +835,7 @@ export function AgentWorkspace({
           <p className="sr-only" aria-live="polite">{announce}</p>
         </div>
 
-        <div ref={composer} className="mx-auto w-full max-w-[808px] shrink-0 px-3 pb-[calc(16px+var(--safe-bottom))] pt-1 sm:px-6">
+        <div ref={composer} className="w-full shrink-0 px-3 pb-[calc(16px+var(--safe-bottom))] pt-1 sm:px-6">
           {offline ? (
             <OfflineBanner agent={agent} reason={offline} onResume={onPause} onProviders={onProviders} />
           ) : (

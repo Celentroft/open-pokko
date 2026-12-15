@@ -277,7 +277,7 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); }
   /* Bulles de la conversation : 20 px, coins resserrés entre messages d'un même auteur. */
   .bubble-user, .bubble-pok {
     width: fit-content;
-    max-width: 100%;
+    max-width: min(100%, 46rem);
     border-radius: 20px;
     padding: 9px 14px;
     font-size: 14.5px;
@@ -291,8 +291,8 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); }
   .joined-below > .bubble-user, .joined-below.bubble-user { border-bottom-right-radius: 6px; }
   .joined-above.bubble-pok { border-top-left-radius: 6px; }
   .joined-below.bubble-pok { border-bottom-left-radius: 6px; }
-  /* Réponse longue ou riche : pas de bulle, toute la colonne. */
-  .pok-wide { width: 100%; padding: 2px 2px 2px 4px; font-size: 14.5px; }
+  /* Réponse longue ou riche (tableau, code) : la bulle s'élargit, sans cesser d'être une bulle. */
+  .bubble-rich { max-width: min(100%, 64rem); }
 }
 
 /* Curseur : piste et poignée identiques sur tous les navigateurs. */

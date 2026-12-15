@@ -260,7 +260,7 @@ export function GroupWorkspace({ group, agents, approvals, shortcuts = [], draft
 
       <div className="relative min-h-0 flex-1">
         <div ref={scroller} onScroll={onScroll} className="h-full overflow-y-auto px-3 sm:px-6">
-          <div className="mx-auto flex min-h-full max-w-[760px] flex-col justify-end pb-3 pt-4">
+          <div className="flex min-h-full w-full flex-col justify-end pb-3 pt-4">
             {empty ? (
               <div className="m-auto flex flex-col items-center px-4 py-10 text-center" style={{ animation: "fade-up 300ms var(--ease-out) both" }}>
                 <AvatarCluster agents={members} size={84} />
@@ -324,7 +324,7 @@ export function GroupWorkspace({ group, agents, approvals, shortcuts = [], draft
         <p className="sr-only" aria-live="polite">{live ? t("{0} écrit", peerOf(agents, live.agentId).name) : ""}</p>
       </div>
 
-      <div className="mx-auto w-full max-w-[808px] shrink-0 px-3 pb-[calc(16px+var(--safe-bottom))] pt-1 sm:px-6">
+      <div className="w-full shrink-0 px-3 pb-[calc(16px+var(--safe-bottom))] pt-1 sm:px-6">
         {ready.length ? (
           <>
             {ready.length < members.length && <p className="mb-1.5 pl-4 text-caption text-muted-foreground">{plural(members.length - ready.length, "Pok en pause ne répondra pas", "Poks en pause ne répondront pas")}</p>}

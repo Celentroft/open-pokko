@@ -98,7 +98,7 @@ export const Markdown = memo(function Markdown({ text: source, streaming, agents
   );
 });
 
-// Tableaux, code, titres, longues listes : la réponse sort de la bulle et prend toute la colonne.
+// Tableaux, code, titres, longues listes : la bulle s'élargit, mais reste une bulle.
 const RICH = /^\s*(```|~~~|#{1,4} |\|.*\|)/m;
 export const isRich = (source: string) => RICH.test(source) || source.length > 420 || (source.match(/^\s*([-*+]|\d+\.) /gm)?.length ?? 0) > 4;
 
@@ -127,7 +127,7 @@ export function StreamingText({ text: source, streaming, meta, metaDetail, onRet
 
   return (
     <div className={cn("bui group relative w-full", className)}>
-      <div className={isRich(source) ? "pok-wide" : cn("bubble-pok", joined && "joined-above")}>
+      <div className={cn("bubble-pok", isRich(source) && "bubble-rich", joined && "joined-above")}>
         <Markdown text={source} streaming={streaming} agents={agents} sources={sources} />
       </div>
       {!streaming && sources?.length > 0 && (
