@@ -738,6 +738,8 @@ const server: Record<string, string> = {
   "Donne le site sous la forme exemple.com.": "Give the site as example.com.",
   "Il faut un terrier allumé pour lire les mails : crée-lui un bureau (« Lui créer un bureau » dans son carnet).": "Reading mail needs a running burrow: create a desktop for it (“Create a desktop” in its notebook).",
   "Aucune boîte mail n'est branchée. Appelle d'abord computer_mail_setup avec l'adresse de l'utilisateur.": "No mailbox is connected. Call computer_mail_setup with the user's address first.",
+  "Adresse e-mail invalide.": "Invalid email address.",
+  "Mot de passe illisible.": "Unreadable password.",
 };
 
 // « Tous les jours sauf le lundi à 08:00 », « Chaque lundi, jeudi à 08:00 » (describe, lib/server/missions.ts).

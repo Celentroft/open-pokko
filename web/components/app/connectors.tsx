@@ -47,9 +47,9 @@ async function connect(body: any) {
 }
 
 // Tout ce qui relie les Poks au reste : des services, les serveurs de l'utilisateur, et des adresses qui les déclenchent.
-type HandOff = { computers: any[]; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void> };
+type HandOff = { computers: any[]; email?: string; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void> };
 
-export function Connectors({ agents, computers, onAsk, onAllow }: { agents: any[] } & HandOff) {
+export function Connectors({ agents, computers, email, onAsk, onAllow }: { agents: any[] } & HandOff) {
   const [list, setList] = useState<any[] | null>(null);
   const [error, setError] = useState("");
   const [installing, setInstalling] = useState<Connector | "custom" | null>(null);
@@ -186,6 +186,7 @@ export function Connectors({ agents, computers, onAsk, onAllow }: { agents: any[
           entry={installing === "custom" ? null : installing}
           agents={agents}
           computers={computers}
+          email={email}
           onAsk={onAsk}
           onAllow={onAllow}
           onClose={() => setInstalling(null)}
@@ -201,7 +202,7 @@ export function Connectors({ agents, computers, onAsk, onAllow }: { agents: any[
   );
 }
 
-function Install({ entry, agents, computers, onAsk, onAllow, onClose, onDone }: { entry: Connector | null; agents: any[]; onClose: () => void; onDone: (id: string) => Promise<void> } & HandOff) {
+function Install({ entry, agents, computers, email, onAsk, onAllow, onClose, onDone }: { entry: Connector | null; agents: any[]; onClose: () => void; onDone: (id: string) => Promise<void> } & HandOff) {
   // Un service à connexion (OAuth) : un Pok le branche dans son navigateur, l'utilisateur choisit lequel.
   const { able, missing } = whoCan(agents, computers);
   const { agent, choose } = useHandOff(able);
@@ -239,7 +240,7 @@ function Install({ entry, agents, computers, onAsk, onAllow, onClose, onDone }: 
                 <p className="min-w-0 flex-1 text-ui text-muted-foreground">
                   {missing ? MISSING[missing] : agent.computer ? t("{0} fait toute la configuration devant toi. Tu n’as qu’à te connecter et autoriser.", agent.name) : t("{0} fait toute la configuration devant toi. Il aura accès à ton ordinateur, dans les limites choisies dans Pokko Nest.", agent.name)}
                 </p>
-                {agent && <HandOffButton able={able} agent={agent} choose={choose} text={t("Branche {0}", entry.name)} onAsk={onAsk} onAllow={onAllow} onDone={onClose} />}
+                {agent && <HandOffButton able={able} agent={agent} choose={choose} text={t("Branche {0}", entry.name)} email={email} onAsk={onAsk} onAllow={onAllow} onDone={onClose} />}
               </div>
             )}
             {entry.steps && <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-caption text-muted-foreground">{entry.steps.map((s) => <li key={s}>{s}</li>)}</ol>}

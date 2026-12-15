@@ -1,5 +1,6 @@
 import { googleSignIn, needsGoogleSignIn, perform, pick, settings } from "./computer";
 import { send } from "./devices";
+import { givenAccount } from "./handoff";
 import { waitForCode } from "./mailbox";
 import { ELEMENT } from "./web-memory";
 
@@ -12,6 +13,14 @@ const TOTAL_MS = 4 * 60_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Les pages de connexion connues : y être, c'est ne pas être encore connecté.
+// Les seules pages où l'on tape un mot de passe donné par l'utilisateur : celles des fournisseurs,
+// ou celles du domaine de son adresse (le SSO de son école). Jamais une page quelconque.
+const OFFICIAL_LOGIN = /^(login\.(microsoftonline|live|microsoft)\.com|account\.live\.com|accounts\.google\.com|[\w-]+\.okta\.com|[\w.-]*\.auth0\.com)$/i;
+export const trustedLogin = (hostname: string, email: string) => {
+  const domain = email.split("@")[1]?.toLowerCase() ?? "";
+  const h = hostname.toLowerCase();
+  return OFFICIAL_LOGIN.test(h) || (!!domain && (h === domain || h.endsWith(`.${domain}`)));
+};
 const LOGIN_HOST = /^(login\.(microsoftonline|live|microsoft)\.com|account\.live\.com|accounts\.google\.com|[\w-]+\.okta\.com|[\w.-]*\.auth0\.com)$|^(adfs|sso|cas|idp|auth|login|signin|connexion)[.-]/i;
 const EMAIL_FIELD = /e-?mail|courriel|adresse|identifiant|user ?name|utilisateur|login|t[ée]l[ée]phone|phone|skype|compte|account/i;
 const PASSWORD_FIELD = /password|mot de passe|passwd|passe|kennwort|contrase/i;
@@ -61,7 +70,10 @@ export const signedIn = (page: Page, start: string) =>
 async function run(args: any, context: any) {
   const config = settings(context);
   const computer = pick(context.user.id, config, args.computer, "web");
-  const email = String(args.email ?? "").trim();
+  const given = givenAccount(context.user.id, context.row?.id);
+  const email = String(args.email || given?.email || "").trim();
+  // Le mot de passe donné en confiant la tâche, seulement pour cette adresse.
+  const password = given && given.email.toLowerCase() === email.toLowerCase() ? given.password : "";
   let url = String(args.url ?? "").trim();
   if (!/^https?:\/\//.test(url)) url = `https://${url}`;
   const where = computer.burrow ? `sur le bureau de ${computer.name} (page Ordinateurs, « Ouvrir le bureau »)` : `dans la fenêtre ouverte sur ${computer.name}`;
@@ -85,7 +97,7 @@ async function run(args: any, context: any) {
       await googleSignIn(computer.id, config.name, target);
     } else {
       const login = `https://accounts.google.com/ServiceLogin?continue=${encodeURIComponent(target)}`;
-      await job("web_signin", { url: login, email: /@/.test(email) ? email : "", wait: false }, 60_000);
+      await job("web_signin", { url: login, email: /@/.test(email) ? email : "", ...(password && /@/.test(email) ? { password } : {}), wait: false }, 60_000);
       tell(`À toi : termine la connexion Google ${where} (mot de passe, validation sur ton téléphone), puis ferme la fenêtre`);
       const end = Date.now() + TOTAL_MS;
       let closed = false;
@@ -125,7 +137,7 @@ async function run(args: any, context: any) {
       }
       const elements = fields(page);
       const shown = shownCode(page.text);
-      const password = elements.find((m) => m[2] === "champ" && PASSWORD_FIELD.test(m[3]));
+      const passwordField = elements.find((m) => m[2] === "champ" && PASSWORD_FIELD.test(m[3]));
       const address = elements.find((m) => m[2] === "champ" && EMAIL_FIELD.test(m[3]) && !NOT_LOGIN_FIELD.test(m[3]) && !PASSWORD_FIELD.test(m[3]) && !CODE_FIELD.test(m[3]));
       const account = email && elements.find((m) => m[2] !== "champ" && m[3].toLowerCase().includes(email.toLowerCase()));
       const next = elements.find((m) => m[2] === "bouton" && NEXT.test(m[3]));
@@ -156,7 +168,12 @@ async function run(args: any, context: any) {
           tell(`À toi : tape le code reçu par mail ${where}`);
           asked = here;
         }
-      } else if (password && !shown) {
+      } else if (passwordField && !shown && password && trustedLogin(host(page.url), email) && !typed.has(`${here}#password`)) {
+        // Le mot de passe que l'utilisateur a donné : tapé dans la page officielle, jamais montré au modèle.
+        typed.add(`${here}#password`);
+        tell(`Je tape ton mot de passe sur ${host(page.url)}`);
+        await job("web_type", { ref: Number(passwordField[1]), text: password, submit: true }).catch(() => null);
+      } else if (passwordField && !shown) {
         if (asked !== here) tell(`À toi : tape ton mot de passe ${where}. Je continue tout seul après`);
         asked = here;
         await job("web_show", {}).catch(() => null);

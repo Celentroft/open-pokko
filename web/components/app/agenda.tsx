@@ -42,7 +42,7 @@ function futureDay(time: number) {
 }
 
 // Les missions, les rappels et les réunions de la bande, au même endroit.
-export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onComputers, onOpen, onNewAgent, onMission, onChange }: { computers: any[]; isAdmin: boolean; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onComputers: () => void; onMission: () => void; agenda: any; agents: any[]; onOpen: (id: string) => void; onNewAgent: () => void; onChange: () => Promise<void> }) {
+export function Agenda({ agenda, agents, computers, email, isAdmin, onAsk, onAllow, onComputers, onOpen, onNewAgent, onMission, onChange }: { computers: any[]; email?: string; isAdmin: boolean; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onComputers: () => void; onMission: () => void; agenda: any; agents: any[]; onOpen: (id: string) => void; onNewAgent: () => void; onChange: () => Promise<void> }) {
   const [done, setDone] = useState<number[]>([]);
   const [ideas, setIdeas] = useState(false);
   const [editing, setEditing] = useState<{ mission?: any; reminder?: any } | null>(null); // { mission: null } : une nouvelle
@@ -119,7 +119,7 @@ export function Agenda({ agenda, agents, computers, isAdmin, onAsk, onAllow, onC
       {editing && "mission" in editing && <MissionEditor mission={editing.mission} agents={agents} onClose={() => setEditing(null)} onChange={onChange} />}
       {editing && "reminder" in editing && <ReminderEditor reminder={editing.reminder} agents={agents} onClose={() => setEditing(null)} onChange={onChange} />}
       <div className="flex flex-col gap-8">
-        <GoogleAgenda agents={agents} computers={computers} isAdmin={isAdmin} onAsk={onAsk} onAllow={onAllow} onComputers={onComputers} />
+        <GoogleAgenda agents={agents} computers={computers} email={email} isAdmin={isAdmin} onAsk={onAsk} onAllow={onAllow} onComputers={onComputers} />
         <Todos todos={agenda.todos} onChange={onChange} />
         {agenda.missions.length > 0 && (
           <section>

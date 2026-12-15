@@ -971,3 +971,12 @@ test("mail : le code ou le lien de connexion reçu par mail", async () => {
   const mail = extractCode("Connexion", "Cliquez ici : https://example.com/auth/magic?token=abc pour vous connecter. https://example.com/aide");
   assert.equal(mail.link, "https://example.com/auth/magic?token=abc");
 });
+
+test("connexion : un mot de passe donné n'est tapé que chez le fournisseur ou le domaine de l'adresse", async () => {
+  const { trustedLogin } = await import("@/lib/server/signin");
+  assert.equal(trustedLogin("login.microsoftonline.com", "jo@school.eu"), true);
+  assert.equal(trustedLogin("accounts.google.com", "jo@gmail.com"), true);
+  assert.equal(trustedLogin("adfs.school.eu", "jo@school.eu"), true);
+  assert.equal(trustedLogin("login.evil.com", "jo@school.eu"), false);
+  assert.equal(trustedLogin("school.eu.evil.com", "jo@school.eu"), false);
+});

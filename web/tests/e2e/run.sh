@@ -1,7 +1,7 @@
 #!/bin/sh
 # Essai de bout en bout des outils des Poks sur un vrai terrier (voir lib/server/OUTILS.md, §10).
 #   web/tests/e2e/run.sh                 tout
-#   E2E_ONLY=mail,screen web/tests/e2e/run.sh   seulement certains essais (signin, mail, code, screen, web)
+#   E2E_ONLY=mail,screen web/tests/e2e/run.sh   seulement certains essais (signin, password, mail, code, screen, web)
 # Image du terrier : BURROW_IMAGE (par défaut pokko-burrow:latest, construite depuis le dépôt burrow).
 # Tout tourne dans Docker, sur un réseau jetable ; rien ne touche une instance ni ses volumes.
 set -eu

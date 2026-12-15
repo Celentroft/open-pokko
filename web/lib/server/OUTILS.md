@@ -288,8 +288,12 @@ Modèle ◀─data── Open-Pokko ◀──────────── /api
 - **Configure par fichiers, pas par clics** : préférences écrites (`user.js`), profil dédié, lancement avec
   des arguments. Aucun assistant à traverser.
 - **Le programme doit revenir tout seul** après un redémarrage du terrier (le guetteur le relance).
-- **La connexion se fait par la page officielle du fournisseur** (OAuth), dans le navigateur du terrier ;
-  jamais de mot de passe stocké ou tapé par le Pok.
+- **La connexion se fait par la page officielle du fournisseur** (OAuth), dans le navigateur du terrier.
+- **Un mot de passe ne passe JAMAIS par le modèle.** Seul cas où il est tapé : l'utilisateur l'a donné en
+  confiant la tâche (fenêtre « Confier à… », [`handoff.ts`](handoff.ts) : en mémoire 30 min, jamais en base).
+  Les outils de connexion le lisent avec `givenAccount` et le tapent eux-mêmes, seulement sur la page
+  officielle du fournisseur ou du domaine de l'adresse (`trustedLogin`), ou dans la fenêtre Google quand
+  l'écran lu en texte demande le mot de passe. Ne le mets jamais dans `data`, `lines`, un `progress` ou un journal.
 - **Pour être prévenu**, l'ordinateur envoie un événement (`/api/nest/event`) au lieu de faire relire au
   modèle toutes les cinq minutes.
 - **Le mail se lit dans les fichiers de Thunderbird** (`mail_list`, `mail_read` : les dossiers mbox du

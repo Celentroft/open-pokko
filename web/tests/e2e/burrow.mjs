@@ -65,6 +65,8 @@ let coded = "out";
 let codeSent = "";
 let form = null;
 let uploaded = null;
+let typedPassword = "";
+let windowPassword = "";
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const html = (t, b) => res.writeHead(200, { "content-type": "text/html" }).end(page(t, b));
@@ -94,6 +96,27 @@ http.createServer(async (req, res) => {
     }
     return html("Vérifiez votre identité", `<p>Nous avons envoyé un code à votre adresse e-mail jo.doe@school.example.</p><form method=get action=/coded><input name=code aria-label="Code de vérification"><input type=submit value="Vérifier"></form>`);
   }
+  // Connexion avec mot de passe donné par l'utilisateur : adresse, puis mot de passe (même domaine que l'adresse).
+  if (url.pathname === "/pw") {
+    if (req.method === "POST") {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      typedPassword = new URLSearchParams(Buffer.concat(chunks).toString()).get("passwd") ?? "";
+      return res.writeHead(302, { location: "/home" }).end();
+    }
+    if (url.searchParams.get("login")) return html("Mot de passe", `<form method=post action=/pw><input type=password name=passwd aria-label="Mot de passe" autofocus><input type=submit value="Se connecter"></form>`);
+    return html("Connexion", `<form method=get action=/pw><input type=email name=login aria-label="Adresse e-mail" autofocus><input type=submit value="Suivant"></form>`);
+  }
+  // Une fenêtre façon Google (navigateur ordinaire) : le terrier tape l'adresse, lit l'écran, puis le mot de passe.
+  if (url.pathname === "/gpw") {
+    if (url.searchParams.get("passwd")) {
+      windowPassword = url.searchParams.get("passwd");
+      return html("OK", "<h1>Connecté</h1>");
+    }
+    if (url.searchParams.get("identifier")) return html("Sign in", `<h1 style="font-size:32px">Welcome</h1><p style="font-size:24px">Enter your password</p><form method=get action=/gpw><input type=password name=passwd autofocus style="font-size:24px"><input type=submit value="Next"></form>`);
+    return html("Sign in", `<h1 style="font-size:32px">Sign in</h1><form method=get action=/gpw><input type=email name=identifier autofocus style="font-size:24px"><input type=submit value="Next"></form>`);
+  }
+  if (url.pathname === "/home") return html("Tableau de bord", "<h1>Bienvenue</h1><p>Vos fichiers</p>");
   if (url.pathname === "/form" && req.method === "POST") {
     const chunks = [];
     for await (const c of req) chunks.push(c);
@@ -131,6 +154,21 @@ const want = (name) => !only.length || only.includes(name);
 if (want("signin")) {
   const out = await run(SIGNIN_TOOLS, "computer_web_signin", { url: "http://pages:4001/mail", email: "jo.doe@school.example" });
   check("connexion : nombre à valider, puis « Rester connecté ? »", out.data?.status === "connected", JSON.stringify(out.data ?? out).slice(0, 200));
+}
+
+if (want("password")) {
+  const { giveAccount } = await import("@/lib/server/handoff");
+  giveAccount(user.id, agentId, "jo@pages", "S3cret-pw!");
+  const out = await run(SIGNIN_TOOLS, "computer_web_signin", { url: "http://pages:4001/pw", email: "jo@pages" });
+  check("connexion : le mot de passe donné est tapé sur la page du domaine", typedPassword === "S3cret-pw!" && out.data?.status === "connected", `${typedPassword ? "tapé" : "pas tapé"} ${JSON.stringify(out.data ?? out).slice(0, 160)}`);
+  check("le mot de passe n'arrive jamais au modèle", !JSON.stringify(out).includes("S3cret-pw!"));
+  const opened = await send(id, { kind: "web_signin", args: { url: "http://pages:4001/gpw", email: "jo@school.example", password: "Win-pw-42", wait: false }, approved: true, by: "e2e" }, 90_000);
+  if (opened.error) console.log("  web_signin :", opened.error);
+  const until = Date.now() + 40_000;
+  while (!windowPassword && Date.now() < until) await sleep(1_000);
+  const seen = windowPassword ? "" : JSON.stringify((await send(id, { kind: "screen_read", args: {}, approved: true, by: "e2e" }, 30_000)).lines ?? []);
+  check("fenêtre de connexion : mot de passe tapé quand l'écran le demande", windowPassword === "Win-pw-42", windowPassword || `rien — écran : ${seen}`);
+  await send(id, { kind: "web_signin_wait", args: { close: true }, approved: true, by: "e2e" }, 30_000).catch(() => null);
 }
 
 if (want("mail") || want("code")) {

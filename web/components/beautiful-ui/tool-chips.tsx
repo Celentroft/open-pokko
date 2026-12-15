@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, ChevronDown, Clock, LoaderCircle, X } from "lucide-react";
 import { Shimmer } from "./shimmer";
+import { ConnectorLogo } from "@/components/app/connector-logo";
 import { cn } from "@/lib/utils";
 import { fromServer, t } from "@/lib/i18n";
 
@@ -42,6 +43,7 @@ function Row({ tool, approvals }: { tool?: any; approvals?: any }) {
         {tool.chip && (
           <>
             <span aria-hidden className="shrink-0 text-ink-3">→</span>
+            {tool.logo && <ConnectorLogo id={tool.logo} size={16} />}
             <span className="min-w-0 truncate text-muted-foreground">{fromServer(tool.chip)}</span>
           </>
         )}

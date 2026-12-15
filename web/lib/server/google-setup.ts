@@ -107,7 +107,7 @@ const saved = (userId: number): App | null => {
   return value ? JSON.parse(decrypt(value)) : null;
 };
 
-export async function connectGoogle(userId: number, config: any, serviceId: string, address = "", progress?: (view: any) => void) {
+export async function connectGoogle(userId: number, config: any, serviceId: string, address = "", progress?: (view: any) => void, password = "") {
   const service = GOOGLE[serviceId];
   const computer = pick(userId, config, undefined, "web");
   const end = Date.now() + TOTAL_MS;
@@ -136,7 +136,7 @@ export async function connectGoogle(userId: number, config: any, serviceId: stri
   // La fenêtre de connexion, puis retour là où on en était.
   async function signIn(url: string) {
     if (signIns++ >= 2) throw new Error("La connexion à Google n’a pas été faite. Redemande-moi quand tu es prêt.");
-    await googleSignIn(computer.id, config.name, url, address);
+    await googleSignIn(computer.id, config.name, url, address, password);
     await job("web_open", { url });
   }
 

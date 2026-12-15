@@ -19,7 +19,7 @@ function dayOf(date: Date) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-export function GoogleAgenda({ agents, computers, isAdmin, onAsk, onAllow, onComputers }: { agents: any[]; computers: any[]; isAdmin: boolean; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onComputers: () => void }) {
+export function GoogleAgenda({ agents, computers, email, isAdmin, onAsk, onAllow, onComputers }: { email?: string; agents: any[]; computers: any[]; isAdmin: boolean; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onComputers: () => void }) {
   const [calendar, setCalendar] = useState<any>(null);
   // Qui peut le brancher (le Pok fait tout dans le navigateur piloté ; l'utilisateur se connecte et autorise).
   const { able, missing } = whoCan(agents, computers);
@@ -97,7 +97,7 @@ export function GoogleAgenda({ agents, computers, isAdmin, onAsk, onAllow, onCom
         </p>
       </div>
       {agent ? (
-        <HandOffButton able={able} agent={agent} choose={choose} text={t("Branche Google Agenda")} onAsk={onAsk} onAllow={onAllow} />
+        <HandOffButton able={able} agent={agent} choose={choose} text={t("Branche Google Agenda")} email={email} onAsk={onAsk} onAllow={onAllow} />
       ) : missing !== "pok" ? (
         <Button onClick={onComputers} className="shrink-0">{missing === "computer" ? t("Relier mon ordinateur") : t("Voir mes ordinateurs")}</Button>
       ) : null}

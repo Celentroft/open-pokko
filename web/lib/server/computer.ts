@@ -1,5 +1,6 @@
 import { saveShot } from "./browser";
 import { getSetting } from "./db";
+import { givenAccount } from "./handoff";
 import { listComputers, send } from "./devices";
 import { hideKeys, record, remember } from "./web-memory";
 import { listConnectors } from "./mcp";
@@ -34,9 +35,12 @@ const GOOGLE_LOGIN = "https://accounts.google.com/";
 export const needsGoogleSignIn = (page: any) => String(page.url ?? "").startsWith(GOOGLE_LOGIN) && (page.login || /may not be secure|pas sécurisé/i.test(page.text ?? ""));
 
 // email : tapée pour lui dans la fenêtre (terrier seulement), il n'a plus qu'à finir.
-export async function googleSignIn(computerId: string, by: string, then: string, email = "") {
+// password : seulement celui que l'utilisateur a donné en confiant la tâche (handoff.ts), tapé par le terrier
+// quand l'écran le demande ; il ne passe jamais par le modèle.
+export async function googleSignIn(computerId: string, by: string, then: string, email = "", password = "") {
   const url = `${GOOGLE_LOGIN}ServiceLogin?continue=${encodeURIComponent(then)}`;
-  const result = await send(computerId, { kind: "web_signin", args: { url, ...(/^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(email) ? { email } : {}) }, approved: true, by }, 6 * 60_000);
+  const address = /^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(email) ? email : "";
+  const result = await send(computerId, { kind: "web_signin", args: { url, ...(address ? { email: address } : {}), ...(address && password ? { password } : {}) }, approved: true, by }, 6 * 60_000);
   if (result.error) throw new Error(result.error);
 }
 
@@ -48,7 +52,8 @@ export async function perform(kind: string, args: any, context: any, approved = 
   if (result.error) throw new Error(result.error);
   if (needs === "web" && needsGoogleSignIn(result)) {
     const target = kind === "web_open" ? String(args.url) : (new URL(result.url).searchParams.get("continue") ?? "https://myaccount.google.com/");
-    await googleSignIn(computer.id, config.name, target);
+    const given = givenAccount(user.id, row?.id);
+    await googleSignIn(computer.id, config.name, target, given?.email, given?.password);
     result = await send(computer.id, { kind: "web_open", args: { url: target }, approved: true, by: config.name });
     if (result.error) throw new Error(result.error);
     if (needsGoogleSignIn(result)) throw new Error("La connexion à Google n'a pas été faite. Redemande-moi quand tu es prêt.");

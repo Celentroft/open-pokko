@@ -253,6 +253,8 @@ export async function runTool(call, context) {
   try {
     args = JSON.parse(call.arguments || "{}") ?? {};
     base.chip = String(tool.chip(args)).slice(0, 80);
+    // Le logo du service concerné (connecteurs), affiché devant son nom.
+    if (tool.logo) Object.assign(base, { logo: tool.logo(args) || undefined });
   } catch {
     return failed("Arguments illisibles.");
   }

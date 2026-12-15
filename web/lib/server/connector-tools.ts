@@ -1,4 +1,5 @@
 import { CATALOG } from "@/lib/connectors";
+import { forgetAccount, givenAccount } from "./handoff";
 import { computersOf } from "./computer";
 import { GOOGLE } from "./google";
 import { connectGoogle } from "./google-setup";
@@ -75,7 +76,8 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
     description:
       "Branche GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail ou Google Drive de bout en bout : ouvre les pages dans le navigateur, fait la configuration (y compris OAuth chez Google), attend que l'utilisateur se connecte et autorise. C'est l'outil à utiliser dès qu'on te demande de connecter un de ces services.",
     parameters: { type: "object", properties: { connector: { type: "string", enum: [...Object.keys(SERVICES), "google-calendar", "gmail", "google-drive"] }, email: { type: "string", description: "Pour Google : l'adresse Gmail de l'utilisateur, si tu la connais (elle est tapée pour lui à la connexion)" } }, required: ["connector"], additionalProperties: false },
-    chip: (a: any) => String(a.connector ?? ""),
+    chip: (a: any) => CATALOG.find((c) => c.id === a.connector)?.name ?? String(a.connector ?? ""),
+    logo: (a: any) => a.connector,
     approval: true,
     // Dure le temps que l'utilisateur se connecte : le bouton n'attend pas la fin.
     background: true,
@@ -102,7 +104,13 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
     async execute({ connector, email }: any, { user, row, progress }: any) {
       admin(user);
       const entry = CATALOG.find((c) => c.id === connector);
-      if (Object.hasOwn(GOOGLE, connector)) return connectGoogle(user.id, JSON.parse(row.config), connector, String(email ?? ""), progress);
+      // Le compte donné en confiant la tâche (« Confier à… ») : l'adresse par défaut, et le mot de passe, jamais vu par le modèle.
+      const given = givenAccount(user.id, row.id);
+      if (Object.hasOwn(GOOGLE, connector)) {
+        const done = await connectGoogle(user.id, JSON.parse(row.config), connector, String(email || given?.email || ""), progress, given?.password ?? "");
+        forgetAccount(user.id, row.id);
+        return done;
+      }
       const key = await fetchKey(user.id, JSON.parse(row.config), SERVICES[connector], progress);
       await addConnector(user.id, { catalog: connector, values: { [(entry.key ?? entry).fields[0].key]: key } });
       return `${entry.name} est branché. Ses outils sont disponibles à partir du prochain message.`;
@@ -118,7 +126,8 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
       properties: { connector: string("id du catalogue, ex. github"), name: string("Nom, pour un serveur hors catalogue"), url: string("Adresse https du serveur MCP, hors catalogue"), spec: string("Adresse https de la description OpenAPI (JSON) d'une API web"), base_url: string("Adresse de l'API, si elle n'est pas dans la description"), key_header: string("Nom de l'en-tête de la clé, ex. X-API-Key"), key: string("Repère de la clé, ex. CLÉ_1") },
       additionalProperties: false,
     },
-    chip: (a: any) => String(a.connector ?? a.name ?? ""),
+    chip: (a: any) => CATALOG.find((c) => c.id === a.connector)?.name ?? String(a.connector ?? a.name ?? ""),
+    logo: (a: any) => a.connector,
     approval: true,
     async prepare(args: any, { user }: any) {
       admin(user);

@@ -473,11 +473,11 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
             ) : view === "shop" ? (
               <Shop onInstalled={async (id) => { await reload(); go(id); }} />
             ) : view === "connectors" && isAdmin ? (
-              <Connectors agents={data.agents} computers={data.computers} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} />
+              <Connectors agents={data.agents} computers={data.computers} email={data.user.email} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} />
             ) : view === "computers" ? (
               <Computers computers={data.computers} onChange={reload} />
             ) : view === "agenda" ? (
-              <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} computers={data.computers} isAdmin={isAdmin} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onComputers={() => go("computers")} onOpen={go} onNewAgent={() => setCreating(true)} onMission={addMission} />
+              <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} computers={data.computers} email={data.user.email} isAdmin={isAdmin} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onComputers={() => go("computers")} onOpen={go} onNewAgent={() => setCreating(true)} onMission={addMission} />
             ) : (
               <Place
                 user={data.user}
