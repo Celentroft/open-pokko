@@ -5,6 +5,7 @@ const budgets = () => (globalThis.__pokkoBudgets ??= new Map());
 const keyOf = (provider, model) => `${provider.id}:${model}`;
 // Sous ce seuil, il ne reste plus assez de place pour une conversation.
 const MIN_BUDGET = 900;
+const NOTE_TOKENS = 90;
 
 export const isTooLarge = (error) =>
   error?.status === 413 || /request too large|\[413\]|context.length|context_length_exceeded|maximum context|reduce the length/i.test(error?.message ?? "");
@@ -73,22 +74,33 @@ export function fit(messages, tools, budget) {
   let turn = messages.slice(asked);
   let kept = tools;
   const build = () => [system, ...history, ...turn];
-  const over = () => estimateTokens(build(), kept) > budget;
+  // De la place pour la note ajoutée plus bas quand l'historique est réduit.
+  const room = budget - NOTE_TOKENS;
+  const over = () => estimateTokens(build(), kept) > room;
   const clipResults = (max) => (turn = turn.map((m) => (m.role === "tool" ? clip(m, max) : m)));
 
   clipResults(3000);
   while (over() && history.length > 4) history = history.slice(2);
   if (over() && kept) kept = kept.map(slim);
   if (over()) clipResults(1200);
-  while (over() && history.length) history = history.slice(1);
   // Un outil déjà appelé reste déclaré.
   const used = new Set(turn.flatMap((m) => m.tool_calls?.map((c) => c.function.name) ?? []));
-  for (const name of OPTIONAL) {
-    if (!over() || !kept) break;
-    if (!used.has(name)) kept = kept.filter((t) => t.function.name !== name);
-  }
+  const dropOptional = () => {
+    for (const name of OPTIONAL) {
+      if (!over() || !kept) break;
+      if (!used.has(name)) kept = kept.filter((t) => t.function.name !== name);
+    }
+  };
+  // Mieux vaut perdre des outils secondaires que le dernier échange : sans lui, le Pok ne sait plus de quoi on parle.
+  if (over()) history = history.slice(-2);
+  dropOptional();
+  while (over() && history.length) history = history.slice(1);
+  dropOptional();
   if (over()) clipResults(500);
   // Un long document joint est raccourci : le reste se lit avec read_file.
   if (over()) turn = turn.map((m) => (m.role === "user" ? clip(m, 2500) : m));
-  return { messages: build(), tools: kept };
+  const trimmed = messages.slice(1, asked).length - history.length;
+  // Le Pok doit le savoir, sinon il répond comme si la question tombait du ciel.
+  const note = trimmed > 0 ? { ...system, content: `${system.content}\nNote : faute de place (limite du fournisseur IA), tu ne vois qu'une partie de la conversation précédente. Si la question dépend de ce que tu ne vois pas, dis-le simplement à l'utilisateur au lieu de poser une série de questions.` } : system;
+  return { messages: [note, ...history, ...turn], tools: kept };
 }

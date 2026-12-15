@@ -77,6 +77,30 @@ test("budget : la demande tient, la question reste entière", () => {
   assert.equal(messages.length, 22);
 });
 
+test("budget : le dernier échange passe avant les outils secondaires", () => {
+  const tool = (name: string) => ({ type: "function", function: { name, description: "d".repeat(400), parameters: { type: "object", properties: {} } } });
+  const tools = ["web_search", "weather", "show_chart", "todo", "calculate", "read_page"].map(tool);
+  const messages = [
+    { role: "system", content: "Tu es Pip." },
+    ...Array.from({ length: 6 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `ancien ${i} ` + "x".repeat(300) })),
+    { role: "user", content: "Regarde mes serveurs" },
+    { role: "assistant", content: "Voici l'état de tes machines : work va bien." },
+    { role: "user", content: "show_chart stp" },
+  ];
+  // Les outils pris tels quels ne tiennent pas : ce sont eux qui partent, pas la réponse d'avant.
+  const big = estimateTokens(messages, tools);
+  const limit = Math.floor(big * 0.2);
+  const small = fit(messages, tools, limit);
+  assert.ok(small.messages.some((m) => String(m.content).includes("Voici l'état de tes machines")));
+  assert.ok(small.tools.length < tools.length);
+  assert.ok(estimateTokens(small.messages, small.tools) <= limit);
+  // L'ancien historique, lui, a été réduit : le Pok en est prévenu.
+  assert.match(small.messages[0].content, /faute de place/);
+  assert.equal(small.messages.at(-1).content, "show_chart stp");
+  // Rien n'est retiré quand tout tient.
+  assert.equal(fit(messages, tools, big * 2).messages[0].content, "Tu es Pip.");
+});
+
 test("coupure du fournisseur : reconnue, et l'allègement se défait", () => {
   assert.ok(isCutOff(new Error("Stream ended before producing a non-ping SSE event")));
   assert.ok(!isCutOff(new Error("Clé API invalide")));
