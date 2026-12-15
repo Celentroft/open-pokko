@@ -295,7 +295,8 @@ export async function openStream(provider, options) {
     const sized = fit(options.messages, options.tools, requestBudget(provider, options.model));
     const sent = estimateTokens(sized.messages, sized.tools);
     try {
-      return { ...(await openSized(provider, { ...options, ...sized })), sent };
+      const { cut, ...request } = sized;
+      return { ...(await openSized(provider, { ...options, ...request })), sent, cut };
     } catch (error) {
       if (!isTooLarge(error) || attempt >= 3 || !shrinkBudget(provider, options.model, error, sent)) throw error;
     }

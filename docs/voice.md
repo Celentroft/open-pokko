@@ -27,6 +27,10 @@ The microphone needs a secure page (`https://` or `localhost`), as in any browse
 
 The text is cleaned up first: no code, no addresses, no formatting read aloud.
 
+## Speech recognition in the cloud (Groq, OpenAI)
+
+No Chirp? Settings → **Voice** → *Speech recognition in the cloud*: pick **Groq** (`whisper-large-v3-turbo`) or **OpenAI** (`whisper-1`), paste your API key and plug it in. Open-Pokko checks the key and that the model exists. It then transcribes what you **dictate** with the microphone. Your audio leaves your machine for that service; the **wake phrase** and hands-free listening stay on your own Chirp (nothing is sent to the cloud without you pressing the microphone).
+
 ## Hands-free (“Hey Akali”)
 
 1. On a Pok's card, turn on **Answer to its name**. The suggested phrase is “Hey” followed by its name; you can change it.

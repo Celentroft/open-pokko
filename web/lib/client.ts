@@ -43,7 +43,10 @@ export async function stream(path: string, body: any, onEvent: (event: any) => v
 
 // Une réponse déjà en cours côté serveur : on la rejoint là où elle en est.
 export async function followChat(agentId: string, onEvent: (event: any) => void, signal?: AbortSignal) {
-  await read(await request(`/api/chat?agentId=${encodeURIComponent(agentId)}`, { signal }), onEvent);
+  await followLive(`chat?agentId=${encodeURIComponent(agentId)}`, onEvent, signal);
+}
+export async function followLive(path: string, onEvent: (event: any) => void, signal?: AbortSignal) {
+  await read(await request(`/api/${path}`, { signal }), onEvent);
 }
 
 export const stopChat = (agentId: string) => api("chat", "DELETE", { agentId }).catch(() => {});

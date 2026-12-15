@@ -582,7 +582,7 @@ export function AgentWorkspace({
     if (left.current) return;
     await onSent();
     const answer = latest.current?.reply?.text;
-    if (!failed && answer && (reading || spokenTo.current)) speakAloud(answer, { agentId: agent.id, server: voice.enabled });
+    if (!failed && answer && (reading || spokenTo.current)) speakAloud(answer, { agentId: agent.id, server: voice.speaks });
     spokenTo.current = false;
     setPending(null);
     setGuests((g) => g.map((x) => ({ ...x, leaving: true })));

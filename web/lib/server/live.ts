@@ -1,3 +1,5 @@
+import { eventStream } from "./api";
+
 // Les réponses en cours. Quitter la conversation ou recharger la page ne les interrompt pas : le serveur
 // garde ce qui s'est passé depuis la question (réflexion, outils, texte, accords demandés), et la page
 // qui revient s'y rattache : elle rejoue ce qui est déjà arrivé, puis suit le reste en direct.
@@ -48,3 +50,53 @@ export function closeLive(live: Live) {
 
 // Une attente de débit annoncée il y a 5 s ne dure plus que le reste.
 export const replayed = (event: any) => (event.type === "wait" ? { type: "wait", reason: event.reason, ms: Math.max(0, event.ms - (Date.now() - event.at)) } : event);
+
+// La page qui revient : la question, ce qui est déjà arrivé, puis la suite en direct jusqu'à la fin.
+export function liveResponse(live: Live | null) {
+  const encoder = new TextEncoder();
+  let listener: ((event: any) => void) | null = null;
+  const stream = new ReadableStream({
+    start(controller) {
+      const send = (event: any) => {
+        try {
+          controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+        } catch {}
+      };
+      if (!live || live.done) {
+        send({ type: "none" });
+        return controller.close();
+      }
+      send({ type: "resume", question: live.question, files: live.files, after: live.after, startedAt: live.startedAt });
+      for (const event of live.events) send(replayed(event));
+      listener = (event) => {
+        if (event) return send(event);
+        try {
+          controller.close();
+        } catch {}
+      };
+      live.listeners.add(listener);
+    },
+    cancel() {
+      if (live && listener) live.listeners.delete(listener);
+    },
+  });
+  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+// Lance la réponse sans la lier à la page : fermer l'onglet ne la coupe pas, seul « Arrêter » le fait.
+export function detached(live: Live, abort: AbortController, run: (emit: (event: any) => void, aborted: () => boolean) => Promise<unknown>) {
+  return eventStream(
+    abort,
+    async (emit: (event: any) => void, aborted: () => boolean) => {
+      try {
+        return await run((event) => {
+          record(live, event);
+          emit(event);
+        }, aborted);
+      } finally {
+        closeLive(live);
+      }
+    },
+    { detached: true },
+  );
+}

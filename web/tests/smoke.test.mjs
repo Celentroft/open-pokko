@@ -377,3 +377,21 @@ test("une longue conversation : les anciens échanges sont résumés, et le rés
   await chat(id, "on repart");
   assert.doesNotMatch(seen[0].content, /Résumé de ce qui s'est dit plus tôt/);
 });
+
+test("un groupe qui discute : fermer la page ne coupe rien, on retrouve la discussion", async () => {
+  const a = await hire("Gaia");
+  const b = await hire("Hugo");
+  const { id } = await json("api/groups", "POST", { name: "Duo", agents: [a, b] });
+  const response = await call(`api/groups/${id}/chat`, "POST", { text: "réponds lent @tous" });
+  assert.equal(response.status, 200);
+  await response.body.cancel();
+  // Une seconde demande attend la fin de la première.
+  assert.equal((await call(`api/groups/${id}/chat`, "POST", { text: "encore" })).status, 409);
+  const back = await call(`api/groups/${id}/chat`);
+  const events = (await back.text()).trim().split("\n").map((line) => JSON.parse(line));
+  assert.equal(events[0].type, "resume");
+  assert.ok(events.some((e) => e.type === "said"));
+  assert.ok(events.filter((e) => e.type === "end").length >= 1);
+  // Finie : rien à rejoindre.
+  assert.deepEqual((await (await call(`api/groups/${id}/chat`)).text()).trim().split("\n").map((l) => JSON.parse(l)), [{ type: "none" }]);
+});

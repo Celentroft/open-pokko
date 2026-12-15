@@ -321,6 +321,11 @@ accompagne chaque requête à leur place. Les derniers échanges restent mot pou
 l'effacement de la conversation efface le résumé. Si le fournisseur est saturé, le résumé attend la réponse
 suivante.
 
+Le résumé est visible dans le carnet du Pok (**Résumé de la conversation**), où tu peux l'**effacer**. Si la limite du
+fournisseur oblige quand même à couper une partie de la conversation, une note sous la réponse le dit. Les
+discussions de groupe et les réponses en cours survivent à un départ ou un rechargement de la page : tu les retrouves
+où elles en étaient.
+
 ## Le navigateur
 
 Chaque Pok peut avoir un vrai navigateur : active **Navigateur** dans son carnet (ou « Donner un navigateur » dans son menu). Demande-lui de chercher quelque chose ou d'aller sur un site : son écran s'affiche dans le chat, page par page.

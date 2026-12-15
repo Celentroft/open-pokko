@@ -1,8 +1,8 @@
-import { authed, eventStream, fail } from "@/lib/server/api";
+import { authed, fail } from "@/lib/server/api";
 import { startConversation } from "@/lib/server/conversation";
 import { saveFiles } from "@/lib/server/files";
 import { replaceable } from "@/lib/server/history";
-import { closeLive, liveRun, openLive, record, replayed } from "@/lib/server/live";
+import { detached, liveResponse, liveRun, openLive } from "@/lib/server/live";
 import { db } from "@/lib/server/db";
 import { accessibleAgent } from "@/lib/server/team";
 
@@ -38,56 +38,13 @@ export const POST = authed(async ({ user, body }) => {
   }
 
   const live = openLive({ userId: user.id, agentId: row.id, question: text, files, after, abort });
-  // Fermer la page ne coupe plus la réponse : on l'arrête avec DELETE.
-  return eventStream(
-    abort,
-    async (emit, aborted) => {
-      try {
-        return await run((event) => {
-          record(live, event);
-          emit(event);
-        }, aborted);
-      } finally {
-        closeLive(live);
-      }
-    },
-    { detached: true },
-  );
+  return detached(live, abort, run);
 });
 
 // La page revient : elle rejoue la réponse en cours depuis la question, puis la suit en direct.
-export const GET = authed(async ({ request, user }) => {
-  const agentId = new URL(request.url).searchParams.get("agentId") ?? "";
-  const row = accessibleAgent(user.id, agentId);
-  const live = row ? liveRun(user.id, row.id) : null;
-  const encoder = new TextEncoder();
-  let listener: ((event: any) => void) | null = null;
-  const stream = new ReadableStream({
-    start(controller) {
-      const send = (event: any) => {
-        try {
-          controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
-        } catch {}
-      };
-      if (!live || live.done) {
-        send({ type: "none" });
-        return controller.close();
-      }
-      send({ type: "resume", question: live.question, files: live.files, after: live.after, startedAt: live.startedAt });
-      for (const event of live.events) send(replayed(event));
-      listener = (event) => {
-        if (event) return send(event);
-        try {
-          controller.close();
-        } catch {}
-      };
-      live.listeners.add(listener);
-    },
-    cancel() {
-      if (live && listener) live.listeners.delete(listener);
-    },
-  });
-  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
+export const GET = authed(({ request, user }) => {
+  const row = accessibleAgent(user.id, new URL(request.url).searchParams.get("agentId") ?? "");
+  return liveResponse(row ? liveRun(user.id, row.id) : null);
 });
 
 // Le bouton Arrêter.

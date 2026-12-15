@@ -210,6 +210,29 @@ function Papers({ agent, documents, onChange, onAll }: { agent: any; documents: 
   );
 }
 
+// Ce que le Pok retient des échanges anciens : le modèle les résume dès que la conversation s'allonge.
+function Summary({ agent, last }: { agent: any; last?: number }) {
+  const [text, setText] = useState("");
+  // Le résumé se fait après la réponse : on relit un peu plus tard.
+  useEffect(() => {
+    let alive = true;
+    const read = () => api(`agents/${agent.id}/summary`).then((r) => alive && setText(r.text ?? ""), () => {});
+    read();
+    const later = setTimeout(read, 6000);
+    return () => {
+      alive = false;
+      clearTimeout(later);
+    };
+  }, [agent.id, last]);
+  if (!text) return null;
+  return (
+    <Section title={t("Résumé de la conversation")} action={<button type="button" onClick={() => api(`agents/${agent.id}/summary`, "DELETE").then(() => setText(""), () => {})} className="rounded-chip text-caption text-ink-3 hover:text-foreground">{t("Effacer")}</button>}>
+      <p className="rounded-card border border-border px-3.5 py-2.5 text-caption text-muted-foreground [overflow-wrap:anywhere]">{text}</p>
+      <p className="mt-1.5 text-caption text-ink-3">{t("Les échanges plus anciens que les derniers messages : le Pok les relit sous cette forme.")}</p>
+    </Section>
+  );
+}
+
 function Notes({ messages, agent, memories, reminders, routines = [], documents = [], onDocuments, computers, crew, isAdmin, onChange, onAgenda, onExport, onBrowser, onInitiative, onComputer, onPickComputer }: Props) {
   const tools = AGENT_TYPES[agent.type]?.tools !== "none";
   const [all, setAll] = useState(false);
@@ -229,6 +252,7 @@ function Notes({ messages, agent, memories, reminders, routines = [], documents 
             )}
             {memories.length > 6 && !all && <Button size="sm" variant="ghost" className="mt-1.5" onClick={() => setAll(true)}>{t("Tout voir ({0})", memories.length)}</Button>}
           </Section>
+          <Summary agent={agent} last={messages.at(-1)?.id} />
           <Papers agent={agent} documents={documents} onChange={onChange} onAll={onDocuments} />
           <Section title={t("Rappels et routines")} action={<button type="button" onClick={onAgenda} className="rounded-chip text-caption text-ink-3 hover:text-foreground">{t("Agenda")}</button>}>
             {reminders.length || routines.length ? (

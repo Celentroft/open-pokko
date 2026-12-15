@@ -14,7 +14,7 @@ import { Field } from "@/components/ui/field";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { Modal, ModalHeader } from "@/components/ui/modal";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
-import { api, stream } from "@/lib/client";
+import { api, followLive, stream } from "@/lib/client";
 import { MAX_FILES, type Upload } from "@/lib/files";
 import { plural } from "@/lib/format";
 import { togglePin, usePins } from "@/lib/hooks";
@@ -139,51 +139,86 @@ export function GroupWorkspace({ group, agents, approvals, shortcuts = [], draft
     if (follow.current) setBelow(false);
   }
 
-  // Sans texte : les Poks continuent entre eux.
-  async function send(text: string | null) {
-    if (busy) return;
-    const attached = text === null ? [] : files;
+  // Un événement de la discussion : un message, un Pok qui prend la parole, un accord demandé…
+  function onEvent(event: any) {
+    if (event.type === "said") {
+      setAsked(null);
+      setExtra((all) => [...all, event.message]);
+    } else if (event.type === "start") setLive({ agentId: event.agentId, reply: EMPTY });
+    else if (event.type === "end") {
+      if (event.message) setExtra((all) => [...all, event.message]);
+      setLive(null);
+    } else if (event.type === "failed") setError(event.error);
+    else {
+      if (event.type === "approval") setFresh((all) => [...all, event.approval]);
+      if (event.type === "decided") setFresh((all) => all.map((a) => (a.id === event.id ? { ...a, status: event.status } : a)));
+      setLive((l) => l && { ...l, reply: apply(l.reply, event) });
+    }
+  }
+
+  // Suit une discussion, qu'elle vienne d'être lancée ou qu'elle ait commencé avant qu'on revienne sur la page.
+  async function track(open: (onEvent: (event: any) => void) => Promise<void>, resumed = false) {
     follow.current = true;
     setTalking(true);
     setError("");
     onActivity("thinking");
-    if (text !== null) {
-      setAsked({ text, files: attached });
-      setFiles([]);
-      onDraft("");
-    }
     try {
-      await stream(`groups/${group.id}/chat`, text === null ? { chat: true } : { text, files: attached }, (event) => {
-        if (event.type === "said") {
-          setAsked(null);
-          setExtra((all) => [...all, event.message]);
-        } else if (event.type === "start") setLive({ agentId: event.agentId, reply: EMPTY });
-        else if (event.type === "end") {
-          if (event.message) setExtra((all) => [...all, event.message]);
-          setLive(null);
-        } else if (event.type === "failed") setError(event.error);
-        else {
-          if (event.type === "approval") setFresh((all) => [...all, event.approval]);
-          if (event.type === "decided") setFresh((all) => all.map((a) => (a.id === event.id ? { ...a, status: event.status } : a)));
-          setLive((l) => l && { ...l, reply: apply(l.reply, event) });
-        }
-      });
+      await open(onEvent);
     } catch (e) {
-      setError(e.message);
-      // Le message n'est pas parti : on le remet dans la zone de saisie.
-      setAsked((waiting) => {
-        if (waiting) {
-          onDraft(waiting.text);
-          setFiles(waiting.files);
-        }
-        return null;
-      });
+      if (!resumed) {
+        setError(e.message);
+        // Le message n'est pas parti : on le remet dans la zone de saisie.
+        setAsked((waiting) => {
+          if (waiting) {
+            onDraft(waiting.text);
+            setFiles(waiting.files);
+          }
+          return null;
+        });
+      }
     }
+    if (left.current) return;
     await onChange();
     setLive(null);
     setTalking(false);
     onActivity(null);
   }
+
+  // Sans texte : les Poks continuent entre eux.
+  async function send(text: string | null) {
+    if (busy) return;
+    const attached = text === null ? [] : files;
+    if (text !== null) {
+      setAsked({ text, files: attached });
+      setFiles([]);
+      onDraft("");
+    }
+    await track((handle) => stream(`groups/${group.id}/chat`, text === null ? { chat: true } : { text, files: attached }, handle));
+  }
+
+  // On revient sur un groupe qui est en train de discuter : on rejoint la discussion là où elle en est.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    const controller = new AbortController();
+    let feed: ((event: any) => void) | null = null;
+    const streaming: Promise<void> = followLive(
+      `groups/${group.id}/chat`,
+      (event) => {
+        if (event.type !== "resume") return feed?.(event);
+        void track((handle) => new Promise<void>((resolve, reject) => {
+          feed = handle;
+          streaming.then(resolve, reject);
+        }), true);
+      },
+      controller.signal,
+    );
+    streaming.catch(() => {});
+    return () => {
+      left.current = true;
+      controller.abort();
+    };
+  }, [group.id]);
 
   async function attach(added: File[]) {
     try {

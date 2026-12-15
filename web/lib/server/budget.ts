@@ -59,14 +59,14 @@ const slim = (tool) => ({ type: "function", function: { name: tool.function.name
 // Outils retirés en premier quand la place manque.
 const OPTIONAL = [
   "convert_currency", "date_calc", "read_feed", "weather", "suggest_replies", "list_files", "add_document", "delete_pok", "update_pok", "list_poks", "search_chats", "calculate", "todo",
-  "get_pok_card", "team_vote", "cancel_reminder", "list_reminders", "forget", "list_memories", "set_reminder", "remember",
+  "get_pok_card", "team_vote", "cancel_reminder", "list_reminders", "forget", "list_memories", "set_reminder", "remember", "suggest_improvement",
   "discord_components", "set_random_chat", "set_daily_meeting", "send_notification", "read_page", "web_search",
   "show_table", "show_kpi", "show_chart", "create_file", "create_pok",
 ];
 
 // Renvoie { messages, tools } réduits jusqu'à tenir dans `budget`, sans toucher aux originaux.
 export function fit(messages, tools, budget) {
-  if (!budget || estimateTokens(messages, tools) <= budget) return { messages, tools };
+  if (!budget || estimateTokens(messages, tools) <= budget) return { messages, tools, cut: 0 };
   const system = messages[0];
   const asked = Math.max(1, messages.findLastIndex((m) => m.role === "user"));
   let history = messages.slice(1, asked).map((m) => clip(m, 500));
@@ -102,5 +102,5 @@ export function fit(messages, tools, budget) {
   const trimmed = messages.slice(1, asked).length - history.length;
   // Le Pok doit le savoir, sinon il répond comme si la question tombait du ciel.
   const note = trimmed > 0 ? { ...system, content: `${system.content}\nNote : faute de place (limite du fournisseur IA), tu ne vois qu'une partie de la conversation précédente. Si la question dépend de ce que tu ne vois pas, dis-le simplement à l'utilisateur au lieu de poser une série de questions.` } : system;
-  return { messages: [note, ...history, ...turn], tools: kept };
+  return { messages: [note, ...history, ...turn], tools: kept, cut: Math.max(0, trimmed) };
 }

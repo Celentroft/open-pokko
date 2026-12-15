@@ -411,7 +411,7 @@ export function ChannelFields({ platform, value, onChange, keepToken = false, ag
 // La voix du Pok, si un serveur de voix est branché. Vide : une voix choisie d'après son nom.
 function VoiceField({ config, set }: { config: any; set: (patch: any) => void }) {
   const status = useVoiceStatus();
-  if (!status.enabled || !status.voices.length) return null;
+  if (!status.speaks || !status.voices.length) return null;
   const name = config.name || t("ton Pok");
   // L'essai se dit dans la langue de la voix.
   const hello = (lang?: string) => (lang === "en" ? `Hello, I’m ${name}.` : `Bonjour, je suis ${name}.`);

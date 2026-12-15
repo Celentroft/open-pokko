@@ -265,6 +265,8 @@ export async function startConversation({ user, row, text, signal, via = "web", 
             current = await open(tools);
           }
           line.ok();
+          // La limite du fournisseur a obligé à ne pas tout envoyer : on le dit, pour que le trou ne surprenne pas.
+          if (current?.cut > 0 && !reply.notice) reply.notice = "La limite du fournisseur IA a empêché d'envoyer toute la conversation : le Pok a pu perdre le fil. Un modèle avec un plus grand contexte règle ça.";
           for await (const part of readStream(current.response, out)) {
             heard = true;
             if (part.type === "reasoning") {

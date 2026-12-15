@@ -1,7 +1,8 @@
-import { authed, eventStream, fail } from "@/lib/server/api";
+import { authed, fail } from "@/lib/server/api";
 import { relay } from "@/lib/server/relay";
 import { saveFiles } from "@/lib/server/files";
 import { findGroup, startRound, stopGroup } from "@/lib/server/groups";
+import { detached, liveResponse, liveRun, openLive } from "@/lib/server/live";
 
 // Un message au groupe, ou `chat: true` pour laisser les Poks continuer entre eux. Les réponses arrivent l'une après l'autre.
 export const POST = authed(async ({ user, body, params }) => {
@@ -16,11 +17,16 @@ export const POST = authed(async ({ user, body, params }) => {
   try {
     const files = uploads.length ? await saveFiles(user.id, group.id, uploads) : [];
     // Plusieurs Poks, leurs outils et tes accords : il faut du temps.
-    return eventStream(abort, startRound({ user, group, text, files, chat, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30 * 60_000)]) }));
+    const run = startRound({ user, group, text, files, chat, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30 * 60_000)]) });
+    // Fermer la page ne coupe pas la discussion : elle est gardée côté serveur, voir live.ts.
+    return detached(openLive({ userId: user.id, agentId: group.id, question: text, files, after: 0, abort }), abort, run);
   } catch (error) {
     return fail(error.message, 409);
   }
 });
+
+// La page revient : elle rejoue la discussion en cours, puis la suit en direct.
+export const GET = authed(({ user, params }) => liveResponse(findGroup(user.id, params.id) ? liveRun(user.id, params.id) : null));
 
 // Arrête la réponse en cours, même si elle a été lancée depuis un autre onglet.
 export const DELETE = authed(({ user, params }) => {

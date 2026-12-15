@@ -27,6 +27,10 @@ Le micro demande une page sécurisée (`https://` ou `localhost`), comme tout na
 
 Le texte lu est nettoyé : pas de code, pas d'adresses, pas de mise en forme lue à voix haute.
 
+## Reconnaissance vocale dans le cloud (Groq, OpenAI)
+
+Pas de Chirp ? Réglages → **Voix** → *Reconnaissance vocale dans le cloud* : choisis **Groq** (`whisper-large-v3-turbo`) ou **OpenAI** (`whisper-1`), colle ta clé API et branche. Open-Pokko vérifie la clé et que le modèle existe. Il transcrit alors ce que tu **dictes** avec le micro. Ton audio part chez ce service ; la **phrase de réveil** et l'écoute mains libres restent sur ton propre Chirp (rien n'est envoyé dans le cloud sans que tu appuies sur le micro).
+
 ## Mains libres (« Hey Akali »)
 
 1. Sur la fiche d'un Pok, active **Répondre à son nom**. La phrase proposée est « Hey » suivi de son nom ; tu peux la changer.

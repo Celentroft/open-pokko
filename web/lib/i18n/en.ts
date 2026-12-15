@@ -1701,6 +1701,18 @@ const en: Record<string, string> = {
   "ex. 128k": "e.g. 128k",
   "Contexte de {0} : {1} tokens": "Context of {0}: {1} tokens",
   "Contexte de {0} : celui du fournisseur": "Context of {0}: the provider's",
+  "Reconnaissance vocale dans le cloud": "Speech recognition in the cloud",
+  "Pour que tes Poks t’entendent sans installer de serveur : Whisper chez Groq, OpenAI ou tout service qui parle comme l’API audio d’OpenAI. Seul ce que tu dictes lui est envoyé : le mot de réveil des mains libres reste sur ton serveur de voix.": "So your Poks can hear you without installing a server: Whisper at Groq, OpenAI or any service that speaks like OpenAI's audio API. Only what you dictate is sent to it: the hands-free wake word stays on your voice server.",
+  "Préréglages": "Presets",
+  "Adresse du service": "Service address",
+  "Modèle de transcription": "Transcription model",
+  "Une clé est déjà enregistrée : laisse vide pour la garder.": "A key is already saved: leave empty to keep it.",
+  "Reconnaissance vocale branchée": "Speech recognition connected",
+  "Impossible de brancher la reconnaissance vocale": "Couldn't connect speech recognition",
+  "Reconnaissance vocale retirée": "Speech recognition removed",
+  "Serveur de voix chez toi": "Voice server at home",
+  "Résumé de la conversation": "Conversation summary",
+  "Les échanges plus anciens que les derniers messages : le Pok les relit sous cette forme.": "What's older than the latest messages: the Pok reads it back in this form.",
 };
 
 export default en;

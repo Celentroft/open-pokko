@@ -43,6 +43,34 @@ export async function saveVoice(input: { url?: string; token?: string }) {
 
 export const removeVoice = () => setSetting("voice", null);
 
+// Reconnaissance vocale dans le cloud (Groq, OpenAI…) : seulement pour ce qu'on dicte. Ce qui tourne en continu
+// (le mot de réveil des mains libres) reste sur le serveur de voix local : le micro n'est jamais envoyé en continu.
+type Stt = Config & { model: string };
+export const sttConfig = (): Stt | null => {
+  const saved = getSetting("stt", null);
+  return saved ? { url: saved.url, model: saved.model, token: saved.token ? decrypt(saved.token) : undefined } : null;
+};
+
+export async function saveStt(input: { url?: string; token?: string; model?: string }) {
+  const url = clean(input.url ?? "");
+  const model = String(input.model ?? "").trim().slice(0, 100);
+  if (!/^https?:\/\//.test(url)) throw new Error("L'adresse doit commencer par http:// ou https://.");
+  if (!model) throw new Error("Choisis le modèle de transcription (ex. whisper-large-v3-turbo).");
+  const old = sttConfig();
+  const token = input.token === undefined ? old?.token : input.token.trim() || undefined;
+  const response = await fetch(`${url}/models`, { headers: headers({ url, token }), signal: AbortSignal.timeout(8000) }).catch(() => {
+    throw new Error("Ce fournisseur ne répond pas. Vérifie l'adresse.");
+  });
+  if (response.status === 401 || response.status === 403) throw new Error("Le fournisseur refuse la clé.");
+  // Quand il donne la liste de ses modèles, celui-ci doit y être.
+  const json: any = response.ok ? await response.json().catch(() => null) : null;
+  const ids = (Array.isArray(json?.data) ? json.data : []).map((m: any) => m?.id);
+  if (ids.length && !ids.includes(model)) throw new Error(`Le modèle « ${model} » n'existe pas chez ce fournisseur.`);
+  setSetting("stt", { url, model, ...(token ? { token: encrypt(token) } : {}) });
+}
+
+export const removeStt = () => setSetting("stt", null);
+
 export async function voices(): Promise<{ voices: { id: string; label: string; lang?: string }[]; default: string } | null> {
   const config = voiceConfig();
   if (!config) return null;
@@ -77,12 +105,14 @@ const EXTENSION = [["webm", "webm"], ["ogg", "ogg"], ["mp4", "mp4"], ["mpeg", "m
 // La langue n'est pas imposée : on parle souvent une autre langue que celle de l'interface, et le modèle
 // « traduirait » au lieu de transcrire.
 export async function listen(audio: ArrayBuffer, mime: string, { hint = "", quick = false } = {}) {
-  const config = voiceConfig();
+  // Ce qu'on dicte part au service de reconnaissance s'il y en a un ; le mot de réveil, jamais.
+  const cloud = quick ? null : sttConfig();
+  const config: Config | null = cloud ?? voiceConfig();
   if (!config) throw new Error("Aucun serveur de voix n'est configuré (Réglages → Voix).");
   const extension = EXTENSION.find(([key]) => mime.includes(key))?.[1] ?? "webm";
   const form = new FormData();
   form.append("file", new Blob([audio], { type: mime || "audio/webm" }), `voix.${extension}`);
-  form.append("model", "whisper-1");
+  form.append("model", cloud?.model ?? "whisper-1");
   if (hint) form.append("prompt", hint);
   // Pokko Chirp : réponse rapide et approximative, pour repérer une phrase de réveil. Les autres serveurs l'ignorent.
   if (quick) form.append("quick", "1");

@@ -8,8 +8,8 @@ import { language, t } from "@/lib/i18n";
 // La voix dans le chat : un micro pour parler, un haut-parleur pour écouter. Le son passe par le
 // serveur de voix (Pokko Chirp) ; sans lui, la lecture se fait avec la voix du navigateur.
 
-export type VoiceStatus = { enabled: boolean; voices: { id: string; label: string; lang?: string }[]; default: string };
-const NONE: VoiceStatus = { enabled: false, voices: [], default: "" };
+export type VoiceStatus = { enabled: boolean; speaks: boolean; handsFree: boolean; cloud: boolean; voices: { id: string; label: string; lang?: string }[]; default: string };
+const NONE: VoiceStatus = { enabled: false, speaks: false, handsFree: false, cloud: false, voices: [], default: "" };
 
 let cached: Promise<VoiceStatus> | null = null;
 export const refreshVoice = () => (cached = fetch("/api/voice").then((r) => (r.ok ? r.json() : NONE), () => NONE));

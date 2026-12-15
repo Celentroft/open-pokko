@@ -319,6 +319,10 @@ A Pok only receives your latest messages (the last 12). Once a conversation runs
 request in their place. The latest exchanges stay word for word. A **new topic** or clearing the conversation
 erases the summary. If the provider is saturated, the summary just waits for the next answer.
 
+The summary is shown in the Pok's notebook (**Summary of the conversation**), where you can **clear** it. If the
+provider's limit still forces part of the conversation to be dropped, a notice under the answer says so. Group chats
+and answers in progress survive leaving and reloading the page: you come back to them where they were.
+
 ## The browser
 
 Each Pok can have a real browser: turn on **Browser** in its notebook. Ask it to look something up or to go to a site: its screen appears in the chat, page by page.

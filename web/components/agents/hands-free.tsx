@@ -66,7 +66,7 @@ export function HandsFree({ agents, view, onOpen, slot }: { agents: any[]; view:
   const latest = useRef({ agents, onOpen });
   latest.current = { agents, onOpen };
   const wakeable = agents.filter((a) => a.wake && !a.paused);
-  const possible = voice.enabled && wakeable.length > 0 && typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+  const possible = voice.handsFree && wakeable.length > 0 && typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
   useEffect(() => setOn(localStorage.getItem(KEY) === "1"), []);
   const toggle = (next: boolean) => {

@@ -15,6 +15,7 @@ import { addFile, documentsOf, documentsPrompt, editDocument, keepFile, listDocu
 import { saveFiles, transcriptText } from "@/lib/server/files";
 import { HANDY_TOOLS } from "@/lib/server/handy-tools";
 import { contextSize, requestBudget } from "@/lib/server/ai";
+import { listen, removeStt, removeVoice, saveStt, saveVoice } from "@/lib/server/voice";
 import { compact, summaryFor, forgetSummary } from "@/lib/server/summary";
 import { parseWindow } from "@/lib/format";
 import { filterRows, numberOf, numericColumns, sortRows, toCsv } from "@/lib/table";
@@ -28,7 +29,7 @@ import { firstMessages, forgetFrom, olderMessages, recentMessages, replaceable, 
 import { createServer } from "node:http";
 import { createHash as sha1 } from "node:crypto";
 import { buildChannel, sendMessage, toMrkdwn } from "@/lib/server/bots";
-import { generateKeyPairSync, sign as rsaSign } from "node:crypto";
+import { generateKeyPairSync, randomUUID, sign as rsaSign } from "node:crypto";
 import { createDevice, poll, receive as nestAnswers } from "@/lib/server/devices";
 import { listRecipes, recipeTools } from "@/lib/server/recipes";
 import { finishTeaching, startTeaching, stopTeaching } from "@/lib/server/teach";
@@ -102,6 +103,9 @@ test("budget : le dernier échange passe avant les outils secondaires", () => {
   assert.equal(small.messages.at(-1).content, "show_chart stp");
   // Rien n'est retiré quand tout tient.
   assert.equal(fit(messages, tools, big * 2).messages[0].content, "Tu es Pip.");
+  // Ce qui a été retiré se compte : de quoi prévenir l'utilisateur.
+  assert.ok(small.cut > 0);
+  assert.equal(fit(messages, tools, big * 2).cut, 0);
 });
 
 test("coupure du fournisseur : reconnue, et l'allègement se défait", () => {
@@ -568,6 +572,7 @@ test("slack : mrkdwn, boutons d'accord", () => {
 // Un faux Slack : l'API web et le Socket Mode (une poignée de main WebSocket à la main).
 async function fakeSlack() {
   const posted: any[] = [];
+  const updated: any[] = [];
   const acks: any[] = [];
   const sockets: any[] = [];
   const server = createServer((request, response) => {
@@ -577,6 +582,7 @@ async function fakeSlack() {
       const body = raw ? JSON.parse(raw) : {};
       const method = request.url!.slice(1);
       const reply = (json: any) => response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(json));
+      if (method === "chat.update") updated.push(body);
       if (method === "auth.test") return reply(request.headers.authorization === "Bearer xoxb-good-token-0123456789abcdef" ? { ok: true, user: "pokko" } : { ok: false, error: "invalid_auth" });
       if (method === "apps.connections.open") return reply(request.headers.authorization?.includes("xapp-good") ? { ok: true, url: `ws://127.0.0.1:${(server.address() as any).port}/ws` } : { ok: false, error: "invalid_auth" });
       if (method === "chat.postMessage") posted.push(body);
@@ -604,7 +610,7 @@ async function fakeSlack() {
   };
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   process.env.POKKO_SLACK_API = `http://127.0.0.1:${(server.address() as any).port}`;
-  return { posted, acks, sockets, send, close: () => { for (const s of sockets) s.destroy(); server.close(); delete process.env.POKKO_SLACK_API; } };
+  return { posted, updated, acks, sockets, send, close: () => { for (const s of sockets) s.destroy(); server.close(); delete process.env.POKKO_SLACK_API; } };
 }
 const until = async (check: () => any, ms = 5000) => {
   for (const end = Date.now() + ms; Date.now() < end; ) {
@@ -638,6 +644,33 @@ test("slack : connexion par Socket Mode, messages du propriétaire seulement", a
     assert.equal(fake.posted.length, 1);
     assert.equal(fake.posted[0].channel, "D1");
     assert.match(fake.posted[0].text, /^⚠️/);
+
+    // Un clic sur « Valider » : seul le propriétaire est écouté, et l'action est faite.
+    const row: any = db().prepare("SELECT * FROM agents WHERE id = ?").get(pip);
+    const ask = async (habit: string) => {
+      const tool = POK_TOOLS.suggest_improvement;
+      const prepared = { ...tool.prepare({ habit }, { row }), input: { habit } };
+      const id = randomUUID();
+      db().prepare("INSERT INTO approvals VALUES (?, ?, ?, 'suggest_improvement', ?, 'pending', NULL, ?)").run(id, owner, pip, JSON.stringify(prepared), Date.now());
+      return id;
+    };
+    const click = (id: string, user: string, answer = "y") => ({ type: "interactive", envelope_id: `c-${user}-${answer}-${id}`, payload: { type: "block_actions", actions: [{ action_id: `a:${answer}:${id}` }], user: { id: user }, channel: { id: "D1" }, message: { ts: "1.1" } } });
+    const status = (id: string) => (db().prepare("SELECT status FROM approvals WHERE id = ?").get(id) as any).status;
+    const first = await ask("Réponds en trois lignes");
+    fake.send(fake.sockets[0], click(first, "U99STRANGER1"));
+    await until(() => fake.acks.length >= 4);
+    assert.equal(status(first), "pending");
+    assert.equal(fake.updated.length, 0);
+    fake.send(fake.sockets[0], click(first, "U01ABCDEF23"));
+    await until(() => fake.updated.length === 1);
+    assert.equal(status(first), "approved");
+    assert.equal((db().prepare("SELECT text FROM memories WHERE agent_id = ?").get(pip) as any).text, "Réponds en trois lignes");
+    assert.equal(fake.updated[0].ts, "1.1");
+    assert.equal(fake.updated[0].blocks.length, 1);
+    const second = await ask("Tutoie-moi toujours");
+    fake.send(fake.sockets[0], click(second, "U01ABCDEF23", "n"));
+    await until(() => fake.updated.length === 2);
+    assert.equal(status(second), "rejected");
 
     // Un message envoyé par un Pok part vers le propriétaire.
     await sendMessage("slack", channel, "Coucou **toi**");
@@ -870,4 +903,46 @@ test("résumé : les échanges trop anciens sont résumés, le reste reste tel q
   startTopic(user, pok);
   assert.equal(summaryFor(user, pok), "");
   forgetSummary(user, pok);
+});
+
+test("voix : la dictée part au service cloud, le mot de réveil reste chez soi", async () => {
+  const http = await import("node:http");
+  const seen: { where: string; model?: string; quick?: boolean; auth?: string }[] = [];
+  const serve = (where: string, models: string[]) =>
+    http.createServer(async (request, response) => {
+      const chunks: Buffer[] = [];
+      for await (const c of request) chunks.push(c);
+      const body = Buffer.concat(chunks).toString("latin1");
+      if (request.url === "/voices") return response.setHeader("content-type", "application/json").end(JSON.stringify({ voices: [] }));
+      if (request.url === "/models") return request.headers.authorization === "Bearer mauvaise" ? response.writeHead(401).end() : response.setHeader("content-type", "application/json").end(JSON.stringify({ data: models.map((id) => ({ id })) }));
+      seen.push({ where, model: body.match(/name="model"\r\n\r\n([^\r]+)/)?.[1], quick: /name="quick"/.test(body), auth: request.headers.authorization });
+      response.setHeader("content-type", "application/json").end(JSON.stringify({ text: ` dit par ${where} ` }));
+    });
+  const local = serve("chirp", []);
+  const cloud = serve("groq", ["whisper-large-v3-turbo"]);
+  await Promise.all([local, cloud].map((s) => new Promise<void>((done) => s.listen(0, "127.0.0.1", done))));
+  const url = (s: any) => `http://127.0.0.1:${s.address().port}`;
+  try {
+    // Seul le cloud : on dicte, mais le mot de réveil n'a nulle part où aller.
+    await assert.rejects(saveStt({ url: url(cloud), model: "whisper-large-v3-turbo", token: "mauvaise" }), /refuse la clé/);
+    await assert.rejects(saveStt({ url: url(cloud), model: "inconnu", token: "bonne" }), /n'existe pas chez/);
+    await assert.rejects(saveStt({ url: url(cloud), model: "", token: "bonne" }), /modèle de transcription/);
+    await saveStt({ url: url(cloud), model: "whisper-large-v3-turbo", token: "bonne" });
+    assert.equal(await listen(new ArrayBuffer(8), "audio/webm"), "dit par groq");
+    assert.deepEqual(seen.at(-1), { where: "groq", model: "whisper-large-v3-turbo", quick: false, auth: "Bearer bonne" });
+    await assert.rejects(listen(new ArrayBuffer(8), "audio/webm", { quick: true }), /Aucun serveur de voix/);
+    // Les deux : la dictée va au cloud, le mot de réveil au serveur local.
+    await saveVoice({ url: url(local) });
+    assert.equal(await listen(new ArrayBuffer(8), "audio/webm"), "dit par groq");
+    assert.equal(await listen(new ArrayBuffer(8), "audio/webm", { quick: true }), "dit par chirp");
+    assert.deepEqual(seen.at(-1), { where: "chirp", model: "whisper-1", quick: true, auth: undefined });
+    // Le cloud retiré : tout revient au serveur local.
+    removeStt();
+    assert.equal(await listen(new ArrayBuffer(8), "audio/webm"), "dit par chirp");
+  } finally {
+    removeStt();
+    removeVoice();
+    local.close();
+    cloud.close();
+  }
 });
