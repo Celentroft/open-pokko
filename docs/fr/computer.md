@@ -45,6 +45,18 @@ Une manipulation réussie dans le navigateur peut devenir un outil : « enregist
 
 Rejouer un outil suit le mode de l'ordinateur : en « Auto », il s'arrête devant un bouton qui envoie, paie ou supprime. Si le site change, le Pok reprend à la main.
 
+### Enseigner une tâche
+
+Tu peux aussi montrer une tâche toi-même. Sur la page **Ordinateurs**, **Enseigner une tâche** : indique la page où elle
+commence, la fenêtre du navigateur de Pokko Nest s'ouvre, avec une petite pastille rouge « Je regarde et j'apprends ». Fais la
+tâche une fois, comme d'habitude, puis reviens ici et clique sur **Terminer**. Open-Pokko liste ce qu'il a vu (pages, clics,
+texte saisi) : nomme l'outil et, pour chaque texte saisi, dis s'il change d'une fois à l'autre (une recherche, un nom…).
+L'outil est créé, et tous tes Poks qui ont un ordinateur peuvent s'en servir, comme de ceux qu'ils fabriquent eux-mêmes.
+
+Tes mots de passe ne sont jamais enregistrés : le navigateur garde ta session. Utilise les liens et boutons de la page (une
+nouvelle adresse tapée en cours de route n'est pas notée). Le rejeu suit le mode de l'ordinateur, comme ci-dessus. Demande
+une version de Pokko Nest plus récente que la 0.1.1 (Linux et macOS, comme le navigateur).
+
 ### Des connecteurs branchés tout seuls
 
 Demande « branche-moi GitHub » et clique **C'est parti** : le navigateur s'ouvre, tu te connectes si besoin, et le reste se fait tout seul (la clé est créée, récupérée et branchée). Pour Notion, Linear et Brave Search, tu crées la clé toi-même dans la fenêtre et elle est ramassée dès qu'elle s'affiche.

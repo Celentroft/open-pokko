@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Camera, Monitor, MonitorPlay, Plus, Terminal, Wrench, X } from "lucide-react";
 import { ConnectComputer } from "@/components/app/connect-computer";
 import { LiveScreen } from "@/components/app/live-screen";
+import { TeachTask } from "@/components/app/teach-task";
 import { Button } from "@/components/ui/button";
 import { useConfirm, useToast } from "@/components/ui/feedback";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -25,7 +26,7 @@ export function Computers({ computers, onChange }: { computers: any[]; onChange:
         {computers.map((c) => (
           <Computer key={c.id} computer={c} onChange={onChange} />
         ))}
-        <Recipes />
+        <Recipes computers={computers} />
         {!computers.length && (
           <EmptyState icon={Monitor} title={t("Aucun ordinateur pour l’instant")} action={connect}>
             {t("Installe Pokko Nest sur ton ordinateur, ou crée un terrier avec Pokko Burrow sur ton serveur.")}
@@ -38,8 +39,9 @@ export function Computers({ computers, onChange }: { computers: any[]; onChange:
 }
 
 // Les outils que les Poks ont fabriqués avec le navigateur.
-function Recipes() {
+function Recipes({ computers }: { computers: any[] }) {
   const [recipes, setRecipes] = useState<any[]>([]);
+  const [teaching, setTeaching] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();
   const load = () => api("recipes").then((r) => setRecipes(r.recipes)).catch(() => {});
@@ -57,10 +59,20 @@ function Recipes() {
     }
   }
 
-  if (!recipes.length) return null;
+  const teach = computers.some((c) => c.web);
+  if (!recipes.length && !teach) return null;
   return (
     <section className="order-last mt-6">
       <SectionTitle>{t("Outils fabriqués par ta bande")}</SectionTitle>
+      {teach && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-card border border-border px-3.5 py-3">
+          <Wrench size={16} className="shrink-0 text-muted-foreground" />
+          <p className="min-w-0 flex-1 text-caption text-muted-foreground">{t("Montre une tâche une fois dans le navigateur : tes Poks la referont d’un coup.")}</p>
+          <Button size="sm" onClick={() => setTeaching(true)}>{t("Enseigner une tâche")}</Button>
+        </div>
+      )}
+      {teaching && <TeachTask computers={computers} onClose={() => setTeaching(false)} onDone={load} />}
+      {recipes.length > 0 && (
       <div className="divide-y divide-border rounded-card border border-border">
       {recipes.map((r) => (
         <div key={r.id} className="flex items-start gap-3 px-3.5 py-3">
@@ -80,6 +92,7 @@ function Recipes() {
         </div>
       ))}
       </div>
+      )}
     </section>
   );
 }

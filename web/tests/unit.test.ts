@@ -24,6 +24,9 @@ import { createServer } from "node:http";
 import { createHash as sha1 } from "node:crypto";
 import { buildChannel, sendMessage, toMrkdwn } from "@/lib/server/bots";
 import { generateKeyPairSync, sign as rsaSign } from "node:crypto";
+import { createDevice, poll, receive as nestAnswers } from "@/lib/server/devices";
+import { listRecipes, recipeTools } from "@/lib/server/recipes";
+import { finishTeaching, startTeaching, stopTeaching } from "@/lib/server/teach";
 import { approvalCard, checkCall, receive } from "@/lib/server/teams";
 import { approvalBlocks, startSlack, stopSlack } from "@/lib/server/slack";
 import { due, NOTHING } from "@/lib/server/initiative";
@@ -685,4 +688,60 @@ test("teams : appels signés par Microsoft, propriétaire seulement", async () =
     delete process.env.POKKO_TEAMS_KEYS;
     delete process.env.POKKO_TEAMS_LOGIN;
   }
+});
+
+test("enseigner une tâche : l'utilisateur fait, l'outil est créé et rejouable", async () => {
+  const user = account("teacher");
+  const nest = createDevice(user, "Mon PC", "linux");
+  // Pokko Nest se déclare : en ligne, avec le navigateur.
+  void poll(nest.id, { mode: "ask", web: true, hello: true }, new AbortController().signal);
+  const jobs: any[] = [];
+  const answer = (job: any, result: any) => {
+    jobs.push(job);
+    nestAnswers(nest.id, job.id, result);
+  };
+  const waitJob = async () => {
+    const job: any = await poll(nest.id, { mode: "ask", web: true }, AbortSignal.timeout(2000));
+    return job;
+  };
+  const starting = startTeaching(user, "wikipedia.org/wiki/Pizza");
+  let job = await waitJob();
+  assert.deepEqual([job.kind, job.args.url, job.approved], ["web_record_start", "https://wikipedia.org/wiki/Pizza", true]);
+  answer(job, { output: "Enregistrement en cours." });
+  await starting;
+
+  const stopping = stopTeaching(user);
+  job = await waitJob();
+  assert.equal(job.kind, "web_record_stop");
+  // L'ouverture arrive en dernier, les saisies sont doublées : tout est remis d'équerre.
+  answer(job, {
+    steps: [
+      { action: "type", kind: "champ", name: "Rechercher", nth: 0, text: "pizz", submit: false },
+      { action: "type", kind: "champ", name: "Rechercher", nth: 0, text: "pizza", submit: true },
+      { action: "note", text: "Un mot de passe n'est jamais enregistré." },
+      { action: "click", kind: "lien", name: "Histoire", nth: 0 },
+      { action: "open", url: "https://wikipedia.org/wiki/Pizza" },
+    ],
+  });
+  const draft: any = await stopping;
+  assert.deepEqual(draft.steps.map((s: any) => s.action), ["open", "type", "click"]);
+  assert.equal(draft.steps[1].text, "pizza");
+  assert.equal(draft.steps[1].submit, true);
+  assert.deepEqual(draft.values, [{ step: 1, name: "Rechercher", value: "pizza" }]);
+  assert.equal(draft.notes.length, 1);
+  await assert.rejects(() => stopTeaching(user), /Aucun enregistrement/);
+
+  // Une valeur qui n'est dans aucune étape ne peut pas être un paramètre ; une adresse piégée est refusée.
+  assert.throws(() => finishTeaching(user, { name: "Chercher", parameters: [{ name: "sujet", value: "pâtes" }], steps: draft.steps }), /n'apparaît dans aucune étape/);
+  assert.throws(() => finishTeaching(user, { name: "x", steps: [{ action: "open", url: "javascript:alert(1)" }] }), /http/);
+  assert.throws(() => finishTeaching(user, { name: "x", steps: [{ action: "open", url: "https://a.fr" }] }), /Rien/);
+
+  finishTeaching(user, { name: "Chercher sur Wikipédia", description: "Cherche un sujet", parameters: [{ name: "sujet", description: "Ce qu'on cherche", value: "pizza" }], steps: draft.steps });
+  const [recipe] = listRecipes(user);
+  assert.deepEqual([recipe.name, recipe.params], ["Chercher sur Wikipédia", ["sujet"]]);
+  assert.match(recipe.steps[1], /\{\{sujet\}\}/);
+  // Les Poks de cet utilisateur qui ont un navigateur le retrouvent comme outil.
+  const tools = recipeTools(user, { computerId: "" });
+  assert.ok("outil_chercher_sur_wikipedia" in tools);
+  assert.equal(jobs.length, 2);
 });

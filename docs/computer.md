@@ -45,6 +45,18 @@ Something done successfully in the browser can become a tool: “save that”. Y
 
 Replaying a tool follows the computer's mode: in “Auto”, it stops at a button that sends, pays or deletes. If the site changes, the Pok takes over by hand.
 
+### Teach a task
+
+You can also show a task yourself. On the **Computers** page, **Teach a task**: enter the page where it starts and the
+Pokko Nest browser window opens, with a small red “Watching and learning” note. Do the task once, as usual, then come back
+and click **Finish**. Open-Pokko lists what it saw (pages, clicks, text typed): name the tool, and for each text you typed,
+say whether it changes each time (a search, a name…). The tool is created, and all your Poks that have a computer can use
+it, like the ones they make themselves.
+
+Your passwords are never recorded: the browser keeps your session. Use the page's own links and buttons (typing a new
+address in the middle isn't recorded). Replaying follows the computer's mode, as above. Requires an up-to-date Pokko Nest (newer than 0.1.1)
+(Linux and macOS, like the browser).
+
 ### Connectors that set themselves up
 
 Ask “connect GitHub for me” and click **Let's go**: the browser opens, you sign in if needed, and the rest happens on its own (the key is created, collected and connected). For Notion, Linear and Brave Search, you create the key yourself in the window, and it is picked up as soon as it appears.

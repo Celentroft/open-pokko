@@ -151,6 +151,67 @@ function asTool(recipe: Recipe) {
 
 const string = (description: string) => ({ type: "string", description });
 
+const MAX_TAUGHT = 30;
+const text = (value: unknown, max: number) => String(value ?? "").slice(0, max);
+
+// Des étapes venues d'ailleurs (un enregistrement fait à la main) : la forme et les tailles sont revérifiées.
+export function cleanSteps(input: unknown): Step[] {
+  if (!Array.isArray(input)) throw new Error("Aucune étape.");
+  const steps: Step[] = [];
+  for (const raw of input as any[]) {
+    if (raw?.action === "open") {
+      const url = text(raw.url, 500).trim();
+      if (!/^https?:\/\/[^\s/]+/i.test(url)) throw new Error("Seules les adresses web (http, https) s'ouvrent.");
+      steps.push({ action: "open", url });
+    } else if (raw?.action === "click" || raw?.action === "type") {
+      const at = { kind: text(raw.kind, 40), name: text(raw.name, 120), nth: Math.min(50, Math.max(0, Math.floor(Number(raw.nth) || 0))) };
+      if (!at.kind || !at.name) continue;
+      const last = steps.at(-1);
+      if (raw.action === "click") steps.push({ action: "click", ...at });
+      // Le même champ rempli plusieurs fois d'affilée : seul le dernier texte compte, et la touche Entrée si elle a servi.
+      else if (last?.action === "type" && last.kind === at.kind && last.name === at.name && last.nth === at.nth) {
+        last.text = text(raw.text, 2000);
+        last.submit = last.submit || raw.submit === true;
+      } else steps.push({ action: "type", ...at, text: text(raw.text, 2000), submit: raw.submit === true });
+    }
+  }
+  // La première étape ouvre la page, où que l'enregistrement l'ait notée.
+  const first = steps.findIndex((s) => s.action === "open");
+  if (first < 0) throw new Error("L'enregistrement ne contient aucune page ouverte.");
+  const [open] = steps.splice(first, 1);
+  steps.unshift(open);
+  if (steps.length < 2) throw new Error("Rien n'a été enregistré : fais la tâche dans la fenêtre, puis termine.");
+  if (steps.length > MAX_TAUGHT) throw new Error(`Trop d'étapes (${MAX_TAUGHT} au plus) : enseigne une tâche plus courte.`);
+  return steps;
+}
+
+// Un outil à partir d'un chemin (suivi par un Pok, ou enseigné), avec les valeurs qui changeront d'une fois à l'autre.
+export function buildRecipe(userId: number, input: { name?: unknown; description?: unknown; parameters?: unknown }, trace: Step[]) {
+  const name = String(input.name ?? "").trim().slice(0, 40);
+  if (!slug(name)) throw new Error("Donne un nom à l'outil.");
+  if (!trace.length) throw new Error("Il n'y a rien à enregistrer : fais d'abord la manipulation avec computer_web_open et la suite.");
+  if (rows(userId).length >= MAX_RECIPES) throw new Error("Trop d'outils fabriqués : supprimes-en d'abord.");
+  const params = (Array.isArray(input.parameters) ? input.parameters : [])
+    .slice(0, 6)
+    .map((p: any) => ({ name: slug(p.name), description: String(p.description ?? p.name).slice(0, 200), value: String(p.value ?? "").trim() }))
+    .filter((p: any) => p.name && p.value);
+  const steps = generalise(trace, params);
+  // L'adresse de départ doit rester fixe : un paramètre ne choisit jamais le site.
+  const first = steps[0] as { url: string };
+  if (/^[a-z]+:\/\/[^/?#]*\{\{/i.test(first.url) || !/^(https?:\/\/)?[^{]/i.test(first.url)) throw new Error("Le nom du site ne peut pas être un paramètre.");
+  return { name, description: String(input.description ?? "").slice(0, 300), params: params.map(({ value, ...p }: any) => p), steps };
+}
+
+// Même nom : le nouvel outil remplace l'ancien.
+export function storeRecipe(userId: number, recipe: { name: string; description: string; params: any[]; steps: Step[] }) {
+  const old = rows(userId).find((r) => slug(r.name) === slug(recipe.name));
+  if (old) removeRecipe(userId, old.id);
+  db()
+    .prepare("INSERT INTO recipes (id, user_id, name, description, params, steps, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run(randomUUID(), userId, recipe.name, recipe.description, JSON.stringify(recipe.params), JSON.stringify(recipe.steps), Date.now());
+  return `Outil « ${recipe.name} » créé : outil_${slug(recipe.name)}.`;
+}
+
 const save = {
   label: "Fabriquer un outil",
   icon: "write",
@@ -176,20 +237,8 @@ const save = {
   chip: (a: any) => String(a.name ?? "").slice(0, 60),
   approval: true,
   prepare(args: any, context: any) {
-    const name = String(args.name ?? "").trim().slice(0, 40);
-    if (!slug(name)) throw new Error("Donne un nom à l'outil.");
-    const trace = path(context.row.id);
-    if (!trace.length) throw new Error("Il n'y a rien à enregistrer : fais d'abord la manipulation avec computer_web_open et la suite.");
-    if (rows(context.user.id).length >= MAX_RECIPES) throw new Error("Trop d'outils fabriqués : supprimes-en d'abord.");
-    const params = (Array.isArray(args.parameters) ? args.parameters : [])
-      .slice(0, 6)
-      .map((p: any) => ({ name: slug(p.name), description: String(p.description ?? p.name).slice(0, 200), value: String(p.value ?? "").trim() }))
-      .filter((p: any) => p.name && p.value);
-    const steps = generalise(trace, params);
-    // L'adresse de départ doit rester fixe : un paramètre ne choisit jamais le site.
-    const first = steps[0] as { url: string };
-    if (/^[a-z]+:\/\/[^/?#]*\{\{/i.test(first.url) || !/^(https?:\/\/)?[^{]/i.test(first.url)) throw new Error("Le nom du site ne peut pas être un paramètre.");
-    const recipe = { name, description: String(args.description ?? "").slice(0, 300), params: params.map(({ value, ...p }: any) => p), steps };
+    const recipe = buildRecipe(context.user.id, args, path(context.row.id));
+    const { name, steps } = recipe;
     return {
       args: recipe,
       title: `Créer l’outil « ${name} »`,
@@ -200,15 +249,7 @@ const save = {
       ],
     };
   },
-  execute(recipe: any, context: any) {
-    // Même nom : le nouvel outil remplace l'ancien.
-    const old = rows(context.user.id).find((r) => slug(r.name) === slug(recipe.name));
-    if (old) removeRecipe(context.user.id, old.id);
-    db()
-      .prepare("INSERT INTO recipes (id, user_id, name, description, params, steps, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(randomUUID(), context.user.id, recipe.name, recipe.description, JSON.stringify(recipe.params), JSON.stringify(recipe.steps), Date.now());
-    return `Outil « ${recipe.name} » créé : outil_${slug(recipe.name)}.`;
-  },
+  execute: (recipe: any, context: any) => storeRecipe(context.user.id, recipe),
 };
 
 // Pour un Pok qui a un navigateur : de quoi fabriquer des outils, et ceux déjà fabriqués.
