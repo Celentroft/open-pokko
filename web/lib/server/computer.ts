@@ -344,5 +344,10 @@ export function computerPrompt(userId: number, config: any) {
         : " Quand l'utilisateur te demande d'ouvrir un site ou une application, ou de faire une recherche, fais-le sur son bureau pour qu'il te voie : computer_open puis la souris et le clavier. read_page, web_search et browser_open ne lui montrent rien sur son écran.") +
       " Sur l'ordinateur de l'utilisateur, tu es chez lui : ne touche qu'à ce que sa demande nécessite. Ne clique jamais dans les fenêtres d'Open-Pokko ou de Pokko Nest, ni sur un bouton d'autorisation. Avant d'envoyer, d'acheter, de publier ou de supprimer quoi que ce soit, demande-lui.";
   }
+  // Un PC relié mais sans souris ni clavier : le Pok doit le dire, pas chercher ailleurs (les serveurs, c'est autre chose).
+  const shut = computers.filter((c) => !c.burrow && c.online && !c.desktop).map((c) => c.name);
+  if (shut.length) {
+    prompt += ` La souris et le clavier de ${shut.join(", ")} sont éteints : tu ne peux pas piloter son bureau. Si l'utilisateur te le demande, dis-lui d'activer « Souris et clavier » dans Pokko Nest (sur son PC), puis de te redemander. Ne confonds pas son ordinateur avec ses serveurs : ils n'ont pas d'écran.`;
+  }
   return prompt;
 }
