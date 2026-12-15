@@ -1159,6 +1159,7 @@ const en: Record<string, string> = {
   "Lui donner un bureau": "Give it a desktop",
   "Brancher la boîte mail": "Connect the mailbox",
   "Choisir le Pok": "Choose the Pok",
+  "Branche {0}": "Connect {0}",
   "Qui s’en occupe ?": "Who takes care of it?",
   "Cliquer sur un texte": "Click on text",
   "Récupérer un fichier": "Get a file",

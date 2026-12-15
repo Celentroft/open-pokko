@@ -473,7 +473,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
             ) : view === "shop" ? (
               <Shop onInstalled={async (id) => { await reload(); go(id); }} />
             ) : view === "connectors" && isAdmin ? (
-              <Connectors agents={data.agents} />
+              <Connectors agents={data.agents} computers={data.computers} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} />
             ) : view === "computers" ? (
               <Computers computers={data.computers} onChange={reload} />
             ) : view === "agenda" ? (

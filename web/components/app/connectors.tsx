@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, KeyRound, Plug, Plus, Search, Server, Zap } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { ConnectorLogo } from "@/components/app/connector-logo";
+import { HandOffButton, MISSING, useHandOff, whoCan } from "@/components/app/hand-off";
 import { Hooks } from "@/components/app/hooks";
 import { Servers } from "@/components/app/servers";
 import { Button } from "@/components/ui/button";
@@ -46,7 +47,9 @@ async function connect(body: any) {
 }
 
 // Tout ce qui relie les Poks au reste : des services, les serveurs de l'utilisateur, et des adresses qui les déclenchent.
-export function Connectors({ agents }: { agents: any[] }) {
+type HandOff = { computers: any[]; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void> };
+
+export function Connectors({ agents, computers, onAsk, onAllow }: { agents: any[] } & HandOff) {
   const [list, setList] = useState<any[] | null>(null);
   const [error, setError] = useState("");
   const [installing, setInstalling] = useState<Connector | "custom" | null>(null);
@@ -181,6 +184,10 @@ export function Connectors({ agents }: { agents: any[] }) {
       {installing && (
         <Install
           entry={installing === "custom" ? null : installing}
+          agents={agents}
+          computers={computers}
+          onAsk={onAsk}
+          onAllow={onAllow}
           onClose={() => setInstalling(null)}
           onDone={async (id) => {
             await load();
@@ -194,7 +201,10 @@ export function Connectors({ agents }: { agents: any[] }) {
   );
 }
 
-function Install({ entry, onClose, onDone }: { entry: Connector | null; onClose: () => void; onDone: (id: string) => Promise<void> }) {
+function Install({ entry, agents, computers, onAsk, onAllow, onClose, onDone }: { entry: Connector | null; agents: any[]; onClose: () => void; onDone: (id: string) => Promise<void> } & HandOff) {
+  // Un service à connexion (OAuth) : un Pok le branche dans son navigateur, l'utilisateur choisit lequel.
+  const { able, missing } = whoCan(agents, computers);
+  const { agent, choose } = useHandOff(able);
   const [values, setValues] = useState<Record<string, string>>({});
   const [form, setForm] = useState({ name: "", transport: "http", url: "", headers: "", command: "", env: "" });
   const [busy, setBusy] = useState(false);
@@ -225,9 +235,12 @@ function Install({ entry, onClose, onDone }: { entry: Connector | null; onClose:
           <>
             <p className="text-muted-foreground">{entry.tagline}</p>
             {entry.transport === "oauth" && (
-              <p>
-                {t("Tes Poks s’en chargent : ouvre la discussion avec un Pok qui a un ordinateur (navigateur activé dans Pokko Nest) et dis-lui")} <strong>{t("« Branche {0} »", entry.name)}</strong>.
-              </p>
+              <div className="flex items-center gap-4 rounded-card border border-border bg-surface p-4 max-sm:flex-col max-sm:items-start">
+                <p className="min-w-0 flex-1 text-ui text-muted-foreground">
+                  {missing ? MISSING[missing] : agent.computer ? t("{0} fait toute la configuration devant toi. Tu n’as qu’à te connecter et autoriser.", agent.name) : t("{0} fait toute la configuration devant toi. Il aura accès à ton ordinateur, dans les limites choisies dans Pokko Nest.", agent.name)}
+                </p>
+                {agent && <HandOffButton able={able} agent={agent} choose={choose} text={t("Branche {0}", entry.name)} onAsk={onAsk} onAllow={onAllow} onDone={onClose} />}
+              </div>
             )}
             {entry.steps && <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-caption text-muted-foreground">{entry.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
             {way.help && (
