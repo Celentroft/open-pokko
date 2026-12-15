@@ -71,7 +71,36 @@ export async function readPages(name: string, bytes: Buffer): Promise<{ paged: b
   }
   if (bytes.includes(0)) throw new Error("ce type de fichier ne se lit pas (PDF, Word, PowerPoint, texte ou image)");
   const text = decode(bytes);
-  return { paged: false, pages: [/\.html?$/i.test(name) ? htmlToText(text).text : /\.rtf$/i.test(name) ? rtfText(text) : text] };
+  const transcript = /\.(vtt|srt)$/i.test(name) ? transcriptText(text) : "";
+  return { paged: false, pages: [transcript || (/\.html?$/i.test(name) ? htmlToText(text).text : /\.rtf$/i.test(name) ? rtfText(text) : text)] };
+}
+
+// Une transcription de réunion (Zoom, Teams, Meet : .vtt ou .srt) devient un dialogue lisible : « [00:12:03] Nom : ce qui a été dit »,
+// sans numéros de séquence ni balises, et la parole d'une même personne est recollée.
+export function transcriptText(raw: string) {
+  const turns: { at: string; who: string; said: string }[] = [];
+  const clock = /^(?:(\d{1,2}):)?(\d{2}):(\d{2})[.,]\d{1,3}\s*-->/;
+  let at = "";
+  for (const block of raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split(/\n{2,}/)) {
+    const lines = block.split("\n");
+    const stamp = lines.findIndex((l) => clock.test(l.trim()));
+    // L'en-tête WEBVTT, les NOTE et les STYLE n'ont pas d'horaire : on les laisse.
+    if (stamp < 0) continue;
+    const [, h = "0", m, s] = lines[stamp].trim().match(clock)!;
+    at = `${h.padStart(2, "0")}:${m}:${s}`;
+    // Teams : <v Nom>texte</v>. Zoom : « Nom: texte ».
+    const text = lines.slice(stamp + 1).join(" ").replace(/\{\\an\d\}/g, "");
+    const voiced = text.match(/^<v(?:\.\w+)*\s+([^>]+)>/);
+    const clean = text.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    const named = !voiced && clean.match(/^([^:]{1,40}?):\s+(.*)$/);
+    const who = (voiced?.[1] ?? named?.[1] ?? "").trim();
+    const said = named ? named[2] : clean;
+    if (!said) continue;
+    const last = turns.at(-1);
+    if (last && who === last.who) last.said += ` ${said}`;
+    else turns.push({ at, who, said });
+  }
+  return turns.map((t) => `[${t.at}]${t.who ? ` ${t.who} :` : ""} ${t.said}`).join("\n");
 }
 
 // Le texte d'un RTF, sans sa mise en forme.

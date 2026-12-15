@@ -12,7 +12,7 @@ import { insertAgent } from "@/lib/server/agents";
 import { citedSources, linkSources } from "@/lib/documents";
 import { activate, insertProvider, listProviders } from "@/lib/server/ai";
 import { addFile, documentsOf, documentsPrompt, editDocument, keepFile, listDocuments, pageText, readableDocument, removeDocument, saveDocument, searchPassages, split } from "@/lib/server/documents";
-import { saveFiles } from "@/lib/server/files";
+import { saveFiles, transcriptText } from "@/lib/server/files";
 import { exportPok, importPok } from "@/lib/server/pok-file";
 import { backups, noteTrouble, moveBackup, recovered, relay, setBackup, troubleKind } from "@/lib/server/relay";
 import { isCutOff } from "@/lib/server/ai";
@@ -744,4 +744,12 @@ test("enseigner une tâche : l'utilisateur fait, l'outil est créé et rejouable
   const tools = recipeTools(user, { computerId: "" });
   assert.ok("outil_chercher_sur_wikipedia" in tools);
   assert.equal(jobs.length, 2);
+});
+
+test("une transcription VTT ou SRT devient un dialogue lisible", () => {
+  const vtt = "WEBVTT\n\nNOTE un commentaire\n\n1\n00:00:01.000 --> 00:00:03.000\n<v Alice>Bonjour à tous.</v>\n\n2\n00:00:03.500 --> 00:00:05.000\n<v Alice>On commence.</v>\n\n3\n00:01:05.000 --> 00:01:07.000\n<v Bob>D'accord, je m'en charge.</v>\n";
+  assert.equal(transcriptText(vtt), "[00:00:01] Alice : Bonjour à tous. On commence.\n[00:01:05] Bob : D'accord, je m'en charge.");
+  const srt = "1\r\n00:00:01,000 --> 00:00:02,000\r\nClaire: Salut\r\n\r\n2\r\n01:02:03,000 --> 01:02:04,000\r\nSans nom ici\r\n";
+  assert.equal(transcriptText(srt), "[00:00:01] Claire : Salut\n[01:02:03] Sans nom ici");
+  assert.equal(transcriptText("pas une transcription"), "");
 });

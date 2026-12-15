@@ -155,6 +155,10 @@ depuis la page **Documents**, son Carnet, ou une pièce jointe du chat (« Garde
   tu l'ouvres, document par document.
 - **Sources** : les numéros dans la réponse ouvrent le passage cité. Vérifie-les quand c'est important : un
   modèle peut mal lire.
+- **Transcriptions de réunion** : un fichier `.vtt` ou `.srt` (Zoom, Teams, Meet) est nettoyé en dialogue
+  lisible, intervenant par intervenant. Joins-le et tape `/reunion` : résumé, décisions, actions (qui, quoi,
+  pour quand), questions ouvertes, puis rappels et message de suivi proposés pour validation. Pokko ne
+  rejoint pas les appels lui-même : il travaille à partir de la transcription de ton outil.
 - Renvoyer un fichier du même nom le met à jour. Effacer une conversation ne touche pas aux documents.
 
 Seul le texte est gardé, dans la base : conserve tes originaux. La recherche se fait sur ton serveur, par

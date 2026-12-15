@@ -1676,6 +1676,9 @@ const en: Record<string, string> = {
   "Nom du paramètre": "Parameter name",
   "Créer l’outil": "Create the tool",
   "Montre une tâche une fois dans le navigateur : tes Poks la referont d’un coup.": "Show a task once in the browser: your Poks will redo it in one go.",
+  "/reunion": "/meeting",
+  "Compte rendu d’une réunion": "Meeting notes",
+  "Voici la transcription d’une réunion (en pièce jointe ou collée ci-dessous). Donne-moi : l’essentiel en cinq lignes, les décisions, les actions (qui, quoi, pour quand) et les questions restées ouvertes. Puis propose-moi les rappels à créer et un message de suivi pour les participants, sans rien envoyer sans mon accord.": "Here is the transcript of a meeting (attached or pasted below). Give me: the gist in five lines, the decisions, the action items (who, what, by when) and the open questions. Then suggest the reminders to create and a follow-up message for the participants, without sending anything without my approval.",
 };
 
 export default en;

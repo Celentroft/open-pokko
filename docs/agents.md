@@ -155,6 +155,10 @@ from the **Documents** page, its Notebook, or a chat attachment (“Keep in its 
   you open it, document by document.
 - **Sources**: the numbers in the answer open the quoted passage. Check them when it matters: a
   model can misread.
+- **Meeting transcripts**: a `.vtt` or `.srt` file (Zoom, Teams, Meet) is cleaned up into a readable
+  dialogue, speaker by speaker. Attach it and type `/meeting`: summary, decisions, actions (who, what,
+  by when), open questions, then reminders and a follow-up message offered for your approval.
+  Pokko doesn't join calls itself: it works from the transcript your tool produced.
 - Sending a file with the same name again updates it. Clearing a conversation doesn't touch the documents.
 
 Only the text is kept, in the database: keep your originals. The search runs on your server, by

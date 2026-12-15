@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, LifeBuoy, Lightbulb, MessageSquarePlus, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote, Zap } from "lucide-react";
+import { Video, ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, LifeBuoy, Lightbulb, MessageSquarePlus, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote, Zap } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
@@ -48,6 +48,7 @@ const COMMANDS = [
   { name: t("/memoire"), desc: t("Ce que tu sais de moi"), prompt: t("Qu’est-ce que tu as retenu sur moi ?"), icon: History, short: t("Ce que tu sais de moi") },
   { name: t("/rappels"), desc: t("Mes rappels en attente"), prompt: t("Quels sont mes rappels en attente ?"), icon: Hourglass, short: t("Mes rappels") },
   { name: t("/capacites"), desc: t("Ce que tu sais faire"), prompt: t("Qu’est-ce que tu sais faire ? Réponds en quelques points."), icon: Sparkles, short: t("Que sais-tu faire ?") },
+  { name: t("/reunion"), desc: t("Compte rendu d’une réunion"), prompt: t("Voici la transcription d’une réunion (en pièce jointe ou collée ci-dessous). Donne-moi : l’essentiel en cinq lignes, les décisions, les actions (qui, quoi, pour quand) et les questions restées ouvertes. Puis propose-moi les rappels à créer et un message de suivi pour les participants, sans rien envoyer sans mon accord."), icon: Video },
   { name: "/pok", desc: t("Créer un nouveau Pok"), prompt: t("Crée-moi un Pok qui "), icon: Egg },
   { name: t("/debat"), desc: t("Faire discuter les Poks entre eux"), prompt: t("Faites une discussion de groupe entre vous sur : "), icon: MessagesSquare },
 ];
