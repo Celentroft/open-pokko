@@ -7,11 +7,13 @@ import { dropRole, refreshDiscord } from "@/lib/server/discord";
 import { refreshSlack } from "@/lib/server/slack";
 import { refreshTelegram } from "@/lib/server/telegram";
 import { decrypt } from "@/lib/server/secret";
+import { forgetSummary } from "@/lib/server/summary";
 import { accessibleAgent } from "@/lib/server/team";
 
 const clearMessages = (userId, agentId) => {
   db().prepare("DELETE FROM activity WHERE agent_id = ? AND user_id = ? AND kind IN ('message', 'reply', 'topic')").run(agentId, userId);
   db().prepare("DELETE FROM files WHERE agent_id = ? AND user_id = ?").run(agentId, userId);
+  forgetSummary(userId, agentId);
 };
 
 export const PATCH = authed(async ({ user, body, params }) => {

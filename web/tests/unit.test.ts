@@ -15,6 +15,7 @@ import { addFile, documentsOf, documentsPrompt, editDocument, keepFile, listDocu
 import { saveFiles, transcriptText } from "@/lib/server/files";
 import { HANDY_TOOLS } from "@/lib/server/handy-tools";
 import { contextSize, requestBudget } from "@/lib/server/ai";
+import { compact, summaryFor, forgetSummary } from "@/lib/server/summary";
 import { parseWindow } from "@/lib/format";
 import { filterRows, numberOf, numericColumns, sortRows, toCsv } from "@/lib/table";
 import { exportPok, importPok } from "@/lib/server/pok-file";
@@ -836,4 +837,37 @@ test("fenêtre de contexte : les noms de chaque fournisseur, et ce qu'on tape", 
   const small = { id: "q", contexts: JSON.stringify({ m: 8192 }) };
   assert.equal(requestBudget(small, "m"), Math.floor(8192 * 0.85) - 1500);
   assert.equal(requestBudget({ id: "q2", contexts: "{}" }, "m"), undefined);
+});
+
+test("résumé : les échanges trop anciens sont résumés, le reste reste tel quel", async () => {
+  const user = account("resume");
+  const pok = insertAgent(user, sanitizeConfig({ name: "Rémi", type: "assistant" }));
+  const asked: string[] = [];
+  const ask = async (_: string, text: string) => (asked.push(text), `Résumé n°${asked.length}`);
+  const talk = (n: number) => { for (let i = 0; i < n; i++) { say(user, pok, "message", { from: "user", text: `question ${asked.length}-${i}` }); say(user, pok, "reply", { from: "agent", text: `réponse ${asked.length}-${i}` }); } };
+  // Douze messages ou moins : rien à résumer.
+  talk(6);
+  assert.equal(await compact(user, pok, ask), false);
+  assert.equal(summaryFor(user, pok), "");
+  // Au-delà : tout sauf les huit derniers part dans le résumé.
+  talk(1);
+  assert.equal(await compact(user, pok, ask), true);
+  assert.equal(summaryFor(user, pok), "Résumé n°1");
+  assert.match(asked[0], /\(aucun\)/);
+  assert.match(asked[0], /Utilisateur : question 0-0/);
+  assert.doesNotMatch(asked[0], /question 0-6/);
+  // Plus tard, le résumé précédent est repris et complété.
+  assert.equal(await compact(user, pok, ask), false);
+  talk(3);
+  assert.equal(await compact(user, pok, ask), true);
+  assert.match(asked[1], /Résumé actuel :\nRésumé n°1/);
+  assert.equal(summaryFor(user, pok), "Résumé n°2");
+  // Une panne du modèle ne casse rien : l'ancien résumé reste.
+  talk(5);
+  assert.equal(await compact(user, pok, async () => { throw new Error("saturé"); }), false);
+  assert.equal(summaryFor(user, pok), "Résumé n°2");
+  // Un nouveau sujet, ou un effacement : le résumé ne suit plus.
+  startTopic(user, pok);
+  assert.equal(summaryFor(user, pok), "");
+  forgetSummary(user, pok);
 });

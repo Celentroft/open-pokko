@@ -91,6 +91,8 @@ peut choisir son modèle.
 (platform.claude.com). La réflexion du modèle s'affiche dans le chat, et le cache des requêtes est activé. Les forfaits
 Max, Ultra et Team incluent des crédits API mensuels, que cette clé utilise.
 
+**NVIDIA NIM** (build.nvidia.com) est aussi tout prêt : colle ta clé `nvapi-…` et les modèles se chargent.
+
 On trouve aussi tout prêts **OpenCode Zen** et **OpenCode Go** (l'abonnement d'OpenCode), avec
 une clé API OpenCode.
 
@@ -307,7 +309,17 @@ consomme des tokens.
 
 Si le fournisseur refuse une requête trop grosse (erreur 413, fréquente avec l'offre gratuite de
 Groq), Open-Pokko la réduit (historique, résultats d'outils, descriptions puis outils secondaires) et la
-renvoie. La limite est retenue jusqu'au redémarrage.
+renvoie. La limite est retenue jusqu'au redémarrage. Quand le fournisseur annonce la fenêtre de contexte
+d'un modèle, elle s'affiche à côté du modèle (**Réglages → Fournisseurs IA**) et les requêtes sont dimensionnées
+dessus. Sinon, clique **Le renseigner** et tape le chiffre (`128k`, `1,5M`…).
+
+## Conversations longues
+
+Un Pok ne reçoit que tes derniers messages (les 12 derniers). Quand la conversation est plus longue, les plus
+anciens sont **résumés** par le modèle lui-même, après une réponse et sans que personne attende, et le résumé
+accompagne chaque requête à leur place. Les derniers échanges restent mot pour mot. Un **nouveau sujet** ou
+l'effacement de la conversation efface le résumé. Si le fournisseur est saturé, le résumé attend la réponse
+suivante.
 
 ## Le navigateur
 

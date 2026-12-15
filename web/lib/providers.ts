@@ -12,6 +12,7 @@ export const PRESETS: { name: string; baseUrl: string; needsKey: boolean; subscr
   { name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", needsKey: true },
   { name: "Groq", baseUrl: "https://api.groq.com/openai/v1", needsKey: true },
   { name: "Mistral", baseUrl: "https://api.mistral.ai/v1", needsKey: true },
+  { name: "NVIDIA NIM", baseUrl: "https://integrate.api.nvidia.com/v1", needsKey: true },
   { name: "Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", needsKey: true },
   { name: "OmniRoute", baseUrl: "http://localhost:20128/v1", needsKey: false },
   { name: "Ollama", baseUrl: "http://localhost:11434/v1", needsKey: false },

@@ -91,6 +91,8 @@ can choose its model.
 (platform.claude.com). The model's reasoning shows in the chat, and prompt caching is on. The Max, Ultra and
 Team plans include monthly API credits, which this key uses.
 
+**NVIDIA NIM** (build.nvidia.com) is ready-made too: paste your `nvapi-…` key and the models load.
+
 Ready-made choices also include **OpenCode Zen** and **OpenCode Go** (OpenCode's subscription), with
 an OpenCode API key.
 
@@ -306,7 +308,16 @@ uses tokens.
 
 If the provider refuses a request that is too big (error 413, common on Groq's free
 plan), Open-Pokko shrinks it (history, tool results, descriptions then secondary tools) and
-sends it again. The limit is remembered until the next restart.
+sends it again. The limit is remembered until the next restart. Whenever the provider states a model's
+context window, it is shown next to the model (**Settings → AI providers**), and requests are sized from it. If it
+doesn't, click **Set it** and type the figure (`128k`, `1.5M`…).
+
+## Long conversations
+
+A Pok only receives your latest messages (the last 12). Once a conversation runs longer, the oldest ones are
+**summarised** by the model itself, after an answer and without anyone waiting, and the summary travels with every
+request in their place. The latest exchanges stay word for word. A **new topic** or clearing the conversation
+erases the summary. If the provider is saturated, the summary just waits for the next answer.
 
 ## The browser
 

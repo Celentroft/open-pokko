@@ -363,3 +363,17 @@ test("la fenêtre de contexte : celle du fournisseur, ou celle qu'on fixe", asyn
   await json(`api/providers/${main.id}`, "PATCH", { refresh: true });
   assert.deepEqual((await provider()).contexts, { demo: 8192 });
 });
+
+test("une longue conversation : les anciens échanges sont résumés, et le résumé suit", async () => {
+  const id = await hire("Noa");
+  for (let i = 0; i < 7; i++) await chat(id, `message ${i}`);
+  // Le résumé se fait après la réponse, sans que personne l'attende.
+  await new Promise((done) => setTimeout(done, 1500));
+  await chat(id, "et la suite ?");
+  assert.match(seen[0].content, /Résumé de ce qui s'est dit plus tôt/);
+  assert.match(seen[0].content, /D’accord\./);
+  // Effacer la conversation efface aussi son résumé.
+  await json(`api/agents/${id}`, "PATCH", { clearMessages: true });
+  await chat(id, "on repart");
+  assert.doesNotMatch(seen[0].content, /Résumé de ce qui s'est dit plus tôt/);
+});

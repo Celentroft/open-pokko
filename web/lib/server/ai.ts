@@ -267,6 +267,15 @@ export async function testProvider(provider) {
   return Date.now() - started;
 }
 
+// Une question au modèle, sans outils ni flux : un résumé, par exemple. N'attend jamais son tour : si le
+// fournisseur est saturé, la question est abandonnée plutôt que de retarder les vraies réponses.
+export async function askOnce(provider, model, system: string, text: string): Promise<string> {
+  const response = await post(provider, { model, messages: [{ role: "system", content: system }, { role: "user", content: text }], stream: false }, 90_000, undefined, 0);
+  const json = await response.json().catch(() => null);
+  const out = json?.choices?.[0]?.message?.content;
+  return typeof out === "string" ? out : "";
+}
+
 // Le modèle a appelé un outil qui n'existe pas (ou mal formé) : Groq et d'autres rejettent alors toute la réponse.
 export const isBadToolCall = (error) => /tool call validation failed|tool_use_failed|not in request\.tools|failed to call a function/i.test(error?.message ?? "");
 
