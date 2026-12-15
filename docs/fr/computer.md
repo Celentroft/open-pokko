@@ -9,6 +9,7 @@ Deux façons d'en donner un. Le bouton **Relier un ordinateur**, dans la page Or
 | Où | un conteneur sur un serveur | ta machine |
 | Terminal et fichiers | oui | oui |
 | Voir l'écran, cliquer, taper | oui | si tu actives « Souris et clavier » |
+| Navigateur piloté par le Pok (connexion de Gmail, Agenda…) | oui, sur son bureau | si tu actives « Navigateur » |
 | Mode par défaut | Sans limite | Demander |
 | Marche quand ton PC est éteint | oui | non |
 
@@ -21,6 +22,8 @@ cd burrow
 ```
 
 Dans **Ordinateurs**, « Ouvrir le bureau » montre l'écran en direct. Tu peux y cliquer et taper pour prendre la main.
+
+Le terrier a aussi le **navigateur** que pilotent les Poks (le même que celui de Nest) : demande à un Pok « Connecte Gmail et Google Agenda ». Une fenêtre s'ouvre sur le bureau du terrier : connecte-toi dedans toi-même, depuis « Ouvrir le bureau », puis ferme-la. Ton mot de passe et ton code à deux facteurs ne passent jamais par le Pok.
 
 Pour que le Pok voie l'écran, choisis un modèle qui lit les images.
 

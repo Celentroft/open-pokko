@@ -1,4 +1,5 @@
 import { CATALOG } from "@/lib/connectors";
+import { computersOf } from "./computer";
 import { GOOGLE } from "./google";
 import { connectGoogle } from "./google-setup";
 import { addApi, addConnector, listConnectors } from "./mcp";
@@ -78,9 +79,11 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
     approval: true,
     // Dure le temps que l'utilisateur se connecte : le bouton n'attend pas la fin.
     background: true,
-    prepare(args: any, { user }: any) {
+    prepare(args: any, { user, row }: any) {
       admin(user);
       const google = Object.hasOwn(GOOGLE, args.connector);
+      // Sur un terrier, la fenêtre s'ouvre dans son bureau : on la voit depuis la page Ordinateurs.
+      const burrow = computersOf(user.id, JSON.parse(row.config)).some((c) => c.web && c.burrow);
       const service = google
         ? { todo: "Google demande que tu te connectes dans une fenêtre à part : connecte-toi, puis ferme-la. Ensuite clique « Autoriser » à la fin. Je fais la configuration (compte 5 minutes la première fois) ; si un bouton me résiste, je te l’indique dans la page.", rights: { "google-calendar": "Lire et modifier tes événements.", gmail: "Lire tes mails, écrire des brouillons et en envoyer (toujours après ton accord).", "google-drive": "Lire tes fichiers et créer de nouveaux documents (jamais modifier les autres)." }[args.connector as string] }
         : Object.hasOwn(SERVICES, args.connector)
@@ -93,7 +96,7 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
         args: { connector: entry.id },
         title: `Connecter ${entry.name}`,
         action: "C’est parti",
-        details: [["Ensuite", service.todo], ["Droits", service.rights]],
+        details: [["Ensuite", service.todo], ["Droits", service.rights], ...(google && burrow ? [["Où", "Sur le bureau du terrier : page Ordinateurs, « Ouvrir le bureau »"]] : [])],
       };
     },
     async execute({ connector }: any, { user, row }: any) {

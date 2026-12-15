@@ -9,6 +9,7 @@ There are two ways to give them one. The **Connect a computer** button, on the C
 | Where | a container on a server | your machine |
 | Terminal and files | yes | yes |
 | See the screen, click, type | yes | if you turn on “Mouse and keyboard” |
+| Browser the Pok drives (Gmail, Calendar… connection) | yes, on its desktop | if you turn on “Browser” |
 | Default mode | No limits | Ask |
 | Works when your PC is off | yes | no |
 
@@ -21,6 +22,8 @@ cd burrow
 ```
 
 In **Computers**, “Open the desktop” shows the screen live. You can click and type in it to take over.
+
+The burrow also has the **browser** the Poks drive (the same as Nest's): ask a Pok “Connect Gmail and Google Agenda”. A window opens on the burrow's desktop: sign in there yourself, from “Open the desktop”, then close it. Your password and 2-step code never go through the Pok.
 
 For the Pok to see the screen, choose a model that reads images.
 

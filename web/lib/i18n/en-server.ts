@@ -111,6 +111,8 @@ const server: Record<string, string> = {
   "J’ai besoin de toi": "I need you",
   "Où": "Where",
   "Dans le navigateur ouvert sur {0}": "In the browser open on {0}",
+  "Dans le navigateur de {0} : page Ordinateurs, « Ouvrir le bureau »": "In the browser of {0}: Computers page, “Open the desktop”",
+  "Sur le bureau du terrier : page Ordinateurs, « Ouvrir le bureau »": "On the burrow’s desktop: Computers page, “Open the desktop”",
   "Revenir à la page précédente": "Go back to the previous page",
   "La connexion à Google n'a pas été faite. Redemande-moi quand tu es prêt.": "You didn't sign in to Google. Ask me again when you're ready.",
   "Aucun ordinateur connecté.": "No computer connected.",

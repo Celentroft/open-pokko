@@ -283,7 +283,7 @@ export const WEB_TOOLS: Record<string, any> = {
         args: { computer: computer.id },
         title: "J’ai besoin de toi",
         action: "C’est fait",
-        details: [["À faire", String(args.reason ?? "").slice(0, 300)], ["Où", `Dans le navigateur ouvert sur ${computer.name}`]],
+        details: [["À faire", String(args.reason ?? "").slice(0, 300)], ["Où", computer.burrow ? `Dans le navigateur de ${computer.name} : page Ordinateurs, « Ouvrir le bureau »` : `Dans le navigateur ouvert sur ${computer.name}`]],
       };
     },
     async execute(args: any, context: any) {
