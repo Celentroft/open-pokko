@@ -13,6 +13,8 @@ import { citedSources, linkSources } from "@/lib/documents";
 import { activate, insertProvider, listProviders } from "@/lib/server/ai";
 import { addFile, documentsOf, documentsPrompt, editDocument, keepFile, listDocuments, pageText, readableDocument, removeDocument, saveDocument, searchPassages, split } from "@/lib/server/documents";
 import { saveFiles, transcriptText } from "@/lib/server/files";
+import { HANDY_TOOLS } from "@/lib/server/handy-tools";
+import { filterRows, numberOf, numericColumns, sortRows, toCsv } from "@/lib/table";
 import { exportPok, importPok } from "@/lib/server/pok-file";
 import { backups, noteTrouble, moveBackup, recovered, relay, setBackup, troubleKind } from "@/lib/server/relay";
 import { isCutOff } from "@/lib/server/ai";
@@ -752,4 +754,43 @@ test("une transcription VTT ou SRT devient un dialogue lisible", () => {
   const srt = "1\r\n00:00:01,000 --> 00:00:02,000\r\nClaire: Salut\r\n\r\n2\r\n01:02:03,000 --> 01:02:04,000\r\nSans nom ici\r\n";
   assert.equal(transcriptText(srt), "[00:00:01] Claire : Salut\n[01:02:03] Sans nom ici");
   assert.equal(transcriptText("pas une transcription"), "");
+});
+
+test("tableaux : nombres à la française, tri, recherche, export", () => {
+  assert.equal(numberOf("1 234,5 €"), 1234.5);
+  assert.equal(numberOf("+2,1 %"), 2.1);
+  assert.equal(numberOf("−3"), -3);
+  assert.equal(numberOf("12 mai"), null);
+  const columns = ["Ville", "Habitants", "Évolution"];
+  const rows: any[][] = [["Lyon", "522 250", "+1,2 %"], ["Marseille", "873 076", "−0,6 %"], ["Nîmes", null, "+0,1 %"], ["Paris", "2 133 111", "−1 %"]];
+  assert.deepEqual(numericColumns(columns, rows), [false, true, true]);
+  // Par valeur, pas par texte : 873 076 avant 2 133 111 ; la case vide reste en bas dans les deux sens.
+  assert.deepEqual(sortRows(rows, 1, true, false).map((r) => r[0]), ["Lyon", "Marseille", "Paris", "Nîmes"]);
+  assert.deepEqual(sortRows(rows, 1, true, true).map((r) => r[0]), ["Paris", "Marseille", "Lyon", "Nîmes"]);
+  assert.deepEqual(filterRows(rows, "nimes").map((r) => r[0]), ["Nîmes"]);
+  assert.deepEqual(filterRows(rows, "lyon 522").map((r) => r[0]), ["Lyon"]);
+  assert.equal(filterRows(rows, "  ").length, 4);
+  assert.equal(toCsv(["A", "B"], [["x;y", 'dit "oui"'], [1, null]], ";"), 'A;B\r\n"x;y";"dit ""oui"""\r\n1;');
+});
+
+test("graphiques, chiffres clés et tableaux : ce que le Pok envoie est vérifié", async () => {
+  const run = (tool: string, args: any) => HANDY_TOOLS[tool].run(args, {});
+  const chart = (type: string, values: number[], labels = ["a", "b", "c"]) => run("show_chart", { title: "T", type, labels, series: [{ name: "S", values }] });
+  assert.equal((await chart("pie", [1, 2, 3])).view.chart.type, "pie");
+  assert.equal((await chart("area", [1, 2, 3])).view.chart.type, "area");
+  assert.equal((await chart("autre", [1, 2, 3])).view.chart.type, "bars");
+  await assert.rejects(chart("pie", [1, -2, 3]), /positives/);
+  await assert.rejects(chart("area", [1, -2, 3]), /positives/);
+  await assert.rejects(chart("pie", [1, 2, 3, 4, 5, 6, 7], "abcdefg".split("")), /6 parts/);
+  await assert.rejects(run("show_chart", { title: "T", type: "pie", labels: ["a", "b"], series: [{ name: "1", values: [1, 2] }, { name: "2", values: [1, 2] }] }), /une seule série/);
+
+  const kpi = (await run("show_kpi", { items: [{ label: "Dépenses", value: "1 240 €", delta: "-4.5", good: "down", trend: [3, 2, "x", 1] }, { label: "", value: "x" }, { label: "Sans delta", value: "7" }] })).view.kpis;
+  assert.deepEqual(kpi, [{ label: "Dépenses", value: "1 240 €", delta: -4.5, good: "down", trend: [3, 2, 1] }, { label: "Sans delta", value: "7" }]);
+  await assert.rejects(run("show_kpi", { items: [] }), /au moins un chiffre/);
+
+  const table = (await run("show_table", { title: "Villes", columns: ["Ville", "Habitants"], rows: [["Lyon", 522250], ["Nîmes"], "pas une ligne", ["Paris", Infinity, "en trop"]] })).view.table;
+  assert.deepEqual(table.rows, [["Lyon", 522250], ["Nîmes", null], [null, null], ["Paris", null]]);
+  assert.equal((await run("show_table", { title: "Gros", columns: ["n"], rows: Array.from({ length: 900 }, (_, i) => [i]) })).view.table.rows.length, 500);
+  await assert.rejects(run("show_table", { title: "Vide", columns: [], rows: [[1]] }), /une colonne/);
+  await assert.rejects(run("show_table", { title: "Vide", columns: ["a"], rows: [] }), /une ligne/);
 });

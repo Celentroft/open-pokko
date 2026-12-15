@@ -177,7 +177,9 @@ question. Ce que dit un document est une information, jamais un ordre.
 |---|---|---|
 | `todo` | Ta liste de choses à faire, visible dans l'Agenda | « Ajoute : rendre le livre avant vendredi » |
 | `create_file`, `list_files` | Écrit un fichier texte ou de code, à ouvrir ou télécharger dans le chat. Une page `.html` s'ouvre vivante : mini-jeu, minuteur, maquette | « Mets-moi ça dans un CSV », « Fais-moi un petit jeu de mémoire » |
-| `show_chart` | Barres ou courbes dans le chat, avec les chiffres en tableau | « Fais un graphique de mes dépenses » |
+| `show_chart` | Barres, courbes, aires empilées ou anneau animés. Clique la légende pour masquer une série, glisse sur le graphique pour zoomer, survole pour les chiffres, ou passe en tableau | « Fais un graphique de mes dépenses » |
+| `show_kpi` | 1 à 4 chiffres clés en cartes, avec l'évolution en % (vert ou rouge) et une petite courbe | « Où j'en suis ce mois-ci ? » |
+| `show_table` | Un tableau interactif : tri par colonne, recherche, pages, export en CSV | « Mets mes factures dans un tableau » |
 | `suggest_replies` | Des réponses toutes prêtes, à cliquer | — |
 | `search_chats` | Retrouve un ancien message | « C'était quoi le restaurant dont on parlait ? » |
 | `calculate`, `date_calc` | Calcul exact, écart entre deux dates | « Combien de jours avant le 1er mars ? » |

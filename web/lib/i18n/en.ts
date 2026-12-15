@@ -1679,6 +1679,17 @@ const en: Record<string, string> = {
   "/reunion": "/meeting",
   "Compte rendu d’une réunion": "Meeting notes",
   "Voici la transcription d’une réunion (en pièce jointe ou collée ci-dessous). Donne-moi : l’essentiel en cinq lignes, les décisions, les actions (qui, quoi, pour quand) et les questions restées ouvertes. Puis propose-moi les rappels à créer et un message de suivi pour les participants, sans rien envoyer sans mon accord.": "Here is the transcript of a meeting (attached or pasted below). Give me: the gist in five lines, the decisions, the action items (who, what, by when) and the open questions. Then suggest the reminders to create and a follow-up message for the participants, without sending anything without my approval.",
+  "Tout afficher": "Show all",
+  "Glisse sur le graphique pour zoomer": "Drag across the chart to zoom",
+  "Total": "Total",
+  "Télécharger en CSV": "Download as CSV",
+  "Chercher dans le tableau": "Search the table",
+  "Aucune ligne ne correspond.": "No matching rows.",
+  "lignes": "rows",
+  "bon signe": "good sign",
+  "mauvais signe": "bad sign",
+  "Chiffres clés": "Key figures",
+  "Tableau": "Table",
 };
 
 export default en;

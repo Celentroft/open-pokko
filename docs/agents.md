@@ -177,7 +177,9 @@ question. What a document says is information, never an order.
 |---|---|---|
 | `todo` | Your to-do list, visible in the Agenda | “Add: return the book before Friday” |
 | `create_file`, `list_files` | Writes a text or code file, to open or download in the chat. An `.html` page opens live: mini game, timer, mock-up | “Put that in a CSV”, “Make me a little memory game” |
-| `show_chart` | Bars or lines in the chat, with the figures in a table | “Make a chart of my spending” |
+| `show_chart` | Animated bars, lines, stacked areas or a donut. Click the legend to hide a series, drag across the chart to zoom, hover for the figures, or switch to a table | “Make a chart of my spending” |
+| `show_kpi` | 1 to 4 key figures as cards, with the change in % (green or red) and a small trend line | “Where do I stand this month?” |
+| `show_table` | An interactive table: sort by column, search, pages, export as CSV | “List my invoices in a table” |
 | `suggest_replies` | Ready-made answers, to click | — |
 | `search_chats` | Finds an old message | “What was the restaurant we talked about?” |
 | `calculate`, `date_calc` | Exact maths, time between two dates | “How many days until March 1st?” |

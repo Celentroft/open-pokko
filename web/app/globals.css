@@ -34,6 +34,8 @@
   --chart-2: #C26A45;
   --chart-3: #6E4BC4;
   --chart-4: #1F7A55;
+  --chart-5: #A67C00;
+  --chart-6: #B0457A;
   --code-comment: #6B6B76;
   --code-keyword: #8A3FB8;
   --code-string: #1B7045;
@@ -70,6 +72,8 @@
   --chart-2: #D97745;
   --chart-3: #9085E9;
   --chart-4: #199E70;
+  --chart-5: #D9A441;
+  --chart-6: #E0709F;
   --code-comment: #8B8B96;
   --code-keyword: #D3A4F5;
   --code-string: #9BD8A8;
@@ -430,6 +434,14 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
   vertical-align: text-bottom;
   animation: caret-blink 1s step-end infinite;
 }
+
+/* Graphiques : les barres et les aires montent de leur ligne de base, la courbe se dessine, les parts du camembert arrivent l'une après l'autre. */
+@keyframes chart-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes chart-pop { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: none; } }
+.chart-grow { animation: chart-grow 620ms var(--ease-out) both; }
+.chart-draw { stroke-dasharray: 1; animation: chart-draw 900ms var(--ease-out) both; }
+.chart-pop { transform-origin: 50% 50%; animation: chart-pop 480ms var(--ease-out) both; }
 
 /* ── Mouvement réduit : partout ────────────────────────── */
 @media (prefers-reduced-motion: reduce) {

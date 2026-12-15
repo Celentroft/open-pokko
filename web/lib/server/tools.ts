@@ -212,7 +212,7 @@ export function publicApproval(row) {
 // Invité (membre d'une équipe sur le site, ou sur Discord toute personne qui n'est pas le propriétaire
 // du bot) : lecture publique seulement. Rien qui touche aux données du propriétaire, ni qui modifie
 // ou envoie quelque chose.
-const GUEST_TOOLS = new Set(["read_file", "search_documents", "read_document", "web_search", "read_page", "ask_agent", "group_discussion", "discord_components", "team_vote", "calculate", "date_calc", "weather", "convert_currency", "read_feed", "show_chart", "suggest_replies"]);
+const GUEST_TOOLS = new Set(["read_file", "search_documents", "read_document", "web_search", "read_page", "ask_agent", "group_discussion", "discord_components", "team_vote", "calculate", "date_calc", "weather", "convert_currency", "read_feed", "show_chart", "show_kpi", "show_table", "suggest_replies"]);
 const guestAllows = (id) => GUEST_TOOLS.has(id);
 export const isGuest = (user, row) => row.user_id !== undefined && row.user_id !== user.id;
 

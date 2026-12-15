@@ -131,12 +131,12 @@ export const HANDY_TOOLS: Record<string, any> = {
   show_chart: {
     label: "Graphique",
     icon: "read",
-    description: "Affiche un graphique dans le chat. type : bars (comparer des catégories) ou line (évolution dans le temps). Une seule unité par graphique, 4 séries au plus. Seulement avec des chiffres que tu as vraiment, jamais inventés. Commente-le en une phrase sans répéter les chiffres.",
+    description: "Affiche un graphique animé dans le chat. type : bars (comparer des catégories), line (évolution dans le temps), area (parts qui s'empilent dans le temps, valeurs positives), pie (répartition d'un tout en anneau : une seule série, 2 à 6 parts, valeurs positives). L'utilisateur peut masquer une série, zoomer et voir les chiffres. Une seule unité par graphique, 4 séries au plus. Seulement avec des chiffres que tu as vraiment, jamais inventés. Commente-le en une phrase sans répéter les chiffres.",
     parameters: object(
       {
         title: string("Ce que montre le graphique, avec l'unité"),
-        type: { type: "string", enum: ["bars", "line"] },
-        labels: { type: "array", minItems: 2, maxItems: 60, items: { type: "string" }, description: "Catégories ou dates, dans l'ordre" },
+        type: { type: "string", enum: ["bars", "line", "area", "pie"] },
+        labels: { type: "array", minItems: 2, maxItems: 60, items: { type: "string" }, description: "Catégories, dates ou parts, dans l'ordre" },
         series: { type: "array", minItems: 1, maxItems: 4, items: object({ name: { type: "string" }, values: { type: "array", items: { type: "number" }, description: "Une valeur par label" } }, ["name", "values"]) },
         unit: string("Unité courte, ex. €, %, kg"),
       },
@@ -149,8 +149,79 @@ export const HANDY_TOOLS: Record<string, any> = {
       if (labels.length < 2) throw new Error("Il faut au moins deux points.");
       if (!series.length || series.length > 4) throw new Error("Entre 1 et 4 séries. Au-delà, fais plusieurs graphiques.");
       for (const s of series) if (s.values.length !== labels.length || !s.values.every(Number.isFinite)) throw new Error(`« ${s.name} » doit avoir ${labels.length} nombres, un par label.`);
-      const chart = { title: String(args.title ?? "").slice(0, 120), type: args.type === "line" ? "line" : "bars", labels, series, unit: String(args.unit ?? "").slice(0, 10) };
+      const type = ["line", "area", "pie"].includes(args.type) ? args.type : "bars";
+      if (type === "pie") {
+        if (series.length !== 1) throw new Error("Un anneau montre une seule série : une valeur par part.");
+        if (labels.length > 6) throw new Error("Un anneau a 6 parts au plus : regroupe les plus petites en « Autres ».");
+        if (!series[0].values.every((v: number) => v > 0)) throw new Error("Un anneau n'accepte que des valeurs positives.");
+      }
+      if (type === "area" && !series.every((s: any) => s.values.every((v: number) => v >= 0))) throw new Error("Des aires empilées n'acceptent que des valeurs positives : utilise des courbes.");
+      const chart = { title: String(args.title ?? "").slice(0, 120), type, labels, series, unit: String(args.unit ?? "").slice(0, 10) };
       return { data: { shown: true }, view: { chart }, lines: [chart.title] };
+    },
+  },
+  show_kpi: {
+    label: "Chiffres clés",
+    icon: "read",
+    description: "Affiche 1 à 4 chiffres clés en grosses cartes : valeur, évolution en % (vert si c'est un bon signe, rouge sinon) et petite courbe. Pour un bilan, un tableau de bord, « où j'en suis ». Seulement avec des chiffres que tu as vraiment. good : down quand une baisse est une bonne nouvelle (dépenses, délais). Commente-les en une phrase sans répéter les chiffres.",
+    parameters: object(
+      {
+        items: {
+          type: "array",
+          minItems: 1,
+          maxItems: 4,
+          items: object(
+            {
+              label: string("Ce que mesure le chiffre"),
+              value: string("La valeur déjà formatée, avec son unité, ex. 1 240 €"),
+              delta: { type: "number", description: "Évolution en pourcentage, ex. 4.2 ou -1.5" },
+              good: { type: "string", enum: ["up", "down"], description: "Quel sens est une bonne nouvelle (up par défaut)" },
+              trend: { type: "array", minItems: 2, maxItems: 30, items: { type: "number" }, description: "Les dernières valeurs, de la plus ancienne à la plus récente" },
+            },
+            ["label", "value"],
+          ),
+        },
+      },
+      ["items"],
+    ),
+    chip: (a: any) => (Array.isArray(a.items) ? a.items.map((i: any) => String(i?.label ?? "")).filter(Boolean).join(", ") : ""),
+    async run(args: any) {
+      const items = (Array.isArray(args.items) ? args.items : []).slice(0, 4).map((k: any) => {
+        const trend = (Array.isArray(k?.trend) ? k.trend : []).slice(-30).map(Number).filter(Number.isFinite);
+        const delta = k?.delta === undefined || k?.delta === null ? NaN : Number(k.delta);
+        return {
+          label: String(k?.label ?? "").slice(0, 60),
+          value: String(k?.value ?? "").slice(0, 40),
+          ...(Number.isFinite(delta) ? { delta } : {}),
+          ...(k?.good === "down" ? { good: "down" } : {}),
+          ...(trend.length > 1 ? { trend } : {}),
+        };
+      }).filter((k: any) => k.label && k.value);
+      if (!items.length) throw new Error("Il faut au moins un chiffre, avec son nom et sa valeur.");
+      return { data: { shown: true }, view: { kpis: items }, lines: items.map((k: any) => `${k.label} : ${k.value}`) };
+    },
+  },
+  show_table: {
+    label: "Tableau",
+    icon: "read",
+    description: "Affiche un tableau interactif dans le chat : l'utilisateur trie par colonne, cherche, tourne les pages et l'exporte en CSV. Pour une liste ou des chiffres à comparer, à partir de 4 lignes. Les nombres restent des nombres (triés par valeur) ; une évolution s'écrit « +2,1 % » ou « −0,6 % » pour être colorée. Seulement avec des données que tu as vraiment. Pour un tableau court ou une phrase, écris en Markdown.",
+    parameters: object(
+      {
+        title: string("Ce que contient le tableau"),
+        columns: { type: "array", minItems: 1, maxItems: 12, items: { type: "string" }, description: "Les noms de colonnes, avec l'unité si besoin" },
+        rows: { type: "array", minItems: 1, maxItems: 500, items: { type: "array", items: { type: ["string", "number", "null"] }, description: "Une case par colonne" } },
+      },
+      ["title", "columns", "rows"],
+    ),
+    chip: (a: any) => String(a.title ?? ""),
+    async run(args: any) {
+      const columns = (Array.isArray(args.columns) ? args.columns : []).slice(0, 12).map((c: any) => String(c).slice(0, 60));
+      if (!columns.length) throw new Error("Il faut au moins une colonne.");
+      const cell = (v: any) => (typeof v === "number" ? (Number.isFinite(v) ? v : null) : v === null || v === undefined ? null : String(v).slice(0, 300));
+      const rows = (Array.isArray(args.rows) ? args.rows : []).slice(0, 500).map((r: any) => columns.map((_: any, c: number) => cell(Array.isArray(r) ? r[c] : undefined)));
+      if (!rows.length) throw new Error("Il faut au moins une ligne.");
+      const table = { title: String(args.title ?? "").slice(0, 120), columns, rows };
+      return { data: { shown: true, rows: rows.length }, view: { table }, lines: [`${table.title} · ${rows.length}`] };
     },
   },
   suggest_replies: {
