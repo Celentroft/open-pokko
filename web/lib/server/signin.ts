@@ -41,11 +41,14 @@ const fields = (page: Page) => (page.elements ?? []).map((e) => e.match(ELEMENT)
 
 // Le code affiché : « Entrez le nombre affiché pour vous connecter. 42 », « Appuyez sur 42 », etc.
 export function shownCode(text: string) {
-  if (!CODE_CONTEXT.test(text)) return "";
+  // Une page de validation est courte. Une boîte mail est longue, et pleine de chiffres et du mot « code ».
+  if (text.length > 1500) return "";
   const tap = text.match(/\b(?:tap|appuyez sur|touchez|sélectionnez|select|choose|choisissez)\s+(\d{2,3})\b/i);
   if (tap) return tap[1];
-  const alone = text.split("\n").map((l) => l.trim()).find((l) => /^\d{2,3}$/.test(l));
-  return alone ?? "";
+  // Un nombre seul sur sa ligne, juste à côté d'une phrase qui parle de le valider.
+  const lines = text.split("\n").map((l) => l.trim());
+  const at = lines.findIndex((l, i) => /^\d{2,3}$/.test(l) && lines.slice(Math.max(0, i - 2), i + 3).some((near) => CODE_CONTEXT.test(near)));
+  return at >= 0 ? lines[at] : "";
 }
 
 export const signedIn = (page: Page, start: string) =>

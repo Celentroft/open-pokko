@@ -952,6 +952,8 @@ test("connexion guidée : le code à valider sur le téléphone, et quand on est
   assert.equal(shownCode("Approuver la demande de connexion\nOuvrez Authenticator et entrez le nombre affiché pour vous connecter.\n42\nJe ne peux pas utiliser mon application"), "42");
   assert.equal(shownCode("Check your phone\nTap 87 on your phone to verify it's you"), "87");
   assert.equal(shownCode("Boîte de réception\n12\nMessages non lus"), "");
+  // Une vraie boîte : un compteur de non-lus, un mail qui parle de « code », et beaucoup de texte.
+  assert.equal(shownCode(`Courrier\nBoîte de réception\n12\n${"Newsletter de la semaine, rien à signaler. ".repeat(40)}\nT3 Code : votre code de connexion`), "");
   const login = { url: "https://login.microsoftonline.com/common/oauth2/authorize", text: "Se connecter", elements: ["[1] champ « Entrez votre e-mail »"], login: true };
   assert.equal(signedIn(login, "https://outlook.office.com/mail/"), false);
   const stay = { url: "https://login.microsoftonline.com/kmsi", text: "Rester connecté ?", elements: ["[1] bouton « Oui »"] };
