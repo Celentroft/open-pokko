@@ -1,8 +1,12 @@
 import { t } from "@/lib/i18n";
 
 // Préréglages : tout service exposant une API compatible OpenAI fonctionne.
-export const PRESETS = [
+// `subscription` : connexion avec un abonnement, sans clé (voir lib/server/chatgpt.ts).
+export const PRESETS: { name: string; baseUrl: string; needsKey: boolean; subscription?: boolean }[] = [
+  { name: "ChatGPT", baseUrl: "https://api.openai.com/v1", needsKey: false, subscription: true },
   { name: "OpenAI", baseUrl: "https://api.openai.com/v1", needsKey: true },
+  { name: "OpenCode Zen", baseUrl: "https://opencode.ai/zen/v1", needsKey: true },
+  { name: "OpenCode Go", baseUrl: "https://opencode.ai/zen/go/v1", needsKey: true },
   { name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", needsKey: true },
   { name: "Groq", baseUrl: "https://api.groq.com/openai/v1", needsKey: true },
   { name: "Mistral", baseUrl: "https://api.mistral.ai/v1", needsKey: true },

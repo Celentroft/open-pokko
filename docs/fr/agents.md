@@ -80,11 +80,31 @@ Avec une limite très basse (par exemple 700 tokens d'entrée par minute), chois
 1 min et une attente de 5 à 10 min : les réponses sont lentes mais aboutissent. Un Pok consulte
 ses outils en plusieurs requêtes ; « Juste un Pok », sans outils, en fait une seule.
 
+### Quels services fonctionnent
 
 Tout service compatible OpenAI : il doit exposer `/v1/models` et `/v1/chat/completions` en streaming.
 Exemples : OpenAI, Groq, OpenRouter, Mistral, un serveur local (Ollama, LM Studio, vLLM). La liste
 des modèles est récupérée automatiquement. Le fournisseur principal sert à tous les Poks ; chaque Pok
 peut choisir son modèle.
+
+On trouve aussi tout prêts **OpenCode Zen** et **OpenCode Go** (l'abonnement d'OpenCode), avec
+une clé API OpenCode.
+
+### Avec un abonnement ChatGPT
+
+Le choix **ChatGPT** utilise ton abonnement ChatGPT (Plus, Pro…) au lieu d'une clé API, par
+[la connexion officielle d'OpenAI pour les applis open source](https://developers.openai.com/siwc/token-sharing-open-source).
+L'usage compte dans les limites de ton abonnement.
+
+1. Clique sur **Se connecter avec ChatGPT** et accepte sur la page d'OpenAI.
+2. OpenAI t'envoie ensuite sur `http://127.0.0.1:1455/auth/callback?…`. Cette page affiche une erreur :
+   c'est normal. Copie son adresse, colle-la dans Open-Pokko, puis clique sur **Terminer la connexion**.
+
+Ça marche aussi quand Open-Pokko tourne sur un serveur. Open-Pokko garde la connexion chiffrée et la renouvelle tout seul.
+Si elle expire, utilise **Se reconnecter à ChatGPT** dans le menu du fournisseur.
+
+Les abonnements Claude et Gemini ne sont pas proposés. Anthropic et Google les interdisent dans les autres applis,
+et des comptes ont été suspendus pour ça. Pour ces services, utilise une clé API.
 
 Le modèle doit gérer l'appel d'outils (« function calling »). Sinon, le Pok répond quand même,
 mais sans outils, et l'app le signale.

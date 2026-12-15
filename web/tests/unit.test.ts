@@ -355,3 +355,69 @@ test("relais : l'ordre des secours, les pannes mises au repos, l'attente en dern
   db().exec("DELETE FROM providers");
   assert.equal(relay().provider, undefined);
 });
+
+test("abonnement ChatGPT : la conversation traduite vers l'API responses, et la réponse traduite en retour", async (context) => {
+  const { toResponses } = await import("@/lib/server/responses");
+  const { openStream, readStream, testProvider } = await import("@/lib/server/ai");
+  const body = toResponses({
+    model: "gpt-x",
+    messages: [
+      { role: "system", content: "Tu es Pok." },
+      { role: "user", content: [{ type: "text", text: "Regarde" }, { type: "image_url", image_url: { url: "data:image/png;base64,AA" } }] },
+      { role: "assistant", content: "", tool_calls: [{ id: "c1", type: "function", function: { name: "heure", arguments: "{}" } }] },
+      { role: "tool", tool_call_id: "c1", content: "midi" },
+    ],
+    tools: [{ type: "function", function: { name: "heure", description: "L'heure", parameters: { type: "object", properties: {} } } }],
+    stream_options: { include_usage: true },
+  });
+  assert.equal(body.instructions, "Tu es Pok.");
+  assert.deepEqual(body.input, [
+    { role: "user", content: [{ type: "input_text", text: "Regarde" }, { type: "input_image", image_url: "data:image/png;base64,AA" }] },
+    { type: "function_call", call_id: "c1", name: "heure", arguments: "{}" },
+    { type: "function_call_output", call_id: "c1", output: "midi" },
+  ]);
+  assert.deepEqual(body.tools, [{ type: "function", name: "heure", description: "L'heure", parameters: { type: "object", properties: {} }, strict: false }]);
+  assert.equal(body.store, false);
+  assert.ok(!("stream_options" in body));
+
+  // Un jeton expiré : il est renouvelé une fois, et le nouveau jeton de renouvellement est gardé.
+  const id = insertProvider({ name: "ChatGPT", baseUrl: "https://api.openai.com/v1", kind: "chatgpt", backup: true, models: ["gpt-x"], defaultModel: "gpt-x", apiKey: JSON.stringify({ client: "oaiapp_1", access: "vieux", refresh: "r1", expires: 0 }) });
+  const sent: any[] = [];
+  const sse = (events: any[]) => new Response(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } });
+  context.mock.method(globalThis, "fetch", async (url: string, options: any) => {
+    sent.push({ url, auth: options.headers?.Authorization, body: options.body });
+    if (url.endsWith("/oauth/token")) return Response.json({ access_token: "neuf", refresh_token: "r2", expires_in: 3600 });
+    return sse([
+      { type: "response.reasoning_summary_text.delta", delta: "Je " },
+      { type: "response.output_text.delta", delta: "Il est " },
+      { type: "response.output_text.delta", delta: "midi." },
+      { type: "response.output_item.added", output_index: 2, item: { type: "function_call", id: "fc1", call_id: "c2", name: "heure", arguments: "" } },
+      { type: "response.function_call_arguments.delta", item_id: "fc1", delta: '{"zone":' },
+      { type: "response.function_call_arguments.delta", item_id: "fc1", delta: '"Paris"}' },
+      { type: "response.completed", response: { usage: { input_tokens: 10, output_tokens: 4, total_tokens: 14 } } },
+    ]);
+  });
+  const provider = getProviderRow(id);
+  const { response } = await openStream(provider, { model: "gpt-x", messages: [{ role: "user", content: "Quelle heure ?" }], tools: [] });
+  const out: any = {};
+  const parts: any[] = [];
+  for await (const part of readStream(response, out)) parts.push(part);
+  assert.equal(parts.filter((p) => p.type === "text").map((p) => p.text).join(""), "Il est midi.");
+  assert.equal(parts.find((p) => p.type === "reasoning").text, "Je ");
+  assert.deepEqual(out.toolCalls.map((c: any) => [c.id, c.name, c.arguments]), [["c2", "heure", '{"zone":"Paris"}']]);
+  assert.deepEqual(out.usage, { input: 10, output: 4, total: 14 });
+  assert.equal(sent.filter((s) => s.url.endsWith("/oauth/token")).length, 1);
+  assert.match(sent.find((s) => s.url.endsWith("/oauth/token")).body.toString(), /refresh_token=r1/);
+  assert.equal(sent.at(-1).url, "https://api.openai.com/v1/responses");
+  assert.equal(sent.at(-1).auth, "Bearer neuf");
+  assert.equal(JSON.parse(decrypt(getProviderRow(id).api_key)).refresh, "r2");
+
+  // Le test du fournisseur demande une réponse entière : elle est rassemblée.
+  assert.ok((await testProvider(getProviderRow(id))) >= 0);
+  assert.equal(sent.filter((s) => s.url.endsWith("/oauth/token")).length, 1);
+
+  db().prepare("DELETE FROM providers WHERE id = ?").run(id);
+  setBackup(id, false);
+});
+
+const getProviderRow = (id: string): any => db().prepare("SELECT * FROM providers WHERE id = ?").get(id);

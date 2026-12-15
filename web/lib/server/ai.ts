@@ -5,6 +5,8 @@ import { db, getSetting } from "./db";
 import { backups, setBackup, swapBackup, troubleOf } from "./relay";
 import { decrypt, encrypt } from "./secret";
 import { callFilter } from "./text-calls";
+import { accessToken, chatgptEmail, chatgptModels } from "./chatgpt";
+import { fromResponses, toResponses } from "./responses";
 
 // Client minimal pour toute API compatible OpenAI (/models et /chat/completions).
 
@@ -37,14 +39,19 @@ async function request(url, options, limit) {
   }
   if (response.ok) return response;
   const body = await response.json().catch(() => null);
-  const detail = body?.error?.message || body?.message || "";
+  // OpenAI (abonnement ChatGPT) répond { detail: "…" } ou { detail: { code, message } }.
+  const detail = body?.error?.message || body?.message || body?.detail?.message || (typeof body?.detail === "string" ? body.detail : "") || body?.detail?.code || "";
   const error: HttpError = new Error(
-    response.status === 401 || response.status === 403
+    /usage_limit|usage_unavailable|user_not_eligible/.test(JSON.stringify(body ?? ""))
+      ? `Limite de l'abonnement atteinte, ou abonnement non éligible. ${String(detail).slice(0, 200)}`.trim()
+      : response.status === 401 || response.status === 403
       ? "Clé API refusée."
       : `Le fournisseur a répondu ${response.status}. ${String(detail).slice(0, 200)}`.trim(),
   );
   error.status = response.status;
-  if (response.status === 429) error.retryAfter = retryAfter(response.headers, String(detail));
+  // Quota de l'abonnement épuisé : inutile d'attendre, on passe au secours.
+  if (/usage_limit_exceeded/.test(JSON.stringify(body ?? ""))) error.status = 402;
+  if (error.status === 429) error.retryAfter = retryAfter(response.headers, String(detail));
   throw error;
 }
 
@@ -138,6 +145,8 @@ export const activeProvider = () => db().prepare("SELECT * FROM providers WHERE 
 export const publicProvider = (p) => ({
   id: p.id,
   name: p.name,
+  kind: p.kind,
+  account: p.kind === "chatgpt" ? chatgptEmail(p) : null,
   baseUrl: p.base_url,
   hasKey: !!p.api_key,
   models: JSON.parse(p.models),
@@ -153,18 +162,22 @@ export function activate(id) {
   db().prepare("UPDATE providers SET active = (id = ?)").run(id);
 }
 
-export function insertProvider({ name, baseUrl, apiKey, models, defaultModel, backup }: { backup?: boolean; name?: any; baseUrl?: any; apiKey?: any; models?: any; defaultModel?: any }) {
+// kind : « openai » (API compatible OpenAI, clé) ou « chatgpt » (abonnement, voir chatgpt.ts).
+export function insertProvider({ name, baseUrl, apiKey, models, defaultModel, backup, kind = "openai" }: { backup?: boolean; name?: any; baseUrl?: any; apiKey?: any; models?: any; defaultModel?: any; kind?: string }) {
   const id = randomUUID();
   db()
-    .prepare("INSERT INTO providers VALUES (?, ?, ?, ?, ?, ?, 0, ?)")
-    .run(id, name, baseUrl, apiKey ? encrypt(apiKey) : null, JSON.stringify(models), defaultModel, Date.now());
+    .prepare("INSERT INTO providers (id, name, base_url, api_key, models, default_model, active, created_at, kind) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)")
+    .run(id, name, baseUrl, apiKey ? encrypt(apiKey) : null, JSON.stringify(models), defaultModel, Date.now(), kind);
   if (backup && activeProvider()) setBackup(id, true);
   else activate(id);
   return id;
 }
 
 export async function refreshModels(provider) {
-  const { baseUrl, models } = await fetchModels(provider.base_url, decrypt(provider.api_key));
+  const { baseUrl, models } =
+    provider.kind === "chatgpt"
+      ? { baseUrl: provider.base_url, models: await chatgptModels(await accessToken(provider)) }
+      : await fetchModels(provider.base_url, decrypt(provider.api_key));
   const keep = models.includes(provider.default_model) ? provider.default_model : models[0];
   db()
     .prepare("UPDATE providers SET base_url = ?, models = ?, default_model = ? WHERE id = ?")
@@ -190,11 +203,13 @@ async function post(provider, body, limit, onWait?, patience?: number) {
     const mute = new AbortController();
     const timer = patience === undefined ? undefined : setTimeout(() => mute.abort(), MUTE_MS);
     try {
-      return await request(
-        `${provider.base_url}/chat/completions`,
-        { method: "POST", headers: headers(decrypt(provider.api_key)), body: JSON.stringify(body) },
-        signal ? AbortSignal.any([signal, mute.signal]) : mute.signal,
-      );
+      const any = signal ? AbortSignal.any([signal, mute.signal]) : mute.signal;
+      // Abonnement ChatGPT : même requête, traduite vers l'API responses et retour.
+      if (provider.kind === "chatgpt") {
+        const options = { method: "POST", headers: headers(await accessToken(provider)), body: JSON.stringify(toResponses(body)) };
+        return await fromResponses(await request(`${provider.base_url}/responses`, options, any), body.stream !== false);
+      }
+      return await request(`${provider.base_url}/chat/completions`, { method: "POST", headers: headers(decrypt(provider.api_key)), body: JSON.stringify(body) }, any);
     } catch (error) {
       const down = [502, 503, 529].includes(error.status);
       if (error.status !== 429 && !down) throw error;

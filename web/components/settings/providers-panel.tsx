@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, LifeBuoy, Plus, RefreshCw, Star, Trash2, TriangleAlert, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, KeyRound, LifeBuoy, Plus, RefreshCw, Star, Trash2, TriangleAlert, Zap } from "lucide-react";
 import { ServiceIcon, providerService } from "@/components/brand/services";
-import { ProviderForm } from "@/components/settings/provider-form";
+import { ChatgptSignIn, ProviderForm } from "@/components/settings/provider-form";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { useConfirm, useToast } from "@/components/ui/feedback";
@@ -72,8 +72,10 @@ function Trouble({ trouble, covered }: { trouble: any; covered: boolean }) {
   );
 }
 
-function ProviderCard({ provider: p, rank, total, covered, busy, run, onDelete }: { provider: any; rank: number; total: number; covered: boolean; busy: string; run: (body: any, success: string | ((result: any) => string)) => void; onDelete: () => void }) {
+function ProviderCard({ provider: p, rank, total, covered, busy, run, onDelete, onChange }: { provider: any; rank: number; total: number; covered: boolean; busy: string; run: (body: any, success: string | ((result: any) => string)) => void; onDelete: () => void; onChange: () => any }) {
   const [open, setOpen] = useState(false);
+  const [reconnect, setReconnect] = useState(false);
+  const toast = useToast();
   const details = p.active || open;
   const items: MenuItem[] = [
     ...(p.active
@@ -91,6 +93,7 @@ function ProviderCard({ provider: p, rank, total, covered, busy, run, onDelete }
         ] as MenuItem[])
       : []),
     { label: t("Recharger la liste des modèles"), icon: RefreshCw, onSelect: () => run({ refresh: true }, t("Modèles rechargés")) },
+    ...(p.kind === "chatgpt" ? ([{ label: t("Se reconnecter à ChatGPT"), icon: KeyRound, onSelect: () => setReconnect(true) }] as MenuItem[]) : []),
     "separator",
     { label: t("Supprimer"), icon: Trash2, danger: true, onSelect: onDelete },
   ];
@@ -107,7 +110,7 @@ function ProviderCard({ provider: p, rank, total, covered, busy, run, onDelete }
             {p.backup > 0 && <span className="badge shrink-0">{total > 1 ? t("Secours {0}", rank) : t("Secours")}</span>}
           </div>
           <div className="truncate text-caption text-muted-foreground">
-            {host(p.baseUrl)} · {plural(p.models.length, t("modèle"))}{p.hasKey ? t(" · clé enregistrée") : ""}
+            {p.kind === "chatgpt" ? t("Abonnement ChatGPT") + (p.account ? ` · ${p.account}` : "") : host(p.baseUrl)} · {plural(p.models.length, t("modèle"))}{p.hasKey && p.kind !== "chatgpt" ? t(" · clé enregistrée") : ""}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -129,6 +132,19 @@ function ProviderCard({ provider: p, rank, total, covered, busy, run, onDelete }
         </div>
       </div>
       {p.trouble && <Trouble trouble={p.trouble} covered={covered} />}
+      {reconnect && (
+        <div className="mt-3 border-t border-border pt-3">
+          <ChatgptSignIn
+            providerId={p.id}
+            onCancel={() => setReconnect(false)}
+            onDone={async () => {
+              setReconnect(false);
+              await onChange();
+              toast(t("{0} est reconnecté", p.name));
+            }}
+          />
+        </div>
+      )}
       {details && (
         <>
           {p.models.length > 0 && (
@@ -190,7 +206,7 @@ export function ProvidersPanel({ data, onChange }: { data?: any; onChange?: (...
   const main = data.providers.filter((p) => p.active);
   const spare = data.providers.filter((p) => p.backup > 0).sort((a, b) => a.backup - b.backup);
   const idle = data.providers.filter((p) => !p.active && !p.backup);
-  const card = (p, i, list) => <ProviderCard key={p.id} provider={p} rank={i + 1} total={list.length} covered={spare.length > 0} busy={busy} run={(body, success) => run(p.id, body, success)} onDelete={() => remove(p)} />;
+  const card = (p, i, list) => <ProviderCard key={p.id} provider={p} rank={i + 1} total={list.length} covered={spare.length > 0} busy={busy} run={(body, success) => run(p.id, body, success)} onDelete={() => remove(p)} onChange={onChange} />;
   const group = (title, hint, list) =>
     list.length > 0 && (
       <section className="mt-3 flex flex-col gap-3">

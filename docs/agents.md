@@ -87,6 +87,25 @@ Examples: OpenAI, Groq, OpenRouter, Mistral, a local server (Ollama, LM Studio, 
 of models is fetched automatically. The main provider serves all the Poks; each Pok
 can choose its model.
 
+Ready-made choices also include **OpenCode Zen** and **OpenCode Go** (OpenCode's subscription), with
+an OpenCode API key.
+
+### With a ChatGPT subscription
+
+The **ChatGPT** choice uses your ChatGPT plan (Plus, Pro…) instead of an API key, through
+[OpenAI's official sign-in for open source apps](https://developers.openai.com/siwc/token-sharing-open-source).
+Usage counts toward your plan's limits.
+
+1. Click **Sign in with ChatGPT** and accept on OpenAI's page.
+2. OpenAI then sends you to `http://127.0.0.1:1455/auth/callback?…`. That page shows an error:
+   that's expected. Copy its address and paste it into Open-Pokko, then click **Finish signing in**.
+
+This also works when Open-Pokko runs on a server. Open-Pokko keeps the sign-in encrypted and renews it on its own.
+If it expires, use **Sign in to ChatGPT again** in the provider's menu.
+
+Claude and Gemini subscriptions are not offered. Anthropic and Google don't allow them in other apps,
+and accounts have been suspended for it. Use an API key for these services.
+
 The model must support tool calls (“function calling”). Otherwise the Pok still answers,
 but without tools, and the app says so.
 

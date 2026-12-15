@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, RefreshCw } from "lucide-react";
+import { Check, ExternalLink, RefreshCw } from "lucide-react";
 import { ServiceIcon, providerService } from "@/components/brand/services";
 import { Button, Spinner } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
@@ -12,6 +12,68 @@ import { plural } from "@/lib/format";
 import { PRESETS } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { fromServer, t } from "@/lib/i18n";
+
+// Connexion avec un abonnement ChatGPT (voir lib/server/chatgpt.ts). OpenAI renvoie vers une adresse
+// locale qui ne s'ouvre pas : l'utilisateur colle cette adresse ici. Sert aussi à se reconnecter.
+export function ChatgptSignIn({ providerId, backup, onDone, onCancel }: { providerId?: string; backup?: boolean; onDone: (...args: any[]) => any; onCancel?: (...args: any[]) => any }) {
+  const [opened, setOpened] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function open() {
+    setError("");
+    // Fenêtre ouverte tout de suite, sinon le navigateur la bloque.
+    const tab = window.open("", "_blank");
+    try {
+      const { url } = await api("providers/chatgpt", "POST", { step: "start" });
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url;
+      } else window.location.assign(url);
+      setOpened(true);
+    } catch (e) {
+      tab?.close();
+      setError(e.message);
+    }
+  }
+
+  async function finish() {
+    setBusy(true);
+    setError("");
+    try {
+      await api("providers/chatgpt", "POST", { step: "finish", url: pasted, backup, providerId });
+      await onDone();
+    } catch (e) {
+      setError(e.message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-caption text-muted-foreground">
+        {t("Utilise ton abonnement ChatGPT (Plus, Pro…) au lieu d’une clé API. C’est la connexion officielle d’OpenAI pour les applis open source ; l’usage compte dans les limites de ton abonnement.")}
+      </p>
+      <div>
+        <Button variant={opened ? "secondary" : "primary"} onClick={open}><ExternalLink size={14} /> {opened ? t("Rouvrir la page de connexion") : t("Se connecter avec ChatGPT")}</Button>
+      </div>
+      {opened && (
+        <Field
+          label={t("Adresse de la page d’arrivée")}
+          hint={t("Après avoir accepté, la page affiche une erreur : c’est normal. Copie son adresse, qui commence par http://127.0.0.1:1455, et colle-la ici.")}
+        >
+          {(p) => <input {...p} className="field font-mono text-caption" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="http://127.0.0.1:1455/auth/callback?code=…" spellCheck={false} autoComplete="off" />}
+        </Field>
+      )}
+      {error && <p role="alert" className="text-caption text-destructive">{fromServer(error)}</p>}
+      <div className="flex justify-end gap-2">
+        {onCancel && <Button onClick={onCancel}>{t("Annuler")}</Button>}
+        {opened && <Button variant="primary" disabled={!pasted.includes("code=")} busy={busy} onClick={finish}>{t("Terminer la connexion")}</Button>}
+      </div>
+    </div>
+  );
+}
 
 // Ajout d'un fournisseur : les modèles sont récupérés dès que l'URL (et la clé) sont saisies.
 type ModelProbe = { key?: string; models?: string[]; error?: string };
@@ -101,7 +163,18 @@ export function ProviderForm({ onSaved, onCancel, choice, submitLabel }: { choic
           ))}
         </div>
       </fieldset>
-      {preset && (
+      {preset?.subscription && (
+        <>
+          {choice && (
+            <div>
+              <p className="mb-2 text-ui font-medium">{t("Son rôle")}</p>
+              <Segmented label={t("Son rôle")} value={backup} onChange={setBackup} options={[{ id: true, label: t("Secours") }, { id: false, label: t("Principal") }]} />
+            </div>
+          )}
+          <ChatgptSignIn backup={backup} onCancel={onCancel} onDone={() => onSaved(backup)} />
+        </>
+      )}
+      {preset && !preset.subscription && (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("Nom")}>{(p) => <input {...p} className="field" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={t("Mon fournisseur")} />}</Field>

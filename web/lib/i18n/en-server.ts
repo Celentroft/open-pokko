@@ -643,6 +643,22 @@ const server: Record<string, string> = {
   "Tu es un contradicteur exigeant mais juste, jamais de mauvaise foi.": "You are a demanding but fair sceptic, always in good faith.",
   "Tu es un pédagogue patient, qui aime les exemples concrets et les phrases simples.": "You are a patient teacher who likes concrete examples and simple sentences.",
   "Tu es un compagnon de discussion sympathique, curieux et détendu.": "You are a friendly, curious and relaxed companion to chat with.",
+
+  // Abonnement ChatGPT
+  "OpenAI injoignable.": "OpenAI unreachable.",
+  "Connexion ChatGPT expirée. Reconnecte-toi (Réglages → Fournisseurs IA).": "ChatGPT sign-in expired. Sign in again (Settings → AI providers).",
+  "OpenAI a refusé la connexion.": "OpenAI refused the sign-in.",
+  "OpenAI a refusé la connexion. {0}": "OpenAI refused the sign-in. {0}",
+  "Colle l'adresse complète de la page, elle commence par http://127.0.0.1:1455.": "Paste the full page address, it starts with http://127.0.0.1:1455.",
+  "Demande trop ancienne. Relance la connexion.": "Request too old. Start the sign-in again.",
+  "Cette adresse ne correspond pas à la connexion en cours. Relance la connexion.": "This address doesn't match the current sign-in. Start the sign-in again.",
+  "Identifiant d'appli inattendu. Relance la connexion.": "Unexpected app ID. Start the sign-in again.",
+  "OpenAI a répondu {0}.": "OpenAI answered {0}.",
+  "OpenAI a répondu {0}. {1}": "OpenAI answered {0}. {1}",
+  "Aucun modèle ouvert à cet abonnement.": "No model is open to this subscription.",
+  "Limite de l'abonnement atteinte, ou abonnement non éligible.": "Subscription limit reached, or subscription not eligible.",
+  "Limite de l'abonnement atteinte, ou abonnement non éligible. {0}": "Subscription limit reached, or subscription not eligible. {0}",
+  "La réponse a échoué.": "The answer failed.",
 };
 
 // « Tous les jours sauf le lundi à 08:00 », « Chaque lundi, jeudi à 08:00 » (describe, lib/server/missions.ts).

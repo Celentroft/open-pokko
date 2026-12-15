@@ -219,7 +219,8 @@ function open() {
       models TEXT NOT NULL,
       default_model TEXT NOT NULL,
       active INTEGER NOT NULL DEFAULT 0,
-      created_at INTEGER NOT NULL
+      created_at INTEGER NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'openai'
     );
   `);
   migrate(db);
@@ -228,6 +229,8 @@ function open() {
 
 // Met à niveau une base créée par une version précédente.
 function migrate(db) {
+  // Fournisseurs : « openai » (clé API) ou « chatgpt » (abonnement, voir chatgpt.ts).
+  if (!db.prepare("PRAGMA table_info(providers)").all().some((c) => c.name === "kind")) db.exec("ALTER TABLE providers ADD COLUMN kind TEXT NOT NULL DEFAULT 'openai'");
   // Missions en équipe : la chaîne de Poks, dans l'ordre (vide : le Pok seul).
   if (!db.prepare("PRAGMA table_info(missions)").all().some((c) => c.name === "steps")) db.exec("ALTER TABLE missions ADD COLUMN steps TEXT");
   const columns = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);

@@ -1614,6 +1614,17 @@ const en: Record<string, string> = {
   "Dernier envoi : {0} à {1}.": "Last sent: {0} at {1}.",
   "En attente du premier envoi.": "Waiting for the first copy.",
   "Branche un serveur dans Connecteurs → Serveurs pour y envoyer aussi une copie, au cas où ce disque lâche.": "Connect a server in Connectors → Servers to send a copy there too, in case this disk fails.",
+
+  // Abonnement ChatGPT
+  "Utilise ton abonnement ChatGPT (Plus, Pro…) au lieu d’une clé API. C’est la connexion officielle d’OpenAI pour les applis open source ; l’usage compte dans les limites de ton abonnement.": "Use your ChatGPT subscription (Plus, Pro…) instead of an API key. This is OpenAI’s official sign-in for open source apps; usage counts toward your subscription limits.",
+  "Rouvrir la page de connexion": "Open the sign-in page again",
+  "Se connecter avec ChatGPT": "Sign in with ChatGPT",
+  "Adresse de la page d’arrivée": "Address of the landing page",
+  "Après avoir accepté, la page affiche une erreur : c’est normal. Copie son adresse, qui commence par http://127.0.0.1:1455, et colle-la ici.": "After you accept, the page shows an error: that’s expected. Copy its address, which starts with http://127.0.0.1:1455, and paste it here.",
+  "Terminer la connexion": "Finish signing in",
+  "Se reconnecter à ChatGPT": "Sign in to ChatGPT again",
+  "Abonnement ChatGPT": "ChatGPT subscription",
+  "{0} est reconnecté": "{0} is connected again",
 };
 
 export default en;
