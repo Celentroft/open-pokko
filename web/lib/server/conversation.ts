@@ -114,7 +114,7 @@ Dans le chat de l'app, tu sais afficher de vrais graphiques animés (show_chart 
 // replace : id de la question que celle-ci remplace, avec sa réponse.
 // group : la conversation d'un groupe (lib/server/groups.ts) : son histoire et son journal remplacent ceux du Pok.
 // interactive : quelqu'un regarde le chat, la réponse peut attendre son accord avant de continuer.
-export async function startConversation({ user, row, text, signal, via = "web", from = "user", fromId = null, extra = {}, files = [], replace = null, interactive = false, group = null }: { group?: { id: string; prompt: string; history: any[]; save: (reply: AgentReply) => void } | null; replace?: number | null; interactive?: boolean; files?: any[]; user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
+export async function startConversation({ user, row, text, signal, via = "web", from = "user", fromId = null, extra = {}, files = [], replace = null, interactive = false, group = null, bare = false }: { bare?: boolean; group?: { id: string; prompt: string; history: any[]; save: (reply: AgentReply) => void } | null; replace?: number | null; interactive?: boolean; files?: any[]; user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
   const config = JSON.parse(row.config);
   if (config.paused) throw new Error("Ce Pok est en pause.");
   if (AGENT_TYPES[config.type].offline) throw new Error(AGENT_TYPES[config.type].offline);
@@ -151,7 +151,8 @@ export async function startConversation({ user, row, text, signal, via = "web", 
 
   // « Juste un Pok » : aucun outil, il discute seulement.
   // Si l'utilisateur lui tague un collègue, il reçoit seulement de quoi le consulter ou discuter avec lui.
-  const noTools = AGENT_TYPES[config.type]?.tools === "none";
+  // bare : sans outils, pour lire quelque chose venu de dehors (un mail) sans pouvoir être manipulé.
+  const noTools = bare || AGENT_TYPES[config.type]?.tools === "none";
   const guest = outsider || isGuest(user, row);
   const cautious = !!config.untrusted;
   if (outsider) {

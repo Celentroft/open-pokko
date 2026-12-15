@@ -351,6 +351,9 @@ export function computerPrompt(userId: number, config: any) {
         : " Quand l'utilisateur te demande d'ouvrir un site ou une application, ou de faire une recherche, fais-le sur son bureau pour qu'il te voie : computer_open puis la souris et le clavier. read_page, web_search et browser_open ne lui montrent rien sur son écran.") +
       " Sur l'ordinateur de l'utilisateur, tu es chez lui : ne touche qu'à ce que sa demande nécessite. Ne clique jamais dans les fenêtres d'Open-Pokko ou de Pokko Nest, ni sur un bouton d'autorisation. Avant d'envoyer, d'acheter, de publier ou de supprimer quoi que ce soit, demande-lui.";
   }
+  if (computers.some((c) => c.burrow)) {
+    prompt += " Pour être prévenu AUTOMATIQUEMENT des nouveaux mails de l'utilisateur (notifications, codes de connexion, liens magiques, « utilise Thunderbird »), appelle computer_mail_setup avec son adresse : Thunderbird tourne sur ton terrier, il s'y connecte une fois, puis chaque nouveau mail te réveille tout seul. Pour lire ou chercher des mails à la demande, le navigateur (Outlook web, Gmail) reste plus simple.";
+  }
   // Un PC relié mais sans souris ni clavier : le Pok doit le dire, pas chercher ailleurs (les serveurs, c'est autre chose).
   const shut = computers.filter((c) => !c.burrow && c.online && !c.desktop).map((c) => c.name);
   if (shut.length) {

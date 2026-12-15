@@ -27,6 +27,10 @@ Dans **Ordinateurs**, « Ouvrir le bureau » montre l'écran en direct. Tu peux 
 
 Le terrier a aussi le **navigateur** que pilotent les Poks (le même que celui de Nest) : demande à un Pok « Connecte Gmail et Google Agenda ». Une fenêtre s'ouvre sur le bureau du terrier, ton adresse déjà tapée : finis la connexion toi-même, depuis « Ouvrir le bureau », puis ferme-la. Ton mot de passe ne passe jamais par le Pok.
 
+### Tes mails, dès qu'ils arrivent
+
+« Utilise Thunderbird et préviens-moi de mes nouveaux mails » : le Pok installe ta boîte dans Thunderbird sur son terrier, avec ton adresse (Outlook / Microsoft 365, comptes d'école et d'entreprise, Gmail, iCloud, Yahoo). La page de connexion s'ouvre sur le bureau, ton adresse déjà remplie : clique Suivant et valide sur ton téléphone. Ensuite, chaque nouveau mail réveille le Pok : il t'envoie les codes de connexion, les liens magiques et les mails importants, et se tait pour le reste. Il lit les mails sans ses outils : un mail ne peut jamais lui faire faire quoi que ce soit.
+
 ### Se connecter à un site
 
 « Connecte-toi à mes mails de l'école avec jo@ecole.fr » : le Pok se connecte dans son navigateur (Outlook, Microsoft 365, SSO d'école ou d'entreprise, Google…). C'est Open-Pokko qui mène la connexion, pas à pas, pour qu'un petit modèle ne se perde pas : il tape ton adresse, affiche dans le chat le nombre à valider sur ton téléphone, répond « Oui » à « Rester connecté ? », et attend. Si un mot de passe est demandé, tu le tapes toi-même sur le bureau. La session reste : la fois suivante, le Pok lit tes mails directement.

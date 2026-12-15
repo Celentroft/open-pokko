@@ -27,6 +27,10 @@ In **Computers**, “Open the desktop” shows the screen live. You can click an
 
 The burrow also has the **browser** the Poks drive (the same as Nest's): ask a Pok “Connect Gmail and Google Agenda”. A window opens on the burrow's desktop with your address already typed: finish signing in yourself, from “Open the desktop”, then close it. Your password never goes through the Pok.
 
+### Your mail, as it arrives
+
+“Use Thunderbird and tell me about my new mail”: the Pok sets up Thunderbird on its burrow with your address (Outlook / Microsoft 365, school and company accounts, Gmail, iCloud, Yahoo). The sign-in page opens on the desktop with your address filled in: click Next and approve on your phone. From then on, every new mail wakes the Pok up: it sends you login codes, magic links and important mail, and stays quiet for the rest. It reads mail without its tools, so a mail can never make it do anything.
+
 ### Signing in to a site
 
 “Sign in to my school mail with jo@school.eu”: the Pok signs in in its browser (Outlook, Microsoft 365, school or company SSO, Google…). Open-Pokko leads the sign-in itself, step by step, so even a small model gets it right: it types your address, shows the number to approve on your phone right in the chat, answers “Yes” to “Stay signed in?”, and waits. If a password is asked for, you type it yourself on the desktop. The session is kept: next time, the Pok reads your mail directly.
