@@ -128,14 +128,15 @@ async function run(args: any, context: any) {
         // « Rester connecté ? » : oui, pour ne pas recommencer demain.
         const yes = elements.find((m) => m[2] === "bouton" && YES.test(m[3]));
         await job("web_click", { ref: Number(yes[1]) }).catch(() => null);
+      } else if (address && email && !typed.has(here)) {
+        // L'adresse d'abord : certaines pages (Microsoft) ont déjà un champ mot de passe caché.
+        typed.add(here);
+        tell(`J'écris ${email}`);
+        await job("web_type", { ref: Number(address[1]), text: email, submit: true }).catch(() => null);
       } else if (password && !shown) {
         if (asked !== here) tell(`À toi : tape ton mot de passe ${where}. Je continue tout seul après`);
         asked = here;
         await job("web_show", {}).catch(() => null);
-      } else if (address && email && !typed.has(here)) {
-        typed.add(here);
-        tell(`J'écris ${email}`);
-        await job("web_type", { ref: Number(address[1]), text: email, submit: true }).catch(() => null);
       } else if (account && !clicked.has(`${here}#account`)) {
         // « Choisir un compte » : le sien.
         clicked.add(`${here}#account`);
