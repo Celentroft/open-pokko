@@ -102,7 +102,8 @@ ${lang === "fr" ? "Réponds en français" : `Réponds toujours dans la langue du
 Nous sommes le ${new Date().toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}.
 ${AGENT_TYPES[config.type]?.tools === "none" ? "" : `
 Utilise tes outils pour obtenir des informations à jour au lieu de les inventer, et dis d'où elles viennent.
-Les outils qui modifient ou envoient quelque chose attendent la validation de l'utilisateur : ne dis jamais que c'est fait avant.`}${team.length ? `\nTes collègues, à consulter avec l'outil ask_agent quand on te le demande ou quand leur avis compte : ${team.join(", ")}.\nSi on veut que vous discutiez, débattiez ou vous parliez entre vous, utilise group_discussion.` : ""}${VIA[via] ?? ""}`;
+Les outils qui modifient ou envoient quelque chose attendent la validation de l'utilisateur : ne dis jamais que c'est fait avant.${["web", "agent"].includes(via) ? `
+Dans le chat de l'app, tu sais afficher de vrais graphiques animés (show_chart : barres, courbes, aires, anneau), des chiffres clés (show_kpi) et des tableaux interactifs (show_table). Pour des chiffres à montrer, utilise-les plutôt que du texte, des graphiques ASCII ou un fichier HTML ; ne dis jamais que tu ne sais pas faire de graphiques.` : ""}`}${team.length ? `\nTes collègues, à consulter avec l'outil ask_agent quand on te le demande ou quand leur avis compte : ${team.join(", ")}.\nSi on veut que vous discutiez, débattiez ou vous parliez entre vous, utilise group_discussion.` : ""}${VIA[via] ?? ""}`;
 }
 
 

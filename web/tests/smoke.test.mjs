@@ -316,6 +316,8 @@ test("quitter la conversation n'arrête pas la réponse : on la retrouve en reve
   const back = await call(`api/chat?agentId=${id}`);
   const events = (await back.text()).trim().split("\n").map((line) => JSON.parse(line));
   assert.equal(events[0].type, "resume");
+  // Le Pok sait qu'il peut montrer de vrais graphiques : il n'en dessine pas en texte.
+  assert.match(seen[0].content, /show_chart/);
   assert.equal(events[0].question, "réponds lent");
   const text = events.filter((e) => e.type === "text").map((e) => e.text).join("");
   assert.equal(text, "Début. Fin.");
