@@ -20,6 +20,12 @@ import { budgetFor, estimateTokens, fit, lighten, unburden } from "@/lib/server/
 import { dates, evaluate } from "@/lib/server/calc";
 import { db } from "@/lib/server/db";
 import { firstMessages, forgetFrom, olderMessages, recentMessages, replaceable, searchMessages, startTopic, topicStart, transcript, undoTopic } from "@/lib/server/history";
+import { createServer } from "node:http";
+import { createHash as sha1 } from "node:crypto";
+import { buildChannel, sendMessage, toMrkdwn } from "@/lib/server/bots";
+import { generateKeyPairSync, sign as rsaSign } from "node:crypto";
+import { approvalCard, checkCall, receive } from "@/lib/server/teams";
+import { approvalBlocks, startSlack, stopSlack } from "@/lib/server/slack";
 import { due, NOTHING } from "@/lib/server/initiative";
 import { toolDefinitions } from "@/lib/server/tools";
 import { addMission, describe, editMission, listMissions, parseSchedule } from "@/lib/server/missions";
@@ -517,4 +523,166 @@ test("mémoire : un Pok propose de s'améliorer, rien n'est retenu sans accord",
   assert.equal((db().prepare("SELECT text FROM memories WHERE agent_id = ?").get(pip) as any).text, "Préfère des réponses en trois lignes");
   assert.throws(() => tool.prepare({ habit: "préfère des réponses en trois lignes" }, { row }), /déjà noté/);
   assert.throws(() => tool.prepare({ habit: " " }, { row }));
+});
+
+test("slack : mrkdwn, boutons d'accord", () => {
+  assert.equal(toMrkdwn("# Titre\n**gras** et *italique* ~~barré~~ [lien](https://a.fr/x?y=1&z=2)\n- un\n- deux & `a<b`"), "*Titre*\n*gras* et _italique_ ~barré~ <https://a.fr/x?y=1&z=2|lien>\n• un\n• deux &amp; `a&lt;b`");
+  const card = approvalBlocks((x) => x, { id: "11111111-2222", title: "Envoyer un mail", action: "Envoyer", status: "pending", details: [["À", "a@b.fr"]] });
+  assert.equal(card.blocks[1].elements.map((e: any) => e.action_id).join(), "a:y:11111111-2222,a:n:11111111-2222");
+  // Une fois décidée : plus de boutons.
+  assert.equal(approvalBlocks((x) => x, { id: "11111111-2222", title: "Envoyer un mail", status: "approved", details: [] }).blocks.length, 1);
+});
+
+// Un faux Slack : l'API web et le Socket Mode (une poignée de main WebSocket à la main).
+async function fakeSlack() {
+  const posted: any[] = [];
+  const acks: any[] = [];
+  const sockets: any[] = [];
+  const server = createServer((request, response) => {
+    let raw = "";
+    request.on("data", (c) => (raw += c));
+    request.on("end", () => {
+      const body = raw ? JSON.parse(raw) : {};
+      const method = request.url!.slice(1);
+      const reply = (json: any) => response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(json));
+      if (method === "auth.test") return reply(request.headers.authorization === "Bearer xoxb-good-token-0123456789abcdef" ? { ok: true, user: "pokko" } : { ok: false, error: "invalid_auth" });
+      if (method === "apps.connections.open") return reply(request.headers.authorization?.includes("xapp-good") ? { ok: true, url: `ws://127.0.0.1:${(server.address() as any).port}/ws` } : { ok: false, error: "invalid_auth" });
+      if (method === "chat.postMessage") posted.push(body);
+      reply({ ok: true });
+    });
+  });
+  server.on("upgrade", (request, socket) => {
+    const accept = sha1("sha1").update(`${request.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest("base64");
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    sockets.push(socket);
+    socket.on("data", (buffer: Buffer) => {
+      // Plusieurs trames peuvent arriver d'un coup.
+      for (let at = 0; at < buffer.length; ) {
+        const length = buffer[at + 1] & 127;
+        const mask = buffer.subarray(at + 2, at + 6);
+        if ((buffer[at] & 15) === 1) acks.push(JSON.parse(Buffer.from(buffer.subarray(at + 6, at + 6 + length).map((b, i) => b ^ mask[i % 4])).toString()));
+        at += 6 + length;
+      }
+    });
+    send(socket, { type: "hello" });
+  });
+  const send = (socket: any, json: any) => {
+    const data = Buffer.from(JSON.stringify(json));
+    socket.write(Buffer.concat([Buffer.from([0x81, data.length < 126 ? data.length : 126, ...(data.length < 126 ? [] : [data.length >> 8, data.length & 255])]), data]));
+  };
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  process.env.POKKO_SLACK_API = `http://127.0.0.1:${(server.address() as any).port}`;
+  return { posted, acks, sockets, send, close: () => { for (const s of sockets) s.destroy(); server.close(); delete process.env.POKKO_SLACK_API; } };
+}
+const until = async (check: () => any, ms = 5000) => {
+  for (const end = Date.now() + ms; Date.now() < end; ) {
+    if (check()) return;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  assert.fail("trop long");
+};
+
+test("slack : connexion par Socket Mode, messages du propriétaire seulement", async () => {
+  const fake = await fakeSlack();
+  try {
+    await assert.rejects(() => buildChannel("slack", { token: "xoxb-bad-token-0123456789abcdef", appToken: "xapp-good-0123456789abcdef", target: "U01ABCDEF23" }), /refusé/);
+    await assert.rejects(() => buildChannel("slack", { token: "xoxb-good-token-0123456789abcdef", appToken: "xapp-bad-0123456789abcdefgh", target: "U01ABCDEF23" }), /Socket Mode/);
+    await assert.rejects(() => buildChannel("slack", { token: "xoxb-good-token-0123456789abcdef", appToken: "xapp-good-0123456789abcdef", target: "pas un id" }), /invalide/);
+    const channel: any = await buildChannel("slack", { token: "xoxb-good-token-0123456789abcdef", appToken: "xapp-good-0123456789abcdef", target: "U01ABCDEF23" });
+    assert.equal(channel.botName, "@pokko");
+    assert.ok(channel.token.startsWith("enc1:") && channel.appToken.startsWith("enc1:"));
+
+    const owner = account("slackowner");
+    const pip = insertAgent(owner, sanitizeConfig({ name: "Pip" }), { slack: channel });
+    startSlack();
+    await until(() => (globalThis as any).__pokkoSlack.bots.get(pip)?.status === "online");
+
+    // Un message d'un inconnu est accusé mais ignoré ; celui du propriétaire reçoit une réponse (ici : pas de modèle configuré).
+    const message = (user: string, extra: any = {}) => ({ type: "events_api", envelope_id: `e-${user}`, payload: { event: { type: "message", channel_type: "im", channel: "D1", user, text: "salut", ts: String(Date.now() / 1000), ...extra } } });
+    fake.send(fake.sockets[0], message("U99STRANGER1"));
+    fake.send(fake.sockets[0], message("U01ABCDEF23", { bot_id: "B1" }));
+    fake.send(fake.sockets[0], message("U01ABCDEF23"));
+    await until(() => fake.posted.length > 0 && fake.acks.length === 3);
+    assert.equal(fake.posted.length, 1);
+    assert.equal(fake.posted[0].channel, "D1");
+    assert.match(fake.posted[0].text, /^⚠️/);
+
+    // Un message envoyé par un Pok part vers le propriétaire.
+    await sendMessage("slack", channel, "Coucou **toi**");
+    assert.deepEqual(fake.posted.at(-1), { channel: "U01ABCDEF23", text: "Coucou *toi*", unfurl_links: false });
+  } finally {
+    stopSlack();
+    fake.close();
+  }
+});
+
+test("teams : appels signés par Microsoft, propriétaire seulement", async () => {
+  const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const jwk = { ...pair.publicKey.export({ format: "jwk" }), kid: "k1" };
+  const appId = "11111111-2222-3333-4444-555555555555";
+  const owner = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+  const posts: any[] = [];
+  const server = createServer((request, response) => {
+    let raw = "";
+    request.on("data", (c) => (raw += c));
+    request.on("end", () => {
+      const reply = (json: any) => response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(json));
+      if (request.url === "/keys") return reply({ keys: [jwk] });
+      if (request.url!.endsWith("/oauth2/v2.0/token")) return reply(raw.includes("client_secret=good-secret-123") ? { access_token: "T", expires_in: 3600 } : { error: "invalid_client" });
+      posts.push({ url: request.url, auth: request.headers.authorization, body: JSON.parse(raw || "{}") });
+      reply({ id: "a1" });
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${(server.address() as any).port}`;
+  const serviceUrl = `${base}/emea/`;
+  process.env.POKKO_TEAMS_KEYS = `${base}/keys`;
+  process.env.POKKO_TEAMS_LOGIN = base;
+  const token = (claims: any, key = pair.privateKey) => {
+    const part = (x: any) => Buffer.from(JSON.stringify(x)).toString("base64url");
+    const data = `${part({ alg: "RS256", kid: "k1" })}.${part({ iss: "https://api.botframework.com", aud: appId, exp: Date.now() / 1000 + 600, serviceurl: serviceUrl, ...claims })}`;
+    return `Bearer ${data}.${rsaSign("RSA-SHA256", Buffer.from(data), key).toString("base64url")}`;
+  };
+  try {
+    // La signature, l'application, l'adresse de réponse et la date sont vérifiées.
+    assert.equal((await checkCall(token({}), appId, serviceUrl)).aud, appId);
+    await assert.rejects(() => checkCall(token({ aud: "autre" }), appId, serviceUrl), /autre application/);
+    await assert.rejects(() => checkCall(token({}), appId, "https://pirate.example.test/"), /Adresse/);
+    await assert.rejects(() => checkCall(token({ exp: 1 }), appId, serviceUrl), /expiré/);
+    await assert.rejects(() => checkCall(token({}, generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey), appId, serviceUrl), /Signature/);
+    await assert.rejects(() => checkCall(null, appId, serviceUrl), /absent/);
+
+    await assert.rejects(() => buildChannel("teams", { token: "bad-secret-12345", appId, tenant: appId, target: owner }), /refusé/);
+    const channel: any = await buildChannel("teams", { token: "good-secret-123", appId, tenant: appId, target: owner });
+    assert.ok(channel.token.startsWith("enc1:") && channel.appId === appId);
+    const user = account("teamsowner");
+    const pip = insertAgent(user, sanitizeConfig({ name: "Pip" }), { teams: channel });
+    const activity = (from: string, extra: any = {}) => ({ type: "message", text: "salut", serviceUrl, from: { aadObjectId: from }, conversation: { id: "conv-1", conversationType: "personal" }, ...extra });
+
+    assert.equal((await receive(pip, null, activity(owner))).status, 401);
+    // Sans ref, pas encore de réponse possible : on l'apprend au premier message du propriétaire.
+    await assert.rejects(() => sendMessage("teams", channel, "bonjour"), /écris d'abord/);
+    assert.equal((await receive(pip, token({}), activity("zzzzzzzz-bbbb-cccc-dddd-eeeeeeeeeeee"))).status, 200);
+    await until(() => posts.length === 1);
+    assert.match(posts[0].body.text, /Je ne parle qu’à mon propriétaire.*zzzzzzzz/);
+    assert.equal(posts[0].auth, "Bearer T");
+    assert.equal(posts[0].url, "/emea/v3/conversations/conv-1/activities");
+
+    // Le propriétaire : réponse (ici : pas de modèle configuré), et l'endroit où répondre est retenu.
+    assert.equal((await receive(pip, token({}), activity(owner.toUpperCase()))).status, 200);
+    await until(() => posts.length === 2);
+    assert.match(posts[1].body.text, /^⚠️/);
+    const kept = JSON.parse((db().prepare("SELECT teams FROM agents WHERE id = ?").get(pip) as any).teams);
+    assert.deepEqual(kept.ref, { serviceUrl, conversation: "conv-1" });
+    await sendMessage("teams", kept, "Coucou **toi**");
+    assert.equal(posts.at(-1).body.text, "Coucou **toi**");
+    // Conversation de groupe : ignorée.
+    assert.equal((await receive(pip, token({}), activity(owner, { conversation: { id: "c2", conversationType: "channel" } }))).status, 200);
+    const card = approvalCard((x) => x, { id: "11111111-2222", title: "Envoyer", action: "Envoyer", status: "pending", details: [["À", "a@b.fr"]] });
+    assert.equal(card.content.actions.length, 2);
+  } finally {
+    server.close();
+    delete process.env.POKKO_TEAMS_KEYS;
+    delete process.env.POKKO_TEAMS_LOGIN;
+  }
 });

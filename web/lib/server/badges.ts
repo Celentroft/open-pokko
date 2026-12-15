@@ -11,7 +11,7 @@ export function badgesFor(user) {
 
   const one = (sql, ...args) => db().prepare(sql).get(...args);
   const rank = one("SELECT COUNT(*) AS n FROM users WHERE id < ?", user.id).n;
-  const agents = db().prepare("SELECT config, discord, telegram FROM agents WHERE user_id = ?").all(user.id);
+  const agents = db().prepare("SELECT config, discord, telegram, slack, teams FROM agents WHERE user_id = ?").all(user.id);
   const count = (kind) => one("SELECT COUNT(*) AS n FROM activity WHERE user_id = ? AND kind = ?", user.id, kind).n;
   const earned = {
     founder: rank === 0,
@@ -20,7 +20,7 @@ export function badgesFor(user) {
     builder: agents.length >= 3 && agents.length < 5,
     conductor: agents.some((a) => JSON.parse(a.config).type === "leader"),
     discordian: agents.some((a) => a.discord),
-    messenger: agents.some((a) => a.telegram),
+    messenger: agents.some((a) => a.telegram || a.slack || a.teams),
     chatty: count("message") >= 100,
     nightowl: !!one(
       `SELECT 1 FROM activity WHERE user_id = ? AND kind = 'message'

@@ -33,7 +33,7 @@ export function ServiceIcon({ service, size = 16, className }: { service?: any; 
 }
 
 // Couleur de marque de chaque service, pour les tuiles.
-export const SERVICE_COLORS = { telegram: "#26A5E4", discord: "#5865F2" };
+export const SERVICE_COLORS = { telegram: "#26A5E4", discord: "#5865F2", slack: "#E01E5A", teams: "#6264A7" };
 
 // On reconnaît un fournisseur à son adresse, même renommé ; sinon à son nom.
 const HOSTS: [string, string][] = [

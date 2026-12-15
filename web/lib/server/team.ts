@@ -30,8 +30,8 @@ export function sharedAgents(userId, aiReady) {
     )
     .all(userId)
     .map((row) => {
-      const { prompt, telegram, discord, busy, ...agent } = publicAgent(row, aiReady);
-      return { ...agent, telegram: null, discord: null, busy: null, shared: { ownerId: row.user_id, ownerName: row.owner_name } };
+      const { prompt, telegram, discord, slack, teams, busy, ...agent } = publicAgent(row, aiReady);
+      return { ...agent, telegram: null, discord: null, slack: null, teams: null, busy: null, shared: { ownerId: row.user_id, ownerName: row.owner_name } };
     });
 }
 

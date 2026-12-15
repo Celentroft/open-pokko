@@ -4,6 +4,7 @@ import { authed, fail } from "@/lib/server/api";
 import { PLATFORMS, buildChannel } from "@/lib/server/bots";
 import { db } from "@/lib/server/db";
 import { dropRole, refreshDiscord } from "@/lib/server/discord";
+import { refreshSlack } from "@/lib/server/slack";
 import { refreshTelegram } from "@/lib/server/telegram";
 import { decrypt } from "@/lib/server/secret";
 import { accessibleAgent } from "@/lib/server/team";
@@ -43,6 +44,8 @@ export const PATCH = authed(async ({ user, body, params }) => {
         if (!old) return fail("Colle le token du bot.");
         input.token = decrypt(old.token);
       }
+      // Slack : le jeton d'application se garde comme l'autre.
+      if (platform === "slack" && !String(input.appToken ?? "").trim() && old?.appToken) input.appToken = decrypt(old.appToken);
       try {
         next = await buildChannel(platform, input);
       } catch (error) {
@@ -59,6 +62,7 @@ export const PATCH = authed(async ({ user, body, params }) => {
   }
   if (body.discord !== undefined) refreshDiscord();
   if (body.telegram !== undefined) refreshTelegram();
+  if (body.slack !== undefined) refreshSlack();
   return Response.json({ ok: true });
 });
 

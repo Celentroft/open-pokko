@@ -20,12 +20,23 @@ function telegramStatus(agentId) {
   return bot ? { status: bot.status, error: bot.error ?? null } : null;
 }
 
-export type Channels = { telegram?: any; discord?: any };
+// Slack : même principe, l'état est celui de lib/server/slack.ts.
+function slackStatus(agentId) {
+  const bot = (globalThis as any).__pokkoSlack?.bots.get(agentId);
+  return bot ? { status: bot.status, error: bot.error ?? null } : null;
+}
+
+// Teams n'a pas de connexion ouverte : « en ligne » veut dire qu'on sait où répondre au propriétaire.
+function teamsStatus(row) {
+  return { status: JSON.parse(row.teams).ref ? "online" : "waiting", error: null };
+}
+
+export type Channels = { telegram?: any; discord?: any; slack?: any; teams?: any };
 
 export function insertAgent(userId, config, channels: Channels = {}) {
   const id = randomUUID();
   db()
-    .prepare("INSERT INTO agents VALUES (?, ?, ?, ?, ?, ?)")
+    .prepare("INSERT INTO agents (id, user_id, config, telegram, discord, created_at, slack, teams) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
     .run(
       id,
       userId,
@@ -33,6 +44,8 @@ export function insertAgent(userId, config, channels: Channels = {}) {
       channels.telegram ? JSON.stringify(channels.telegram) : null,
       channels.discord ? JSON.stringify(channels.discord) : null,
       Date.now(),
+      channels.slack ? JSON.stringify(channels.slack) : null,
+      channels.teams ? JSON.stringify(channels.teams) : null,
     );
   return id;
 }
@@ -45,8 +58,9 @@ export function findAgent(userId, id) {
 export function publicAgent(row, aiReady) {
   const channel = (raw, live?) => {
     if (!raw) return null;
-    const { target, botName } = JSON.parse(raw);
-    return { target, botName, ...(live ? { live } : {}) };
+    const { target, botName, appId, tenant } = JSON.parse(raw);
+    // Pas des secrets : l'identifiant de l'application Teams et son locataire se modifient à l'écran.
+    return { target, botName, ...(appId ? { appId, tenant } : {}), ...(live ? { live } : {}) };
   };
   const config = JSON.parse(row.config);
   const type = AGENT_TYPES[config.type];
@@ -59,5 +73,7 @@ export function publicAgent(row, aiReady) {
     busy: busyState(row.id),
     // live : état de la connexion du bot au Gateway (null quand l'agent est en pause).
     discord: channel(row.discord, botStatus(row.id)),
+    slack: channel(row.slack, slackStatus(row.id)),
+    teams: channel(row.teams, row.teams ? teamsStatus(row) : null),
   };
 }

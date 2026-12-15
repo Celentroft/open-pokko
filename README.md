@@ -111,7 +111,7 @@ Everything lives in one SQLite file on your machine, with a daily backup next to
 
 ## Documentation
 
-[Installation](docs/installation.md) · [configuration](docs/configuration.md) · [agents](docs/agents.md) · [computer](docs/computer.md) · [missions](docs/missions.md) · [voice](docs/voice.md) · [Shop](docs/shop.md) · [connectors](docs/connectors.md) · [Discord](docs/discord.md) · [Telegram](docs/telegram.md) · [team](docs/team.md) · [architecture](docs/architecture.md)
+[Installation](docs/installation.md) · [configuration](docs/configuration.md) · [agents](docs/agents.md) · [computer](docs/computer.md) · [missions](docs/missions.md) · [voice](docs/voice.md) · [Shop](docs/shop.md) · [connectors](docs/connectors.md) · [Discord](docs/discord.md) · [Telegram](docs/telegram.md) · [Slack](docs/slack.md) · [Teams](docs/teams.md) · [team](docs/team.md) · [architecture](docs/architecture.md)
 
 En français : [docs/fr](docs/fr).
 

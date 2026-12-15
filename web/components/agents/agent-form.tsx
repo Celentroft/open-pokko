@@ -271,6 +271,32 @@ export const PLATFORM = {
     guide: [t("Ouvre @BotFather dans Telegram et envoie /newbot."), t("Copie le token qu’il te donne."), t("Colle-le ici, ouvre ton bot dans Telegram et appuie sur Démarrer."), t("Clique sur « Vérifier le token » : ta conversation est trouvée toute seule."), t("Tu peux alors discuter avec ton Pok : texte, messages vocaux, photos, documents. Dans un groupe, il ne fait qu’envoyer.")],
     link: "https://core.telegram.org/bots/tutorial#obtain-your-bot-token",
   },
+  slack: {
+    name: "Slack",
+    target: t("Ton ID de membre Slack"),
+    example: "U01ABCDEF23",
+    guide: [
+      t("Crée une application sur api.slack.com/apps (« From scratch »), dans ton espace de travail."),
+      t("Socket Mode : active-le, et crée un jeton d’application avec la permission connections:write (xapp-…)."),
+      t("OAuth & Permissions : ajoute chat:write, im:write, im:history et files:read, puis installe l’application : copie le jeton du bot (xoxb-…)."),
+      t("Event Subscriptions : active-les et ajoute l’évènement message.im. App Home : autorise les messages privés."),
+      t("Ton profil Slack → ⋯ → « Copier l’ID du membre » : colle-le plus bas, puis écris à l’application en message privé."),
+    ],
+    link: "https://api.slack.com/apis/socket-mode",
+  },
+  teams: {
+    name: "Teams",
+    target: t("Ton ID d’objet Microsoft Entra"),
+    example: "00000000-0000-0000-0000-000000000000",
+    guide: [
+      t("Dans le portail Azure, crée une ressource « Azure Bot » (locataire unique) : note l’ID de l’application et l’ID du locataire."),
+      t("Dans « Gérer le mot de passe », crée un secret client : copie sa valeur ici."),
+      t("Colle l’adresse de messagerie affichée plus bas dans « Configuration » du bot, puis ajoute le canal Microsoft Teams."),
+      t("Cette adresse doit être joignable depuis Internet (nom de domaine en HTTPS, ou Tailscale Funnel)."),
+      t("Ton ID d’objet : Microsoft Entra → Utilisateurs → ton profil. Écris ensuite à ton bot dans Teams : s’il ne te reconnaît pas, il te donne ton identifiant."),
+    ],
+    link: "https://learn.microsoft.com/azure/bot-service/bot-service-quickstart-registration",
+  },
   discord: {
     name: "Discord",
     target: t("ID du salon"),
@@ -282,7 +308,7 @@ export const PLATFORM = {
 
 // value : null (désactivé) ou { token, target }.
 // keepToken : un bot est déjà connecté ; laisser le token vide garde l’actuel.
-export function ChannelFields({ platform, value, onChange, keepToken = false }: { platform?: any; value?: any; onChange?: (...args: any[]) => any; keepToken?: any }) {
+export function ChannelFields({ platform, value, onChange, keepToken = false, agentId }: { platform?: any; value?: any; onChange?: (...args: any[]) => any; keepToken?: any; agentId?: string }) {
   const info = PLATFORM[platform];
   const [check, setCheck] = useState(null);
   const [guide, setGuide] = useState(false);
@@ -290,7 +316,7 @@ export function ChannelFields({ platform, value, onChange, keepToken = false }: 
   async function verify() {
     setCheck({ busy: true });
     try {
-      const { botName, chats } = await api("bots/verify", "POST", { platform, token: value.token });
+      const { botName, chats } = await api("bots/verify", "POST", { platform, token: value.token, appToken: value.appToken, appId: value.appId, tenant: value.tenant });
       setCheck({ ok: true, text: t("Bot trouvé : {0}", botName), chats });
       if (chats.length === 1 && !value.target) onChange({ ...value, target: chats[0].id });
     } catch (e) {
@@ -308,7 +334,7 @@ export function ChannelFields({ platform, value, onChange, keepToken = false }: 
           <span className="block font-medium">{t("Bot")} {info.name}</span>
           <span className="block text-caption text-muted-foreground">{value ? t("Les messages de ce Pok arriveront ici.") : t("Désactivé")}</span>
         </span>
-        <Switch checked={!!value} onChange={(on) => onChange(on ? { token: "", target: "" } : null)} aria-label={t("Bot {0}", info.name)} />
+        <Switch checked={!!value} onChange={(on) => onChange(on ? { token: "", ...(platform === "slack" ? { appToken: "" } : {}), ...(platform === "teams" ? { appId: "", tenant: "" } : {}), target: "" } : null)} aria-label={t("Bot {0}", info.name)} />
       </label>
       {value && (
         <div className="flex flex-col gap-4 border-t border-border p-4">
@@ -328,7 +354,14 @@ export function ChannelFields({ platform, value, onChange, keepToken = false }: 
               </ol>
             )}
           </div>
-          <Field label={t("Token du bot")} hint={keepToken ? t("Laisse vide pour garder le token actuel.") : undefined}>
+          {platform === "teams" && (
+            <>
+              <Field label={t("ID de l’application (client)")}>{(p) => <input {...p} className="field" value={value.appId ?? ""} placeholder="00000000-0000-0000-0000-000000000000" onChange={(e) => (setCheck(null), onChange({ ...value, appId: e.target.value }))} />}</Field>
+              <Field label={t("ID du locataire (tenant)")}>{(p) => <input {...p} className="field" value={value.tenant ?? ""} placeholder="00000000-0000-0000-0000-000000000000" onChange={(e) => (setCheck(null), onChange({ ...value, tenant: e.target.value }))} />}</Field>
+              <Field label={t("Adresse de messagerie du bot")} hint={t("À coller dans la configuration du bot Azure.")}>{(p) => <input {...p} className="field" readOnly value={`${typeof window === "undefined" ? "" : window.location.origin}/api/teams/${agentId ?? ""}`} onFocus={(e) => e.target.select()} />}</Field>
+            </>
+          )}
+          <Field label={platform === "teams" ? t("Secret de l’application") : t("Token du bot")} hint={keepToken ? t("Laisse vide pour garder le token actuel.") : undefined}>
             {(p) => (
               <SecretInput
                 {...p}
@@ -342,11 +375,27 @@ export function ChannelFields({ platform, value, onChange, keepToken = false }: 
               />
             )}
           </Field>
+          {platform === "slack" && (
+            <Field label={t("Jeton d’application (xapp-…)")} hint={keepToken ? t("Laisse vide pour garder le jeton actuel.") : undefined}>
+              {(p) => (
+                <SecretInput
+                  {...p}
+                  autoComplete="off"
+                  placeholder={keepToken ? t("Inchangé") : undefined}
+                  value={value.appToken ?? ""}
+                  onChange={(e) => {
+                    setCheck(null);
+                    onChange({ ...value, appToken: e.target.value });
+                  }}
+                />
+              )}
+            </Field>
+          )}
           <Field label={info.target}>
-            {(p) => <input {...p} className="field" value={value.target} placeholder={info.example} inputMode="numeric" onChange={(e) => onChange({ ...value, target: e.target.value })} />}
+            {(p) => <input {...p} className="field" value={value.target} placeholder={info.example} inputMode={platform === "slack" || platform === "teams" ? "text" : "numeric"} onChange={(e) => onChange({ ...value, target: e.target.value })} />}
           </Field>
           <div className="flex flex-wrap items-center gap-3">
-            <Button size="sm" onClick={verify} disabled={!value.token} busy={check?.busy}>{t("Vérifier le token")}</Button>
+            <Button size="sm" onClick={verify} disabled={!value.token || (platform === "slack" && !keepToken && !value.appToken) || (platform === "teams" && !(value.appId && value.tenant))} busy={check?.busy}>{t("Vérifier le token")}</Button>
             {check?.text && <span role="status" className={cn("text-caption", check.ok ? "text-success" : "text-destructive")}>{check.text}</span>}
             {check?.chats?.map((c) => (
               <Button key={c.id} size="sm" variant={c.id === value.target ? "primary" : undefined} onClick={() => onChange({ ...value, target: c.id })}>{c.id === value.target ? t("C’est toi : {0} ✓", c.name) : t("C’est toi : {0} ?", c.name)}</Button>

@@ -5,16 +5,20 @@ export async function register() {
   const { startDiscord, stopDiscord } = await import("./lib/server/discord");
   // Bots Telegram : réponses en message privé.
   const { startTelegram, stopTelegram } = await import("./lib/server/telegram");
+  // Bots Slack : réponses en message privé, par Socket Mode.
+  const { startSlack, stopSlack } = await import("./lib/server/slack");
   const { connectSupervisor } = await import("./lib/server/update");
   const start = () => {
     startScheduler();
     startDiscord();
     startTelegram();
+    startSlack();
   };
   const stop = () => {
     stopScheduler();
     stopDiscord();
     stopTelegram();
+    stopSlack();
   };
   connectSupervisor({ start, stop });
   // Pendant une mise à jour à chaud, la nouvelle version attend que l'ancienne lui passe la main.

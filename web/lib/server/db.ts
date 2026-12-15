@@ -31,7 +31,9 @@ function open() {
       config TEXT NOT NULL,
       telegram TEXT,
       discord TEXT,
-      created_at INTEGER NOT NULL
+      created_at INTEGER NOT NULL,
+      slack TEXT,
+      teams TEXT
     );
     CREATE TABLE IF NOT EXISTS activity (
       id INTEGER PRIMARY KEY,
@@ -230,6 +232,8 @@ function open() {
 // Met à niveau une base créée par une version précédente.
 function migrate(db) {
   // Fournisseurs : « openai » (clé API) ou « chatgpt » (abonnement, voir chatgpt.ts).
+  if (!db.prepare("PRAGMA table_info(agents)").all().some((c) => c.name === "slack")) db.exec("ALTER TABLE agents ADD COLUMN slack TEXT");
+  if (!db.prepare("PRAGMA table_info(agents)").all().some((c) => c.name === "teams")) db.exec("ALTER TABLE agents ADD COLUMN teams TEXT");
   if (!db.prepare("PRAGMA table_info(providers)").all().some((c) => c.name === "kind")) db.exec("ALTER TABLE providers ADD COLUMN kind TEXT NOT NULL DEFAULT 'openai'");
   // Missions en équipe : la chaîne de Poks, dans l'ordre (vide : le Pok seul).
   if (!db.prepare("PRAGMA table_info(missions)").all().some((c) => c.name === "steps")) db.exec("ALTER TABLE missions ADD COLUMN steps TEXT");
@@ -258,7 +262,7 @@ function migrate(db) {
   db.exec(`UPDATE users SET role = 'admin'
     WHERE id = (SELECT MIN(id) FROM users) AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'admin')`);
   // Chiffre les tokens de bots enregistrés en clair.
-  for (const column of ["telegram", "discord"]) {
+  for (const column of ["telegram", "discord", "slack", "teams"]) {
     for (const row of db.prepare(`SELECT id, ${column} AS raw FROM agents WHERE ${column} IS NOT NULL`).all()) {
       const channel = JSON.parse(row.raw);
       if (channel.token.startsWith("enc1:")) continue;

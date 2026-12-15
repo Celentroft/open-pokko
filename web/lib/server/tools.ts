@@ -19,6 +19,7 @@ import { WEB_TOOLS } from "./web";
 // Profondeur des consultations entre agents (Prime → Analyst → News).
 const MAX_AGENT_DEPTH = 3;
 
+const PLATFORM_LABEL = { telegram: "Telegram", discord: "Discord", slack: "Slack", teams: "Teams" };
 const string = (description) => ({ type: "string", description });
 const object = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
 
@@ -168,19 +169,19 @@ export const TOOLS: Record<string, any> = {
     label: "Envoyer une notification",
     icon: "run",
     approval: true,
-    description: "Envoie un message sur les bots Telegram/Discord connectés à toi. Demande une validation.",
+    description: "Envoie un message sur les bots Telegram, Discord, Slack et Teams connectés à toi. Demande une validation.",
     parameters: object({ message: string("Texte à envoyer") }, ["message"]),
     chip: (a) => String(a.message ?? "").slice(0, 60),
     prepare(args, { row }: { row?: any }) {
       const message = String(args.message ?? "").trim().slice(0, 1500);
       const targets = PLATFORMS.filter((p) => row[p]);
       if (!message) throw new Error("Message vide.");
-      if (!targets.length) throw new Error("Aucun bot Telegram ou Discord n'est connecté à ce Pok.");
+      if (!targets.length) throw new Error("Aucun bot Telegram, Discord, Slack ou Teams n'est connecté à ce Pok.");
       return {
         args: { message },
         title: "Envoyer un message",
         action: "Envoyer le message",
-        details: [["Vers", targets.map((p) => `${p === "telegram" ? "Telegram" : "Discord"} (${JSON.parse(row[p]).target})`).join(", ")], ["Message", message]],
+        details: [["Vers", targets.map((p) => `${PLATFORM_LABEL[p]} (${JSON.parse(row[p]).target})`).join(", ")], ["Message", message]],
       };
     },
     async execute({ message }: { message?: any }, { user, row }: { user?: any; row?: any }) {
@@ -196,7 +197,7 @@ export const TOOLS: Record<string, any> = {
         }
       }
       if (!sent.length) throw new Error(failed.join(" · ") || "Aucun bot connecté.");
-      const label = (p) => (p === "telegram" ? "Telegram" : "Discord");
+      const label = (p) => PLATFORM_LABEL[p];
       return `Message envoyé sur ${sent.map(label).join(" et ")}.${failed.length ? ` Échec : ${failed.join(" · ")}` : ""}`;
     },
   },

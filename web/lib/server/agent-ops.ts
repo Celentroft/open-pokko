@@ -2,6 +2,7 @@ import { sanitizeConfig } from "@/lib/agents";
 import { closeBrowser } from "./browser";
 import { db } from "./db";
 import { dropRole, refreshDiscord } from "./discord";
+import { refreshSlack } from "./slack";
 import { refreshTelegram } from "./telegram";
 
 // Changer ou supprimer un Pok, depuis l'app ou par un autre Pok.
@@ -13,6 +14,7 @@ export async function saveConfig(row: any, changes: any) {
   if (!config.browser) await closeBrowser(row.id);
   if (row.discord) refreshDiscord();
   if (row.telegram) refreshTelegram();
+  if (row.slack) refreshSlack();
   return config;
 }
 
@@ -22,4 +24,5 @@ export async function removeAgent(row: any) {
   db().prepare("DELETE FROM files WHERE agent_id = ?").run(row.id);
   if (row.discord) refreshDiscord();
   if (row.telegram) refreshTelegram();
+  if (row.slack) refreshSlack();
 }

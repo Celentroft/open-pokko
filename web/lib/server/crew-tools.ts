@@ -61,7 +61,7 @@ export const CREW_TOOLS: Record<string, any> = {
         role: AGENT_TYPES[c.type]?.hint,
         instructions: String(c.prompt).slice(0, 300),
         ...(c.model ? { model: c.model } : {}),
-        can: [c.browser && "navigateur", c.computer && "ordinateur", r.discord && "Discord", r.telegram && "Telegram"].filter(Boolean),
+        can: [c.browser && "navigateur", c.computer && "ordinateur", r.discord && "Discord", r.telegram && "Telegram", r.slack && "Slack", r.teams && "Teams"].filter(Boolean),
         ...(c.paused ? { paused: true } : {}),
         ...(r.id === row.id ? { you: true } : {}),
       }));

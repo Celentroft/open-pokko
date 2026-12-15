@@ -21,8 +21,9 @@ const pick = (a) => JSON.stringify(FIELDS.map((k) => a[k]));
 // État du bot. Vers un groupe Telegram, il ne fait qu'envoyer : « ok ».
 const LIVE = {
   ok: { dot: "bg-success", text: (c) => t("Envoie vers {0}", c.target) },
-  online: { dot: "bg-success", text: (c, platform) => (platform === "telegram" ? t("En ligne : écris-lui en message privé") : t("En ligne · salon {0}", c.target)) },
+  online: { dot: "bg-success", text: (c, platform) => (platform === "telegram" || platform === "slack" || platform === "teams" ? t("En ligne : écris-lui en message privé") : t("En ligne · salon {0}", c.target)) },
   connecting: { dot: "animate-pulse bg-warning", text: () => t("Connexion…") },
+  waiting: { dot: "bg-warning", text: () => t("Écris-lui un premier message dans Teams") },
   reconnecting: { dot: "animate-pulse bg-warning", text: () => t("Reconnexion…") },
   refused: { dot: "bg-destructive", text: (c) => c.live.error ? fromServer(c.live.error) : t("Connexion refusée") },
 };
@@ -61,7 +62,7 @@ export function Channel({ agent, platform, onChange }: { agent?: any; platform?:
   if (current && editing) {
     return (
       <div className="flex flex-col gap-2">
-        <ChannelFields platform={platform} keepToken value={draft} onChange={(v) => (v ? setDraft(v) : (setEditing(false), setDraft(null)))} />
+        <ChannelFields platform={platform} agentId={agent.id} keepToken value={draft} onChange={(v) => (v ? setDraft(v) : (setEditing(false), setDraft(null)))} />
         <div className="flex justify-end gap-2">
           <Button onClick={() => (setEditing(false), setDraft(null))}>{t("Annuler")}</Button>
           <Button
@@ -80,13 +81,13 @@ export function Channel({ agent, platform, onChange }: { agent?: any; platform?:
   if (!current) {
     return (
       <div className="flex flex-col gap-2">
-        <ChannelFields platform={platform} value={draft} onChange={setDraft} />
+        <ChannelFields platform={platform} agentId={agent.id} value={draft} onChange={setDraft} />
         {draft && (
           <Button
             variant="primary"
             className="self-end"
             busy={busy === "connect"}
-            disabled={!draft.token || !draft.target}
+            disabled={!draft.token || !draft.target || (platform === "slack" && !draft.appToken) || (platform === "teams" && !(draft.appId && draft.tenant))}
             onClick={() => run("connect", () => api(`agents/${agent.id}`, "PATCH", { [platform]: draft }), t("Bot {0} connecté", name))}
           >
             {t("Connecter le bot")}
@@ -114,7 +115,7 @@ export function Channel({ agent, platform, onChange }: { agent?: any; platform?:
         <Button size="sm" busy={busy === "test"} onClick={() => run("test", () => api(`agents/${agent.id}/test`, "POST", { platform }), t("Message de test envoyé sur {0}", name))}>
           <Send size={14} /> {t("Tester")}
         </Button>
-        <Button size="sm" variant={live === "refused" ? "primary" : "secondary"} onClick={() => (setDraft({ token: "", target: current.target }), setEditing(true))}>
+        <Button size="sm" variant={live === "refused" ? "primary" : "secondary"} onClick={() => (setDraft({ token: "", ...(platform === "slack" ? { appToken: "" } : {}), ...(platform === "teams" ? { appId: current.appId, tenant: current.tenant } : {}), target: current.target }), setEditing(true))}>
           <Pencil size={14} /> {t("Modifier")}
         </Button>
         <Button
