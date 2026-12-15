@@ -1,21 +1,31 @@
+import { activeProvider, modelFor, seesImages } from "./ai";
 import { BROWSER_TOOLS } from "./browser";
 import { COMPUTER_TOOLS, computersOf, DESKTOP_TOOLS, WEB_TOOLS } from "./computer";
 import { CONNECTOR_TOOLS } from "./connector-tools";
+import { SCREEN_TOOLS, WEB_PLUS_TOOLS } from "./desk-tools";
 import { MAIL_TOOLS } from "./mailbox";
 import { connectorTools } from "./mcp";
 import { recipeTools } from "./recipes";
 import { SIGNIN_TOOLS } from "./signin";
 
+// Cliquer par coordonnées demande de voir la capture : seulement pour les modèles qui lisent les images.
+const PIXELS = new Set(["computer_click", "computer_scroll"]);
+
 // Les outils propres à un Pok, en plus des outils intégrés : ses connecteurs, son navigateur, ses ordinateurs.
 export function extraTools(userId: number, row: any): Record<string, any> {
   const config = JSON.parse(row.config);
   const computers = config.computer ? computersOf(userId, config) : [];
+  const provider: any = activeProvider();
+  const sees = provider ? seesImages(modelFor(provider, config.model)) : true;
+  const browsing = computers.some((c) => c.web);
+  const desktop = Object.fromEntries(Object.entries(DESKTOP_TOOLS).filter(([id]) => sees || !PIXELS.has(id)));
   return {
     ...connectorTools(userId, row.id),
-    ...(config.browser ? BROWSER_TOOLS : {}),
+    // Un seul navigateur à la fois : celui de l'ordinateur (avec ses sessions) passe avant celui du serveur.
+    ...(config.browser && !browsing ? BROWSER_TOOLS : {}),
     ...(computers.length ? COMPUTER_TOOLS : {}),
-    ...(computers.some((c) => c.desktop) ? DESKTOP_TOOLS : {}),
-    ...(computers.some((c) => c.burrow) ? MAIL_TOOLS : {}),
-    ...(computers.some((c) => c.web) ? { ...WEB_TOOLS, ...SIGNIN_TOOLS, ...CONNECTOR_TOOLS, ...recipeTools(userId, config) } : {}),
+    ...(computers.some((c) => c.desktop) ? desktop : {}),
+    ...(computers.some((c) => c.burrow) ? { ...MAIL_TOOLS, ...SCREEN_TOOLS } : {}),
+    ...(browsing ? { ...WEB_TOOLS, ...WEB_PLUS_TOOLS, ...SIGNIN_TOOLS, ...CONNECTOR_TOOLS, ...recipeTools(userId, config) } : {}),
   };
 }

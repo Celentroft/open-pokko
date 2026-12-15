@@ -40,8 +40,8 @@ Les autres outils simples n'ont pas été retestés un par un : leur état vient
 
 | Outil | État | Constat | À faire |
 |---|---|---|---|
-| `computer_web_signin` | 🧪 | Testé : adresse tapée, nombre affiché, « Rester connecté », boîte ouverte. Deux bugs trouvés et corrigés en vrai (champ caché Microsoft, boîte prise pour une page de code). | Valider avec d'autres sites (Google, SSO d'école autres que Microsoft). Aller chercher le code par mail tout seul (voir §3, P1). |
-| `computer_web_open` / `read` / `click` / `type` / `back` | 🟡 | Marchent, mais une tâche demande 5 à 20 appels, avec des numéros d'éléments qui changent. Un petit modèle se perd, recharge, répète. | Garder pour le web « inconnu ». Ajouter `computer_web_fill` (§3, P3) et des outils dédiés pour chaque tâche fréquente. |
+| `computer_web_signin` | ✅ | Banc e2e : adresse tapée, nombre affiché, « Rester connecté », **code reçu par mail trouvé et tapé tout seul**. Bugs trouvés en vrai et corrigés (champ caché Microsoft, boîte prise pour une page de code, page de code prise pour « connecté »). | Valider avec d'autres SSO d'école en vrai. |
+| `computer_web_open` / `read` / `click` / `type` / `back` | 🟡 | Marchent, mais une tâche demande 5 à 20 appels. | Gardés pour le web « inconnu ». Raccourcis ajoutés : `computer_web_fill`, `computer_web_find`, `computer_web_upload`. |
 | `computer_web_help` | ✅ | Appelé automatiquement sur une page de connexion ; l'utilisateur dit « c'est fait ». | — |
 | `computer_tool_save` + `outil_*` | 🟡 | Rejouer une tâche montrée une fois : bonne idée. Rejoue des gestes enregistrés : casse si la page change. | Rejouer par noms d'éléments (déjà en partie), et dire clairement « l'outil a échoué à l'étape N » avec `next`. |
 
@@ -49,15 +49,15 @@ Les autres outils simples n'ont pas été retestés un par un : leur état vient
 
 | Outil | État | Constat | À faire |
 |---|---|---|---|
-| `browser_open` / `read` / `click` / `type` / `back` | 🟡 | Un **deuxième navigateur**, sur le serveur, sans les sessions du terrier. Deux jeux d'outils presque identiques : le modèle ne sait pas lequel prendre. | Quand le Pok a un terrier, ne plus proposer `browser_*`. À terme, un seul navigateur. |
+| `browser_open` / `read` / `click` / `type` / `back` | ✅ | Un deuxième navigateur, sur le serveur. | **Fait** : plus proposés quand le Pok a un ordinateur avec navigateur (un seul jeu d'outils). |
 
 ### Bureau : souris, clavier, capture (`computer_click`, `type`, `key`, `scroll`, `screenshot`)
 
 | Outil | État | Constat | À faire |
 |---|---|---|---|
-| `computer_click` / `scroll` | 🔴 | Coordonnées en pixels sur une capture : **impossible pour un modèle qui ne voit pas**. Nemotron ne peut pas s'en servir. | Ajouter la lecture de l'écran en texte et le clic par texte (§3, P2). Ne proposer le clic par pixels qu'aux modèles qui voient. |
-| `computer_type` / `key` | 🟡 | Marchent si la bonne fenêtre a le curseur, ce que le modèle ne sait pas vérifier sans voir. | Les associer à « mettre telle fenêtre devant » (§3, P2). |
-| `computer_screenshot` | 🟡 | Utile pour l'utilisateur. Pour un modèle texte, une image inutile. | Renvoyer aussi le texte lu à l'écran (§3, P2). |
+| `computer_click` / `scroll` | ✅ | Coordonnées en pixels : impossible pour un modèle qui ne voit pas. | **Fait** : proposés seulement aux modèles qui voient (`seesImages`). Les autres ont `computer_screen_read` + `computer_click_text`. |
+| `computer_type` / `key` | ✅ | Marchent si la bonne fenêtre a le curseur. | **Fait** : `computer_app` met l'application devant avant. |
+| `computer_screenshot` | ✅ | Utile pour l'utilisateur. | Pour un modèle texte : `computer_screen_read`. |
 | `computer_open` | ✅ | Ouvre une adresse ou un fichier. | — |
 
 ### Commandes et fichiers de l'ordinateur
@@ -70,15 +70,15 @@ Les autres outils simples n'ont pas été retestés un par un : leur état vient
 
 | Outil | État | Constat | À faire |
 |---|---|---|---|
-| `computer_mail_setup` | 🧪 | Testé sur ton instance : Thunderbird configuré tout seul, connecté à ta boîte Epitech, boîte synchronisée. Un bug trouvé en vrai et corrigé (verrou du navigateur). **Pas encore vu** : un vrai nouveau mail qui réveille Mail Epitech. | Le vérifier avec un mail de test. |
-| Connecteur « Boîte mail » (IMAP : `search_mail`, `read_mail`, `draft_mail`, `send_mail`, `list_folders`) | 🟡 | Marche avec un mot de passe ou un mot de passe d'application. **Ne marche pas** avec Microsoft 365 en SSO (Epitech, la plupart des écoles et entreprises). | Les mêmes outils, mais sur la boîte de Thunderbird (§3, P1). |
+| `computer_mail_setup` | 🧪 | Testé sur ton instance (Thunderbird connecté tout seul à ta boîte Epitech) et au banc e2e (un nouveau mail réveille le Pok). Bug corrigé : la toute première boîte vue n'était pas lue. **Pas encore vu en vrai** : un vrai nouveau mail qui réveille Mail Epitech. | Le vérifier avec un mail de test. |
+| Connecteur « Boîte mail » (IMAP : `search_mail`, `read_mail`, `draft_mail`, `send_mail`, `list_folders`) | 🟡 | Ne marche pas avec Microsoft 365 en SSO. | **Fait** : `mail_search`, `mail_read`, `mail_wait_code` lisent la boîte de Thunderbird, SSO compris. |
 | Gmail (`search_mail`, `read_mail`, `create_draft`, `send_mail`) | ✅ | Par l'API Google après `connector_connect`. | — |
 
 ### Connecteurs
 
 | Outil | État | Constat | À faire |
 |---|---|---|---|
-| `connector_connect` | 🟡 | GitHub : tout seul. Google : script pas à pas, le modèle n'intervient qu'en secours. Mais la validation passe **avant** l'exécution, donc **aucune étape n'est affichée** pendant les minutes de configuration (contraire au §6). | Valider d'abord, puis exécuter dans le fil de la conversation avec `progress`. Profiter de la session Google du terrier. |
+| `connector_connect` | ✅ | GitHub : tout seul. Google : script pas à pas. | **Fait** : après la validation, les étapes s'affichent dans la conversation (`progress` passé à l'action validée). |
 | `connector_list`, `connector_add` | ✅ | Les clés passent par un repère (`CLÉ_1`), jamais en clair. | — |
 | Outils des connecteurs (GitHub, Notion, Linear, Trello, Slack, Home Assistant, Jellyfin, Steam, ntfy, Google Agenda et Drive, MCP…) | ✅ | Chaque appel est un appel d'API : fiable. Les écritures demandent une validation. | Vérifier que chaque description dit **quand** s'en servir, avec les mots de l'utilisateur. |
 | Serveurs (`server_status`, `server_logs`, `server_run`) | ✅ | SSH, y compris par Tailscale. | — |
@@ -103,8 +103,8 @@ Les autres outils simples n'ont pas été retestés un par un : leur état vient
 
 | Problème | Où | À faire |
 |---|---|---|
-| Pas de banc d'essai dans le dépôt | Tests de bout en bout faits à la main dans un dossier temporaire | Mettre le harnais (faux serveur, fausses pages, vrai terrier) dans `web/tests/e2e/`, lançable d'une commande |
-| Le serveur ne sait pas si le modèle voit les images | Fournisseurs IA | Une case « lit les images » par modèle : on n'offre la souris par pixels qu'à ceux-là |
+| ~~Pas de banc d'essai dans le dépôt~~ | **Fait** | `web/tests/e2e/run.sh` : 16 essais sur un vrai terrier |
+| ~~Le serveur ne sait pas si le modèle voit les images~~ | **Fait** | `seesImages(model)` d'après le nom du modèle (GPT-4o, Claude, Gemini, Llama 4, Pixtral, « vision », « vl »…) |
 | Pokko Nest (PC) en retard | `nest` | Les nouveautés du terrier (adresse tapée dans la fenêtre de connexion, guetteur de mails) n'y sont pas |
 
 ---
@@ -149,7 +149,27 @@ Chacun suit la bible : une intention, le serveur fait les gestes, `status` + `ne
 
 ---
 
-## 4. Le plan proposé
+## 4. Fait le 15 décembre (soir)
+
+Testé au banc e2e (`web/tests/e2e/run.sh`, 16/16) avec l'image du terrier construite depuis le dépôt :
+
+| Nouvel outil | Ce qu'il fait |
+|---|---|
+| `mail_search`, `mail_read` | Cherchent et lisent dans la boîte de Thunderbird (fichiers du profil), toutes boîtes, SSO compris |
+| `mail_wait_code` | Attend le mail d'un site et rend le code ou le lien ; un code déjà donné n'est jamais redonné |
+| `computer_web_signin` + code par mail | Un site envoie un code par mail : trouvé et tapé tout seul |
+| `computer_screen_read` | L'écran du terrier en texte (Tesseract), avec les fenêtres |
+| `computer_click_text` | Clique sur un texte vu à l'écran |
+| `computer_app` | Ouvre, met devant, ferme, liste les applications |
+| `computer_web_fill` | Remplit un formulaire en un appel, par les noms des champs |
+| `computer_web_find` | Trouve une page sur un site (recherche limitée au site) et l'ouvre — pas au banc : il faut la recherche web |
+| `computer_web_upload` | Joint un fichier du terrier à un champ de fichier |
+| `computer_file_get` / `computer_file_send` | Fichiers entre la conversation et le terrier (dernier téléchargement par défaut) |
+
+Reste : `mail_draft` (P1.3), agenda Outlook (P4.10 : Thunderbird n'expose pas l'agenda Microsoft 365 sans
+module, à revoir), `outil_*` plus solides (P4.11), et Nest (les nouveautés du terrier ne sont pas sur le PC).
+
+## 5. Le plan proposé (d'origine)
 
 1. **Vérifier ce qui est en cours** : un mail de test pour Mail Epitech (`computer_mail_setup` jusqu'au bout).
 2. **P1** : `mail_wait_code`, puis `mail_search` / `mail_read`, puis l'intégration dans `computer_web_signin`.

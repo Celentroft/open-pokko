@@ -961,3 +961,13 @@ test("connexion guidée : le code à valider sur le téléphone, et quand on est
   const inbox = { url: "https://outlook.office.com/mail/", text: "Boîte de réception", elements: ["[1] bouton « Nouveau courrier »"] };
   assert.equal(signedIn(inbox, "https://outlook.office.com/mail/"), true);
 });
+
+test("mail : le code ou le lien de connexion reçu par mail", async () => {
+  const { extractCode } = await import("@/lib/server/mailbox");
+  assert.equal(extractCode("Votre code de vérification", "Bonjour,\nVotre code est 482 913.\nIl expire dans 10 minutes.").code, "482913");
+  assert.equal(extractCode("Your Microsoft account security code", "Security code: 7731").code, "7731");
+  assert.equal(extractCode("Sign in to Example", "Use this code to sign in:\n\nAB3-9KQ\n\nThanks").code, "AB3-9KQ");
+  assert.equal(extractCode("Facture n° 2026", "Montant : 12345 euros").code, "");
+  const mail = extractCode("Connexion", "Cliquez ici : https://example.com/auth/magic?token=abc pour vous connecter. https://example.com/aide");
+  assert.equal(mail.link, "https://example.com/auth/magic?token=abc");
+});

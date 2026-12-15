@@ -99,11 +99,11 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
         details: [["Ensuite", service.todo], ["Droits", service.rights], ...(google && burrow ? [["Où", "Sur le bureau du terrier : page Ordinateurs, « Ouvrir le bureau »"]] : [])],
       };
     },
-    async execute({ connector, email }: any, { user, row }: any) {
+    async execute({ connector, email }: any, { user, row, progress }: any) {
       admin(user);
       const entry = CATALOG.find((c) => c.id === connector);
-      if (Object.hasOwn(GOOGLE, connector)) return connectGoogle(user.id, JSON.parse(row.config), connector, String(email ?? ""));
-      const key = await fetchKey(user.id, JSON.parse(row.config), SERVICES[connector]);
+      if (Object.hasOwn(GOOGLE, connector)) return connectGoogle(user.id, JSON.parse(row.config), connector, String(email ?? ""), progress);
+      const key = await fetchKey(user.id, JSON.parse(row.config), SERVICES[connector], progress);
       await addConnector(user.id, { catalog: connector, values: { [(entry.key ?? entry).fields[0].key]: key } });
       return `${entry.name} est branché. Ses outils sont disponibles à partir du prochain message.`;
     },

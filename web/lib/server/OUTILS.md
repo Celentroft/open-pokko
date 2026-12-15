@@ -270,6 +270,18 @@ Modèle ◀─data── Open-Pokko ◀──────────── /api
   préfère toujours une action qui ne demande pas de voir : commande, fichier, navigateur piloté, outil dédié.
   Ne construis **jamais** un outil dont le succès dépend de la lecture d'une capture par le modèle.
 - Chaque action renvoie la nouvelle capture ; sur le PC, le modèle ne la voit que si « Souris et clavier » est actif.
+- `computer_click` et `computer_scroll` ne sont **proposés qu'aux modèles qui voient** (`seesImages` dans
+  [`ai.ts`](ai.ts)). Les autres ont, sur un terrier :
+  - `screen_read` : l'écran lu en texte (Tesseract, écran agrandi ×2), lignes avec positions + fenêtres ;
+  - `click_text` : « clique sur Suivant », le terrier trouve le mot et clique ;
+  - `app` : ouvrir, mettre devant, fermer une application par son nom, lister les fenêtres.
+  Outils : `computer_screen_read`, `computer_click_text`, `computer_app` ([`desk-tools.ts`](desk-tools.ts)).
+
+### Fichiers entre le Pok et le terrier
+
+- `file_get` (≤ 25 Mo, rendu en base64) et `file_put` : `computer_file_get` donne un téléchargement à
+  l'utilisateur, `computer_file_send` pose un fichier de la conversation dans `~/Documents`, et
+  `computer_web_upload` le joint à un champ de fichier d'une page (`web_upload`, chemin complet).
 
 ### Programmes du bureau (Thunderbird…)
 
@@ -280,6 +292,10 @@ Modèle ◀─data── Open-Pokko ◀──────────── /api
   jamais de mot de passe stocké ou tapé par le Pok.
 - **Pour être prévenu**, l'ordinateur envoie un événement (`/api/nest/event`) au lieu de faire relire au
   modèle toutes les cinq minutes.
+- **Le mail se lit dans les fichiers de Thunderbird** (`mail_list`, `mail_read` : les dossiers mbox du
+  profil), pas en pilotant sa fenêtre. Outils : `mail_search`, `mail_read`, `mail_wait_code`
+  ([`mailbox.ts`](mailbox.ts)). `computer_web_signin` s'en sert aussi : quand un site envoie un code par
+  mail, il le trouve et le tape tout seul (un code ne sert qu'une fois).
 
 ---
 
@@ -291,19 +307,20 @@ outil d'ordinateur.
 1. **Tests unitaires** (`web/tests/unit.test.ts`, `cargo test` dans burrow) pour chaque détection et chaque
    analyse : un cas qui doit marcher, **et un cas qui y ressemble mais ne doit pas** (la boîte de réception
    avec un nombre seul, la page avec un champ caché…). Chaque bug trouvé devient un test.
-2. **Bout en bout avec un vrai terrier** et un faux serveur :
-   - Construis l'image : `docker build -t pokko-burrow:e2e .` (dans burrow).
-   - Un petit serveur Node qui charge le vrai code (`node --import web/tests/setup.mjs harness.mjs`)
-     répond à `/api/nest/poll`, `/api/nest/result`, `/api/nest/event` avec les vraies fonctions de
-     `devices.ts`, crée l'appareil (`createDevice`) et appelle l'outil (`TOOLS.x.run(args, context)`) avec
-     un `progress` qui affiche les étapes.
-   - Il sert aussi de **fausses pages** sur un autre port (un site n'est pas Open-Pokko) qui imitent le
-     vrai : redirection vers `/login`, champ caché, nombre à valider, « Rester connecté ? »…
-   - Tout ça dans un réseau Docker dédié (`docker network create e2e`), le terrier lancé avec
-     `BURROW_URL` et `BURROW_TOKEN`. Pas de `--network host` (le bureau virtuel entre en conflit).
-   - Regarde l'écran : `docker exec <terrier> maim --format=jpg > ecran.jpg`, et la liste des fenêtres :
-     `xdotool search --onlyvisible --name . getwindowname %@`.
-   - Nettoie : conteneurs, réseau, image de test. Jamais un volume nommé.
+2. **Bout en bout avec un vrai terrier** : [`web/tests/e2e/`](../../tests/e2e/), en une commande.
+   ```sh
+   docker build -t pokko-burrow:latest .        # dans burrow, après chaque changement du terrier
+   web/tests/e2e/run.sh                         # tout ; E2E_ONLY=mail,screen pour une partie
+   ```
+   - [`burrow.mjs`](../../tests/e2e/burrow.mjs) charge le vrai code (`--import tests/setup.mjs`, base
+     jetable), répond à `/api/nest/poll`, `/result`, `/event` avec les vraies fonctions de `devices.ts`,
+     et appelle les outils comme un Pok (`TOOLS.x.run(args, context)`, `progress` affiché).
+   - Il sert aussi de **fausses pages** sur un autre port, qui imitent le vrai : redirection vers `/login`,
+     champ caché, nombre à valider, « Rester connecté ? », code envoyé par mail, formulaire avec fichier.
+   - Les mails arrivent en écrivant la boîte de Thunderbird du terrier (`file_put`), comme une synchro.
+   - Un **nouvel outil d'ordinateur = un nouvel essai** dans `burrow.mjs` (`check("…", condition)`).
+   - Tout tourne dans un réseau Docker jetable, nettoyé à la fin. Pas de `--network host`, jamais un volume.
+   - Pour regarder l'écran pendant un essai : `docker exec <terrier> maim --format=jpg > ecran.jpg`.
 3. **Sur l'instance de l'utilisateur**, quand il le demande : journaux du terrier (`docker logs`), de
    Open-Pokko, l'écran du bureau, les fichiers du programme. En lecture seulement : on ne touche ni à ses
    comptes, ni à sa base, ni à ses volumes.

@@ -731,6 +731,13 @@ const server: Record<string, string> = {
   "Rien à proposer.": "Nothing to suggest.",
   "C'est déjà noté.": "Already noted.",
   "C'est noté : {0}": "Noted: {0}",
+  "Il faut un terrier : crée-lui un bureau (« Lui créer un bureau » dans son carnet).": "This needs a burrow: create a desktop for it (“Create a desktop” in its notebook).",
+  "Cet outil marche sur un terrier, pas sur le PC de l'utilisateur.": "This tool works on a burrow, not on the user's PC.",
+  "Aucun fichier téléchargé dans ~/Downloads. Clique d'abord sur le lien de téléchargement de la page.": "No downloaded file in ~/Downloads. Click the page's download link first.",
+  "Donne au moins un champ : { \"Nom\": \"Dupont\" }.": "Give at least one field: { \"Name\": \"Smith\" }.",
+  "Donne le site sous la forme exemple.com.": "Give the site as example.com.",
+  "Il faut un terrier allumé pour lire les mails : crée-lui un bureau (« Lui créer un bureau » dans son carnet).": "Reading mail needs a running burrow: create a desktop for it (“Create a desktop” in its notebook).",
+  "Aucune boîte mail n'est branchée. Appelle d'abord computer_mail_setup avec l'adresse de l'utilisateur.": "No mailbox is connected. Call computer_mail_setup with the user's address first.",
 };
 
 // « Tous les jours sauf le lundi à 08:00 », « Chaque lundi, jeudi à 08:00 » (describe, lib/server/missions.ts).

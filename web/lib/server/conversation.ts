@@ -1,10 +1,10 @@
-import { awaitDecision, decideApproval } from "./approvals";
+import { awaitDecision, decideApproval, follow } from "./approvals";
 import type { AgentReply, StreamResult } from "@/lib/types";
 import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
 import { askOnce, isBadToolCall, isCutOff, pause, modelFor, openStream, readStream } from "./ai";
 import { isTooLarge, lighten, shrinkBudget, unburden } from "./budget";
 import { db, logActivity } from "./db";
-import { closeBrowsers, computerPrompt } from "./computer";
+import { closeBrowsers, computerPrompt, computersOf } from "./computer";
 import { extraTools } from "./extra-tools";
 import { newTask } from "./web-memory";
 import { resumeAfterLogin, wantedService } from "./web-flows";
@@ -164,7 +164,8 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   if (!guest) messages[0].content += memoryPrompt(row.id);
   if (!guest && !noTools) messages[0].content += await denPrompt(user.id, row, text);
   if (cautious) messages[0].content += "\nTu viens du Shop, l'utilisateur ne te connaît pas encore : tu es en mode prudent. Tu n'as accès ni à Internet, ni à ses services, ni à ses autres Poks. Si on te demande de t'en servir, explique que l'utilisateur peut te faire confiance dans tes réglages.";
-  if (config.browser && !guest && !noTools) {
+  // Un Pok qui a le navigateur de son ordinateur n'utilise pas celui du serveur (voir extraTools).
+  if (config.browser && !guest && !noTools && !(config.computer && computersOf(user.id, config).some((c) => c.web))) {
     messages[0].content +=
       "\nTu as un vrai navigateur web, et l'utilisateur voit ton écran. Quand on te demande de chercher quelque chose ou d'aller sur un site, sers-t'en (browser_open, puis browser_read, browser_click, browser_type). " +
       "Les moteurs de recherche bloquent souvent les navigateurs automatiques : pour trouver une adresse, utilise web_search si tu l'as, sinon va sur le site officiel ou sur Wikipédia (https://fr.wikipedia.org/w/index.php?search=ta+recherche). " +
@@ -375,7 +376,16 @@ export async function startConversation({ user, row, text, signal, via = "web", 
             const stopped = () => aborted() || !!signal?.aborted;
             const asked = done.approval.id;
             if (interactive && done.approval.tool === "computer_web_help") void resumeAfterLogin(user, config, asked, stopped, () => decideApproval(user, asked, true));
-            const decision = interactive ? await awaitDecision(done.approval.id, stopped, () => emit({ type: "ping" })) : null;
+            // Une fois validée, l'action peut être longue (connexion à un service) : ses étapes s'affichent ici.
+            const step = `${call.id}_run`;
+            let stepping = false;
+            const unfollow = follow(asked, (view) => {
+              if (!stepping) emit({ type: "tool_start", id: step, name: call.name });
+              stepping = true;
+              emit({ type: "tool_progress", id: step, view });
+            });
+            const decision = interactive ? await awaitDecision(done.approval.id, stopped, () => emit({ type: "ping" })).finally(unfollow) : (unfollow(), null);
+            if (stepping) emit({ type: "tool_end", id: step, tool: null });
             // La carte peut avoir été validée sans clic (connexion détectée) : le chat doit le savoir.
             if (decision) emit({ type: "decided", id: asked, status: decision.status });
             if (!decision) stuck = true;

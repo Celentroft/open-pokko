@@ -206,6 +206,11 @@ export async function refreshModels(provider) {
     .run(baseUrl, JSON.stringify(models), JSON.stringify(contexts), keep, provider.id);
 }
 
+// Le modèle lit-il les images ? D'après son nom : les familles connues pour ça. Dans le doute, non :
+// on ne lui propose pas d'outils qui demandent de voir l'écran (voir OUTILS.md).
+export const seesImages = (model: string) =>
+  /gpt-4o|gpt-4\.1|gpt-5|\bo[34]\b|o[34]-|claude|gemini|vision|[-_.]vl\b|\bvl[-_]|-vl-|llava|pixtral|llama-4|llama4|qwen[\d.]*-?vl|gemma-3|gemma3|grok-4|grok-2-vision|mistral-(small|medium)-3|minicpm-v|internvl|kimi-vl|phi-4-multimodal/i.test(model ?? "");
+
 // Modèle de l'agent s'il existe chez le fournisseur actif, sinon modèle par défaut.
 export function modelFor(provider, wanted) {
   return JSON.parse(provider.models).includes(wanted) ? wanted : provider.default_model;

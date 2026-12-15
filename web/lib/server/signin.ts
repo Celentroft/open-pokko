@@ -1,5 +1,6 @@
 import { googleSignIn, needsGoogleSignIn, perform, pick, settings } from "./computer";
 import { send } from "./devices";
+import { waitForCode } from "./mailbox";
 import { ELEMENT } from "./web-memory";
 
 // Se connecter à un site (Outlook, Microsoft 365, une école, Google…) avec l'adresse de l'utilisateur.
@@ -15,6 +16,9 @@ const LOGIN_HOST = /^(login\.(microsoftonline|live|microsoft)\.com|account\.live
 const EMAIL_FIELD = /e-?mail|courriel|adresse|identifiant|user ?name|utilisateur|login|t[ée]l[ée]phone|phone|skype|compte|account/i;
 const PASSWORD_FIELD = /password|mot de passe|passwd|passe|kennwort|contrase/i;
 const NOT_LOGIN_FIELD = /search|recherche|newsletter/i;
+// Un code reçu par mail : un champ « code », et une page qui parle de mail.
+const CODE_FIELD = /code|otp|v[ée]rification|verification|pin|token|chiffres|digits/i;
+const MAILED = /e-?mail|courriel|bo[iî]te|inbox|envoy|sent (to|you)|we sent|nous avons envoy|check your/i;
 const NEXT = /^(next|suivant|continuer|continue|se connecter|sign in|log in|connexion|valider|submit|ok)$/i;
 const STAY = /stay signed in|rester connecté|garder la session|ne plus afficher/i;
 const YES = /^(yes|oui)$/i;
@@ -52,7 +56,7 @@ export function shownCode(text: string) {
 }
 
 export const signedIn = (page: Page, start: string) =>
-  !page.login && !page.captcha && !shownCode(page.text) && !LOGIN_HOST.test(host(page.url)) && !STAY.test(page.text) && !fields(page).some((m) => m[2] === "champ" && PASSWORD_FIELD.test(m[3])) && host(page.url) !== "" && (host(page.url) !== host(start) || !/login|signin|connexion|auth/i.test(page.url));
+  !page.login && !page.captcha && !shownCode(page.text) && !LOGIN_HOST.test(host(page.url)) && !STAY.test(page.text) && !fields(page).some((m) => m[2] === "champ" && (PASSWORD_FIELD.test(m[3]) || (CODE_FIELD.test(m[3]) && !/search|recherch/i.test(m[3])))) && host(page.url) !== "" && (host(page.url) !== host(start) || !/login|signin|connexion|auth/i.test(page.url));
 
 async function run(args: any, context: any) {
   const config = settings(context);
@@ -103,6 +107,7 @@ async function run(args: any, context: any) {
   const clicked = new Set<string>();
   let code = "";
   let asked = "";
+  const started = Math.floor(Date.now() / 1000);
   // Une page de connexion vue en chemin. Sinon (déjà connecté), on attend que la page ne bouge plus.
   let sawLogin = false;
   let calm = 0;
@@ -121,9 +126,11 @@ async function run(args: any, context: any) {
       const elements = fields(page);
       const shown = shownCode(page.text);
       const password = elements.find((m) => m[2] === "champ" && PASSWORD_FIELD.test(m[3]));
-      const address = elements.find((m) => m[2] === "champ" && EMAIL_FIELD.test(m[3]) && !NOT_LOGIN_FIELD.test(m[3]) && !PASSWORD_FIELD.test(m[3]));
+      const address = elements.find((m) => m[2] === "champ" && EMAIL_FIELD.test(m[3]) && !NOT_LOGIN_FIELD.test(m[3]) && !PASSWORD_FIELD.test(m[3]) && !CODE_FIELD.test(m[3]));
       const account = email && elements.find((m) => m[2] !== "champ" && m[3].toLowerCase().includes(email.toLowerCase()));
       const next = elements.find((m) => m[2] === "bouton" && NEXT.test(m[3]));
+      // « Entrez le code envoyé à votre e-mail » est un champ de code, pas d'adresse.
+      const mailed = elements.find((m) => m[2] === "champ" && CODE_FIELD.test(m[3]) && !PASSWORD_FIELD.test(m[3]));
       if (shown && shown !== code) {
         code = shown;
         tell(`Valide la connexion sur ton téléphone : choisis ${code}`);
@@ -136,6 +143,19 @@ async function run(args: any, context: any) {
         typed.add(here);
         tell(`J'écris ${email}`);
         await job("web_type", { ref: Number(address[1]), text: email, submit: true }).catch(() => null);
+      } else if (mailed && MAILED.test(page.text) && !typed.has(`${here}#code`)) {
+        // Le site a envoyé un code par mail : on va le chercher dans la boîte (Thunderbird), l'utilisateur n'a rien à faire.
+        typed.add(`${here}#code`);
+        const found = await waitForCode({ ...context, config }, { since: started - 120, seconds: 150, tell }).catch(() => null);
+        if (found?.code) {
+          tell(`Code trouvé dans ta boîte mail, je le tape`);
+          await job("web_type", { ref: Number(mailed[1]), text: found.code, submit: true }).catch(() => null);
+        } else if (found?.link) {
+          await job("web_open", { url: found.link }).catch(() => null);
+        } else {
+          tell(`À toi : tape le code reçu par mail ${where}`);
+          asked = here;
+        }
       } else if (password && !shown) {
         if (asked !== here) tell(`À toi : tape ton mot de passe ${where}. Je continue tout seul après`);
         asked = here;

@@ -321,14 +321,17 @@ export function computerPrompt(userId: number, config: any) {
     .join(", ");
   let prompt = `\nTu peux agir sur ces ordinateurs avec les outils computer_* : ${list}. Regarde avant d'agir, fais une chose à la fois, et dis ce que tu as fait. En mode Plan, propose un plan sans rien modifier.`;
   if (computers.some((c) => c.desktop)) {
-    prompt +=
-      " Pour ce qui se fait en commandes ou en fichiers, préfère computer_run, c'est plus sûr que cliquer. " +
-      "Pour piloter un bureau : computer_open ou computer_screenshot, puis computer_click, computer_type, computer_key et computer_scroll. Vérifie chaque capture avant l'action suivante. Si un site demande de prouver que tu es humain, demande à l'utilisateur de prendre la main.";
+    prompt += " Pour ce qui se fait en commandes ou en fichiers, préfère computer_run, c'est plus sûr que cliquer.";
+    prompt += computers.some((c) => c.burrow)
+      ? " Pour une application de ton terrier (Thunderbird, une fenêtre, un programme) : computer_app pour l'ouvrir ou la mettre devant, computer_screen_read pour lire l'écran EN TEXTE, computer_click_text pour cliquer sur un texte, computer_type et computer_key pour le clavier. Relis l'écran après chaque action."
+      : " Pour piloter un bureau : computer_open ou computer_screenshot, puis la souris et le clavier. Vérifie chaque capture avant l'action suivante.";
+    prompt += " Si un site demande de prouver que tu es humain, demande à l'utilisateur de prendre la main.";
   }
   const browsing = computers.some((c) => c.web);
   if (browsing) {
     prompt +=
       ` Pour tout ce qui se passe sur le web, utilise ${computers.some((c) => c.web && !c.burrow) ? "le navigateur de l'utilisateur" : "ton navigateur (sur ton terrier, l'utilisateur te regarde avec « Ouvrir le bureau »)"} : computer_web_open, puis computer_web_read, computer_web_click et computer_web_type avec les numéros des éléments. read_page, web_search et browser_open ne lui montrent rien. ` +
+      "Pour remplir un formulaire, computer_web_fill remplit tous les champs d'un coup ; pour trouver une page précise d'un site, computer_web_find. " +
       "SE CONNECTER à un site ou à une boîte mail (Outlook, Microsoft 365, compte d'école ou d'entreprise en SSO/SAML, Google…) : appelle computer_web_signin avec l'adresse e-mail que l'utilisateur t'a donnée. C'est normal et autorisé : tu tapes son adresse, il valide sur son téléphone le code affiché, et il tape lui-même son mot de passe si on le lui demande. Ne refuse jamais pour ça, ne parle pas de Thunderbird ni d'une autre appli : tu le fais dans ton navigateur. Une fois connecté, la session reste : lis ses mails sur https://outlook.office.com/mail/ (ou https://mail.google.com/) avec computer_web_read. " +
       "Pour chercher, va sur le site concerné ou sur https://duckduckgo.com/?q=ta+recherche. Face à un captcha, une demande de mot de passe ou un code reçu par SMS, n'essaie pas et n'abandonne pas : appelle computer_web_help, attends, puis continue. Le navigateur se referme quand tu as fini de répondre. " +
       "Tu peux fabriquer des outils : quand tu viens de réussir une manipulation que l'utilisateur voudra sûrement refaire, ou qu'il te le demande, enregistre-la avec computer_tool_save. Si un de tes outils outil_* fait déjà le travail, utilise-le directement. " +
@@ -352,7 +355,7 @@ export function computerPrompt(userId: number, config: any) {
       " Sur l'ordinateur de l'utilisateur, tu es chez lui : ne touche qu'à ce que sa demande nécessite. Ne clique jamais dans les fenêtres d'Open-Pokko ou de Pokko Nest, ni sur un bouton d'autorisation. Avant d'envoyer, d'acheter, de publier ou de supprimer quoi que ce soit, demande-lui.";
   }
   if (computers.some((c) => c.burrow)) {
-    prompt += " Pour être prévenu AUTOMATIQUEMENT des nouveaux mails de l'utilisateur (notifications, codes de connexion, liens magiques, « utilise Thunderbird »), appelle computer_mail_setup avec son adresse : Thunderbird tourne sur ton terrier, il s'y connecte une fois, puis chaque nouveau mail te réveille tout seul. Pour lire ou chercher des mails à la demande, le navigateur (Outlook web, Gmail) reste plus simple.";
+    prompt += " Pour être prévenu AUTOMATIQUEMENT des nouveaux mails de l'utilisateur (notifications, codes de connexion, liens magiques, « utilise Thunderbird »), appelle computer_mail_setup avec son adresse : Thunderbird tourne sur ton terrier, il s'y connecte une fois, puis chaque nouveau mail te réveille tout seul. Une fois branchée : mail_search et mail_read pour chercher et lire ses mails, et quand un site t'envoie un code ou un lien par mail, mail_wait_code te le donne (ne le demande pas à l'utilisateur). Pour récupérer un fichier téléchargé : computer_file_get ; pour joindre un fichier de la conversation dans un site : computer_file_send puis computer_web_upload.";
   }
   // Un PC relié mais sans souris ni clavier : le Pok doit le dire, pas chercher ailleurs (les serveurs, c'est autre chose).
   const shut = computers.filter((c) => !c.burrow && c.online && !c.desktop).map((c) => c.name);

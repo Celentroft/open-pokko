@@ -107,7 +107,7 @@ const saved = (userId: number): App | null => {
   return value ? JSON.parse(decrypt(value)) : null;
 };
 
-export async function connectGoogle(userId: number, config: any, serviceId: string, address = "") {
+export async function connectGoogle(userId: number, config: any, serviceId: string, address = "", progress?: (view: any) => void) {
   const service = GOOGLE[serviceId];
   const computer = pick(userId, config, undefined, "web");
   const end = Date.now() + TOTAL_MS;
@@ -126,7 +126,11 @@ export async function connectGoogle(userId: number, config: any, serviceId: stri
     }
   };
   // La bulle affichée dans la page parle la langue de la personne.
-  const act = (kind: string, args: any) => job(kind, kind === "web_say" ? { ...args, title: say(userId, args.title), text: say(userId, args.text) } : args).catch(() => null);
+  const act = (kind: string, args: any) => {
+    // La bulle de la page s'affiche aussi dans la conversation : l'utilisateur sait où on en est.
+    if (kind === "web_say") progress?.({ label: `${args.title} — ${args.text}`.slice(0, 240) });
+    return job(kind, kind === "web_say" ? { ...args, title: say(userId, args.title), text: say(userId, args.text) } : args).catch(() => null);
+  };
 
   let signIns = 0;
   // La fenêtre de connexion, puis retour là où on en était.

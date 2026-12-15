@@ -31,11 +31,13 @@ The burrow also has the **browser** the Poks drive (the same as Nest's): ask a P
 
 “Use Thunderbird and tell me about my new mail”: the Pok sets up Thunderbird on its burrow with your address (Outlook / Microsoft 365, school and company accounts, Gmail, iCloud, Yahoo). The sign-in page opens on the desktop with your address filled in: click Next and approve on your phone. From then on, every new mail wakes the Pok up: it sends you login codes, magic links and important mail, and stays quiet for the rest. It reads mail without its tools, so a mail can never make it do anything.
 
+You can also ask “find the mail from the registrar” or “read me Jo's last mail”: it searches Thunderbird's mailbox, without a browser. And when a site emails it a sign-in code, it fetches the code and types it by itself.
+
 ### Signing in to a site
 
 “Sign in to my school mail with jo@school.eu”: the Pok signs in in its browser (Outlook, Microsoft 365, school or company SSO, Google…). Open-Pokko leads the sign-in itself, step by step, so even a small model gets it right: it types your address, shows the number to approve on your phone right in the chat, answers “Yes” to “Stay signed in?”, and waits. If a password is asked for, you type it yourself on the desktop. The session is kept: next time, the Pok reads your mail directly.
 
-For the Pok to see the screen, choose a model that reads images.
+Even with a model that can't read images, the Pok uses its burrow's desktop: it reads the screen as text, clicks on a word (“click Next”), opens and brings an app to the front. It fills a form in one go, fetches a downloaded file to hand it to you, or attaches to a site a file you sent it. Clicking at a position on a screenshot stays for models that read images.
 
 ## Your PC
 

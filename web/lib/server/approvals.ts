@@ -37,6 +37,13 @@ export async function awaitDecision(id: string, stopped: () => boolean, beat: ()
   }
 }
 
+// Qui suit une action validée pendant qu'elle travaille (la conversation qui l'attend) : l'outil y montre ses étapes.
+const followers = new Map<string, (view: any) => void>();
+export function follow(id: string, progress: (view: any) => void) {
+  followers.set(id, progress);
+  return () => followers.delete(id);
+}
+
 // Accepte ou refuse une demande, depuis l'app ou depuis Discord.
 // `edits` : arguments modifiés par l'utilisateur avant validation.
 export async function decideApproval(user, id, approve, edits?) {
@@ -71,7 +78,7 @@ export async function decideApproval(user, id, approve, edits?) {
     try {
       if (!row) throw new Error("Pok introuvable.");
       // Un outil peut séparer ce qu'on affiche (`text`) de ce que le modèle reçoit (`data`).
-      const done = await tool.execute(prepared.args, { user, row });
+      const done = await tool.execute(prepared.args, { user, row, progress: (view) => followers.get(approval.id)?.(view) });
       const detailed = !!done && typeof done === "object" && "data" in done;
       if (detailed && waiting().has(approval.id)) waiting().set(approval.id, done.data);
       finish("approved", String((detailed ? done.text : done) ?? ""));

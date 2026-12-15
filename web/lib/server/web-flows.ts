@@ -97,7 +97,7 @@ export function wantedService(text: string) {
 }
 
 // Ouvre le service, attend ce qu'il faut, et renvoie la clé. Elle ne passe jamais par le modèle.
-export async function fetchKey(userId: number, config: any, service: Service) {
+export async function fetchKey(userId: number, config: any, service: Service, progress?: (view: any) => void) {
   const computer = pick(userId, config, undefined, "web");
   const job = async (kind: string, args: any = {}) => {
     // `approved` : l'utilisateur vient d'accepter ce parcours.
@@ -106,9 +106,11 @@ export async function fetchKey(userId: number, config: any, service: Service) {
     return result;
   };
   const start = service.url();
+  progress?.({ label: `J'ouvre ${service.host}` });
   await job("web_open", { url: start });
   await job("web_show");
   let created = false;
+  let told = false;
   let reopened = 0;
   for (const end = Date.now() + LOGIN_MS; Date.now() < end; ) {
     await sleep(2000);
@@ -124,6 +126,10 @@ export async function fetchKey(userId: number, config: any, service: Service) {
     if (url.hostname !== service.host && !url.hostname.endsWith(`.${service.host}`)) continue;
     const key = (page.values ?? []).join(" ").match(service.key)?.[0];
     if (key) return key;
+    if ((page.login || page.captcha) && !told) {
+      told = true;
+      progress?.({ label: `À toi : connecte-toi sur ${service.host} dans la fenêtre ouverte sur ${computer.name}. Je reprends tout seul après` });
+    }
     if (page.login || page.captcha || !service.button || created) continue;
     // Après la connexion, certains sites renvoient à l'accueil : on retourne à la bonne page.
     if (url.pathname !== new URL(start).pathname) {
@@ -133,6 +139,7 @@ export async function fetchKey(userId: number, config: any, service: Service) {
     const found = await glance(computer.id, config.name, service.button);
     const ref = found.elements?.find((e: string) => e.includes(`bouton « ${service.button} »`))?.match(/^\[(\d+)\]/)?.[1];
     if (ref) {
+      progress?.({ label: `Je crée la clé sur ${service.host}` });
       await job("web_click", { ref: Number(ref) });
       created = true;
     }

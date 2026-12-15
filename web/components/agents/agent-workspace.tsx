@@ -68,6 +68,17 @@ const TOOL_LABELS = {
   computer_screenshot: t("Capture d'écran"),
   computer_web_signin: t("Se connecter"),
   computer_mail_setup: t("Brancher la boîte mail"),
+  computer_screen_read: t("Lire l'écran"),
+  computer_click_text: t("Cliquer sur un texte"),
+  computer_app: t("Application"),
+  computer_file_get: t("Récupérer un fichier"),
+  computer_file_send: t("Envoyer un fichier"),
+  computer_web_fill: t("Remplir un formulaire"),
+  computer_web_find: t("Trouver une page"),
+  computer_web_upload: t("Joindre un fichier"),
+  mail_search: t("Chercher dans les mails"),
+  mail_read: t("Lire un mail"),
+  mail_wait_code: t("Attendre un code par mail"),
   computer_click: t("Clic"),
   computer_type: t("Saisie"),
   computer_key: t("Touche"),
@@ -145,6 +156,8 @@ export function apply(reply, event) {
     case "tool_progress":
       return { ...reply, tools: reply.tools.map((t) => (t.id === event.id && t.running ? { ...t, ...event.view } : t)) };
     case "tool_end":
+      // Sans outil : une simple étape en cours (action validée qui travaille) qui disparaît une fois finie.
+      if (!event.tool) return { ...reply, tools: reply.tools.filter((t) => !(t.id === event.id && t.running)) };
       return { ...reply, tools: reply.tools.map((t) => (t.id === event.id && t.running ? { ...event.tool, id: event.id } : t)) };
     case "approval":
       return { ...reply, approvals: [...reply.approvals, event.approval.id] };
