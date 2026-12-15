@@ -1158,6 +1158,8 @@ const en: Record<string, string> = {
   "Bureau non créé": "Desktop not created",
   "Lui donner un bureau": "Give it a desktop",
   "Brancher la boîte mail": "Connect the mailbox",
+  "Choisir le Pok": "Choose the Pok",
+  "Qui s’en occupe ?": "Who takes care of it?",
   "Cliquer sur un texte": "Click on text",
   "Récupérer un fichier": "Get a file",
   "Envoyer un fichier": "Send a file",

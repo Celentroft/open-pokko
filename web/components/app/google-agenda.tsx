@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapPin, TriangleAlert } from "lucide-react";
+import { ChevronDown, MapPin, TriangleAlert } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import google from "@/components/app/logos/google-calendar.png";
 import { Button } from "@/components/ui/button";
+import { Menu } from "@/components/ui/menu";
 import { SectionTitle } from "@/components/ui/page";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
 import { api } from "@/lib/client";
@@ -25,9 +26,10 @@ function dayOf(date: Date) {
 function helper(agents: any[], computers: any[]) {
   const ready = computers.filter((c) => c.web && c.online && !c.paused);
   const able = agents.filter((a) => !offlineReason(a) && !a.untrusted && AGENT_TYPES[a.type]?.tools !== "none" && (!a.computerId || ready.some((c) => c.id === a.computerId)));
-  if (!ready.length) return { missing: computers.some((c) => !c.burrow && c.online) ? "browser" : computers.some((c) => !c.burrow) ? "offline" : "computer" };
-  const agent = able.find((a) => a.computer) ?? able[0];
-  return agent ? { agent } : { missing: "pok" };
+  if (!ready.length) return { able: [], missing: computers.some((c) => !c.burrow && c.online) ? "browser" : computers.some((c) => !c.burrow) ? "offline" : "computer" };
+  // D'abord ceux qui ont déjà un ordinateur : ils n'ont rien à demander.
+  const sorted = [...able.filter((a) => a.computer), ...able.filter((a) => !a.computer)];
+  return sorted.length ? { agent: sorted[0], able: sorted } : { missing: "pok", able: [] };
 }
 const MISSING = {
   computer: t("Un Pok s’occupe de tout, dans un navigateur qu’il pilote sur ton ordinateur. Il faut d’abord relier ton ordinateur avec Pokko Nest."),
@@ -39,6 +41,8 @@ const MISSING = {
 export function GoogleAgenda({ agents, computers, isAdmin, onAsk, onAllow, onComputers }: { agents: any[]; computers: any[]; isAdmin: boolean; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onComputers: () => void }) {
   const [calendar, setCalendar] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  // Le Pok choisi par l'utilisateur ; sinon, le premier qui peut le faire.
+  const [chosen, setChosen] = useState<string | null>(null);
   useEffect(() => {
     let here = true;
     const load = () => api("calendar").then((c) => here && setCalendar(c), () => {});
@@ -52,7 +56,9 @@ export function GoogleAgenda({ agents, computers, isAdmin, onAsk, onAllow, onCom
 
   if (!calendar) return null;
 
-  const { agent, missing }: { agent?: any; missing?: string } = helper(agents, computers);
+  const found: { agent?: any; able: any[]; missing?: string } = helper(agents, computers);
+  const { able, missing } = found;
+  const agent = able.find((a) => a.id === chosen) ?? found.agent;
   async function connect() {
     setBusy(true);
     if (!agent.computer) await onAllow(agent);
@@ -118,7 +124,17 @@ export function GoogleAgenda({ agents, computers, isAdmin, onAsk, onAllow, onCom
         </p>
       </div>
       {agent ? (
-        <Button variant="primary" busy={busy} onClick={connect} className="shrink-0"><AgentAvatar agent={agent} size={18} /> {t("Confier à {0}", agent.name)}</Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button variant="primary" busy={busy} onClick={connect}><AgentAvatar agent={agent} size={18} /> {t("Confier à {0}", agent.name)}</Button>
+          {able.length > 1 && (
+            <Menu
+              label={t("Choisir le Pok")}
+              width={240}
+              items={[{ heading: t("Qui s’en occupe ?") }, ...able.map((a) => ({ label: <span className="flex items-center gap-2"><AgentAvatar agent={a} size={18} /> {a.name}</span>, checked: a.id === agent.id, onSelect: () => setChosen(a.id) }))]}
+              trigger={<Button icon aria-label={t("Choisir le Pok")} disabled={busy}><ChevronDown size={17} /></Button>}
+            />
+          )}
+        </div>
       ) : missing !== "pok" ? (
         <Button onClick={onComputers} className="shrink-0">{missing === "computer" ? t("Relier mon ordinateur") : t("Voir mes ordinateurs")}</Button>
       ) : null}
