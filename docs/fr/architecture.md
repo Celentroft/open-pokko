@@ -71,6 +71,8 @@ web/
 `ask_agent` relance ce même cycle pour le collègue consulté, avec la chaîne des agents déjà engagés
 pour empêcher les boucles.
 
+**Écrire un outil ?** Lis d'abord [`web/lib/server/OUTILS.md`](../../web/lib/server/OUTILS.md) : comment faire des outils que n'importe quel modèle, même petit, utilise correctement, avec les pièges déjà rencontrés et une liste de contrôle.
+
 ## Bots Discord
 
 `discord.ts` garde un état partagé (`globalThis.__pokkoDiscord`) : une connexion Gateway par Pok

@@ -15,3 +15,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Outils des Poks
+
+Avant d'écrire ou de modifier un outil que le modèle appelle (navigateur, terrier, PC, souris, clavier,
+capture, connecteur, mail…), lis [`lib/server/OUTILS.md`](lib/server/OUTILS.md) et suis sa liste de
+contrôle. Un outil doit marcher avec n'importe quel modèle, même petit.

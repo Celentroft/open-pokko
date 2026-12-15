@@ -66,6 +66,8 @@ const TOOL_LABELS = {
   computer_write: t("Écrire sur l'ordi"),
   computer_open: t("Ouvrir sur l'ordi"),
   computer_screenshot: t("Capture d'écran"),
+  computer_web_signin: t("Se connecter"),
+  computer_mail_setup: t("Brancher la boîte mail"),
   computer_click: t("Clic"),
   computer_type: t("Saisie"),
   computer_key: t("Touche"),

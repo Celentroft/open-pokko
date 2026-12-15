@@ -1157,6 +1157,7 @@ const en: Record<string, string> = {
   "Bureau prêt : il démarre dans quelques secondes": "Desktop ready: it starts in a few seconds",
   "Bureau non créé": "Desktop not created",
   "Lui donner un bureau": "Give it a desktop",
+  "Brancher la boîte mail": "Connect the mailbox",
   "Un ordinateur à lui, avec un navigateur : il peut se connecter à tes sites et tu le regardes faire.": "A computer of its own, with a browser: it can sign in to your sites and you watch it work.",
   "Son bureau n’a pas pu être créé": "Its desktop couldn't be created",
   "Le terrier est supprimé avec ses fichiers et ses connexions.": "The burrow is deleted with its files and sign-ins.",

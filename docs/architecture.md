@@ -73,6 +73,8 @@ web/
 `ask_agent` runs this same cycle for the colleague consulted, with the chain of agents already involved
 to prevent loops.
 
+**Writing a tool?** Read [`web/lib/server/OUTILS.md`](../web/lib/server/OUTILS.md) first (in French): how to build tools that any model, even a small one, uses correctly, with the pitfalls already met and a checklist.
+
 ## Languages
 
 The French text is the key: `t("Enregistrer")` gives “Save” when the English dictionary is loaded. The
