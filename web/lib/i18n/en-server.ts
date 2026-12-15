@@ -435,6 +435,7 @@ const server: Record<string, string> = {
   "Il faut au moins un chiffre, avec son nom et sa valeur.": "At least one figure is needed, with its name and value.",
   "Il faut au moins une colonne.": "At least one column is needed.",
   "Il faut au moins une ligne.": "At least one row is needed.",
+  "Ce Pok est déjà en train de répondre.": "This Pok is already answering.",
   "Il faut au moins deux points.": "At least two points are needed.",
   "Propose au moins deux réponses.": "Offer at least two answers.",
   "un Pok parti": "a Pok that left",

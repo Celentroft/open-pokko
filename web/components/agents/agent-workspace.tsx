@@ -28,7 +28,7 @@ import { Menu, type MenuItem } from "@/components/ui/menu";
 import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
 import { useHistory } from "@/components/agents/use-history";
-import { streamChat } from "@/lib/client";
+import { followChat, stopChat, streamChat } from "@/lib/client";
 import { TROUBLES } from "@/lib/providers";
 import { api } from "@/lib/client";
 import { clock, dayLabel, integer, of, plural, seconds } from "@/lib/format";
@@ -533,48 +533,52 @@ export function AgentWorkspace({
     const base = { after: replace ? replace - 1 : (messages.at(-1)?.id ?? 0), question, files: attached.length ? attached : (kept ?? []), reply: EMPTY, approvals: [] };
     setFiles([]);
     follow.current = true;
-    setPending(base);
-    latest.current = base;
-    clearTimeout(guestTimer.current);
     const cited = [...new Map(splitMentions(question, agents.filter((a) => a.id !== agent.id)).filter((p) => p.agent).map((p) => [p.agent.id, p.agent])).values()];
     setGuests(cited.map((a) => ({ agent: a })));
     setError(null);
     stopSpeaking();
     onDraft("");
+    await track(base, (onEvent, signal) => streamChat(agent.id, question, onEvent, signal, attached, replace), { question, attached });
+  }
+
+  // Suit une réponse, qu'elle vienne d'être demandée ou qu'elle ait commencé avant qu'on revienne sur la conversation.
+  async function track(base, open: (onEvent: (event: any) => void, signal: AbortSignal) => Promise<void>, { question = "", attached = [] as Upload[], resumed = false } = {}) {
+    setPending(base);
+    latest.current = base;
+    clearTimeout(guestTimer.current);
     onActivity("thinking");
     abort.current = new AbortController();
+    const mine = abort.current;
     let failed = false;
     try {
-      await streamChat(
-        agent.id,
-        question,
-        (event) => {
-          if (event.type === "tool_start") onActivity("working");
-          if (event.type === "text") onActivity("thinking");
-          setPending((p) => p && (latest.current = {
-            ...p,
-            reply: apply(p.reply, event),
-            approvals:
-              event.type === "approval"
-                ? [...p.approvals, event.approval]
-                : event.type === "decided"
-                  ? p.approvals.map((a) => (a.id === event.id ? { ...a, status: event.status } : a))
-                  : p.approvals,
-          }));
-        },
-        abort.current.signal,
-        attached,
-        replace,
-      );
+      await open((event) => {
+        if (event.type === "tool_start") onActivity("working");
+        if (event.type === "text") onActivity("thinking");
+        setPending((p) => p && (latest.current = {
+          ...p,
+          reply: apply(p.reply, event),
+          approvals:
+            event.type === "approval"
+              ? [...p.approvals, event.approval]
+              : event.type === "decided"
+                ? p.approvals.map((a) => (a.id === event.id ? { ...a, status: event.status } : a))
+                : p.approvals,
+        }));
+      }, mine.signal);
     } catch (e) {
       if (e.name !== "AbortError") {
         failed = true;
-        setError({ message: e.message, question, files: attached });
-        // Le message n'est pas parti : on le remet dans la zone de saisie.
-        onDraft(question);
-        setFiles(attached);
-      } else await new Promise((r) => setTimeout(r, 400)); // laisse le serveur enregistrer la réponse partielle
+        // Une réponse qu'on rejoignait : rien à remettre dans la zone de saisie, le serveur la garde.
+        if (!resumed) {
+          setError({ message: e.message, question, files: attached });
+          // Le message n'est pas parti : on le remet dans la zone de saisie.
+          onDraft(question);
+          setFiles(attached);
+        }
+      } else if (!left.current) await new Promise((r) => setTimeout(r, 400)); // laisse le serveur enregistrer la réponse partielle
     }
+    // On a quitté la conversation : la suivante reprend la réponse là où elle en est.
+    if (left.current) return;
     await onSent();
     const answer = latest.current?.reply?.text;
     if (!failed && answer && (reading || spokenTo.current)) speakAloud(answer, { agentId: agent.id, server: voice.enabled });
@@ -583,8 +587,36 @@ export function AgentWorkspace({
     setGuests((g) => g.map((x) => ({ ...x, leaving: true })));
     guestTimer.current = setTimeout(() => setGuests([]), 1100);
     onActivity(failed ? null : "done");
-    if (!failed) setAnnounce(t("{0} a répondu.", agent.name));
+    if (!failed && !resumed) setAnnounce(t("{0} a répondu.", agent.name));
   }
+
+  // On revient sur une conversation dont le Pok est en train de répondre : on rejoint sa réponse.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    const controller = new AbortController();
+    let feed: ((event: any) => void) | null = null;
+    const streaming: Promise<void> = followChat(
+      agent.id,
+      (event) => {
+        if (event.type !== "resume") return feed?.(event);
+        const base = { after: event.after, question: event.question, files: event.files ?? [], reply: EMPTY, approvals: [] };
+        // Le reste du flux (ce qui est déjà arrivé, puis le direct) alimente cette réponse jusqu'à sa fin.
+        void track(base, (onEvent, signal) => new Promise<void>((resolve, reject) => {
+          feed = onEvent;
+          signal.addEventListener("abort", () => reject(new DOMException("", "AbortError")));
+          streaming.then(resolve, reject);
+        }), { resumed: true });
+      },
+      controller.signal,
+    );
+    streaming.catch(() => {});
+    return () => {
+      left.current = true;
+      controller.abort();
+      abort.current?.abort();
+    };
+  }, [agent.id]);
 
   useEffect(() => {
     setChatBusy(!!pending);
@@ -871,7 +903,7 @@ export function AgentWorkspace({
               files={files}
               onFiles={attach}
               onRemoveFile={(i) => setFiles((all) => all.filter((_, n) => n !== i))}
-              onStop={() => abort.current?.abort()}
+              onStop={() => { abort.current?.abort(); void stopChat(agent.id); }}
               autoFocus
             />
             </>

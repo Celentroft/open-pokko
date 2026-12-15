@@ -36,6 +36,12 @@ async function answer(request, response) {
   if (call && messages.at(-1).role !== "tool") {
     send({ tool_calls: [{ index: 0, id: "c1", function: { name: call[1], arguments: call[2] } }] });
     send({}, "tool_calls");
+  } else if (/lent/.test(asked)) {
+    // Une réponse qui prend son temps : de quoi fermer la page, puis revenir.
+    send({ reasoning_content: "Je réfléchis. " });
+    send({ content: "Début. " });
+    await new Promise((done) => setTimeout(done, 1500));
+    send({ content: "Fin." }, "stop");
   } else {
     send({ content: "Bien " });
     send({ content: "reçu." }, "stop");
@@ -298,4 +304,40 @@ test("un groupe : chacun répond, et la page d'après s'en souvient", async () =
   await json(`api/groups/${id}`, "DELETE");
   assert.equal(await find(), undefined);
   assert.equal((await call(`api/groups/${id}/chat`, "POST", { text: "?" })).status, 404);
+});
+
+test("quitter la conversation n'arrête pas la réponse : on la retrouve en revenant", async () => {
+  const id = await hire("Lia");
+  // La question part, la page lit un morceau de la réponse puis se ferme (on quitte la conversation).
+  const first = await call("api/chat", "POST", { agentId: id, text: "réponds lent" }, {}).catch(() => null);
+  assert.ok(first);
+  await first.body.cancel();
+  // Elle revient : le serveur rejoue ce qui est arrivé, puis suit la fin en direct.
+  const back = await call(`api/chat?agentId=${id}`);
+  const events = (await back.text()).trim().split("\n").map((line) => JSON.parse(line));
+  assert.equal(events[0].type, "resume");
+  assert.equal(events[0].question, "réponds lent");
+  const text = events.filter((e) => e.type === "text").map((e) => e.text).join("");
+  assert.equal(text, "Début. Fin.");
+  assert.equal(events.filter((e) => e.type === "reasoning").map((e) => e.text).join(""), "Je réfléchis. ");
+  // Terminée : plus rien à rejoindre, et la réponse est dans l'historique.
+  const done = (await (await call(`api/chat?agentId=${id}`)).text()).trim().split("\n").map((line) => JSON.parse(line));
+  assert.deepEqual(done, [{ type: "none" }]);
+  const history = await json(`api/messages?agentId=${id}&before=999999999`);
+  assert.match(JSON.stringify(history), /Début\. Fin\./);
+});
+
+test("le bouton Arrêter coupe une réponse en cours, même depuis une autre page", async () => {
+  const id = await hire("Max");
+  const response = await call("api/chat", "POST", { agentId: id, text: "réponds lent" });
+  await response.body.cancel();
+  // Une seconde question sur le même Pok attend la fin de la première.
+  assert.equal((await call("api/chat", "POST", { agentId: id, text: "encore" })).status, 409);
+  await call("api/chat", "DELETE", { agentId: id });
+  for (let i = 0; i < 40; i++) {
+    const lines = (await (await call(`api/chat?agentId=${id}`)).text()).trim().split("\n").map((line) => JSON.parse(line));
+    if (lines[0].type === "none") return;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  assert.fail("la réponse n'a pas été arrêtée");
 });

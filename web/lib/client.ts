@@ -38,6 +38,17 @@ export async function stream(path: string, body: any, onEvent: (event: any) => v
     body: JSON.stringify(body),
     signal,
   });
+  await read(response, onEvent);
+}
+
+// Une réponse déjà en cours côté serveur : on la rejoint là où elle en est.
+export async function followChat(agentId: string, onEvent: (event: any) => void, signal?: AbortSignal) {
+  await read(await request(`/api/chat?agentId=${encodeURIComponent(agentId)}`, { signal }), onEvent);
+}
+
+export const stopChat = (agentId: string) => api("chat", "DELETE", { agentId }).catch(() => {});
+
+async function read(response: Response, onEvent: (event: any) => void) {
   if (!response.ok) {
     const json = await response.json().catch(() => ({}));
     throw new Error(fromServer(json.error || "Action impossible. Vérifie que le serveur tourne, puis réessaie."));
