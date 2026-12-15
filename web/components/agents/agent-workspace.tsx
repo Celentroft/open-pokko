@@ -95,6 +95,7 @@ const TOOL_LABELS = {
   set_random_chat: t("Vie entre Poks"),
   send_notification: t("Envoyer une notification"),
   remember: t("Mémoriser"),
+  suggest_improvement: t("Me perfectionner"),
   list_memories: t("Mémoire"),
   forget: t("Oublier"),
   set_reminder: t("Rappel"),
@@ -309,6 +310,8 @@ function Discussion({ discussion, agents, self }: { discussion?: any; agents?: a
 
 // Ce qu'un Pok vient d'organiser se lit comme un évènement de la conversation, pas comme un outil.
 const EVENTS = {
+  remember: (tool) => (/^(Retenu|Remembered) ?:/.test(tool.lines?.[0] ?? "") ? [t("Enregistré dans la mémoire"), fromServer(tool.lines[0]).replace(/^(Retenu|Remembered) ?: ?/, "")] : null),
+  suggest_improvement: (tool) => [t("Mis à jour"), fromServer(tool.lines?.[0] ?? tool.chip).replace(/^(C'est noté|Noted) ?: ?/, "")],
   set_reminder: (tool) => [t("Rappel créé"), fromServer(tool.lines?.[0] ?? tool.chip).replace(/^(Rappel|Reminder) /, "")],
   create_mission: (tool) => [t("Mission créée"), fromServer(tool.chip)],
   set_daily_meeting: (tool) => (tool.chip === "arrêter" ? null : [t("Routine créée"), `${t("Réunion de la bande")} (${fromServer(tool.chip)})`]),
@@ -442,8 +445,8 @@ export const moment = (time) => `${dayLabel(time)} ${clock(time)}`;
 export function AgentWorkspace({
   agent, agents = [], messages: recent, approvals, focus, onFocused, firstMessage, draft, onDraft, activity, pending: pendingCount,
   computers = [], onPickComputer, topics = [], shortcuts = [], onShortcuts,
-  memories = [], reminders = [], routines = [], documents = [], onDocuments, onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, isAdmin, onChange, onConfigure, onPause, onClear, onProviders, onBrowser, onComputer,
-}: { documents?: any[]; onDocuments?: () => void; topics?: number[]; shortcuts?: { name: string; text: string }[]; onShortcuts?: () => void; focus?: number | null; onFocused?: () => void; firstMessage?: number; onBrowser?: (...args: any[]) => any; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
+  memories = [], reminders = [], routines = [], documents = [], onDocuments, onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, isAdmin, onChange, onConfigure, onPause, onClear, onProviders, onBrowser, onInitiative, onComputer,
+}: { documents?: any[]; onDocuments?: () => void; topics?: number[]; shortcuts?: { name: string; text: string }[]; onShortcuts?: () => void; focus?: number | null; onFocused?: () => void; firstMessage?: number; onBrowser?: (...args: any[]) => any; onInitiative?: () => void; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   const [panel, setPanel] = useInspector();
   const { messages, loadOlder, loading, more } = useHistory(agent.id, recent, firstMessage);
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
@@ -741,6 +744,7 @@ export function AgentWorkspace({
     ? []
     : [
         ...(agent.shared ? [] : [{ label: t("Navigateur"), icon: Globe, checked: !!agent.browser, onSelect: onBrowser }]),
+        ...(!agent.shared && onInitiative ? [{ label: t("Initiative"), icon: Lightbulb, checked: !!agent.initiative, onSelect: onInitiative }] : []),
         ...(!agent.shared && onComputer ? [{ label: t("Ordinateur"), icon: Laptop, checked: !!agent.computer, onSelect: onComputer }] : []),
         ...(agents.length > 1
           ? (["separator", { label: t("Lancer un débat"), icon: MessagesSquare, onSelect: start(COMMANDS.find((c) => c.name === t("/debat")).prompt) }, { label: t("Faire voter la bande"), icon: Vote, onSelect: start(t("Fais voter la bande : ")) }] as MenuItem[])
@@ -888,6 +892,7 @@ export function AgentWorkspace({
         onAgenda={onAgenda}
         onExport={() => setExporting(true)}
         onBrowser={onBrowser}
+        onInitiative={onInitiative}
         onComputer={onComputer}
         onPickComputer={onPickComputer}
       />

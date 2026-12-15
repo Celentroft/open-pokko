@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Camera, Check, Globe, Laptop, Monitor, MousePointerClick, Pencil, Plug, Plus, Share2, Trash2, X } from "lucide-react";
+import { Camera, Check, Globe, Laptop, Lightbulb, Monitor, MousePointerClick, Pencil, Plug, Plus, Share2, Trash2, X } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { FileCard } from "@/components/agents/file-card";
 import { AddDocuments, Uploads, useDocuments } from "@/components/app/document-upload";
@@ -156,6 +156,7 @@ type Props = {
   onAgenda: () => void;
   onExport: () => void;
   onBrowser?: () => void;
+  onInitiative?: () => void;
   onComputer?: () => void;
   onPickComputer?: (id: string) => void;
 };
@@ -209,7 +210,7 @@ function Papers({ agent, documents, onChange, onAll }: { agent: any; documents: 
   );
 }
 
-function Notes({ messages, agent, memories, reminders, routines = [], documents = [], onDocuments, computers, crew, isAdmin, onChange, onAgenda, onExport, onBrowser, onComputer, onPickComputer }: Props) {
+function Notes({ messages, agent, memories, reminders, routines = [], documents = [], onDocuments, computers, crew, isAdmin, onChange, onAgenda, onExport, onBrowser, onInitiative, onComputer, onPickComputer }: Props) {
   const tools = AGENT_TYPES[agent.type]?.tools !== "none";
   const [all, setAll] = useState(false);
   const files = filesOf(messages);
@@ -260,6 +261,7 @@ function Notes({ messages, agent, memories, reminders, routines = [], documents 
         {tools && !agent.shared && (
           <div className={cn(LIST, "mb-2.5")}>
             <SwitchRow plain icon={<Globe size={16} className="shrink-0 text-ink-3" />} title={t("Navigateur")} checked={agent.browser} onChange={onBrowser} />
+            {onInitiative && <SwitchRow plain icon={<Lightbulb size={16} className="shrink-0 text-ink-3" />} title={t("Initiative")} description={t("Regarde ce qui arrive et propose son aide")} checked={!!agent.initiative} onChange={onInitiative} />}
             {onComputer && <SwitchRow plain icon={<Laptop size={16} className="shrink-0 text-ink-3" />} title={t("Ordinateur")} checked={agent.computer} onChange={onComputer} />}
             {onComputer && agent.computer && computers.length > 1 && (
               <div className="p-2">

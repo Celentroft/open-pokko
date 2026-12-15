@@ -20,11 +20,13 @@ import { budgetFor, estimateTokens, fit, lighten, unburden } from "@/lib/server/
 import { dates, evaluate } from "@/lib/server/calc";
 import { db } from "@/lib/server/db";
 import { firstMessages, forgetFrom, olderMessages, recentMessages, replaceable, searchMessages, startTopic, topicStart, transcript, undoTopic } from "@/lib/server/history";
+import { due, NOTHING } from "@/lib/server/initiative";
+import { toolDefinitions } from "@/lib/server/tools";
 import { addMission, describe, editMission, listMissions, parseSchedule } from "@/lib/server/missions";
 import { addDevice, hasDevice, removeDevice } from "@/lib/server/push";
 import { decrypt, encrypt } from "@/lib/server/secret";
 import { backup, listBackups } from "@/lib/server/backup";
-import { addReminder, editReminder } from "@/lib/server/pok-tools";
+import { addReminder, editReminder, POK_TOOLS } from "@/lib/server/pok-tools";
 import { catalog, forgetCatalog, inspect } from "@/lib/server/shop";
 import snapshot from "@/lib/server/shop-snapshot.json";
 import { callFilter } from "@/lib/server/text-calls";
@@ -484,4 +486,35 @@ test("Claude : la conversation traduite vers l'API Messages, la réflexion sign�
   assert.ok((await testProvider(getProviderRow(id))) >= 0);
   db().prepare("DELETE FROM providers WHERE id = ?").run(id);
   setBackup(id, false);
+});
+
+test("initiative : seulement le jour, toutes les 8 h, et rien qui modifie", () => {
+  const at = (h: number, d = 15) => new Date(2026, 11, d, h, 0, 0);
+  assert.equal(due(undefined, at(10)), false);
+  assert.equal(due(at(1).getTime(), at(3)), false);
+  assert.equal(due(at(9).getTime(), at(12)), false);
+  assert.equal(due(at(9).getTime(), at(17)), true);
+  assert.equal(due(at(9, 14).getTime(), at(23)), false);
+  assert.ok(NOTHING.test("RIEN"));
+  assert.ok(NOTHING.test("**Rien** à signaler"));
+  assert.ok(!NOTHING.test("Rien que ce soir, ton train est à 18 h : je m'en occupe ?"));
+  const names = toolDefinitions("initiative").map((x) => x.function.name);
+  assert.ok(names.length > 3 && !names.includes("create_mission") && !names.includes("computer_tool_save"));
+  assert.ok(toolDefinitions("web").map((x) => x.function.name).includes("create_mission"));
+});
+
+test("mémoire : un Pok propose de s'améliorer, rien n'est retenu sans accord", async () => {
+  const lea = account("lea");
+  const pip = insertAgent(lea, sanitizeConfig({ name: "Pip" }));
+  const row = db().prepare("SELECT * FROM agents WHERE id = ?").get(pip);
+  const tool = POK_TOOLS.suggest_improvement;
+  const card = tool.prepare({ habit: "  Préfère des réponses en trois lignes ", why: "Tu me l'as dit deux fois" }, { row });
+  assert.equal(card.action, "Mettre à jour");
+  assert.deepEqual(card.details[0], ["Désormais", "Préfère des réponses en trois lignes"]);
+  // Proposée seulement : la mémoire est encore vide.
+  assert.equal((db().prepare("SELECT COUNT(*) AS n FROM memories WHERE agent_id = ?").get(pip) as any).n, 0);
+  await tool.execute(card.args, { user: { id: lea }, row });
+  assert.equal((db().prepare("SELECT text FROM memories WHERE agent_id = ?").get(pip) as any).text, "Préfère des réponses en trois lignes");
+  assert.throws(() => tool.prepare({ habit: "préfère des réponses en trois lignes" }, { row }), /déjà noté/);
+  assert.throws(() => tool.prepare({ habit: " " }, { row }));
 });

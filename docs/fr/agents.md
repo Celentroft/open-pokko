@@ -194,12 +194,25 @@ Une page écrite par un Pok tourne dans un cadre isolé : elle n'a accès ni à 
 | Outil | Fait | Exemple à demander |
 |---|---|---|
 | `remember`, `list_memories`, `forget` | Le Pok retient des infos d'une conversation à l'autre (30 au plus) | « Retiens que je préfère les réponses courtes » |
+| `suggest_improvement` | Le Pok propose de s'améliorer (« Désormais, des réponses courtes »). Tu choisis **Mettre à jour** ou pas maintenant : rien n'est retenu sans ton accord | Il le propose de lui-même après quelques corrections |
 | `set_reminder`, `list_reminders`, `cancel_reminder` | Rappel dans le chat et sur ses bots (jusqu'à 90 jours) | « Rappelle-moi d'appeler le garage dans 2 heures » |
 | `team_vote` | Chaque Pok vote oui ou non, avec sa raison (5 votants au plus) | « Faites un vote : pizza ce soir ? » |
 | `get_pok_card` | Âge, messages et notes d'un Pok | « Montre ta fiche » |
 
 La mémoire et les rappels sont réservés au propriétaire du Pok : les invités et les membres de
-l'équipe n'y ont pas accès.
+l'équipe n'y ont pas accès. Quand un Pok retient quelque chose, une ligne « Enregistré dans la mémoire » apparaît dans la conversation.
+
+### Initiative
+
+Active **Initiative** dans le carnet d'un Pok (ou dans le menu **+** du champ de message) : il regarde de lui-même ce qui arrive,
+environ toutes les 8 heures entre 8 h et 22 h : ton agenda, ta liste de choses à faire, tes rappels et missions, ce qu'il a
+retenu sur toi. S'il repère quelque chose qu'il peut prendre en charge, il le propose dans sa conversation (et sur Discord ou
+Telegram, avec une notification) : « Ton train est demain à 18 h, je regarde les retards ? ». S'il n'y a rien de notable, tu
+n'entends rien et rien n'est écrit dans la conversation.
+
+Il ne fait que lire. Tout ce qui modifie ou envoie quelque chose lui reste fermé tant que tu n'as pas dit oui à sa proposition,
+dans une conversation normale, avec les cartes d'accord habituelles. Le premier coup d'œil arrive environ 10 minutes après
+l'activation.
 
 Sur Discord, chaque action à valider arrive avec des boutons (voir
 [Discord](discord.md#valider-une-action)).

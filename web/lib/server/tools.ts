@@ -217,7 +217,8 @@ export const isGuest = (user, row) => row.user_id !== undefined && row.user_id !
 
 // `via` : canal de la conversation ; certains outils n'existent que sur Discord.
 // `available` : outil qui dépend d'un service configuré sur le serveur.
-const usable = (tool, via) => (!tool.only || tool.only === via) && (tool.available?.() ?? true);
+// Une initiative ne fait que lire : tout ce qui demande une validation lui est fermé.
+const usable = (tool, via) => (!tool.only || tool.only === via) && (tool.available?.() ?? true) && !(via === "initiative" && tool.approval);
 // `extra` : connecteurs et navigateur du Pok, jamais proposés à un invité.
 // Mode prudent : un Pok inconnu n'a pas de quoi sortir des données (Internet, collègues, connecteurs).
 // Il ne touche pas non plus à la bande, ni à ce que les autres Poks liront (la liste de choses à faire).

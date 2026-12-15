@@ -88,6 +88,28 @@ export const POK_TOOLS = {
       return { data: { saved: true, id: Number(lastInsertRowid) }, lines: [`Retenu : ${text}`] };
     },
   },
+  suggest_improvement: {
+    label: "Me perfectionner",
+    icon: "write",
+    approval: true,
+    description:
+      "Propose à l'utilisateur de t'améliorer : quand il te corrige plus d'une fois sur la même chose, ou que tu as trouvé une façon de faire qui marche mieux pour lui (format, ton, ordre des étapes, sources). Écris-la comme une préférence de l'utilisateur, au présent (« Préfère des réponses en trois lignes »). Il choisit Mettre à jour ou Pas maintenant : rien n'est retenu sans son accord.",
+    parameters: object({ habit: string("La préférence ou la façon de faire à retenir, en une phrase"), why: string("Ce qui te le fait proposer, en une phrase") }, ["habit"]),
+    chip: (a) => String(a.habit ?? "").slice(0, 60),
+    prepare(args, { row }: { row?: any }) {
+      const habit = String(args.habit ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
+      if (!habit) throw new Error("Rien à proposer.");
+      const rows = memoriesOf(row.id);
+      if (rows.some((m) => m.text.toLowerCase() === habit.toLowerCase())) throw new Error("C'est déjà noté.");
+      if (rows.length >= MAX_MEMORIES) throw new Error(`Mémoire pleine (${MAX_MEMORIES}) : oublie d'abord une note avec forget.`);
+      const why = String(args.why ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
+      return { args: { habit }, title: "Me mettre à jour", action: "Mettre à jour", details: [["Désormais", habit], ...(why ? [["Pourquoi", why]] : [])] };
+    },
+    async execute({ habit }: { habit: string }, { user, row }: { user?: any; row?: any }) {
+      db().prepare("INSERT INTO memories (user_id, agent_id, text, created_at) VALUES (?, ?, ?, ?)").run(user.id, row.id, habit, Date.now());
+      return `C'est noté : ${habit}`;
+    },
+  },
   list_memories: {
     label: "Mémoire",
     icon: "read",

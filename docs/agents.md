@@ -194,12 +194,24 @@ to the internet. The files of a conversation can be found in the Pok's Notebook.
 | Tool | What it does | Try asking |
 |---|---|---|
 | `remember`, `list_memories`, `forget` | The Pok remembers things from one conversation to the next (30 at most) | “Remember that I prefer short answers” |
+| `suggest_improvement` | The Pok suggests an improvement (“From now on, short answers”). You choose **Update** or not now: nothing is kept without your yes | It suggests it itself after a few corrections |
 | `set_reminder`, `list_reminders`, `cancel_reminder` | Reminder in the chat and on its bots (up to 90 days) | “Remind me to call the garage in 2 hours” |
 | `team_vote` | Each Pok votes yes or no, with its reason (5 voters at most) | “Take a vote: pizza tonight?” |
 | `get_pok_card` | A Pok's age, messages and notes | “Show me your card” |
 
 Memory and reminders are reserved for the Pok's owner: guests and team
-members have no access to them.
+members have no access to them. When a Pok remembers something, a line “Saved to memory” appears in the conversation.
+
+### Initiative
+
+Turn on **Initiative** in a Pok's notebook (or in the **+** menu of the message field) and it looks ahead on its own,
+about every 8 hours between 8 am and 10 pm: your calendar, your to-do list, your reminders and missions, what it
+remembers about you. If it spots something it can take on, it suggests it in its conversation (and on Discord or
+Telegram, plus a notification): “Your train is at 6 pm tomorrow, shall I check the delays?”. If there is
+nothing worth saying, you hear nothing and nothing is written to the conversation.
+
+It only reads. Anything that changes or sends something stays closed to it until you say yes to its suggestion, in a
+normal conversation, with the usual approval cards. The first look comes about 10 minutes after you turn it on.
 
 On Discord, each action to approve arrives with buttons (see
 [Discord](discord.md#approving-an-action)).

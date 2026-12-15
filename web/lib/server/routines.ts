@@ -4,6 +4,7 @@ import { PLATFORMS, sendMessage } from "./bots";
 import { db, logActivity } from "./db";
 import { DISCUSSION_TOOLS } from "./discussion";
 import { runMissions } from "./missions";
+import { runInitiative } from "./initiative";
 import { dailyBackup } from "./backup";
 import { copyDue, copyNow } from "./backup-copy";
 import { sendReminders } from "./pok-tools";
@@ -229,6 +230,7 @@ export async function runRoutines(now = new Date()) {
   if (copyDue()) void copyNow();
   // Une mission peut durer plusieurs minutes : le reste n'attend pas.
   void runMissions(now.getTime()).catch((e) => console.warn("[pokko] missions :", e.message));
+  void runInitiative(now).catch((e) => console.warn("[pokko] initiative :", e.message));
   for (const meeting of db().prepare("SELECT * FROM meetings").all()) {
     const late = minutes(now) - toMinutes(meeting.time);
     if (late < 0 || meeting.last_day === day(now)) continue;
