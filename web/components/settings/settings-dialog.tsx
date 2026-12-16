@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { AudioLines, BellRing, Plug, Bot, ChartColumn, Database, LogOut, Palette, Server, Sparkles, UserRound, Users, Zap } from "lucide-react";
+import { AudioLines, BellRing, Plug, Bot, ChartColumn, ChevronLeft, ChevronRight, Database, LogOut, Palette, Server, Sparkles, UserRound, Users, Zap } from "lucide-react";
 import { AccountPanel, ActivityPanel } from "@/components/settings/account-panel";
 import { AgentsPanel } from "@/components/settings/agents-panel";
 import { AppearancePanel } from "@/components/settings/appearance-panel";
@@ -19,25 +19,29 @@ import { VoicePanel } from "@/components/settings/voice-panel";
 import { Button } from "@/components/ui/button";
 import { copyText, useConfirm, useToast } from "@/components/ui/feedback";
 import { Modal, ModalHeader } from "@/components/ui/modal";
+import { useMedia } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
 // Tout tient sur une seule page qui défile. Une section regroupe un ou plusieurs panneaux ; l'identifiant
 // d'un panneau sert aussi d'adresse pour y aller directement (« providers », « agents »…).
 const SECTIONS = [
-  { id: "account", label: t("Compte"), icon: UserRound, panels: [{ id: "account", Panel: AccountPanel }] },
-  { id: "appearance", label: t("Apparence"), icon: Palette, panels: [{ id: "appearance", Panel: AppearancePanel }, { id: "language", title: t("Langue"), Panel: LanguagePanel }] },
-  { id: "notifications", label: t("Notifications"), icon: BellRing, panels: [{ id: "notifications", Panel: NotificationsPanel }] },
-  { id: "agents", label: t("Poks"), icon: Bot, panels: [{ id: "agents", Panel: AgentsPanel }] },
-  { id: "shortcuts", label: t("Raccourcis"), icon: Zap, panels: [{ id: "shortcuts", Panel: ShortcutsPanel }] },
-  { id: "applications", label: t("Services"), icon: Plug, panels: [{ id: "applications", Panel: ApplicationsPanel }] },
-  { id: "providers", label: t("Fournisseurs IA"), icon: Sparkles, adminOnly: true, panels: [{ id: "providers", Panel: ProvidersPanel }] },
-  { id: "voice", label: t("Voix"), icon: AudioLines, adminOnly: true, panels: [{ id: "voice", Panel: VoicePanel }] },
-  { id: "users", label: t("Utilisateurs"), icon: Users, adminOnly: true, panels: [{ id: "users", Panel: UsersPanel }] },
-  { id: "instance", label: t("Instance"), icon: Server, adminOnly: true, panels: [{ id: "instance", Panel: InstancePanel }, { id: "updates", title: t("Mises à jour"), Panel: UpdatePanel }] },
-  { id: "storage", label: t("Données"), icon: Database, panels: [{ id: "storage", Panel: StoragePanel }] },
-  { id: "usage", label: t("Activité"), icon: ChartColumn, panels: [{ id: "usage", Panel: UsagePanel }, { id: "activity", title: t("Depuis le début"), Panel: ActivityPanel }] },
+  { id: "account", group: t("Toi"), color: "#64748B", label: t("Compte"), icon: UserRound, panels: [{ id: "account", Panel: AccountPanel }] },
+  { id: "appearance", group: t("Toi"), color: "#EC4899", label: t("Apparence"), icon: Palette, panels: [{ id: "appearance", Panel: AppearancePanel }, { id: "language", title: t("Langue"), Panel: LanguagePanel }] },
+  { id: "notifications", group: t("Toi"), color: "#EF4444", label: t("Notifications"), icon: BellRing, panels: [{ id: "notifications", Panel: NotificationsPanel }] },
+  { id: "agents", group: t("Tes Poks"), color: "#FF6B4A", label: t("Poks"), icon: Bot, panels: [{ id: "agents", Panel: AgentsPanel }] },
+  { id: "shortcuts", group: t("Tes Poks"), color: "#F59E0B", label: t("Raccourcis"), icon: Zap, panels: [{ id: "shortcuts", Panel: ShortcutsPanel }] },
+  { id: "applications", group: t("Tes Poks"), color: "#8B5CF6", label: t("Services"), icon: Plug, panels: [{ id: "applications", Panel: ApplicationsPanel }] },
+  { id: "providers", group: t("Serveur"), color: "#0EA5E9", label: t("Fournisseurs IA"), icon: Sparkles, adminOnly: true, panels: [{ id: "providers", Panel: ProvidersPanel }] },
+  { id: "voice", group: t("Serveur"), color: "#14B8A6", label: t("Voix"), icon: AudioLines, adminOnly: true, panels: [{ id: "voice", Panel: VoicePanel }] },
+  { id: "users", group: t("Serveur"), color: "#3B82F6", label: t("Utilisateurs"), icon: Users, adminOnly: true, panels: [{ id: "users", Panel: UsersPanel }] },
+  { id: "instance", group: t("Serveur"), color: "#6366F1", label: t("Instance"), icon: Server, adminOnly: true, panels: [{ id: "instance", Panel: InstancePanel }, { id: "updates", title: t("Mises à jour"), Panel: UpdatePanel }] },
+  { id: "storage", group: t("Données"), color: "#22C55E", label: t("Données"), icon: Database, panels: [{ id: "storage", Panel: StoragePanel }] },
+  { id: "usage", group: t("Données"), color: "#A855F7", label: t("Activité"), icon: ChartColumn, panels: [{ id: "usage", Panel: UsagePanel }, { id: "activity", title: t("Depuis le début"), Panel: ActivityPanel }] },
 ];
+
+// La section qui contient un panneau (« updates » → « instance », « pok-<id> » → « agents »).
+const sectionOf = (panel: string) => (panel.startsWith("pok-") ? "agents" : SECTIONS.find((s) => s.panels.some((p) => p.id === panel))?.id ?? panel);
 
 export function SettingsDialog({ tab, onClose, onLogout, data, initialId, ...panelProps }: { tab?: string; onClose: () => void; onLogout: () => void; data: any; initialId?: string; [key: string]: any }) {
   const [version] = useState(process.env.NEXT_PUBLIC_COMMIT || "dev");
@@ -96,6 +100,83 @@ export function SettingsDialog({ tab, onClose, onLogout, data, initialId, ...pan
     setActive((here ?? all[0]).dataset.section);
   }
   const release = () => (heading.current = null);
+
+  // Sur téléphone : la liste des sections, puis une section à la fois, comme les réglages d'un téléphone.
+  const wide = useMedia("(min-width: 640px)");
+  const [page, setPage] = useState<string | null>(() => (initialId ? "agents" : tab && tab !== "account" ? sectionOf(tab) : null));
+  const [pageTarget, setPageTarget] = useState<string | null>(() => (initialId ? `pok-${initialId}` : tab && tab !== "account" && sectionOf(tab) !== tab ? tab : null));
+  const openPanel = useCallback((id: string) => {
+    setPage(sectionOf(id));
+    setPageTarget(sectionOf(id) === id ? null : id);
+  }, []);
+  const pageBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (wide || !page) return;
+    const box = pageBox.current;
+    if (!box) return;
+    const target = pageTarget ? box.querySelector(`#settings-${CSS.escape(pageTarget)}`) : null;
+    if (target) target.scrollIntoView({ block: "start" });
+    else box.scrollTop = 0;
+  }, [wide, page, pageTarget]);
+
+  if (!wide) {
+    const current = sections.find((s) => s.id === page);
+    const groups = [...new Set(sections.map((s) => s.group))];
+    return (
+      <Modal label={t("Réglages")} onClose={close} className="h-[min(760px,92dvh)] max-w-[900px]">
+        <div className="flex h-full flex-col">
+          {current ? (
+            <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-border px-2 py-2.5">
+              <button type="button" onClick={() => setPage(null)} className="flex items-center gap-0.5 justify-self-start rounded-control px-1.5 py-1.5 text-ui text-muted-foreground hover:text-foreground">
+                <ChevronLeft size={19} /> {t("Réglages")}
+              </button>
+              <h2 className="text-ui font-semibold">{current.label}</h2>
+              <span />
+            </header>
+          ) : (
+            <ModalHeader title={t("Réglages")} onClose={close} className="px-4 pb-2 pt-4" />
+          )}
+          {current ? (
+            <div ref={pageBox} key={current.id} data-autofocus tabIndex={-1} className="settings-page min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(32px+var(--safe-bottom))] pt-5 outline-none">
+              {current.panels.map(({ id: panel, title, Panel }: { id: string; title?: string; Panel: any }, i) => (
+                <div key={panel} id={`settings-${panel}`} className={cn(i > 0 && "mt-10")}>
+                  {i > 0 && <h3 className="mb-4 text-ui font-semibold">{title}</h3>}
+                  <Panel data={data} initialId={initialId} onTab={openPanel} {...(panel === "agents" ? { onDirty: setDirty } : {})} {...panelProps} />
+                </div>
+              ))}
+              {current.id === "account" && (
+                <Button variant="ghost" size="sm" onClick={onLogout} className="-ml-3 mt-3 text-muted-foreground hover:text-destructive"><LogOut size={15} /> {t("Se déconnecter")}</Button>
+              )}
+            </div>
+          ) : (
+            <div data-autofocus tabIndex={-1} className="settings-list min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(24px+var(--safe-bottom))] outline-none">
+              {groups.map((group) => (
+                <section key={group} className="mt-4">
+                  <h3 className="mb-1.5 px-1 text-micro font-medium uppercase tracking-wide text-ink-3">{group}</h3>
+                  <ul className="overflow-hidden rounded-[16px] bg-surface ring-1 ring-border">
+                    {sections.filter((s) => s.group === group).map(({ id, label, icon: Icon, color }) => (
+                      <li key={id} className="not-first:border-t not-first:border-border">
+                        <button type="button" onClick={() => openPanel(id)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-ui active:bg-accent">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-[9px] text-white" style={{ background: color }}><Icon size={17} /></span>
+                          <span className="flex-1">{label}</span>
+                          <ChevronRight size={17} className="text-ink-3" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              <Button variant="ghost" size="sm" onClick={onLogout} className="mt-5 w-full justify-center text-destructive"><LogOut size={15} /> {t("Se déconnecter")}</Button>
+              <div className="mt-4 flex items-center justify-center gap-3 font-mono text-micro text-ink-3">
+                <button type="button" onClick={async () => (await copyText(`Open-Pokko ${version}`)) && toast(t("Version copiée"), { detail: version })}>{t("Version")} {version}</button>
+                <a href="https://x.com/openpokko" target="_blank" rel="noreferrer">@openpokko</a>
+              </div>
+            </div>
+          )}
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal label={t("Réglages")} onClose={close} className="h-[min(760px,92dvh)] max-w-[900px]">

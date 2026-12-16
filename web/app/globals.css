@@ -527,3 +527,10 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
   .now-card { animation: fade-up 380ms var(--ease-out) both; }
   .ask-pok { animation: pop-in 220ms var(--ease-out) both; }
 }
+
+/* Réglages sur téléphone : une section glisse depuis la droite, la liste revient depuis la gauche. */
+@media (prefers-reduced-motion: no-preference) {
+  .settings-page { animation: slide-in-right 260ms var(--ease-out) both; }
+  @keyframes settings-back { from { transform: translateX(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .settings-list { animation: settings-back 240ms var(--ease-out) both; }
+}
