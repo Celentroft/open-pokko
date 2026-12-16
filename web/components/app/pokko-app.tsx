@@ -364,7 +364,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   useMissionAlerts(data);
 
   return (
-    <div className="relative flex h-dvh overflow-hidden bg-background text-foreground">
+    <div className="relative flex h-dvh overflow-hidden bg-background pl-[var(--safe-left)] pr-[var(--safe-right)] text-foreground">
       <a href="#contenu" className="sr-only z-50 rounded-control bg-surface px-3 py-2 text-ui font-medium shadow-raised focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
         {t("Aller au contenu")}
       </a>
@@ -389,7 +389,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
       />
       <HandsFree agents={data.agents} view={view} onOpen={go} slot={handsFreeSlot} />
 
-      <div className={cn("relative flex min-w-0 flex-1 flex-col", view === "overview" && "max-md:hidden")}>
+      <div className={cn("relative flex min-w-0 flex-1 flex-col pt-[var(--safe-top)]", view === "overview" && "max-md:hidden")}>
         {lost && (
           <div role="status" className="flex shrink-0 items-center justify-center gap-2 bg-warning-tint px-4 py-1.5 text-caption font-medium text-warning">
             <WifiOff size={14} /> {t("Connexion au serveur perdue, nouvelle tentative…")}

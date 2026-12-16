@@ -205,7 +205,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
   );
 
   return (
-    <aside aria-label={t("Tes Poks")} onKeyDown={onKeyDown} className={cn("flex w-full shrink-0 flex-col bg-sidebar md:w-[280px] md:border-r md:border-border", className)}>
+    <aside aria-label={t("Tes Poks")} onKeyDown={onKeyDown} className={cn("flex w-full shrink-0 flex-col bg-sidebar pt-[var(--safe-top)] md:w-[280px] md:border-r md:border-border", className)}>
       <header className="flex h-14 shrink-0 items-center gap-1 pl-4 pr-2.5">
         {/* Sur téléphone, le logo est au centre ; le nom de l'instance reste dans le titre de l'onglet. */}
         {!wide && <span aria-hidden className="w-9 shrink-0" />}

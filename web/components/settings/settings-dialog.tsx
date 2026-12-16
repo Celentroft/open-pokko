@@ -124,7 +124,7 @@ export function SettingsDialog({ tab, onClose, onLogout, data, initialId, ...pan
     const groups = [...new Set(sections.map((s) => s.group))];
     return (
       <Modal label={t("Réglages")} onClose={close} className="h-[min(760px,92dvh)] max-w-[900px]">
-        <div className="flex h-full flex-col">
+        <div className="flex h-full flex-col max-sm:pt-[var(--safe-top)]">
           {current ? (
             <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-border px-2 py-2.5">
               <button type="button" onClick={() => setPage(null)} className="flex items-center gap-0.5 justify-self-start rounded-control px-1.5 py-1.5 text-ui text-muted-foreground hover:text-foreground">

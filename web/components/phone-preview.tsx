@@ -95,6 +95,11 @@ export function PhonePreview() {
     ? { top: 0, bottom: device.bottom ? 21 : 0, left: device.cutout === "none" ? 0 : device.top, right: device.cutout === "none" ? 0 : device.top }
     : { top: device.top, bottom: device.bottom, left: 0, right: 0 };
 
+  // Le modèle ou le sens change : les zones réservées aussi.
+  useEffect(() => {
+    setInsets(frame.current, inset);
+  }, [inset.top, inset.bottom, inset.left, inset.right]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="fixed inset-0 flex flex-col bg-[#0B0B0D] text-white">
       <header className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-2.5 text-sm">
@@ -152,13 +157,15 @@ export function PhonePreview() {
                 src="/#/"
                 title={t("Open-Pokko sur téléphone")}
                 allow="microphone; clipboard-write"
-                className="absolute border-0 bg-black"
-                style={{ top: inset.top, left: inset.left, width: screenW - inset.left - inset.right, height: screenH - inset.top - inset.bottom }}
+                // Plein écran, comme une app installée : la page passe sous la barre d'état et la barre de geste, et
+                // reçoit leurs tailles comme le ferait env(safe-area-inset-*) sur un vrai téléphone.
+                onLoad={() => setInsets(frame.current, inset)}
+                className="absolute inset-0 size-full border-0 bg-black"
               />
               )}
               {launch !== "app" && <HomeScreen opening={launch === "open"} landscape={landscape} top={landscape ? 0 : device.top} />}
               {!landscape && <StatusBar device={device} time={time} home={launch !== "app"} />}
-              {device.bottom > 0 && <div className="pointer-events-none absolute bottom-2 left-1/2 h-[5px] w-[134px] -translate-x-1/2 rounded-full bg-white/80" />}
+              {device.bottom > 0 && <div className="pointer-events-none absolute bottom-2 left-1/2 z-20 h-[5px] w-[134px] -translate-x-1/2 rounded-full bg-white mix-blend-difference" />}
             </div>
           </div>
         </div>
@@ -168,9 +175,15 @@ export function PhonePreview() {
   );
 }
 
+function setInsets(frame: HTMLIFrameElement | null, inset: { top: number; bottom: number; left: number; right: number }) {
+  const root = frame?.contentDocument?.documentElement;
+  if (!root) return;
+  for (const side of ["top", "bottom", "left", "right"] as const) root.style.setProperty(`--safe-${side}`, `${inset[side]}px`);
+}
+
 function StatusBar({ device, time, home }: { device: Device; time: string; home: boolean }) {
   return (
-    <div style={{ height: device.top }} className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between px-7 text-[15px] font-semibold ${home ? "" : "bg-black"}`}>
+    <div style={{ height: device.top }} className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-7 text-[15px] font-semibold text-white [text-shadow:0_0_8px_rgb(0_0_0/0.45)]">
       <span className="tabular-nums">{time}</span>
       {device.cutout === "island" && <span className="absolute left-1/2 top-[11px] h-[34px] w-[124px] -translate-x-1/2 rounded-full bg-black ring-1 ring-white/5" />}
       {device.cutout === "hole" && <span className="absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#111] ring-1 ring-white/10" />}
