@@ -13,7 +13,9 @@ const EVERY_MS = 8 * 3_600_000;
 const FIRST_MS = 10 * 60_000;
 const AWAKE = { from: 8, to: 22 };
 // « RIEN » en majuscules, comme on le lui demande, ou « rien à signaler » seul : « Rien que ce soir… » est une idée.
-export const NOTHING = /^\W*RIEN\b|^\W*[Rr]ien\W*(à signaler|de notable)?\W*$/;
+// Une réponse vide (ou « (réponse vide) », qu'un petit modèle recopie parfois) ne dit rien non plus : sans ça, le Pok
+// des mails postait « (réponse vide) » à chaque mail reçu.
+export const NOTHING = /^\W*RIEN\b|^\W*[Rr]ien\W*(à signaler|de notable)?\W*$|^\W*$|^\W*([Rr]éponse vide|[Ee]mpty (answer|response|reply))\W*$/;
 
 const TASK =
   "Regarde ce qui arrive pour moi : mon agenda des prochains jours, ma liste de choses à faire, mes rappels et missions, et ce que tu as retenu sur moi, avec les outils de lecture que tu as. " +
