@@ -125,6 +125,17 @@ export function SettingsDialog({ tab, onClose, onLogout, data, initialId, ...pan
             >
               {t("Version")} {version}
             </button>
+            <a
+              href="https://x.com/openpokko"
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1.5 self-start rounded-[4px] px-2.5 font-mono text-micro text-ink-3 hover:text-foreground max-sm:hidden"
+            >
+              <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true">
+                <path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.4 22H3.3l7.3-8.3L1 2h6.3l4.4 5.8L18.9 2Zm-1.1 18h1.7L6.3 3.9H4.5L17.8 20Z" />
+              </svg>
+              @openpokko
+            </a>
           </nav>
 
           <div
