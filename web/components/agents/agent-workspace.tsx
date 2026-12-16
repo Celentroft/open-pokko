@@ -630,6 +630,9 @@ export function AgentWorkspace({
     streaming.catch(() => {});
     return () => {
       left.current = true;
+      // Plus personne ne suit la réponse ici : la liste se fie de nouveau au serveur (`busy`), qui sait quand
+      // elle se termine. Sinon le Pok restait « Réfléchit… » pour toujours après qu'on a quitté la conversation.
+      onActivity(null);
       controller.abort();
       abort.current?.abort();
     };
