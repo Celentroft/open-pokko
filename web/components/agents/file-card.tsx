@@ -31,7 +31,7 @@ export function FileCard({ file }: { file: { id: string; name: string; size: num
 
   async function preview() {
     try {
-      const response = await fetch(url);
+      const response = await fetch(`${url}?text`);
       if (!response.ok) throw new Error(t("Ce fichier a été effacé."));
       setContent(await response.text());
     } catch (e) {

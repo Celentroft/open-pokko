@@ -4,7 +4,8 @@ import { sanitizeConfig } from "@/lib/agents";
 import { findAgent, insertAgent } from "./agents";
 import { db, logActivity } from "./db";
 import { pageText, saveDocument } from "./documents";
-import { imageType } from "./files";
+import { MAX_FILE_BYTES } from "@/lib/files";
+import { documentType, imageType } from "./files";
 
 // Un fichier .pok : un Pok entier, compressé, pour le déménager ou le partager.
 // « complet » emporte tout ce qu'il sait de toi ; sinon seulement qui il est.
@@ -125,11 +126,14 @@ export function importPok(userId: number, bytes: Buffer) {
     const files = new Map<string, any>();
     const file = db().prepare("INSERT INTO files (id, user_id, agent_id, name, kind, mime, text, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
     for (const f of pok.files) {
-      const data = f.kind === "image" ? Buffer.from(String(f.data ?? ""), "base64") : null;
-      const mime = data ? imageType(data) : "text/plain";
+      const name = text(f.name, 120);
+      const bytes = f.data ? Buffer.from(String(f.data), "base64").subarray(0, MAX_FILE_BYTES) : null;
+      // Une image, ou le PDF d'origine d'un document (son texte reste ce qu'en lit le Pok).
+      const mime = f.kind === "image" ? bytes && imageType(bytes) : (bytes && documentType(name, bytes)) || "text/plain";
       if (!mime) continue;
-      const ref = { id: randomUUID(), name: text(f.name, 120), kind: data ? "image" : "text" };
-      file.run(ref.id, userId, id, ref.name, ref.kind, mime, data ? null : text(f.text, 400_000), data, time(f.created_at));
+      const data = f.kind === "image" || mime !== "text/plain" ? bytes : null;
+      const ref = { id: randomUUID(), name, kind: f.kind === "image" ? "image" : "text" };
+      file.run(ref.id, userId, id, ref.name, ref.kind, mime, f.kind === "image" ? null : text(f.text, 400_000), data, time(f.created_at));
       files.set(f.id, ref);
     }
     const activity = db().prepare("INSERT INTO activity (user_id, agent_id, kind, data, created_at) VALUES (?, ?, ?, ?, ?)");

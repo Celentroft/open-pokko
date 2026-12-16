@@ -20,6 +20,18 @@ export function imageType(b: Buffer) {
   return null;
 }
 
+// Un PDF ou un document bureautique : on garde aussi le fichier d'origine, pour le rendre tel quel au téléchargement.
+// Un fichier texte, lui, se rend à partir de son texte.
+const OFFICE_TYPES: Record<string, string> = {
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  odt: "application/vnd.oasis.opendocument.text",
+};
+export function documentType(name: string, b: Buffer) {
+  if (b.subarray(0, 5).toString() === "%PDF-") return "application/pdf";
+  return b.subarray(0, 2).toString() === "PK" ? OFFICE_TYPES[name.toLowerCase().split(".").at(-1)] ?? null : null;
+}
+
 // Word, PowerPoint et LibreOffice : un zip dont le contenu est en XML.
 function zipped(bytes: Buffer, wanted: RegExp) {
   const files = unzipSync(bytes, { filter: (f) => wanted.test(f.name) && f.originalSize < 20_000_000 });
@@ -135,7 +147,8 @@ export async function saveFiles(userId: number, agentId: string, uploads: Upload
         throw new Error(`Impossible de lire « ${name} » : ${error.message}.`);
       }
     }
-    read.push({ id: randomUUID(), name, kind: image ? ("image" as const) : ("text" as const), mime: image ?? "text/plain", text, data: image ? bytes : null });
+    const original = image ? null : documentType(name, bytes);
+    read.push({ id: randomUUID(), name, kind: image ? ("image" as const) : ("text" as const), mime: image ?? original ?? "text/plain", text, data: image || original ? bytes : null });
   }
   const insert = db().prepare("INSERT INTO files (id, user_id, agent_id, name, kind, mime, text, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
   for (const f of read) insert.run(f.id, userId, agentId, f.name, f.kind, f.mime, f.text, f.data, Date.now());

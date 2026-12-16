@@ -338,13 +338,19 @@ test("documents : mis à jour, gardés depuis le chat, emportés dans un .pok", 
   // Une note du même nom ne remplace pas un fichier.
   assert.equal(saveDocument(ines, { name: "plan.txt", kind: "note", pages: ["autre"] }).name, "plan.txt (2)");
 
-  const [file] = await saveFiles(ines, pip, [{ name: "cours.pdf", type: "application/pdf", data: pdf(["Les volcans", "Les seismes"]).toString("base64") }]);
+  const original = pdf(["Les volcans", "Les seismes"]);
+  const [file] = await saveFiles(ines, pip, [{ name: "cours.pdf", type: "application/pdf", data: original.toString("base64") }]);
+  // Le PDF d'origine est gardé octet pour octet : c'est lui qui se télécharge, pas son texte.
+  const stored = db().prepare("SELECT mime, data FROM files WHERE id = ?").get(file.id) as any;
+  assert.deepEqual([stored.mime, Buffer.from(stored.data).equals(original)], ["application/pdf", true]);
   const kept = keepFile(ines, file.id, { agents: [pip] });
   assert.deepEqual([kept.pages, pageText(kept.id, 2)], [2, "Les seismes"]);
   assert.throws(() => keepFile(hugo, file.id, {}));
 
   saveDocument(hugo, { name: "cours.pdf", kind: "file", pages: ["Le cours de Hugo"] });
   const { id } = importPok(hugo, exportPok(ines, pip, true).bytes);
+  const moved = db().prepare("SELECT mime, data FROM files WHERE agent_id = ? AND name = 'cours.pdf'").get(id) as any;
+  assert.deepEqual([moved.mime, Buffer.from(moved.data).equals(original)], ["application/pdf", true]);
   assert.deepEqual(documentsOf({ id, user_id: hugo }, false).map((d) => d.name).sort(), ["cours.pdf (2)", "plan.txt"]);
   assert.equal(listDocuments(hugo).length, 3);
 });
