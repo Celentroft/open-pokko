@@ -9,6 +9,8 @@ Deux façons d'en donner un. Le bouton **Relier un ordinateur**, dans la page Or
 | Où | un conteneur sur un serveur | ta machine |
 | Terminal et fichiers | oui | oui |
 | Voir l'écran, cliquer, taper | oui | si tu actives « Souris et clavier » |
+| Écran lu en texte, clic sur un mot (modèles sans images) | oui | Linux, avec Tesseract et « Souris et clavier » |
+| Ouvrir une appli par son nom, fichiers avec la conversation | oui | oui (applis : Linux et macOS) |
 | Navigateur piloté par le Pok (connexion de Gmail, Agenda…) | oui, sur son bureau | si tu actives « Navigateur » |
 | Mode par défaut | Sans limite | Demander |
 | Marche quand ton PC est éteint | oui | non |
@@ -53,6 +55,14 @@ L'interrupteur **Navigateur** de Pokko Nest ouvre une fenêtre Chrome (ou Chromi
 C'est un profil à part, sans tes comptes ni tes mots de passe : le bouton **Connecter mes comptes** l'ouvre pour que tu t'y connectes aux sites que tu veux leur confier.
 
 Devant un captcha, un mot de passe ou un code reçu par SMS, le Pok se met en pause et te demande de t'en charger. Quand il a fini de répondre, la fenêtre se referme, sauf si tu lui as demandé de laisser la page. En mode « Auto », envoyer, payer, supprimer ou se connecter demande toujours ton accord.
+
+### Les outils du terrier, sur ton PC
+
+Avec un Pokko Nest à jour (plus récent que la 0.2.0), les raccourcis du terrier marchent aussi sur ton PC : remplir un formulaire d'un coup, trouver une page sur un site, joindre un fichier à une page, te donner un fichier de ton PC (le dernier téléchargement, par défaut) ou poser dans tes `Documents` un fichier de la conversation, ouvrir une application par son nom. Sur Linux, avec « Souris et clavier » activé et [Tesseract](https://github.com/tesseract-ocr/tesseract) installé, un Pok qui ne lit pas les images lit ton écran en texte et clique sur un mot.
+
+Chacune de ces actions suit le mode choisi dans Pokko Nest, comme les autres : rien ne change en « Plan », « Demander » demande à chaque fois, « Auto » demande avant d'envoyer, de payer, de supprimer ou de joindre un fichier, et les clés et mots de passe (`~/.ssh`, `.env`, profils de navigateur) demandent toujours, sauf en « Sans limite ». Un Pokko Nest plus ancien n'a simplement pas ces outils, et le Pok te dit de le mettre à jour.
+
+Pokko Nest reste près de l'horloge quand tu fermes sa fenêtre, et te prévient par une notification quand un Pok attend ton accord ou t'attend dans son navigateur.
 
 ### Des outils fabriqués par tes Poks
 

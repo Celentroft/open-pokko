@@ -276,6 +276,13 @@ Modèle ◀─data── Open-Pokko ◀──────────── /api
   - `click_text` : « clique sur Suivant », le terrier trouve le mot et clique ;
   - `app` : ouvrir, mettre devant, fermer une application par son nom, lister les fenêtres.
   Outils : `computer_screen_read`, `computer_click_text`, `computer_app` ([`desk-tools.ts`](desk-tools.ts)).
+- **Sur un PC**, Pokko Nest annonce ce qu'il sait faire (`features` dans son état : `screen_read`, `click_text`,
+  `app`, `file_get`, `file_put`, `web_fill`, `web_upload`). Un outil qui en a besoin porte `feature` et n'est
+  proposé que si un ordinateur l'a (`supports` dans [`computer.ts`](computer.ts)) ; l'écran, seulement avec
+  « Souris et clavier ». Un vieux Nest n'annonce rien : pas ces outils, et le prompt dit de le mettre à jour.
+- Sur un terrier, ces outils envoient `approved: true` (le terrier est au Pok). **Sur un PC, jamais d'office** :
+  l'outil demande d'abord le verdict (`check`), montre une carte si le PC dit « ask », et n'envoie
+  `approved: true` qu'après le clic de l'utilisateur (`ask` / `go` dans `desk-tools.ts`).
 
 ### Fichiers entre le Pok et le terrier
 

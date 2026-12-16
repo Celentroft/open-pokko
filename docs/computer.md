@@ -9,6 +9,8 @@ There are two ways to give them one. The **Connect a computer** button, on the C
 | Where | a container on a server | your machine |
 | Terminal and files | yes | yes |
 | See the screen, click, type | yes | if you turn on “Mouse and keyboard” |
+| Screen read as text, click on a word (models without images) | yes | Linux, with Tesseract and “Mouse and keyboard” |
+| Open an app by name, files to and from the conversation | yes | yes (apps: Linux and macOS) |
 | Browser the Pok drives (Gmail, Calendar… connection) | yes, on its desktop | if you turn on “Browser” |
 | Default mode | No limits | Ask |
 | Works when your PC is off | yes | no |
@@ -53,6 +55,14 @@ The **Browser** switch in Pokko Nest opens a Chrome window (or Chromium, Brave, 
 It is a separate profile, without your accounts or passwords: the **Sign in to my accounts** button opens it so you can sign in to the sites you want to trust them with.
 
 Faced with a captcha, a password or a code sent by text message, the Pok pauses and asks you to handle it. When it has finished answering, the window closes, unless you asked it to leave the page open. In “Auto” mode, sending, paying, deleting or signing in always asks for your approval.
+
+### The burrow's tools, on your PC
+
+With an up-to-date Pokko Nest (newer than 0.2.0), the shortcuts of the burrow work on your PC too: fill a form in one go, find a page on a site, attach a file to a page, hand you a file of your PC (the last download, by default) or put one of the conversation in your `Documents`, open an application by its name. On Linux, with “Mouse and keyboard” on and [Tesseract](https://github.com/tesseract-ocr/tesseract) installed, a Pok that can't read images reads your screen as text and clicks on a word.
+
+Each of these actions follows the mode chosen in Pokko Nest, like the others: nothing changes in “Plan”, “Ask” asks every time, “Auto” asks before sending, paying, deleting or attaching a file, and keys and passwords (`~/.ssh`, `.env`, browser profiles) always ask, except in “No limits”. An older Pokko Nest simply doesn't get these tools, and the Pok tells you to update it.
+
+Pokko Nest keeps running near the clock when you close its window, and shows a notification when a Pok waits for your approval or for you in its browser.
 
 ### Tools made by your Poks
 
