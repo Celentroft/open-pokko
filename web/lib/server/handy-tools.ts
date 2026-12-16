@@ -101,12 +101,12 @@ export const HANDY_TOOLS: Record<string, any> = {
   create_file: {
     label: "Écrire un fichier",
     icon: "write",
-    description: "Donne à l'utilisateur un fichier à télécharger : document (.md, .txt), tableau (.csv), page (.html), code, agenda (.ics), données (.json)… À utiliser pour tout ce qu'il voudra garder ou ouvrir ailleurs, plutôt qu'un long texte dans la réponse. Reprendre le même nom crée une nouvelle version. Une page .html s'ouvre directement dans le chat : parfait pour un mini-jeu, un outil, une maquette. Elle doit tenir en un seul fichier (CSS et JS dedans), sans rien charger d'Internet, sans formulaire envoyé ni localStorage. Ne recopie pas le contenu dans ta réponse.",
+    description: "Donne à l'utilisateur un fichier à télécharger : document (.md, .txt), tableau (.csv), page (.html), code, agenda (.ics), données (.json)… À utiliser pour tout ce qu'il voudra garder ou ouvrir ailleurs, plutôt qu'un long texte dans la réponse. Reprendre le même nom crée une nouvelle version. Une page .html s'ouvre directement dans le chat : parfait pour un mini-jeu, un outil, une maquette. Elle doit tenir en un seul fichier (CSS et JS dedans), sans rien charger d'Internet, sans formulaire envoyé ni localStorage. Ne recopie pas le contenu dans ta réponse. Pour un PDF (facture, devis, récapitulatif…) : create_pdf.",
     parameters: object({ name: string("Nom avec extension, ex. budget.csv"), content: string("Contenu complet") }, ["name", "content"]),
     chip: (a: any) => String(a.name ?? ""),
     async run(args: any, { user, row }: any) {
       const name = String(args.name ?? "").trim();
-      if (!FILE_NAME.test(name)) throw new Error("Nom invalide : un nom simple avec une extension de texte ou de code, ex. notes.md.");
+      if (!FILE_NAME.test(name)) throw new Error(/\.pdf$/i.test(name) ? "Pour un PDF, utilise create_pdf." : "Nom invalide : un nom simple avec une extension de texte ou de code, ex. notes.md.");
       const text = String(args.content ?? "");
       if (!text.trim()) throw new Error("Le fichier est vide.");
       if (text.length > MAX_CONTENT) throw new Error("Fichier trop long (200 000 caractères au plus) : découpe-le.");

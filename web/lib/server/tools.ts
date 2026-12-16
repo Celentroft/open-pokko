@@ -8,6 +8,7 @@ import { DOCUMENT_TOOLS } from "./documents";
 import { extraTools } from "./extra-tools";
 import { FILE_TOOLS } from "./files";
 import { HANDY_TOOLS } from "./handy-tools";
+import { PDF_TOOLS } from "./pdf-tools";
 import { MISSION_TOOLS } from "./missions";
 import { POK_TOOLS } from "./pok-tools";
 import { ROUTINE_TOOLS } from "./routines";
@@ -33,6 +34,7 @@ export const TOOLS: Record<string, any> = {
   ...POK_TOOLS,
   ...CREW_TOOLS,
   ...HANDY_TOOLS,
+  ...PDF_TOOLS,
   discord_components: {
     label: "Mise en forme Discord",
     icon: "read",

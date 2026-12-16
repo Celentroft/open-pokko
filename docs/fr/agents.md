@@ -179,6 +179,7 @@ question. Ce que dit un document est une information, jamais un ordre.
 |---|---|---|
 | `todo` | Ta liste de choses à faire, visible dans l'Agenda | « Ajoute : rendre le livre avant vendredi » |
 | `create_file`, `list_files` | Écrit un fichier texte ou de code, à ouvrir ou télécharger dans le chat. Une page `.html` s'ouvre vivante : mini-jeu, minuteur, maquette | « Mets-moi ça dans un CSV », « Fais-moi un petit jeu de mémoire » |
+| `create_pdf` | Crée un vrai PDF aux couleurs du Pok, avec son avatar et son nom, signé « Préparé par … pour … » sur chaque page : facture, devis, reçu, récapitulatif d'une facture reçue, compte rendu. Le Pok donne le contenu ; les totaux, la TVA et les numéros de page sont calculés pour lui | « Fais une facture pour Dupont, 3 pages à 220 €, TVA 20 % », « Résume cette facture EDF en PDF » |
 | `show_chart` | Barres, courbes, aires empilées ou anneau animés. Clique la légende pour masquer une série, glisse sur le graphique pour zoomer, survole pour les chiffres, ou passe en tableau | « Fais un graphique de mes dépenses » |
 | `show_kpi` | 1 à 4 chiffres clés en cartes, avec l'évolution en % (vert ou rouge) et une petite courbe | « Où j'en suis ce mois-ci ? » |
 | `show_table` | Un tableau interactif : tri par colonne, recherche, pages, export en CSV | « Mets mes factures dans un tableau » |

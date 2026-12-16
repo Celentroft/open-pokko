@@ -12,7 +12,9 @@ import { insertAgent } from "@/lib/server/agents";
 import { citedSources, linkSources } from "@/lib/documents";
 import { activate, insertProvider, listProviders } from "@/lib/server/ai";
 import { addFile, documentsOf, documentsPrompt, editDocument, keepFile, listDocuments, pageText, readableDocument, removeDocument, saveDocument, searchPassages, split } from "@/lib/server/documents";
-import { saveFiles, transcriptText } from "@/lib/server/files";
+import { readPages, saveFiles, transcriptText } from "@/lib/server/files";
+import { PDF_TOOLS, pdfName, readAmount, readPdfArgs } from "@/lib/server/pdf-tools";
+import { inkOf, totals } from "@/lib/server/pdf";
 import { HANDY_TOOLS } from "@/lib/server/handy-tools";
 import { contextSize, requestBudget } from "@/lib/server/ai";
 import { listen, removeStt, removeVoice, saveStt, saveVoice } from "@/lib/server/voice";
@@ -1066,4 +1068,48 @@ test("Pokko Nest : les outils du terrier seulement s'il les annonce, et c'est lu
   assert.equal(await WEB_PLUS_TOOLS.computer_web_upload.approval({ ref: 3, path: "~/Documents/cv.pdf" }, context), false);
   await served;
   assert.equal(jobs[5].args.path, "~/Documents/cv.pdf");
+});
+
+test("PDF des Poks : montants lus comme on les écrit, totaux calculés par l'outil", () => {
+  assert.deepEqual(["12,50", "1 200,00 €", "1.200", "12.5", 7, "abc", ""].map(readAmount), [12.5, 1200, 1200, 12.5, 7, null, null]);
+  assert.deepEqual(totals([{ label: "a", price: 0.1, quantity: 3 }, { label: "b", price: 0.2 }], 20), { lines: [0.3, 0.2], subtotal: 0.5, tax: 0.1, total: 0.6 });
+  assert.equal(pdfName("", "Facture EDF — novembre 2026"), "Facture-EDF-novembre-2026.pdf");
+  assert.equal(pdfName("../../dupont.PDF", "x"), "dupont.pdf");
+  // Le jaune du Pok est assombri pour se lire sur du blanc ; un bleu foncé reste tel quel.
+  assert.notDeepEqual(inkOf("#EAB308"), [0xea / 255, 0xb3 / 255, 0x08 / 255]);
+  assert.deepEqual(inkOf("#1E3A8A"), [0x1e / 255, 0x3a / 255, 0x8a / 255]);
+
+  assert.equal(readPdfArgs({ kind: "Récapitulatif", title: "EDF", summary: "ok" }).kind, "recapitulatif");
+  assert.throws(() => readPdfArgs({ kind: "lettre", title: "x", summary: "y" }), /kind doit être/);
+  assert.throws(() => readPdfArgs({ kind: "facture", title: "x" }), /Rien à mettre/);
+  assert.throws(() => readPdfArgs({ kind: "facture", title: "x", items: [{ label: "Site", price: "beaucoup" }] }), /Ligne 1 \(« Site »\) : price/);
+  assert.throws(() => readPdfArgs({ kind: "facture", title: "x", items: [{ label: "Site", price: 1 }], tax_rate: 120 }), /tax_rate/);
+  assert.throws(() => readPdfArgs({ kind: "facture", title: "x", items: [{ label: "Site", price: 1 }], currency: "francs" }), /currency/);
+  assert.equal(readPdfArgs({ kind: "devis", title: "x", summary: "y", currency: "euros" }).currency, "EUR");
+});
+
+test("PDF des Poks : un vrai PDF à ses couleurs, signé de son nom, relisible et téléchargeable", async () => {
+  const lena = account("lena");
+  const pip = insertAgent(lena, sanitizeConfig({ name: "Pip", color: "#8B5CF6" }));
+  const row = db().prepare("SELECT * FROM agents WHERE id = ?").get(pip);
+  const user = db().prepare("SELECT * FROM users WHERE id = ?").get(lena);
+  const many = Array.from({ length: 60 }, (_, i) => ({ label: `Ligne ${i + 1} — prestation détaillée`, price: "10,50", quantity: 2 }));
+  const result = await PDF_TOOLS.create_pdf.run({ kind: "facture", title: "Site vitrine", number: "F-1", items: many, tax_rate: 20, to: "Boulangerie Dupont\n69002 Lyon", notes: "IBAN FR76 3000 6000 0112 3456 7890 189" }, { user, row });
+  assert.equal(result.data.status, "created");
+  assert.equal(result.data.file, "Site-vitrine.pdf");
+  assert.equal(result.data.total, "1 512,00 €");
+  assert.ok(result.data.pages > 1, "60 lignes tiennent sur plusieurs pages");
+
+  const file = db().prepare("SELECT * FROM files WHERE id = ?").get(result.view.file.id) as any;
+  assert.equal(file.mime, "application/pdf");
+  const bytes = Buffer.from(file.data);
+  assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
+  // Le PDF se relit : le nom du Pok, le client, le total et le numéro de page y sont.
+  const { pages } = await readPages(file.name, bytes);
+  assert.equal(pages.length, result.data.pages);
+  assert.match(pages[0], /Pip/);
+  assert.match(pages[0], /Boulangerie Dupont/);
+  assert.match(pages.at(-1), /Préparé par Pip pour lena/);
+  assert.match(pages.at(-1), new RegExp(`Page ${pages.length} / ${pages.length}`));
+  assert.match(file.text, /Sous-total : 1 260,00 €\nTVA 20 % : 252,00 €\nTotal : 1 512,00 €/);
 });

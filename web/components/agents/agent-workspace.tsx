@@ -125,6 +125,7 @@ const TOOL_LABELS = {
   delete_pok: t("Supprimer un Pok"),
   todo: t("Choses à faire"),
   create_file: t("Écrire un fichier"),
+  create_pdf: t("Créer un PDF"),
   list_files: t("Fichiers"),
   show_chart: t("Graphique"),
   show_kpi: t("Chiffres clés"),

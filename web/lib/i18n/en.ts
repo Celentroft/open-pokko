@@ -1043,6 +1043,7 @@ const en: Record<string, string> = {
   "Supprimer un Pok": "Delete a Pok",
   "Choses à faire": "To-do list",
   "Écrire un fichier": "Write a file",
+  "Créer un PDF": "Create a PDF",
   "Fichiers": "Files",
   "Graphique": "Chart",
   "Réponses proposées": "Suggested replies",
