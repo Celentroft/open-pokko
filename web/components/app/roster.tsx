@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, Laptop, Library, LogOut, MessagesSquare, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
 import { AgentAvatar, AvatarCluster } from "@/components/agents/agent-avatar";
 import { AskBar, NowCards, Scene, hello } from "@/components/app/home-scene";
+import { LogoMark } from "@/components/brand/logo";
 import { Wordmark } from "@/components/brand/pok";
 import { UserAvatar } from "@/components/settings/user-avatar";
 import { Button } from "@/components/ui/button";
@@ -204,9 +205,11 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
   return (
     <aside aria-label={t("Tes Poks")} onKeyDown={onKeyDown} className={cn("flex w-full shrink-0 flex-col bg-sidebar md:w-[280px] md:border-r md:border-border", className)}>
       <header className="flex h-14 shrink-0 items-center gap-1 pl-4 pr-2.5">
-        <button onClick={() => onGo("overview")} aria-label={t("Open-Pokko, accueil")} className="min-w-0 flex-1 rounded-chip text-left">
+        {/* Sur téléphone, le logo est au centre ; le nom de l'instance reste dans le titre de l'onglet. */}
+        {!wide && <span aria-hidden className="w-9 shrink-0" />}
+        <button onClick={() => onGo("overview")} aria-label={t("Open-Pokko, accueil")} className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-chip", wide ? "text-left" : "justify-center")}>
+          <LogoMark size={wide ? 22 : 26} />
           <Wordmark className="block text-title" />
-          {data.instance.name !== "Open-Pokko" && <span className="block truncate text-micro text-ink-3">{data.instance.name}</span>}
         </button>
         <Menu
           label={t("Ajouter")}
@@ -264,15 +267,30 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
         {!wide && <AskBar agents={agents.filter((a) => !a.shared)} onAsk={onAsk} />}
       </nav>
 
-      <nav aria-label={t("Accès rapides")} className="grid shrink-0 gap-0.5 border-t border-border px-2.5 py-2 max-md:grid-cols-2">
-        {QUICK.filter((n) => !n.admin || user.role === "admin").map((n) => (
-          <button key={n.id} onClick={() => onGo(n.id)} aria-current={view === n.id ? "page" : undefined} className="flex h-8 items-center gap-2.5 rounded-control px-2.5 text-caption font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground aria-[current=page]:bg-active aria-[current=page]:text-foreground pointer-coarse:h-10">
-            <n.icon size={16} />
-            <span className="flex-1 text-left">{n.label}</span>
-            {n.id === "agenda" && reminders > 0 && <span className="text-micro tabular-nums text-ink-3" title={t("Prévu aujourd’hui")}>{reminders}</span>}
-          </button>
-        ))}
-      </nav>
+      {wide ? (
+        <nav aria-label={t("Accès rapides")} className="grid shrink-0 gap-0.5 border-t border-border px-2.5 py-2">
+          {QUICK.filter((n) => !n.admin || user.role === "admin").map((n) => (
+            <button key={n.id} onClick={() => onGo(n.id)} aria-current={view === n.id ? "page" : undefined} className="flex h-8 items-center gap-2.5 rounded-control px-2.5 text-caption font-medium text-muted-foreground transition-colors duration-100 hover:bg-accent hover:text-foreground aria-[current=page]:bg-active aria-[current=page]:text-foreground pointer-coarse:h-10">
+              <n.icon size={16} />
+              <span className="flex-1 text-left">{n.label}</span>
+              {n.id === "agenda" && reminders > 0 && <span className="text-micro tabular-nums text-ink-3" title={t("Prévu aujourd’hui")}>{reminders}</span>}
+            </button>
+          ))}
+        </nav>
+      ) : (
+        // Sur téléphone : une rangée d'icônes, comme un dock.
+        <nav aria-label={t("Accès rapides")} className="flex shrink-0 justify-around border-t border-border px-2 pb-1 pt-2.5">
+          {QUICK.filter((n) => !n.admin || user.role === "admin").map((n) => (
+            <button key={n.id} onClick={() => onGo(n.id)} className="group relative flex w-16 flex-col items-center gap-1 text-micro font-medium text-muted-foreground">
+              <span className="grid size-11 place-items-center rounded-[14px] bg-surface text-foreground ring-1 ring-border transition-transform duration-150 group-active:scale-90">
+                <n.icon size={19} />
+              </span>
+              <span className="max-w-full truncate">{n.label}</span>
+              {n.id === "agenda" && reminders > 0 && <span className="absolute -top-1 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[10px] font-bold tabular-nums text-background" aria-label={t("Prévu aujourd’hui")}>{reminders}</span>}
+            </button>
+          ))}
+        </nav>
+      )}
 
       <footer className="flex shrink-0 items-center gap-0.5 border-t border-border px-2.5 py-2 max-md:pb-[calc(8px+var(--safe-bottom))]">
         <Menu

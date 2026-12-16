@@ -177,7 +177,10 @@ export function AskBar({ agents, onAsk }: { agents: any[]; onAsk: (agent: any, t
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (text.trim() && target) onAsk(target, text.trim());
+        if (!text.trim() || !target) return;
+        onAsk(target, text.trim());
+        // La question part dans la conversation : au retour, le champ est vide.
+        setText("");
       }}
       className="ask-bar sticky bottom-2 z-10 mx-1 mt-3 flex h-[52px] items-center gap-2.5 rounded-full border border-border pl-2.5 pr-1.5"
     >
