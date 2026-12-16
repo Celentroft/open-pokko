@@ -182,7 +182,7 @@ export function AskBar({ agents, onAsk }: { agents: any[]; onAsk: (agent: any, t
         // La question part dans la conversation : au retour, le champ est vide.
         setText("");
       }}
-      className="ask-bar sticky bottom-2 z-10 mx-1 mt-3 flex h-[52px] items-center gap-2.5 rounded-full border border-border pl-2.5 pr-1.5"
+      className="ask-bar sticky bottom-2 z-10 mx-1 mb-1 mt-auto flex h-[52px] items-center gap-2.5 rounded-full border border-border pl-2.5 pr-1.5"
     >
       {target && <AgentAvatar key={target.id} agent={target} size={28} className="ask-pok" />}
       <input

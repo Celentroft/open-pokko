@@ -534,3 +534,8 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
   @keyframes settings-back { from { transform: translateX(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
   .settings-list { animation: settings-back 240ms var(--ease-out) both; }
 }
+
+/* Le tiroir du téléphone (roster.tsx) : les tuiles arrivent l'une après l'autre. */
+@media (prefers-reduced-motion: no-preference) {
+  .drawer-tile { animation: pop-in 260ms var(--ease-out) both; transition: transform 120ms; }
+}

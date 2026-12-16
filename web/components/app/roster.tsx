@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, Laptop, Library, LogOut, MessagesSquare, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
+import { CalendarClock, ChevronRight, ChevronUp, Laptop, Library, LogOut, MessagesSquare, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
 import { AgentAvatar, AvatarCluster } from "@/components/agents/agent-avatar";
 import { AskBar, NowCards, Scene, hello } from "@/components/app/home-scene";
 import { LogoMark } from "@/components/brand/logo";
@@ -9,6 +9,7 @@ import { Wordmark } from "@/components/brand/pok";
 import { UserAvatar } from "@/components/settings/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES } from "@/lib/agents";
 import { clock, dayLabel, excerpt, shortDate } from "@/lib/format";
@@ -83,6 +84,7 @@ function Row({ active, avatar, name, time, preview, live, dot, pinned, onClick }
 // Le roster : la bande, puis chaque Pok avec son état et son dernier message. C'est aussi l'accueil sur mobile.
 export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGroup, onSearch, onSettings, onTheme, onLogout, onAsk, onDecide, handsFreeSlot, className }: { data: any; view: string; activity: Record<string, string | null>; pendingFor: (id: string) => number; onGo: (id: string) => void; onNew: () => void; onNewGroup: () => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void; onAsk: (agent: any, text: string) => void; onDecide: (id: number, approve: boolean) => Promise<void>; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
   const [query, setQuery] = useState("");
+  const [drawer, setDrawer] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const wide = useMedia("(min-width: 768px)");
@@ -225,7 +227,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
 
       {wide && searchBox}
 
-      <nav aria-label={t("Conversations")} className="min-h-0 flex-1 overflow-y-auto px-2.5 py-1">
+      <nav aria-label={t("Conversations")} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 py-1 [&>*]:shrink-0">
         {!wide && (
           // L'accueil sur téléphone : la bande sur sa scène, ce qui attend maintenant, puis les conversations.
           <div className="-mx-2.5 pb-3">
@@ -277,23 +279,19 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
             </button>
           ))}
         </nav>
-      ) : (
-        // Sur téléphone : une rangée d'icônes, comme un dock.
-        <nav aria-label={t("Accès rapides")} className="flex shrink-0 justify-around border-t border-border px-2 pb-1 pt-2.5">
-          {QUICK.filter((n) => !n.admin || user.role === "admin").map((n) => (
-            <button key={n.id} onClick={() => onGo(n.id)} className="group relative flex w-16 flex-col items-center gap-1 text-micro font-medium text-muted-foreground">
-              <span className="grid size-11 place-items-center rounded-[14px] bg-surface text-foreground ring-1 ring-border transition-transform duration-150 group-active:scale-90">
-                <n.icon size={19} />
-              </span>
-              <span className="max-w-full truncate">{n.label}</span>
-              {n.id === "agenda" && reminders > 0 && <span className="absolute -top-1 right-2 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[10px] font-bold tabular-nums text-background" aria-label={t("Prévu aujourd’hui")}>{reminders}</span>}
-            </button>
-          ))}
-        </nav>
-      )}
+      ) : null}
 
       <footer className="flex shrink-0 items-center gap-0.5 border-t border-border px-2.5 py-2 max-md:pb-[calc(8px+var(--safe-bottom))]">
-        <Menu
+        {!wide && (
+          // Sur téléphone, tout ce qui n'est pas une conversation est derrière ton nom : un tap ouvre le tiroir.
+          <button onClick={() => setDrawer(true)} aria-label={t("Menu de {0}", user.name)} className="relative flex min-w-0 flex-1 items-center gap-2.5 rounded-control px-1.5 py-1.5 text-left active:bg-accent">
+            <UserAvatar user={user} size={30} />
+            <span className="min-w-0 flex-1 truncate text-ui font-medium">{user.name}</span>
+            {(reminders > 0 || data.team.invitations.length > 0) && <span className="size-2 rounded-full bg-foreground" aria-hidden />}
+            <ChevronUp size={18} className="text-ink-3" />
+          </button>
+        )}
+        {wide && <Menu
           label={t("Menu")}
           side="top"
           align="start"
@@ -315,7 +313,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
               {data.team.invitations.length > 0 && <span className="size-2 rounded-full bg-foreground" aria-label={t("Équipe ({0})", data.team.invitations.length)} role="img" />}
             </button>
           }
-        />
+        />}
         <span ref={handsFreeSlot} className="contents" />
         {inNest && (
           // Pokko Nest intercepte cette adresse et montre les réglages de l'ordinateur.
@@ -323,6 +321,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
             <a href="https://nest.pokko.invalid/settings" aria-label={t("Réglages de cet ordinateur")} title={t("Réglages de cet ordinateur (Ctrl + ,)")}><Laptop size={17} /></a>
           </Button>
         )}
+        {wide && (<>
         <Tip label={isDark(user.theme) ? t("Passer en clair") : t("Passer en sombre")}>
           <Button variant="ghost" icon size="sm" aria-label={isDark(user.theme) ? t("Passer en clair") : t("Passer en sombre")} onClick={() => onTheme(isDark(user.theme) ? "light" : "dark")}>
             {isDark(user.theme) ? <Sun size={17} /> : <Moon size={17} />}
@@ -331,7 +330,73 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
         <Tip label={t("Réglages")}>
           <Button variant="ghost" icon size="sm" aria-label={t("Réglages")} onClick={() => onSettings("account")}><Settings size={17} /></Button>
         </Tip>
+        </>)}
       </footer>
+      {!wide && (
+        <Drawer
+          open={drawer}
+          onClose={() => setDrawer(false)}
+          user={user}
+          reminders={reminders}
+          invitations={data.team.invitations.length}
+          isAdmin={user.role === "admin"}
+          onGo={(id) => (setDrawer(false), onGo(id))}
+          onSettings={() => (setDrawer(false), onSettings("account"))}
+          onTheme={onTheme}
+          onLogout={() => (setDrawer(false), onLogout())}
+        />
+      )}
     </aside>
+  );
+}
+
+// Le tiroir du téléphone : les pages de l'app en grandes tuiles, puis le compte.
+function Drawer({ open, onClose, user, reminders, invitations, isAdmin, onGo, onSettings, onTheme, onLogout }: { open: boolean; onClose: () => void; user: any; reminders: number; invitations: number; isAdmin: boolean; onGo: (id: string) => void; onSettings: () => void; onTheme: (mode: string) => void; onLogout: () => void }) {
+  const tiles = [...QUICK.filter((n) => !n.admin || isAdmin), { id: "team", label: t("Équipe"), icon: UsersRound }];
+  const badge = (id: string) => (id === "agenda" ? reminders : id === "team" ? invitations : 0);
+  return (
+    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="bottom" aria-describedby={undefined} className="rounded-t-[24px] border-border px-4 pb-[calc(16px+var(--safe-bottom))] pt-2">
+        <span aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-border-strong" />
+        <div className="flex items-center gap-3 px-1">
+          <UserAvatar user={user} size={40} />
+          <div className="min-w-0 flex-1">
+            <SheetTitle className="truncate text-body font-semibold">{user.name}</SheetTitle>
+            <p className="truncate text-caption text-muted-foreground">{user.email}</p>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {tiles.map((n, i) => (
+            <button key={n.id} onClick={() => onGo(n.id)} className="drawer-tile relative flex flex-col items-start gap-3 rounded-[18px] bg-surface p-3 text-left ring-1 ring-border active:scale-95" style={{ animationDelay: `${60 + i * 35}ms` }}>
+              <n.icon size={20} />
+              <span className="text-caption font-medium">{n.label}</span>
+              {badge(n.id) > 0 && <span className="absolute right-2.5 top-2.5 grid h-5 min-w-5 place-items-center rounded-full bg-foreground px-1.5 text-micro font-bold tabular-nums text-background">{badge(n.id)}</span>}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 overflow-hidden rounded-[16px] bg-surface ring-1 ring-border">
+          <button onClick={onSettings} className="flex w-full items-center gap-3 px-3.5 py-3 text-left text-ui active:bg-accent">
+            <Settings size={18} className="text-muted-foreground" />
+            <span className="flex-1">{t("Réglages")}</span>
+            <ChevronRight size={17} className="text-ink-3" />
+          </button>
+          <div className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 text-ui">
+            {isDark(user.theme) ? <Moon size={18} className="text-muted-foreground" /> : <Sun size={18} className="text-muted-foreground" />}
+            <span className="flex-1">{t("Thème")}</span>
+            <span className="flex gap-1 rounded-full bg-background p-1">
+              {THEME_MODES.map((m) => (
+                <button key={m.id} onClick={() => onTheme(m.id)} aria-label={m.label} aria-pressed={user.theme.mode === m.id} className="grid size-8 place-items-center rounded-full text-muted-foreground aria-pressed:bg-foreground aria-pressed:text-background">
+                  <m.icon size={15} />
+                </button>
+              ))}
+            </span>
+          </div>
+          <button onClick={onLogout} className="flex w-full items-center gap-3 border-t border-border px-3.5 py-3 text-left text-ui text-destructive active:bg-accent">
+            <LogOut size={18} />
+            <span className="flex-1">{t("Se déconnecter")}</span>
+          </button>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
