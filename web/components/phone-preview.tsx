@@ -143,7 +143,7 @@ export function PhonePreview() {
             className="bg-[#1c1c1f] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8),inset_0_0_0_2px_#2c2c30]"
           >
             <div style={{ width: screenW, height: screenH, borderRadius: device.radius }} className="relative overflow-hidden bg-black">
-              {!landscape && <StatusBar device={device} time={time} />}
+              
               {/* Rechargée à chaque lancement : l'écran de lancement de l'app joue sous l'icône qui grandit. */}
               {launch !== "home" && (
               <iframe
@@ -157,6 +157,7 @@ export function PhonePreview() {
               />
               )}
               {launch !== "app" && <HomeScreen opening={launch === "open"} landscape={landscape} top={landscape ? 0 : device.top} />}
+              {!landscape && <StatusBar device={device} time={time} home={launch !== "app"} />}
               {device.bottom > 0 && <div className="pointer-events-none absolute bottom-2 left-1/2 h-[5px] w-[134px] -translate-x-1/2 rounded-full bg-white/80" />}
             </div>
           </div>
@@ -167,9 +168,9 @@ export function PhonePreview() {
   );
 }
 
-function StatusBar({ device, time }: { device: Device; time: string }) {
+function StatusBar({ device, time, home }: { device: Device; time: string; home: boolean }) {
   return (
-    <div style={{ height: device.top }} className="absolute inset-x-0 top-0 flex items-center justify-between bg-black px-7 text-[15px] font-semibold">
+    <div style={{ height: device.top }} className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between px-7 text-[15px] font-semibold ${home ? "" : "bg-black"}`}>
       <span className="tabular-nums">{time}</span>
       {device.cutout === "island" && <span className="absolute left-1/2 top-[11px] h-[34px] w-[124px] -translate-x-1/2 rounded-full bg-black ring-1 ring-white/5" />}
       {device.cutout === "hole" && <span className="absolute left-1/2 top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#111] ring-1 ring-white/10" />}
