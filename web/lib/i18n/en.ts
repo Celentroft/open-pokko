@@ -2,6 +2,14 @@
 // Les phrases écrites par le serveur sont dans en-server.ts.
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
+  "Aperçu téléphone": "Phone preview",
+  "Aperçu téléphone · Open-Pokko": "Phone preview · Open-Pokko",
+  "Paysage": "Landscape",
+  "Portrait": "Portrait",
+  "Taille réelle ou ajustée à la fenêtre": "Real size or fitted to the window",
+  "Quitter l'aperçu": "Leave the preview",
+  "Open-Pokko sur téléphone": "Open-Pokko on a phone",
+  "Pour tester l'installation, les notifications et le micro, il faut un vrai téléphone.": "Installing, notifications and the microphone need a real phone to test.",
   " : ": ": ",
   " ?": "?",
   "Jira et Confluence": "Jira and Confluence",
