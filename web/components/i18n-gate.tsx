@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { loadLanguage } from "@/lib/i18n";
 import { PhonePreview, isPhoneRoute } from "@/components/phone-preview";
+import { Splash, READY } from "@/components/splash";
 
 // Charge le dictionnaire de la langue avant d'importer l'application : ses textes sont construits à l'import,
 // ils doivent donc trouver le dictionnaire déjà là. Le français n'a rien à charger.
@@ -21,7 +22,22 @@ export function I18nGate() {
   useEffect(() => {
     if (ready && !phone && !App) import("@/components/app/pokko-app").then((m) => setApp(() => m.default));
   }, [ready, phone, App]);
-  if (!ready) return null;
-  if (phone) return <PhonePreview />;
-  return App ? <App /> : null;
+  // L'app s'annonce prête : elle arrive derrière l'écran de lancement qui s'efface.
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    const on = () => setArrived(true);
+    window.addEventListener(READY, on);
+    return () => window.removeEventListener(READY, on);
+  }, []);
+  if (phone) return ready ? <PhonePreview /> : null;
+  return (
+    <>
+      <Splash />
+      {ready && App && (
+        <div className={arrived ? "app-arrive" : undefined}>
+          <App />
+        </div>
+      )}
+    </>
+  );
 }

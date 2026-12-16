@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ExternalLink, RotateCw, Smartphone } from "lucide-react";
+import { ExternalLink, Play, RotateCw, Smartphone } from "lucide-react";
 import { t } from "@/lib/i18n";
 
 // #/phone : l'application dans un cadre de téléphone, pour la tester sur un ordinateur. Le cadre contient la
@@ -45,6 +45,9 @@ export function PhonePreview() {
   const [fit, setFit] = useState<boolean>(saved?.fit ?? true);
   const [time, setTime] = useState(clock);
   const [scale, setScale] = useState(1);
+  // Le lancement : l'écran d'accueil, un tap sur l'icône, l'icône qui grandit jusqu'à remplir l'écran.
+  const [launch, setLaunch] = useState<"home" | "open" | "app">("home");
+  const [run, setRun] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const device = DEVICES.find((d) => d.id === deviceId) ?? DEVICES[0];
@@ -52,6 +55,17 @@ export function PhonePreview() {
   useEffect(() => {
     localStorage.setItem(STORAGE, JSON.stringify({ device: deviceId, landscape, fit }));
   }, [deviceId, landscape, fit]);
+
+  useEffect(() => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setLaunch("home");
+    const open = setTimeout(() => setLaunch("open"), calm ? 0 : 700);
+    const app = setTimeout(() => setLaunch("app"), calm ? 0 : 700 + 520);
+    return () => {
+      clearTimeout(open);
+      clearTimeout(app);
+    };
+  }, [run]);
 
   useEffect(() => {
     document.title = t("Aperçu téléphone · Open-Pokko");
@@ -110,8 +124,9 @@ export function PhonePreview() {
           <button onClick={() => setFit((v) => !v)} className="rounded-full bg-white/5 px-3 py-1 tabular-nums hover:bg-white/10" title={t("Taille réelle ou ajustée à la fenêtre")}>
             {fit ? `${Math.round(scale * 100)} %` : "100 %"}
           </button>
-          <button onClick={() => frame.current?.contentWindow?.location.reload()} className="rounded-full bg-white/5 px-3 py-1 hover:bg-white/10">
-            {t("Recharger")}
+          <button onClick={() => setRun((n) => n + 1)} className="flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1 hover:bg-white/10">
+            <Play className="size-3.5" aria-hidden />
+            {t("Relancer l'app")}
           </button>
           <a href="/" className="flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1 hover:bg-white/10">
             <ExternalLink className="size-3.5" aria-hidden />
@@ -129,7 +144,10 @@ export function PhonePreview() {
           >
             <div style={{ width: screenW, height: screenH, borderRadius: device.radius }} className="relative overflow-hidden bg-black">
               {!landscape && <StatusBar device={device} time={time} />}
+              {/* Rechargée à chaque lancement : l'écran de lancement de l'app joue sous l'icône qui grandit. */}
+              {launch !== "home" && (
               <iframe
+                key={run}
                 ref={frame}
                 src="/#/"
                 title={t("Open-Pokko sur téléphone")}
@@ -137,6 +155,8 @@ export function PhonePreview() {
                 className="absolute border-0 bg-black"
                 style={{ top: inset.top, left: inset.left, width: screenW - inset.left - inset.right, height: screenH - inset.top - inset.bottom }}
               />
+              )}
+              {launch !== "app" && <HomeScreen opening={launch === "open"} landscape={landscape} top={landscape ? 0 : device.top} />}
               {device.bottom > 0 && <div className="pointer-events-none absolute bottom-2 left-1/2 h-[5px] w-[134px] -translate-x-1/2 rounded-full bg-white/80" />}
             </div>
           </div>
@@ -166,6 +186,34 @@ function StatusBar({ device, time }: { device: Device; time: string }) {
           <path d="M23 4v4" strokeLinecap="round" opacity="0.5" />
         </svg>
       </span>
+    </div>
+  );
+}
+
+// Un écran d'accueil de téléphone, l'icône d'Open-Pokko au milieu des autres. `opening` : touchée, elle grandit
+// jusqu'à remplir l'écran, dans la couleur de fond de l'app.
+function HomeScreen({ opening, landscape, top }: { opening: boolean; landscape: boolean; top: number }) {
+  const others = landscape ? 11 : 15;
+  return (
+    <div className="phone-home absolute inset-0" style={{ paddingTop: top + 24 }}>
+      <div className={`mx-auto grid gap-x-5 gap-y-6 px-6 ${landscape ? "grid-cols-6" : "grid-cols-4"}`}>
+        {Array.from({ length: others + 1 }, (_, i) =>
+          i === 5 ? (
+            <div key={i} className="flex flex-col items-center gap-1.5">
+              <div className={`phone-icon relative size-[60px] ${opening ? "phone-icon-open" : ""}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icon-192.png" alt="" className="size-full rounded-[14px]" />
+              </div>
+              <span className={`text-[11px] text-white/90 transition-opacity ${opening ? "opacity-0" : ""}`}>Open-Pokko</span>
+            </div>
+          ) : (
+            <div key={i} className={`flex flex-col items-center gap-1.5 transition-all duration-300 ${opening ? "scale-90 opacity-0" : ""}`}>
+              <div className="size-[60px] rounded-[14px] bg-white/10 backdrop-blur" style={{ background: `hsl(${(i * 47) % 360} 30% 30% / 0.55)` }} />
+              <span className="h-2 w-10 rounded-full bg-white/15" />
+            </div>
+          ),
+        )}
+      </div>
     </div>
   );
 }

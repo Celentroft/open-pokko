@@ -3,6 +3,7 @@
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
   "Aperçu téléphone": "Phone preview",
+  "Relancer l'app": "Launch the app again",
   "Aperçu téléphone · Open-Pokko": "Phone preview · Open-Pokko",
   "Paysage": "Landscape",
   "Portrait": "Portrait",

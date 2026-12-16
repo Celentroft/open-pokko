@@ -32,6 +32,7 @@ import { groupView, isPage, joinFromHash, useRoute } from "@/lib/routes";
 import { applyTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { fromServer, language, t } from "@/lib/i18n";
+import { READY } from "@/components/splash";
 
 const SettingsDialog = lazy(() => import("@/components/settings/settings-dialog").then((m) => ({ default: m.SettingsDialog })));
 
@@ -101,6 +102,10 @@ function App() {
   const [data, setData] = useState(undefined); // undefined : chargement, null : déconnecté
   const [setup, setSetup] = useState(null);
   const [error, setError] = useState("");
+  // Les données (ou l'écran de connexion) sont là : l'écran de lancement peut s'effacer.
+  useEffect(() => {
+    if (data !== undefined || error) window.dispatchEvent(new Event(READY));
+  }, [data === undefined, error]);
   const [lost, setLost] = useState(false);
   const [restartSetup, setRestartSetup] = useState(false);
   const toast = useToast();
