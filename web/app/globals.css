@@ -503,3 +503,27 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
 .phone-icon { transform-origin: 50% 50%; }
 .phone-icon-open { z-index: 10; animation: phone-icon-open 520ms cubic-bezier(0.32, 0.72, 0, 1) both; }
 .phone-icon-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--background, #0b0b0d); animation: fade-in 260ms ease-out 120ms both; }
+
+/* ── Accueil sur téléphone (components/app/home-scene.tsx) : la scène, les cartes, le champ ── */
+.scene { background: radial-gradient(90% 100% at 50% 100%, color-mix(in oklab, var(--brand) 14%, var(--surface)), var(--surface) 75%); box-shadow: inset 0 0 0 1px var(--border); }
+.scene-ground { position: absolute; left: 18px; right: 18px; bottom: 32px; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--foreground) 18%, transparent), transparent); }
+.scene-shadow { width: 70%; height: 5px; margin-top: -2px; border-radius: 50%; background: color-mix(in oklab, #000 45%, transparent); }
+.scene-dots i { display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--computer); }
+.scene-asleep { filter: saturate(0.55) brightness(0.85); }
+.now-card { display: block; width: 100%; border-radius: 20px; padding: 12px 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.now-warn { box-shadow: inset 0 0 0 1px color-mix(in oklab, #F59E0B 45%, transparent); background: linear-gradient(color-mix(in oklab, #F59E0B 9%, var(--surface)), var(--surface)); }
+.ask-bar { background: color-mix(in oklab, var(--surface) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.45); }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes scene-drop { 0% { transform: translateY(-150px); opacity: 0; } 55% { transform: translateY(0) scale(1.14, 0.86); opacity: 1; } 75% { transform: scale(0.95, 1.05); } 100% { transform: none; opacity: 1; } }
+  @keyframes scene-dot { 0%, 100% { opacity: 0.35; transform: none; } 50% { opacity: 1; transform: translateY(-2px); } }
+  @keyframes scene-float { 50% { transform: translateY(-5px); } }
+  @keyframes scene-hop { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-9px); } 80% { transform: scale(1.08, 0.92); } }
+  .scene-actor { animation: scene-drop 760ms cubic-bezier(0.3, 0, 0.3, 1) both; }
+  .scene-dots i { animation: scene-dot 1s ease-in-out infinite; }
+  .scene-dots i:nth-child(2) { animation-delay: 150ms; }
+  .scene-dots i:nth-child(3) { animation-delay: 300ms; }
+  .scene-z { animation: scene-float 2.6s ease-in-out infinite; }
+  .scene-hop { animation: scene-hop 1.6s ease-in-out infinite; }
+  .now-card { animation: fade-up 380ms var(--ease-out) both; }
+  .ask-pok { animation: pop-in 220ms var(--ease-out) both; }
+}

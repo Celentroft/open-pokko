@@ -2,6 +2,18 @@
 // Les phrases écrites par le serveur sont dans en-server.ts.
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
+  "Bonne nuit": "Good night",
+  "Bonjour": "Good morning",
+  "Bon après-midi": "Good afternoon",
+  "Bonsoir": "Good evening",
+  "ta bande est là.": "your crew is here.",
+  "Fait la sieste": "Taking a nap",
+  "Maintenant": "Now",
+  "a besoin d’un coup de main": "needs a hand",
+  "attend ton accord": "is waiting for your OK",
+  "Valider": "Approve",
+  "a fini sa mission": "finished its mission",
+  "{0} va répondre…": "{0} will answer…",
   "Aperçu téléphone": "Phone preview",
   "Relancer l'app": "Launch the app again",
   "Aperçu téléphone · Open-Pokko": "Phone preview · Open-Pokko",

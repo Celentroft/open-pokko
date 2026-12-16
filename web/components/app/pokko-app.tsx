@@ -383,6 +383,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         onSettings={openSettings}
         onTheme={(mode) => onTheme({ ...data.user.theme, mode })}
         onLogout={logout}
+        onAsk={ask}
+        onDecide={(id, approve) => decide(id, approve, undefined)}
         handsFreeSlot={setHandsFreeSlot}
       />
       <HandsFree agents={data.agents} view={view} onOpen={go} slot={handsFreeSlot} />

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, Laptop, Library, LogOut, MessagesSquare, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
 import { AgentAvatar, AvatarCluster } from "@/components/agents/agent-avatar";
+import { AskBar, NowCards, Scene, hello } from "@/components/app/home-scene";
 import { Wordmark } from "@/components/brand/pok";
 import { UserAvatar } from "@/components/settings/user-avatar";
 import { Button } from "@/components/ui/button";
@@ -79,7 +80,7 @@ function Row({ active, avatar, name, time, preview, live, dot, pinned, onClick }
 }
 
 // Le roster : la bande, puis chaque Pok avec son état et son dernier message. C'est aussi l'accueil sur mobile.
-export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGroup, onSearch, onSettings, onTheme, onLogout, handsFreeSlot, className }: { data: any; view: string; activity: Record<string, string | null>; pendingFor: (id: string) => number; onGo: (id: string) => void; onNew: () => void; onNewGroup: () => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
+export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGroup, onSearch, onSettings, onTheme, onLogout, onAsk, onDecide, handsFreeSlot, className }: { data: any; view: string; activity: Record<string, string | null>; pendingFor: (id: string) => number; onGo: (id: string) => void; onNew: () => void; onNewGroup: () => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void; onAsk: (agent: any, text: string) => void; onDecide: (id: number, approve: boolean) => Promise<void>; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -170,6 +171,36 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
     all[at < 0 ? 0 : Math.min(all.length - 1, Math.max(0, at + (e.key === "ArrowDown" ? 1 : -1)))].focus();
   }
 
+  const searchBox = (
+      <div className="shrink-0 px-2.5 pb-2">
+          <div className="relative">
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+            <input
+              ref={input}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setQuery("");
+                if (e.key === "Enter" && rows[0]) {
+                  // Sans ça, la touche finit dans la zone de saisie qui prend le focus.
+                  e.preventDefault();
+                  onGo(rows[0].id);
+                }
+              }}
+              placeholder={t("Rechercher")}
+              aria-label={t("Rechercher un Pok ou un message")}
+              className="field h-9 pl-9 pr-14"
+            />
+            {query ? (
+              <button type="button" onClick={() => (setQuery(""), input.current?.focus())} aria-label={t("Effacer la recherche")} className="absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-ink-3 hover:text-foreground"><X size={14} /></button>
+            ) : (
+              <button type="button" onClick={onSearch} aria-label={t("Palette de commandes")} className="kbd absolute right-2 top-1/2 -translate-y-1/2 hover:text-foreground max-md:hidden">{SHORTCUT}</button>
+            )}
+          </div>
+        </div>
+  );
+
   return (
     <aside aria-label={t("Tes Poks")} onKeyDown={onKeyDown} className={cn("flex w-full shrink-0 flex-col bg-sidebar md:w-[280px] md:border-r md:border-border", className)}>
       <header className="flex h-14 shrink-0 items-center gap-1 pl-4 pr-2.5">
@@ -189,35 +220,21 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
         />
       </header>
 
-      <div className="shrink-0 px-2.5 pb-2">
-        <div className="relative">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-          <input
-            ref={input}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setQuery("");
-              if (e.key === "Enter" && rows[0]) {
-                // Sans ça, la touche finit dans la zone de saisie qui prend le focus.
-                e.preventDefault();
-                onGo(rows[0].id);
-              }
-            }}
-            placeholder={t("Rechercher")}
-            aria-label={t("Rechercher un Pok ou un message")}
-            className="field h-9 pl-9 pr-14"
-          />
-          {query ? (
-            <button type="button" onClick={() => (setQuery(""), input.current?.focus())} aria-label={t("Effacer la recherche")} className="absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-ink-3 hover:text-foreground"><X size={14} /></button>
-          ) : (
-            <button type="button" onClick={onSearch} aria-label={t("Palette de commandes")} className="kbd absolute right-2 top-1/2 -translate-y-1/2 hover:text-foreground max-md:hidden">{SHORTCUT}</button>
-          )}
-        </div>
-      </div>
+      {wide && searchBox}
 
       <nav aria-label={t("Conversations")} className="min-h-0 flex-1 overflow-y-auto px-2.5 py-1">
+        {!wide && (
+          // L'accueil sur téléphone : la bande sur sa scène, ce qui attend maintenant, puis les conversations.
+          <div className="-mx-2.5 pb-3">
+            <div className="px-5 pb-3 pt-1">
+              <p className="text-body text-muted-foreground">{hello()},</p>
+              <p className="text-title font-semibold tracking-tight">{t("ta bande est là.")}</p>
+            </div>
+            <Scene agents={agents} threads={threads} activity={activity} pendingFor={pendingFor} unread={unread} onGo={onGo} />
+            <NowCards agents={agents} approvals={data.approvals} messages={data.messages} agenda={data.agenda} unread={unread} onGo={onGo} onDecide={onDecide} />
+          </div>
+        )}
+        {!wide && <div className="-mx-2.5">{searchBox}</div>}
         <ul ref={list} className="flex flex-col gap-0.5">
           {bandShown && (
             <Row active={view === "band" || (wide && view === "overview")} avatar={<AvatarCluster agents={agents} size={36} />} name={t("La bande")} preview={t("Demande, le bon Pok répond")} onClick={() => onGo("band")} />
@@ -244,6 +261,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
             <Button size="sm" className="mt-3" onClick={onNew}><Plus size={14} /> {t("Nouveau Pok")}</Button>
           </div>
         )}
+        {!wide && <AskBar agents={agents.filter((a) => !a.shared)} onAsk={onAsk} />}
       </nav>
 
       <nav aria-label={t("Accès rapides")} className="grid shrink-0 gap-0.5 border-t border-border px-2.5 py-2 max-md:grid-cols-2">
