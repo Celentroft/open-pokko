@@ -980,3 +980,84 @@ test("connexion : un mot de passe donné n'est tapé que chez le fournisseur ou 
   assert.equal(trustedLogin("login.evil.com", "jo@school.eu"), false);
   assert.equal(trustedLogin("school.eu.evil.com", "jo@school.eu"), false);
 });
+
+test("Pokko Nest : les outils du terrier seulement s'il les annonce, et c'est lui qui décide s'il faut demander", async () => {
+  const { extraTools } = await import("@/lib/server/extra-tools");
+  const { computerPrompt } = await import("@/lib/server/computer");
+  const user = account("nester");
+  const nest = createDevice(user, "Mon PC", "linux");
+  const agent = insertAgent(user, sanitizeConfig({ name: "Pip", computer: true }));
+  const config = { ...JSON.parse(db().prepare("SELECT config FROM agents WHERE id = ?").get(agent).config), computer: true, computerId: nest.id };
+  const row = { id: agent, config: JSON.stringify(config) };
+  const context = { user: { id: user }, row, config };
+  const FEATURES = ["file_get", "file_put", "web_fill", "web_upload", "screen_read", "click_text", "app"];
+  const hello = (state: any) => poll(nest.id, { mode: "ask", hello: true, ...state }, new AbortController().signal);
+  const names = () => Object.keys(extraTools(user, row));
+
+  // Un vieux Nest n'annonce rien : pas ces outils, et le Pok sait pourquoi.
+  await hello({ web: true, control: true });
+  assert.ok(!names().includes("computer_screen_read") && !names().includes("computer_app") && !names().includes("computer_web_fill"));
+  assert.ok(names().includes("computer_web_find"));
+  assert.match(computerPrompt(user, config), /ancienne version/);
+  const { SCREEN_TOOLS, WEB_PLUS_TOOLS } = await import("@/lib/server/desk-tools");
+  await assert.rejects(() => SCREEN_TOOLS.computer_app.run({ action: "list", computer: "Mon PC" }, context), /trop ancien/);
+
+  // Un Nest à jour, souris et clavier éteints : ses fichiers et ses applications, pas son écran.
+  await hello({ web: true, control: false, features: FEATURES });
+  assert.ok(names().includes("computer_app") && names().includes("computer_file_get") && names().includes("computer_web_fill") && names().includes("computer_web_upload"));
+  assert.ok(!names().includes("computer_screen_read") && !names().includes("computer_click_text"));
+  await assert.rejects(() => SCREEN_TOOLS.computer_screen_read.run({ computer: "Mon PC" }, context), /Souris et clavier/);
+  assert.doesNotMatch(computerPrompt(user, config), /ancienne version/);
+  assert.match(computerPrompt(user, config), /computer_app/);
+
+  // Souris et clavier allumés : l'écran en texte aussi.
+  await hello({ web: true, control: true, features: FEATURES });
+  assert.ok(names().includes("computer_screen_read") && names().includes("computer_click_text"));
+  assert.match(computerPrompt(user, config), /computer_screen_read/);
+
+  // Le PC répond à chaque travail ; on note ce qu'il a reçu.
+  const jobs: any[] = [];
+  const serve = async (answer: (job: any) => any) => {
+    const job: any = await poll(nest.id, { mode: "ask", web: true, control: true, features: FEATURES }, AbortSignal.timeout(3000));
+    jobs.push(job);
+    nestAnswers(nest.id, job.id, answer(job));
+  };
+
+  // En mode Demander, le PC dit « ask » : la validation est demandée, et le travail part ensuite validé.
+  let served = serve(() => ({ verdict: "ask" }));
+  assert.equal(await SCREEN_TOOLS.computer_app.approval({ action: "open", name: "firefox" }, context), true);
+  await served;
+  assert.deepEqual([jobs[0].kind, jobs[0].check, jobs[0].args], ["app", true, { action: "open", name: "firefox" }]);
+  const card = await SCREEN_TOOLS.computer_app.prepare({ action: "open", name: "firefox" }, context);
+  assert.equal(card.args.computer, nest.id);
+  served = serve(() => ({ output: "Firefox est ouvert.", windows: [] }));
+  const done = await SCREEN_TOOLS.computer_app.execute(card.args, context);
+  await served;
+  assert.equal(done.text, "Firefox est ouvert.");
+  assert.equal(jobs[1].approved, true);
+
+  // Sans validation, rien n'est forcé : c'est le PC qui juge (un terrier, lui, agit toujours).
+  served = serve(() => ({ lines: ["« Suivant » (10, 20)"], windows: [] }));
+  const read = await SCREEN_TOOLS.computer_screen_read.run({}, context);
+  await served;
+  assert.equal(jobs[2].approved, false);
+  assert.deepEqual(read.data.lines, ["« Suivant » (10, 20)"]);
+
+  // Un formulaire : un seul travail pour le PC, avec la page et les champs acceptés.
+  served = serve(() => ({ verdict: "ask", page: "https://example.org/form", element: "Ville" }));
+  const fill = { fields: { Ville: "Lyon" } } as any;
+  assert.equal(await WEB_PLUS_TOOLS.computer_web_fill.approval(fill, context), true);
+  await served;
+  assert.deepEqual([fill.page, fill.element], ["https://example.org/form", "Ville"]);
+  served = serve(() => ({ url: "https://example.org/form", title: "Form", text: "", elements: [], filled: ["Ville → « Ville »"], missing: [] }));
+  const filled = await WEB_PLUS_TOOLS.computer_web_fill.execute((await WEB_PLUS_TOOLS.computer_web_fill.prepare(fill, context)).args, context);
+  await served;
+  assert.deepEqual([jobs[4].kind, jobs[4].approved, jobs[4].args.page, jobs[4].args.fields], ["web_fill", true, "https://example.org/form", { Ville: "Lyon" }]);
+  assert.deepEqual(filled.data.filled, ["Ville → « Ville »"]);
+
+  // Un fichier à joindre : le chemin du PC tel quel, pas celui d'un terrier.
+  served = serve(() => ({ verdict: "allow" }));
+  assert.equal(await WEB_PLUS_TOOLS.computer_web_upload.approval({ ref: 3, path: "~/Documents/cv.pdf" }, context), false);
+  await served;
+  assert.equal(jobs[5].args.path, "~/Documents/cv.pdf");
+});

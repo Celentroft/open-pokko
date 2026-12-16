@@ -740,6 +740,14 @@ const server: Record<string, string> = {
   "Aucune boîte mail n'est branchée. Appelle d'abord computer_mail_setup avec l'adresse de l'utilisateur.": "No mailbox is connected. Call computer_mail_setup with the user's address first.",
   "Adresse e-mail invalide.": "Invalid email address.",
   "Mot de passe illisible.": "Unreadable password.",
+  "Donne le chemin du fichier, celui que computer_file_send a renvoyé.": "Give the path of the file, the one computer_file_send returned.",
+  "Pokko Nest sur {0} est trop ancien pour ça : dis à l'utilisateur de le mettre à jour (https://github.com/open-pokko/nest/releases/latest).": "Pokko Nest on {0} is too old for this: tell the user to update it (https://github.com/open-pokko/nest/releases/latest).",
+  "{0} ({1}) ne sait pas encore faire ça. Fais-le autrement (computer_run, computer_open) ou sur un terrier.": "{0} ({1}) can't do this yet. Do it another way (computer_run, computer_open) or on a burrow.",
+  "« Souris et clavier » est éteint dans Pokko Nest sur {0} : c'est l'écran de l'utilisateur. S'il est d'accord, dis-lui de l'allumer, puis réessaie.": "“Mouse and keyboard” is off in Pokko Nest on {0}: it's the user's screen. If they agree, tell them to switch it on, then try again.",
+  "« Navigateur » est éteint dans Pokko Nest sur {0} : dis à l'utilisateur de l'allumer.": "“Browser” is off in Pokko Nest on {0}: tell the user to switch it on.",
+  "Pour lire l'écran en texte, installe Tesseract sur cet ordinateur (paquet « tesseract » et sa langue, ex. « tesseract-data-fra » ou « tesseract-ocr-fra »), puis réessaie.": "To read the screen as text, install Tesseract on this computer (the “tesseract” package and its language, e.g. “tesseract-data-eng” or “tesseract-ocr-eng”), then try again.",
+  "Cette action est réservée aux Poks.": "Only Poks can do this.",
+  "Il faut le chemin d'un fichier de cet ordinateur, ex. ~/Documents/cv.pdf.": "The path of a file on this computer is needed, e.g. ~/Documents/cv.pdf.",
 };
 
 // « Tous les jours sauf le lundi à 08:00 », « Chaque lundi, jeudi à 08:00 » (describe, lib/server/missions.ts).

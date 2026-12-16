@@ -1,6 +1,6 @@
 import { activeProvider, modelFor, seesImages } from "./ai";
 import { BROWSER_TOOLS } from "./browser";
-import { COMPUTER_TOOLS, computersOf, DESKTOP_TOOLS, WEB_TOOLS } from "./computer";
+import { COMPUTER_TOOLS, computersOf, DESKTOP_TOOLS, supports, WEB_TOOLS } from "./computer";
 import { CONNECTOR_TOOLS } from "./connector-tools";
 import { SCREEN_TOOLS, WEB_PLUS_TOOLS } from "./desk-tools";
 import { MAIL_TOOLS } from "./mailbox";
@@ -19,13 +19,17 @@ export function extraTools(userId: number, row: any): Record<string, any> {
   const sees = provider ? seesImages(modelFor(provider, config.model)) : true;
   const browsing = computers.some((c) => c.web);
   const desktop = Object.fromEntries(Object.entries(DESKTOP_TOOLS).filter(([id]) => sees || !PIXELS.has(id)));
+  // Un outil qui demande une capacité (`feature`) n'est proposé que si un ordinateur l'a : un terrier, ou un
+  // Pokko Nest qui l'annonce (et, pour l'écran, avec « Souris et clavier » allumé).
+  const able = (tools: Record<string, any>) => Object.fromEntries(Object.entries(tools).filter(([, t]) => !t.feature || computers.some((c) => supports(c, t.feature))));
   return {
     ...connectorTools(userId, row.id),
     // Un seul navigateur à la fois : celui de l'ordinateur (avec ses sessions) passe avant celui du serveur.
     ...(config.browser && !browsing ? BROWSER_TOOLS : {}),
     ...(computers.length ? COMPUTER_TOOLS : {}),
     ...(computers.some((c) => c.desktop) ? desktop : {}),
-    ...(computers.some((c) => c.burrow) ? { ...MAIL_TOOLS, ...SCREEN_TOOLS } : {}),
-    ...(browsing ? { ...WEB_TOOLS, ...WEB_PLUS_TOOLS, ...SIGNIN_TOOLS, ...CONNECTOR_TOOLS, ...recipeTools(userId, config) } : {}),
+    ...(computers.some((c) => c.burrow) ? MAIL_TOOLS : {}),
+    ...able(SCREEN_TOOLS),
+    ...(browsing ? { ...WEB_TOOLS, ...able(WEB_PLUS_TOOLS), ...SIGNIN_TOOLS, ...CONNECTOR_TOOLS, ...recipeTools(userId, config) } : {}),
   };
 }

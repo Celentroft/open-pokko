@@ -10,7 +10,8 @@ const WAIT_MS = 25_000;
 const ONLINE_MS = 40_000;
 const CODE_MS = 60_000;
 
-type Live = { mode: string; remote: boolean; paused: boolean; control: boolean; web: boolean; seen: number };
+// features : ce que cette version de Pokko Nest sait faire en plus des commandes et des fichiers (screen_read, app, web_fill…).
+type Live = { mode: string; remote: boolean; paused: boolean; control: boolean; web: boolean; features: string[]; seen: number };
 type Hub = {
   live: Map<string, Live>;
   queues: Map<string, any[]>;
@@ -65,7 +66,7 @@ export function listComputers(userId: number) {
       // terrier ; sur un PC, seulement si son propriétaire l'a activé dans Pokko Nest.
       const burrow = d.platform === "burrow";
       // made : terrier créé par Open-Pokko lui-même (supprimé avec ses fichiers quand on le retire).
-      return { id: d.id, name: d.name, platform: d.platform, burrow, made: burrow && !!getSetting(`burrow_container_${d.id}`, null), desktop: burrow || !!live?.control, web: !!live?.web, online: online(d.id), mode: live?.mode ?? "ask", remote: !!live?.remote, paused: !!live?.paused };
+      return { id: d.id, name: d.name, platform: d.platform, burrow, made: burrow && !!getSetting(`burrow_container_${d.id}`, null), desktop: burrow || !!live?.control, web: !!live?.web, features: live?.features ?? [], online: online(d.id), mode: live?.mode ?? "ask", remote: !!live?.remote, paused: !!live?.paused };
     });
 }
 
@@ -81,7 +82,8 @@ export function removeComputer(userId: number, id: string) {
 // L'ordinateur attend du travail : on répond dès qu'il y en a, sinon après un moment.
 export function poll(id: string, state: any, signal: AbortSignal): Promise<any> {
   const h = hub();
-  h.live.set(id, { mode: String(state.mode ?? "ask").slice(0, 10), remote: !!state.remote, paused: !!state.paused, control: !!state.control, web: !!state.web, seen: Date.now() });
+  const features = Array.isArray(state.features) ? state.features.filter((f: unknown) => typeof f === "string" && /^[a-z_]{1,30}$/.test(f)).slice(0, 40) : [];
+  h.live.set(id, { mode: String(state.mode ?? "ask").slice(0, 10), remote: !!state.remote, paused: !!state.paused, control: !!state.control, web: !!state.web, features, seen: Date.now() });
   // « hello » annonce un nouvel état (connexion, réglage changé) : on répond tout de suite, sans donner de travail.
   if (state.hello) return Promise.resolve(null);
   const queued = h.queues.get(id)?.shift();
