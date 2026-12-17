@@ -19,12 +19,15 @@ import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
 // Chaque étape a son Pok : il change de couleur et de tête.
+const BOT_PLATFORMS = ["telegram", "discord", "slack", "teams"];
+const BOT_LABELS = { telegram: "Telegram", discord: "Discord", slack: "Slack", teams: "Teams" };
+
 const STEPS: { id: string; label: string; title: string; text: string; color: string; mood: PokMood }[] = [
   { id: "instance", label: t("Identité"), title: t("Salut, moi c’est Pip !"), text: t("Tu es l’admin de cette instance. On fait les présentations ?"), color: POK_COLORS.coral, mood: "smile" },
   { id: "theme", label: t("Apparence"), title: t("Mets-toi à l’aise"), text: t("Choisis tes couleurs. Tout change en direct."), color: POK_COLORS.amber, mood: "happy" },
   { id: "ai", label: t("Cerveau"), title: t("Il nous faut un cerveau"), text: t("N’importe quel service compatible OpenAI. Tu pourras en ajouter d’autres."), color: POK_COLORS.mint, mood: "wow" },
   { id: "agent", label: t("Pok"), title: t("Fais éclore ton premier Pok"), text: t("Un nom, une tête, un rôle. Il vivra sur ce serveur."), color: POK_COLORS.sky, mood: "happy" },
-  { id: "bots", label: t("Bots"), title: t("On papote où ?"), text: t("Telegram, Discord, ou simplement dans l’app. Facultatif."), color: POK_COLORS.amber, mood: "smile" },
+  { id: "bots", label: t("Bots"), title: t("On papote où ?"), text: t("Telegram, Discord, Slack, Teams, ou simplement dans l’app. Facultatif."), color: POK_COLORS.amber, mood: "smile" },
   { id: "access", label: t("C’est parti"), title: t("Tout le monde est prêt !"), text: t("Un dernier réglage, et tu entres chez toi."), color: POK_COLORS.coral, mood: "happy" },
 ];
 const KEY = "pokko-onboarding-step";
@@ -59,7 +62,7 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
   const [leaving, setLeaving] = useState(false);
   const step = STEPS[index];
   const last = index === STEPS.length - 1;
-  const optional = (step.id === "ai" && !data.ai.ready) || (step.id === "bots" && !first?.telegram && !first?.discord);
+  const optional = (step.id === "ai" && !data.ai.ready) || (step.id === "bots" && !BOT_PLATFORMS.some((p) => first?.[p]));
 
   function goTo(i) {
     setIndex(i);
@@ -159,7 +162,7 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
               {step.id === "bots" &&
                 (first ? (
                   <div className="flex flex-col gap-3">
-                    {["telegram", "discord"].map((p) => <Channel key={p} agent={first} platform={p} onChange={reload} />)}
+                    {BOT_PLATFORMS.map((p) => <Channel key={p} agent={first} platform={p} onChange={reload} />)}
                   </div>
                 ) : (
                   <p className="text-muted-foreground">{t("Crée d’abord un Pok.")}</p>
@@ -181,7 +184,7 @@ export function Onboarding({ data, reload, onTheme, onDone }: { data?: any; relo
                       { label: t("Instance"), value: data.instance.name, done: true },
                       { label: t("Fournisseur IA"), value: data.ai.ready ? `${data.ai.name} · ${data.ai.defaultModel}` : t("Plus tard"), done: data.ai.ready },
                       { label: t("Premier Pok"), value: agent?.name ?? "—", done: !!agent },
-                      { label: t("Bots"), value: [first?.telegram && "Telegram", first?.discord && "Discord"].filter(Boolean).join(", ") || t("Aucun"), done: !!(first?.telegram || first?.discord) },
+                      { label: t("Bots"), value: BOT_PLATFORMS.filter((p) => first?.[p]).map((p) => BOT_LABELS[p]).join(", ") || t("Aucun"), done: BOT_PLATFORMS.some((p) => first?.[p]) },
                     ]}
                   />
                   <RegistrationToggle
