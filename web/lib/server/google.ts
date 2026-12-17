@@ -90,7 +90,9 @@ const body = (a: any) => ({
 // `keep` : nos outils qui restent en appel direct parce que le serveur MCP « self » ne les a pas.
 // `probe` : un appel en lecture qui prouve que le serveur MCP accepte le jeton. null : on appelle un de ses
 // outils de lecture sur un fichier qui n'existe pas (seul un refus d'accès compte comme un échec).
-export const GOOGLE: Record<string, { name: string; api: string; mcpApi: string; mcp: string; probe: [string, any] | null; keep: string[]; scope: string; tools: Tool[] }> = {
+// `readOnly` : tous les outils du serveur MCP ne font que lire. `note` : ajoutée à chaque résultat du serveur MCP.
+// `billing` : Google exige un compte de facturation sur le projet.
+export const GOOGLE: Record<string, { name: string; api: string; mcpApi: string; mcp: string; probe: [string, any] | null; keep: string[]; scope: string; tools: Tool[]; readOnly?: boolean; note?: string; billing?: boolean }> = {
   "google-calendar": {
     name: "Google Agenda",
     api: "calendar-json.googleapis.com",
@@ -453,6 +455,23 @@ export const GOOGLE: Record<string, { name: string; api: string; mcpApi: string;
         },
       },
     ],
+  },
+  // Lieux, météo, itinéraires (« Maps Experience agent tools », ex-Grounding Lite). Seulement un serveur MCP :
+  // pas d'outils de secours. 10 000 recherches gratuites par mois, puis payant : il faut un compte de facturation.
+  "google-maps": {
+    name: "Google Maps",
+    api: "mapstools.googleapis.com",
+    mcpApi: "mapstools.googleapis.com",
+    mcp: "https://mapstools.googleapis.com/mcp",
+    // Gratuit chez Google, contrairement à une recherche de lieu.
+    probe: ["resolve_names", { queries: [{ text: "Paris" }] }],
+    keep: [],
+    scope: scopes("maps-platform.mapstools"),
+    readOnly: true,
+    billing: true,
+    // Exigé par les conditions de Google Maps.
+    note: "(Note du système : Google exige que ta réponse cite, juste après, les liens Google Maps des lieux utilisés, avec la mention « Google Maps ».)",
+    tools: [],
   },
 };
 

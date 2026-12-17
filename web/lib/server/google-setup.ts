@@ -38,6 +38,8 @@ type Step = {
   patience?: number;
   // Faite dès que tous ses gestes connus sont faits (la page ne dit pas clairement « c'est enregistré »).
   settle?: boolean;
+  // Étape de l'utilisateur seul : ni gestes, ni modèle, la bulle dit quoi faire.
+  user?: boolean;
 };
 
 const click = (kind: string, name: RegExp): Move => ({ kind, name });
@@ -121,6 +123,18 @@ const CHAT_APP: Step = {
   done: () => false,
   settle: true,
   patience: 120_000,
+};
+
+// Google Maps : un compte de facturation lié au projet. Le Pok n'y touche jamais (FORBIDDEN) : c'est
+// l'utilisateur qui le lie, la bulle le lui dit. Sans lui, Maps ne répondra pas, le reste marche.
+const BILLING: Step = {
+  id: "billing",
+  url: (project) => `${CONSOLE}/billing/linkedaccount?hl=en&project=${project}`,
+  goal: "À toi : lie un compte de facturation à ce projet (« Link a billing account », choisis le compte, « Set account »). Google Maps donne 10 000 recherches gratuites par mois, puis il est payant. Je ne touche jamais à la facturation.",
+  moves: [],
+  done: (page) => page.address.includes("/billing/") && (has(page, "Change billing") || has(page, "Manage billing account") || /is linked to (the )?billing account|Billing account name/i.test(page.text)),
+  patience: 5 * 60_000,
+  user: true,
 };
 
 const CLIENT_ID = /\b\d+-[a-z0-9]+\.apps\.googleusercontent\.com\b/;
@@ -230,7 +244,8 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
       // Une confirmation en cours de route (mot de passe, code) : on attend l'utilisateur.
       if (page.login) continue;
       // Parti ailleurs (un lien d'aide) : on revient.
-      if (!page.address.startsWith(`${CONSOLE}/`)) {
+      // (Sauf quand c'est à l'utilisateur d'agir : il peut avoir à créer son compte de facturation ailleurs.)
+      if (!page.address.startsWith(`${CONSOLE}/`) && !step.user) {
         note(`  hors de la console (${page.address.slice(0, 80)}), retour`);
         await job("web_open", { url: step.url(project) });
         continue;
@@ -253,6 +268,10 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
         break;
       }
       idle = acted ? 0 : idle + 1;
+      if (step.user) {
+        await act("web_say", { step: step.id, title: `À toi · étape ${number}`, text: step.goal });
+        continue;
+      }
       // Plus rien de connu à faire : le modèle regarde la page.
       if (idle >= 3 && asked < 15) {
         idle = 0;
@@ -282,7 +301,7 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
   // le Pok passera par l'API.
   const apis = [...new Set(services.map((s) => s.api))];
   const mcps = [...new Set(services.map((s) => s.mcpApi))].filter((api) => !apis.includes(api));
-  const enables = [...apis.map((api) => enable(api)), ...mcps.map((api) => enable(api, 60_000)), ...(ids.includes("google-chat") ? [CHAT_APP] : [])];
+  const enables = [...(services.some((s) => s.billing) ? [BILLING] : []), ...apis.map((api) => enable(api)), ...mcps.map((api) => enable(api, 60_000)), ...(ids.includes("google-chat") ? [CHAT_APP] : [])];
   // Un ancien client, créé avant les serveurs MCP : on en crée un nouveau dans le même projet.
   const steps = !app ? [PROJECT, ...enables, CONSENT, PUBLISH, CLIENT] : app.agent ? enables : [...enables, CLIENT];
   for (const [i, step] of steps.entries()) {

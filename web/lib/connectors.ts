@@ -187,6 +187,13 @@ export const CATALOG: Connector[] = [
     transport: "oauth",
   },
   {
+    id: "google-maps",
+    name: "Google Maps",
+    tagline: t("Lieux, météo et itinéraires (compte de facturation Google Cloud, 10 000 recherches gratuites par mois)."),
+    category: GOOGLE,
+    transport: "oauth",
+  },
+  {
     id: "google-chat",
     name: "Google Chat",
     tagline: t("Lire tes conversations et y répondre (compte Google Workspace)."),

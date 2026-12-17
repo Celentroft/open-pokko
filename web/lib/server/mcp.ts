@@ -100,7 +100,8 @@ async function listTools(client: Client) {
 // Même compte, même jeton. On vérifie à la connexion (et de temps en temps ensuite) que le serveur MCP
 // accepte vraiment nos appels : il faut que le service MCP soit activé dans le projet Google Cloud.
 const RECHECK_MS = 6 * 3600_000;
-const GOOGLE_REFUSED = /SERVICE_DISABLED|has not been used|is disabled|not been enabled|ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficient.*scope|unauthori[sz]ed|invalid.?token|\b401\b/i;
+const GOOGLE_AUTH = /\b401\b|unauthori[sz]ed|invalid.?token|invalid authentication|authentication credential/i;
+const GOOGLE_REFUSED = new RegExp(`SERVICE_DISABLED|has not been used|is disabled|not been enabled|billing|ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficient.*scope|${GOOGLE_AUTH.source}`, "i");
 const googleClients = (): Map<string, { client: Promise<Client>; token: string }> => ((globalThis as any).__pokkoGoogleMcp ??= new Map());
 
 async function googleClient(row: any, force = false) {
@@ -116,17 +117,20 @@ async function googleClient(row: any, force = false) {
 }
 
 async function viaGoogleMcp(row: any, name: string, args: any) {
+  // Jeton refusé (en erreur HTTP ou dans la réponse) : l'appel n'a pas eu lieu, on réessaie une fois avec un jeton neuf.
+  const refused = (text: string) => GOOGLE_AUTH.test(text);
+  const first = (result: any) => (result.isError ? String(result.content?.[0]?.text ?? "") : "");
   let result: any;
   try {
     result = await (await googleClient(row)).callTool({ name, arguments: args });
   } catch (error) {
-    // Jeton refusé : l'appel n'a pas eu lieu, on réessaie une fois avec un jeton neuf.
-    if (!/401|unauthori[sz]ed|invalid_token/i.test(String(error.message))) throw new Error(`${row.name} : ${String(error.message).slice(0, 300)}`);
-    result = await (await googleClient(row, true)).callTool({ name, arguments: args });
+    if (!refused(String(error.message))) throw new Error(`${row.name} : ${String(error.message).slice(0, 300)}`);
   }
+  if (!result || refused(first(result))) result = await (await googleClient(row, true)).callTool({ name, arguments: args });
   const text = (result.content ?? []).map((part) => (part.type === "text" ? part.text : `[${part.type}]`)).join("\n").trim() || (result.structuredContent ? JSON.stringify(result.structuredContent) : "(réponse vide)");
   if (result.isError) throw new Error(`${row.name} : ${text.slice(0, 300)}`);
-  return text.slice(0, MAX_RESULT);
+  const note = GOOGLE[JSON.parse(decrypt(row.config)).service]?.note;
+  return note ? `${text.slice(0, MAX_RESULT - note.length - 2)}\n\n${note}` : text.slice(0, MAX_RESULT);
 }
 
 // Choisit le chemin d'un connecteur Google et met sa liste d'outils à jour : ceux du serveur MCP
@@ -141,7 +145,7 @@ export async function checkGoogleMcp(id: string) {
   let next: any;
   try {
     const client = await googleClient(row);
-    const tools = await listTools(client);
+    const tools = (await listTools(client)).map((t) => (service.readOnly ? { ...t, readOnly: true } : t));
     // La liste se lit sans jeton : un vrai appel, en lecture seule, prouve que le service est activé.
     if (service.probe) {
       const [probe, probeArgs] = service.probe;
@@ -266,7 +270,12 @@ export function connectorTools(userId: number, agentId: string): Record<string, 
 
 // D'où vient un connecteur : l'adresse sans ses paramètres (ils peuvent contenir une clé), ou le seul nom du programme.
 function sourceOf(config: any) {
-  if (config.transport === "oauth") return config.via === "mcp" ? "Connecté avec ton compte Google · serveur MCP officiel" : "Connecté avec ton compte Google";
+  if (config.transport === "oauth") {
+    if (config.via === "mcp") return "Connecté avec ton compte Google · serveur MCP officiel";
+    // Un service sans outils de secours (Maps) : rien ne marche tant que Google refuse.
+    if (config.mcpError && !GOOGLE[config.service]?.tools.length) return GOOGLE[config.service]?.billing ? "Google ne répond pas encore : lie un compte de facturation au projet Google Cloud" : "Le serveur MCP de Google ne répond pas encore";
+    return "Connecté avec ton compte Google";
+  }
   if (config.transport === "stdio") return config.command;
   if (config.transport === "ssh") return config.hosts.map((h: Host) => h.name).join(", ");
   if (config.transport === "service") return config.values.address || config.values.profile || config.values.server || (config.values.url ? new URL(config.values.url.replace(/^webcals?:/i, "https:")).hostname : "Avec ta clé");

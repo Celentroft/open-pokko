@@ -22,6 +22,7 @@ import googleCalendar from "./logos/google-calendar.png";
 import google from "./logos/google.png";
 import googleChat from "./logos/google-chat.png";
 import googleContacts from "./logos/google-contacts.png";
+import googleMaps from "./logos/google-maps.png";
 import googleDocs from "./logos/google-docs.png";
 import googleDrive from "./logos/google-drive.png";
 import googleSheets from "./logos/google-sheets.png";
@@ -88,6 +89,7 @@ const LOGOS: Record<string, { src: string }> = {
   google,
   "google-chat": googleChat,
   "google-contacts": googleContacts,
+  "google-maps": googleMaps,
   "google-docs": googleDocs,
   "google-drive": googleDrive,
   "google-sheets": googleSheets,
