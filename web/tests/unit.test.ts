@@ -1172,3 +1172,10 @@ test("une demande d'agenda ou de mails réclame l'outil à carte", async () => {
   assert.deepEqual(cardTools(tools, "check mes mails"), ["mail_search"]);
   assert.deepEqual(cardTools(tools, "raconte une blague"), []);
 });
+
+test("juste après une frise, « rajoute le lundi aussi » réclame encore l'agenda", async () => {
+  const { cardTools } = await import("../lib/server/conversation");
+  const tools = ["mail_search", "epitech_2030_465e__list_events"].map((name) => ({ function: { name } }));
+  assert.deepEqual(cardTools(tools, "Rajoute le lundi 4 janvier aussi ?", "agenda"), ["epitech_2030_465e__list_events"]);
+  assert.deepEqual(cardTools(tools, "Rajoute le lundi 4 janvier aussi ?"), []);
+});

@@ -120,12 +120,12 @@ Mails, agenda, emploi du temps : rappelle TOUJOURS l'outil, même si la réponse
 // Les outils à carte (mails, agenda) qu'une demande réclame.
 const ASKS_MAIL = /(?<!\p{L})(e-?mails?|mails?|courriels?|bo[iî]te de r[ée]ception|inbox)(?!\p{L})/iu;
 const ASKS_AGENDA = /(?<!\p{L})(agenda|calendrier|emploi du temps|planning|cours|rdv|rendez-vous|r[ée]unions?|[ée]v[ée]nements?|activit[ée]s|schedule|calendar|meetings?|classes|events?)(?!\p{L})/iu;
-export function cardTools(tools: any[] | undefined, text: unknown) {
+export function cardTools(tools: any[] | undefined, text: unknown, lastCard: string | null = null) {
   const said = String(text ?? "");
   const names = (tools ?? []).map((t) => t.function?.name as string).filter(Boolean);
   return [
-    ...(ASKS_MAIL.test(said) ? names.filter((n) => n === "mail_search") : []),
-    ...(ASKS_AGENDA.test(said) ? names.filter((n) => /__.*(event|calendar|agenda)/i.test(n)) : []),
+    ...(ASKS_MAIL.test(said) || lastCard === "mails" ? names.filter((n) => n === "mail_search") : []),
+    ...(ASKS_AGENDA.test(said) || lastCard === "agenda" ? names.filter((n) => /__.*(event|calendar|agenda)/i.test(n)) : []),
   ];
 }
 
@@ -145,7 +145,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   // Salon Discord d'où vient la conversation. `outsider` : la personne n'est pas le propriétaire du bot.
   const channel = extra.discordChannel?.id ?? null;
   const outsider = !!extra.outsider;
-  const history = group ? group.history : db()
+  const rows: any[] = group ? [] : db()
     // Une mission compare avec ses anciens comptes rendus : un nouveau sujet ne les efface pas.
     // Chacun sa conversation : un membre d'équipe ne voit pas celle du propriétaire, et inversement.
     // Un invité sur Discord ne reprend que ce qui s'est déjà dit à des invités dans ce salon.
@@ -155,12 +155,17 @@ export async function startConversation({ user, row, text, signal, via = "web", 
     )
     .all(row.id, user.id, via === "mission" ? 0 : topicStart(user.id, row.id), ...(replace ? [replace] : []), ...(outsider ? [channel ?? ""] : []))
     .reverse()
-    .map((r) => {
-      const data = JSON.parse(r.data);
-      const said = (data.text?.replace(/(<(tool_call|function_calls)>|<\|tool_call|<tool_call\|)[\s\S]*/, "").trim() || "(action)").slice(0, MAX_HISTORY_CHARS);
-      const joined = data.files?.length ? `\n(Fichiers joints : ${data.files.map((f) => f.name).join(", ")})` : "";
-      return { role: r.kind === "message" ? "user" : "assistant", content: said + joined };
-    });
+    .map((r) => ({ kind: r.kind, data: JSON.parse(r.data) }));
+  // La carte (mails, agenda) de la dernière réponse : « rajoute le lundi aussi » parle encore d'elle.
+  const lastReply = rows.findLast((r) => r.kind === "reply")?.data;
+  const lastCard = lastReply?.tools?.some((t) => t.agenda) ? "agenda" : lastReply?.tools?.some((t) => t.mails) ? "mails" : null;
+  const history = group ? group.history : rows.map(({ kind, data }) => {
+    const said = (data.text?.replace(/(<(tool_call|function_calls)>|<\|tool_call|<tool_call\|)[\s\S]*/, "").trim() || "(action)").slice(0, MAX_HISTORY_CHARS);
+    const joined = data.files?.length ? `\n(Fichiers joints : ${data.files.map((f) => f.name).join(", ")})` : "";
+    // Les données d'une carte ne restent pas : le modèle relance l'outil au lieu de recopier une vieille liste.
+    const card = data.tools?.some((t) => t.agenda || t.mails) ? "\n(J'ai montré une carte à l'utilisateur. Ses données ne sont plus là : pour en reparler ou la changer, rappelle l'outil.)" : "";
+    return { role: kind === "message" ? "user" : "assistant", content: said + joined + card };
+  });
   let model = modelFor(line.provider, config.model);
   const open = (withTools?: any) => openStream(line.provider, { model, messages, tools: withTools, signal, onWait, patience: line.patience });
   const messages = [
@@ -360,7 +365,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
         if (out.usage) for (const k of Object.keys(tokens)) tokens[k] += out.usage[k];
         // Mails ou agenda demandés, réponse sans outil (recopiée de plus haut, souvent) : on efface et on relance,
         // pour que la carte s'affiche avec des données à jour.
-        const needed = !out.toolCalls.length && round === 0 && !nudged && from === "user" && via === "web" && justLooking(text) ? cardTools(tools, text) : [];
+        const needed = !out.toolCalls.length && round === 0 && !nudged && from === "user" && via === "web" && justLooking(text) ? cardTools(tools, text, lastCard) : [];
         if (needed.length) {
           nudged = true;
           reply.text = before;
