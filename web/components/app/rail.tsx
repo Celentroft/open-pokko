@@ -15,7 +15,7 @@ import { t } from "@/lib/i18n";
 // toutes, chacune avec son épingle. En bas : les réglages et ton profil.
 // Les conversations restent dans la colonne d'à côté (roster.tsx).
 
-const DEFAULT_PINS = ["agenda", "documents", "usage", "shop", "computers"];
+const DEFAULT_PINS = ["agenda", "documents", "workflows", "usage", "shop", "computers"];
 
 function usePinnedPages(): [string[], (id: string) => void] {
   const [pins, setPins] = useState<string[]>(DEFAULT_PINS);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Video, ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, LifeBuoy, Lightbulb, MessageSquarePlus, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, Sparkles, TriangleAlert, Volume2, Vote, Zap } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, LifeBuoy, Lightbulb, MessageSquarePlus, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, Sparkles, TriangleAlert, Video, Volume2, Vote, Workflow, Zap } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
@@ -181,7 +181,7 @@ const metaDetail = (m) =>
 
 const mission = (agent) => AGENT_TYPES[agent.type]?.intro ?? AGENT_TYPES[agent.type]?.hint ?? "";
 
-const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: t("une mission"), hook: t("un déclencheur") };
+const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: t("une mission"), workflow: t("un workflow"), hook: t("un déclencheur") };
 
 // Un message qui contient des blocs ```…``` : le texte reste en bulles, le code prend son cadre.
 const FENCED = /(^```[^\n`]*\n[\s\S]*?^```[ \t]*$)/m;
@@ -225,7 +225,7 @@ export function UserMessage({ id, onEdit, onKeep, text, time, via, files, agents
       </div>
       {VIA_LABEL[via] && (
         <span className="flex items-center gap-1 pr-1 text-micro text-ink-3">
-          {via === "mission" ? <CalendarClock size={11} aria-hidden /> : via === "hook" ? <Zap size={11} aria-hidden /> : <ServiceIcon service={via} size={11} />} {t("Depuis")} {VIA_LABEL[via]}
+          {via === "mission" ? <CalendarClock size={11} aria-hidden /> : via === "workflow" ? <Workflow size={11} aria-hidden /> : via === "hook" ? <Zap size={11} aria-hidden /> : <ServiceIcon service={via} size={11} />} {t("Depuis")} {VIA_LABEL[via]}
         </span>
       )}
     </div>
@@ -898,7 +898,7 @@ export function AgentWorkspace({
                   )}
                   {!pending && agent.busy && agent.busy.via !== "web" && (
                     // Le Pok répond ailleurs (Discord, collègue) : sa réponse arrivera au prochain rafraîchissement.
-                    <div className="mt-3"><LoadingState agent={agent} label={agent.busy.via === "mission" ? t("En mission") : agent.busy.from ? t("Répond à {0}", agent.busy.from) : t("Répond sur {0}", VIA_LABEL[agent.busy.via] ?? t("un autre canal"))} /></div>
+                    <div className="mt-3"><LoadingState agent={agent} label={agent.busy.via === "mission" ? t("En mission") : agent.busy.via === "workflow" ? t("Dans un workflow") : agent.busy.from ? t("Répond à {0}", agent.busy.from) : t("Répond sur {0}", VIA_LABEL[agent.busy.via] ?? t("un autre canal"))} /></div>
                   )}
                   {error && !pending && <ErrorBox message={error.message} onRetry={() => send(error.question, error.files)} />}
                 </>

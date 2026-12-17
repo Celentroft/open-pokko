@@ -6,6 +6,7 @@ import { db, getSetting } from "@/lib/server/db";
 import { listComputers } from "@/lib/server/devices";
 import { listDocuments } from "@/lib/server/documents";
 import { listGroups } from "@/lib/server/groups";
+import { listWorkflows } from "@/lib/server/workflows";
 import { listTodos } from "@/lib/server/handy-tools";
 import { firstMessages, listTopics, recentMessages } from "@/lib/server/history";
 import { listMissions } from "@/lib/server/missions";
@@ -61,6 +62,7 @@ export const GET = authed(({ user }) => {
     // Poks des équipes rejointes.
     shared: sharedAgents(user.id, !!provider),
     groups: listGroups(user.id),
+    workflows: listWorkflows(user.id),
     team: teamState(user.id),
     computers: listComputers(user.id),
     agenda: {

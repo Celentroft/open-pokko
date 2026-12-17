@@ -16,6 +16,7 @@ import { Place, pickPok } from "@/components/app/place";
 import { QUICK, Roster, THEME_MODES } from "@/components/app/roster";
 import { Rail } from "@/components/app/rail";
 import { Usage } from "@/components/app/usage";
+import { Workflows } from "@/components/app/workflows";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { LogoMark } from "@/components/brand/logo";
 import { Onboarding } from "@/components/onboarding/onboarding";
@@ -88,7 +89,7 @@ function Boot({ error, onRetry }: { error?: any; onRetry?: (...args: any[]) => a
 }
 
 // Ces pages ont leur propre colonne : sur grand écran, la liste des conversations s'efface.
-const FULL_PAGES = ["documents", "usage", "shop", "connectors"];
+const FULL_PAGES = ["documents", "usage", "workflows", "shop", "connectors"];
 
 // Charge les données du compte, puis affiche la connexion, l'onboarding ou l'app.
 export default function PokkoApp() {
@@ -515,6 +516,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               <Marketplace key={view} admin={isAdmin} start={view === "shop" ? "poks" : "apps"} agents={data.agents} computers={data.computers} email={data.user.email} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onInstalled={async (id) => { await reload(); go(id); }} />
             ) : view === "usage" ? (
               <Usage data={data} />
+            ) : view === "workflows" ? (
+              <Workflows workflows={data.workflows ?? []} agents={data.agents} onChange={reload} />
             ) : view === "computers" ? (
               <Computers computers={data.computers} onChange={reload} />
             ) : view === "agenda" ? (

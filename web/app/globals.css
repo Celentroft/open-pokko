@@ -375,6 +375,7 @@ input[type="range"].range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 
 @keyframes pok-working { 0%, 100% { transform: translateY(0) scale(1.03, 0.96); } 50% { transform: translateY(-6%) scale(0.98, 1.03); } }
 @keyframes pok-waiting { 0%, 70%, 100% { transform: rotate(0); } 76%, 88% { transform: rotate(-7deg); } 82%, 94% { transform: rotate(7deg); } }
 @keyframes pok-done { 0% { transform: scale(1); } 35% { transform: translateY(-14%) scale(0.95, 1.06); } 65% { transform: translateY(0) scale(1.07, 0.92); } 100% { transform: scale(1); } }
+@keyframes wf-progress { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 @keyframes pok-blocked { 0%, 80%, 100% { transform: translateX(0); } 84%, 92% { transform: translateX(-4%); } 88%, 96% { transform: translateX(4%); } }
 @keyframes pok-turn { 0% { transform: perspective(160px) rotateY(0); } 35% { transform: perspective(160px) rotateY(32deg); } 70% { transform: perspective(160px) rotateY(-14deg); } 100% { transform: perspective(160px) rotateY(0); } }
 /* Le regard (dans le masque des yeux, en unités du dessin). */

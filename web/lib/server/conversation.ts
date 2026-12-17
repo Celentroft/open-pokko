@@ -157,7 +157,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
       `SELECT kind, data FROM activity WHERE agent_id = ? AND user_id = ? AND kind IN ('message', 'reply') AND id > ? ${replace ? "AND id < ?" : ""}
        ${outsider ? "AND json_extract(data, '$.outsider') = ?" : ""} ORDER BY id DESC LIMIT 12`,
     )
-    .all(row.id, user.id, via === "mission" ? 0 : topicStart(user.id, row.id), ...(replace ? [replace] : []), ...(outsider ? [channel ?? ""] : []))
+    .all(row.id, user.id, via === "mission" || via === "workflow" ? 0 : topicStart(user.id, row.id), ...(replace ? [replace] : []), ...(outsider ? [channel ?? ""] : []))
     .reverse()
     .map((r) => ({ kind: r.kind, data: JSON.parse(r.data) }));
   // La carte (mails, agenda) de la dernière réponse : « rajoute le lundi aussi » parle encore d'elle.
