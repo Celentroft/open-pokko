@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, KeyRound, Plug, Plus, Search, Server, Zap } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, ExternalLink, KeyRound, Plug, Plus, Search, Server, Zap } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { ConnectorLogo } from "@/components/app/connector-logo";
 import { HandOffButton, MISSING, useHandOff, whoCan } from "@/components/app/hand-off";
@@ -13,6 +13,7 @@ import { useConfirm, useToast } from "@/components/ui/feedback";
 import { Field, SecretInput } from "@/components/ui/field";
 import { Modal, ModalHeader } from "@/components/ui/modal";
 import { Page, SectionTitle } from "@/components/ui/page";
+import { MarketHead } from "@/components/app/market-head";
 import { Segmented } from "@/components/ui/segmented";
 import { CATALOG, type Connector } from "@/lib/connectors";
 import { api } from "@/lib/client";
@@ -49,20 +50,29 @@ async function connect(body: any) {
 // Tout ce qui relie les Poks au reste : des services, les serveurs de l'utilisateur, et des adresses qui les déclenchent.
 type HandOff = { computers: any[]; email?: string; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void> };
 
-export function Connectors({ agents, computers, email, onAsk, onAllow }: { agents: any[] } & HandOff) {
+// `market` : rangé dans le Marketplace (components/app/marketplace.tsx), qui choisit l'onglet et liste « Tes apps ».
+export function Connectors({ agents, computers, email, onAsk, onAllow, market }: { agents: any[]; market?: { tab: string; openId: string | null; onOpen: (id: string | null) => void; onList: (list: any[]) => void; onTab: (tab: string) => void } } & HandOff) {
   const [list, setList] = useState<any[] | null>(null);
   const [error, setError] = useState("");
   const [installing, setInstalling] = useState<Connector | "custom" | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [tab, setTab] = useState("services");
+  const [ownOpen, setOwnOpen] = useState<string | null>(null);
+  const openId = market ? market.openId : ownOpen;
+  const setOpenId = market ? market.onOpen : setOwnOpen;
+  const [ownTab, setOwnTab] = useState("services");
+  const tab = market?.tab ?? ownTab;
+  const setTab = market?.onTab ?? setOwnTab;
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
   const [busy, setBusy] = useState("");
   const toast = useToast();
 
+  const onListRef = useRef(market?.onList);
+  onListRef.current = market?.onList;
   const load = useCallback(async () => {
     try {
-      setList((await api("connectors")).connectors);
+      const found = (await api("connectors")).connectors;
+      setList(found);
+      onListRef.current?.(found);
       setError("");
     } catch (e) {
       setError(e.message);
@@ -96,6 +106,87 @@ export function Connectors({ agents, computers, email, onAsk, onAllow }: { agent
   const words = fold(query).split(/\s+/).filter(Boolean);
   const shown = CATALOG.filter((c) => (!category || c.category === category) && words.every((w) => fold(`${c.name} ${c.tagline} ${c.category}`).includes(w)));
   const open = list?.find((c) => c.id === openId);
+
+  if (market)
+    return (
+      <>
+        {tab === "servers" && <MarketHead title={t("Serveurs")} subtitle={t("Tes machines en SSH : tes Poks y lancent des commandes, avec ton accord.")} />}
+        {tab === "servers" && <Servers onChange={load} onTools={() => setOpenId(list?.find((c) => c.catalog === "servers")?.id ?? null)} />}
+        {tab === "hooks" && <MarketHead title={t("Déclencheurs")} subtitle={t("Des adresses qui réveillent un Pok quand un service les appelle.")} />}
+        {tab === "hooks" && <Hooks agents={agents} />}
+        {tab === "services" && (
+          <>
+            <MarketHead title={t("Apps")} subtitle={t("Branche un service, et tes Poks savent s’en servir.")} />
+            {error && <p role="alert" className="mb-4 text-ui text-destructive">{error}</p>}
+            <div className="sticky top-0 z-10 -mx-1 mb-2 flex items-center gap-2 bg-background px-1 pb-3 pt-1">
+              <label className="relative min-w-0 flex-1">
+                <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+                <input type="search" className="field w-full pl-9" aria-label={t("Chercher un service")} placeholder={t("Chercher parmi {0} services", CATALOG.length)} value={query} onChange={(e) => setQuery(e.target.value)} />
+              </label>
+              <Button onClick={() => setInstalling("custom")}><Plus size={15} /> {t("Ajout personnalisé")}</Button>
+            </div>
+            <div role="group" aria-label={t("Catégories")} className="mb-6 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+              {["", ...CATEGORIES].map((c) => (
+                <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)} className={cn("h-8 shrink-0 rounded-full px-3 text-caption font-medium transition-colors", category === c ? "bg-foreground text-background" : "bg-accent text-muted-foreground hover:text-foreground")}>
+                  {c ? t(c) : t("Tout")}
+                </button>
+              ))}
+            </div>
+            {!shown.length && (
+              <EmptyState compact icon={Search} title={t("Aucun service trouvé")} action={<Button onClick={() => setInstalling("custom")}>{t("Brancher mon serveur MCP")}</Button>}>
+                {t("Un serveur MCP ou une API web se branchent aussi par leur adresse.")}
+              </EmptyState>
+            )}
+            <div className="flex flex-col gap-8">
+              {CATEGORIES.filter((c) => shown.some((s) => s.category === c)).map((c) => (
+                <section key={c}>
+                  <h2 className="mb-1 text-ui font-semibold">{t(c)}</h2>
+                  <ul className="grid gap-x-6 md:grid-cols-2">
+                    {shown.filter((s) => s.category === c).map((s) => {
+                      const mine = list?.find((x) => x.catalog === s.id);
+                      return (
+                        <li key={s.id} className="flex items-center gap-3 border-b border-border py-3">
+                          <ConnectorLogo id={s.id} size={36} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-ui font-medium">{s.name}</span>
+                            <span className="block truncate text-caption text-muted-foreground">{s.tagline}</span>
+                          </span>
+                          {!mine && s.key && <Button size="sm" variant="ghost" icon aria-label={t("Brancher {0} avec une clé", s.name)} title={t("Avec une clé")} onClick={() => setInstalling(s)}><KeyRound size={14} /></Button>}
+                          {mine && !s.many ? (
+                            <Button size="sm" variant="ghost" onClick={() => setOpenId(mine.id)}><Check size={14} /> {t("Branché")}</Button>
+                          ) : (
+                            <Button size="sm" disabled={!list} busy={busy === s.id} aria-label={`${t("Connecter")} · ${s.name}`} onClick={() => install(s)}>
+                              <Plus size={14} /> {mine ? t("Un autre") : s.transport === "ssh" ? t("Ajouter") : t("Connecter")}
+                            </Button>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+      {installing && (
+        <Install
+          entry={installing === "custom" ? null : installing}
+          agents={agents}
+          computers={computers}
+          email={email}
+          onAsk={onAsk}
+          onAllow={onAllow}
+          onClose={() => setInstalling(null)}
+          onDone={async (id) => {
+            await load();
+            setInstalling(null);
+            setOpenId(id);
+          }}
+        />
+      )}
+      {open && <Manage connector={open} agents={agents} onClose={() => setOpenId(null)} onChange={load} />}
+      </>
+    );
 
   return (
     <Page wide title={t("Connecteurs")} subtitle={t("Branche un service, et tes Poks savent s’en servir.")} action={tab === "services" && <Button onClick={() => setInstalling("custom")}><Plus size={15} /> {t("Mon serveur MCP")}</Button>}>

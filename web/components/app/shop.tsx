@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/feedback";
 import { Modal, ModalHeader } from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Page } from "@/components/ui/page";
+import { MarketHead } from "@/components/app/market-head";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { fromServer, t } from "@/lib/i18n";
@@ -17,8 +18,17 @@ const CARD = "rounded-card border border-border";
 // « Instructions : parle d'argent » : l'endroit, puis la raison.
 const whyOf = (f: { why: string }) => f.why.split(" : ").map(fromServer).join(t(" : "));
 
+function Bare({ title, subtitle, children }: { wide?: boolean; title: React.ReactNode; subtitle: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <>
+      <MarketHead title={title} subtitle={subtitle} />
+      {children}
+    </>
+  );
+}
+
 // Le Shop : des Poks faits par d'autres, à installer en un clic. Ils arrivent en mode prudent.
-export function Shop({ onInstalled }: { onInstalled: (agentId: string) => Promise<void> | void }) {
+export function Shop({ onInstalled, bare }: { onInstalled: (agentId: string) => Promise<void> | void; bare?: boolean }) {
   const [poks, setPoks] = useState<any[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -27,10 +37,11 @@ export function Shop({ onInstalled }: { onInstalled: (agentId: string) => Promis
     api("shop").then((r) => setPoks(r.poks), (e) => setError(e.message));
   }, []);
 
+  const Shell = bare ? Bare : Page;
   return (
-    <Page
+    <Shell
       wide
-      title={t("Shop")}
+      title={bare ? t("Poks") : t("Shop")}
       subtitle={<span className="block max-w-2xl">{t("Des Poks faits par d’autres. Chacun arrive en")} <strong className="font-medium text-foreground">{t("mode prudent")}</strong>{t(" : sans accès à tes services, à Internet ni à tes autres Poks, tant que tu ne lui fais pas confiance.")}</span>}
     >
         {error && <p role="alert" className="rounded-card border border-destructive/30 px-4 py-3 text-destructive">{error}</p>}
@@ -58,7 +69,7 @@ export function Shop({ onInstalled }: { onInstalled: (agentId: string) => Promis
           ))}
         </ul>
       {open && <Detail id={open} onClose={() => setOpen(null)} onInstalled={async (id) => { setOpen(null); await onInstalled(id); }} />}
-    </Page>
+    </Shell>
   );
 }
 

@@ -6,15 +6,15 @@ import { AgentWorkspace } from "@/components/agents/agent-workspace";
 import { Hatch } from "@/components/agents/hatch";
 import { CommandPalette } from "@/components/app/command-palette";
 import { Agenda } from "@/components/app/agenda";
-import { Shop } from "@/components/app/shop";
 import { Computers } from "@/components/app/computers";
-import { Connectors } from "@/components/app/connectors";
 import { Documents } from "@/components/app/documents";
+import { Marketplace } from "@/components/app/marketplace";
 import { DocumentViewer } from "@/components/app/document-viewer";
 import { GroupDialog, GroupWorkspace } from "@/components/app/group";
 import { Place, pickPok } from "@/components/app/place";
 import { QUICK, Roster, THEME_MODES } from "@/components/app/roster";
 import { Rail } from "@/components/app/rail";
+import { Usage } from "@/components/app/usage";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { LogoMark } from "@/components/brand/logo";
 import { Onboarding } from "@/components/onboarding/onboarding";
@@ -85,6 +85,9 @@ function Boot({ error, onRetry }: { error?: any; onRetry?: (...args: any[]) => a
     </main>
   );
 }
+
+// Ces pages ont leur propre colonne : sur grand écran, la liste des conversations s'efface.
+const FULL_PAGES = ["documents", "usage", "shop", "connectors"];
 
 // Charge les données du compte, puis affiche la connexion, l'onboarding ou l'app.
 export default function PokkoApp() {
@@ -384,7 +387,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
       )}
       <Roster
         // Sur mobile, la liste des Poks est l'accueil : elle laisse la place à ce qu'on ouvre.
-        className={cn(view !== "overview" && "max-md:hidden")}
+        // Sur grand écran, les pages qui ont leur propre colonne (bibliothèque, Marketplace…) la cachent aussi.
+        className={cn(view !== "overview" && "max-md:hidden", FULL_PAGES.includes(view) && "md:hidden")}
         data={data}
         view={view}
         activity={activity}
@@ -492,10 +496,10 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               <TeamView data={data} joinToken={joinToken} onJoinDone={joinDone} onChange={reload} />
             ) : view === "documents" ? (
               <Documents documents={data.documents} agents={data.agents} onChange={reload} onNewAgent={() => setCreating(true)} />
-            ) : view === "shop" ? (
-              <Shop onInstalled={async (id) => { await reload(); go(id); }} />
-            ) : view === "connectors" && isAdmin ? (
-              <Connectors agents={data.agents} computers={data.computers} email={data.user.email} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} />
+            ) : view === "shop" || (view === "connectors" && isAdmin) ? (
+              <Marketplace key={view} admin={isAdmin} start={view === "shop" ? "poks" : "apps"} agents={data.agents} computers={data.computers} email={data.user.email} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onInstalled={async (id) => { await reload(); go(id); }} />
+            ) : view === "usage" ? (
+              <Usage data={data} />
             ) : view === "computers" ? (
               <Computers computers={data.computers} onChange={reload} />
             ) : view === "agenda" ? (
@@ -508,6 +512,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 activity={activity}
                 pendingFor={pendingFor}
                 ready={data.ai.ready}
+                messages={data.messages}
+                approvals={data.approvals}
                 onChange={reload}
                 onAsk={ask}
                 onOpen={go}
