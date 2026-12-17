@@ -542,3 +542,7 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
 @media (prefers-reduced-motion: no-preference) {
   .drawer-tile { animation: pop-in 260ms var(--ease-out) both; transition: transform 120ms; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes settings-wave { 50% { transform: scaleY(0.45); } }
+  .settings-wave i { animation: settings-wave 1s ease-in-out infinite; }
+}

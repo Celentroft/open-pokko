@@ -16,6 +16,7 @@ import { UpdatePanel } from "@/components/settings/update-panel";
 import { UsagePanel } from "@/components/settings/usage-panel";
 import { UsersPanel } from "@/components/settings/users-panel";
 import { VoicePanel } from "@/components/settings/voice-panel";
+import { sectionSummary, usePush } from "@/components/settings/settings-preview";
 import { Button } from "@/components/ui/button";
 import { copyText, useConfirm, useToast } from "@/components/ui/feedback";
 import { Modal, ModalHeader } from "@/components/ui/modal";
@@ -110,6 +111,7 @@ export function SettingsDialog({ tab, onClose, onLogout, data, initialId, ...pan
     setPageTarget(sectionOf(id) === id ? null : id);
   }, []);
   const pageBox = useRef<HTMLDivElement>(null);
+  const push = usePush();
   useEffect(() => {
     if (wide || !page) return;
     const box = pageBox.current;
@@ -154,15 +156,21 @@ export function SettingsDialog({ tab, onClose, onLogout, data, initialId, ...pan
                 <section key={group} className="mt-4">
                   <h3 className="mb-1.5 px-1 text-micro font-medium uppercase tracking-wide text-ink-3">{group}</h3>
                   <ul className="overflow-hidden rounded-[16px] bg-surface ring-1 ring-border">
-                    {sections.filter((s) => s.group === group).map(({ id, label, icon: Icon, color }) => (
-                      <li key={id} className="not-first:border-t not-first:border-border">
-                        <button type="button" onClick={() => openPanel(id)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-ui active:bg-accent">
-                          <span className="grid size-8 shrink-0 place-items-center rounded-[9px] text-white" style={{ background: color }}><Icon size={17} /></span>
-                          <span className="flex-1">{label}</span>
-                          <ChevronRight size={17} className="text-ink-3" />
-                        </button>
-                      </li>
-                    ))}
+                    {sections.filter((s) => s.group === group).map(({ id, label }) => {
+                      const summary = sectionSummary(id, data, version, push);
+                      return (
+                        <li key={id} className="not-first:border-t not-first:border-border">
+                          <button type="button" onClick={() => openPanel(id)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-accent">
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-body font-medium">{label}</span>
+                              <span className="block truncate text-caption text-muted-foreground">{summary.text}</span>
+                            </span>
+                            {summary.visual && <span className="flex shrink-0 items-center">{summary.visual}</span>}
+                            <ChevronRight size={17} className="shrink-0 text-ink-3" />
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               ))}
