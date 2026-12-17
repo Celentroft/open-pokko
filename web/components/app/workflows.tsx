@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Bell, BookOpen, Bot, Check, Copy, Ellipsis, FileUp, GitBranch, Loader2, Pause, Play, Plus, RotateCcw, SkipForward, Timer, Trash2, UserCheck, Webhook, Workflow, X, Zap } from "lucide-react";
+import { ArrowLeft, Bell, BookOpen, Bot, Check, ChevronRight, Copy, Ellipsis, FileUp, GitBranch, List, Loader2, Pause, Pencil, Play, Plus, RotateCcw, SkipForward, Timer, Trash2, UserCheck, Webhook, Workflow, X, Zap } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
 import { Markdown } from "@/components/beautiful-ui/streaming-text";
@@ -12,6 +12,7 @@ import { Modal, ModalHeader } from "@/components/ui/modal";
 import { SwitchRow } from "@/components/ui/switch";
 import { AGENT_TYPES } from "@/lib/agents";
 import { api } from "@/lib/client";
+import { store, useMedia } from "@/lib/hooks";
 import { ago, clock, dayName, scheduleLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -199,7 +200,6 @@ function Flow({ draft, agents, run, selected, onSelect, onDecide, onSkip }: { dr
   }, [draft, run?.state]);
 
   const ref = (id: string) => (el: HTMLElement | null) => void (nodes.current[id] = el);
-  const agentOf = (id?: string) => agents.find((a) => a.id === id);
 
   return (
     <div ref={box} className="relative mx-auto flex w-max min-w-full flex-col items-center gap-14 px-4 py-8">
@@ -222,49 +222,101 @@ function Flow({ draft, agents, run, selected, onSelect, onDecide, onSkip }: { dr
       {rows.map((row, i) => (
         <div key={i} className="flex justify-center gap-6">
           {row.map((s) => {
-            const st = state[s.id];
-            const asking = !!st?.approval;
-            const status = asking ? "waiting" : st?.status;
-            const common = { nodeRef: ref(s.id), status, selected: selected === s.id, onClick: () => onSelect(s.id), branch: s.when };
-            if (s.kind === "pok" || (s.kind === "condition" && s.test === "pok")) {
-              const agent = agentOf(s.agentId);
-              return (
-                <Node
-                  key={s.id}
-                  {...common}
-                  icon={agent ? <AgentAvatar agent={{ ...agent, paused: false, offline: null }} size={24} mood={asking ? "waiting" : st?.status === "running" ? "working" : st?.status === "done" ? "available" : undefined} /> : <span className="size-6 rounded-full bg-active" />}
-                  title={s.label || (s.kind === "condition" ? t("Condition") : (agent?.name ?? t("Choisis un Pok")))}
-                  extra={s.kind === "condition" ? <GitBranch size={14} className="text-ink-3" /> : st?.tries > 1 ? <span className="text-caption text-ink-3">{t("essai {0}", st.tries)}</span> : null}
-                  text={summary(s)}
-                >
-                  {asking && <p className="text-caption font-medium text-[#B45309] dark:text-[#F59E0B]">{t("Attend ton accord pour une action")}</p>}
-                  {s.kind === "condition" && st?.result && <p className="text-caption font-semibold">{st.result === "yes" ? t("Réponse : oui") : t("Réponse : non")}</p>}
-                </Node>
-              );
-            }
-            return (
-              <Node key={s.id} {...common} icon={<KindIcon kind={s.kind} />} title={s.label || KINDS[s.kind].label} text={summary(s)}>
-                {s.kind === "approval" && st?.status === "waiting" && onDecide && (
-                  <div className="flex gap-1.5">
-                    <Button size="sm" variant="primary" onClick={() => onDecide(s.id, true)}>{t("Approuver")}</Button>
-                    <Button size="sm" variant="ghost" onClick={() => onDecide(s.id, false)}>{t("Refuser")}</Button>
-                  </div>
-                )}
-                {s.kind === "approval" && st?.status === "waiting" && st.until && <p className="mt-1.5 text-caption text-ink-3">{s.onExpire === "approve" ? t("Approuvé tout seul à {0}", clock(st.until)) : t("Refusé tout seul à {0}", clock(st.until))}</p>}
-                {s.kind === "delay" && st?.status === "waiting" && st.until && (
-                  <div className="flex items-center gap-2">
-                    <span className="flex-1 text-caption text-ink-3">{t("Reprend à {0}", clock(st.until))}</span>
-                    {onSkip && <Button size="sm" variant="ghost" onClick={() => onSkip(s.id)}><SkipForward size={13} /> {t("Passer")}</Button>}
-                  </div>
-                )}
-                {s.kind === "condition" && st?.result && <p className="text-caption font-semibold">{st.result === "yes" ? t("Réponse : oui") : t("Réponse : non")}</p>}
-                {s.kind === "approval" && st?.by && <p className="text-caption text-ink-3">{st.output}</p>}
-              </Node>
-            );
+            const v = look(s, state[s.id], agents, onDecide, onSkip);
+            return <Node key={s.id} nodeRef={ref(s.id)} status={v.status} selected={selected === s.id} onClick={() => onSelect(s.id)} branch={s.when} icon={v.icon} title={v.title} extra={v.extra} text={summary(s)}>{v.children}</Node>;
           })}
         </div>
       ))}
     </div>
+  );
+}
+
+// Ce qu'on montre d'une étape, sur sa carte du schéma comme sur sa ligne de la liste.
+function look(s: Step, st: any, agents: any[], onDecide?: (step: string, approve: boolean) => void, onSkip?: (step: string) => void) {
+  const asking = !!st?.approval;
+  const status = asking ? "waiting" : st?.status;
+  const byPok = s.kind === "pok" || (s.kind === "condition" && s.test === "pok");
+  const agent = byPok ? agents.find((a) => a.id === s.agentId) : null;
+  const icon = byPok ? (agent ? <AgentAvatar agent={{ ...agent, paused: false, offline: null }} size={24} mood={asking ? "waiting" : st?.status === "running" ? "working" : st?.status === "done" ? "available" : undefined} /> : <span className="size-6 shrink-0 rounded-full bg-active" />) : <KindIcon kind={s.kind} />;
+  const title = s.label || (s.kind === "condition" ? t("Condition") : s.kind === "pok" ? (agent?.name ?? t("Choisis un Pok")) : KINDS[s.kind].label);
+  const extra = s.kind === "condition" && byPok ? <GitBranch size={14} className="shrink-0 text-ink-3" /> : st?.tries > 1 ? <span className="text-caption text-ink-3">{t("essai {0}", st.tries)}</span> : null;
+  const parts = [
+    asking && <p key="ask" className="text-caption font-medium text-[#B45309] dark:text-[#F59E0B]">{t("Attend ton accord pour une action")}</p>,
+    s.kind === "approval" && st?.status === "waiting" && onDecide && (
+      <div key="decide" className="flex gap-1.5">
+        <Button size="sm" variant="primary" onClick={() => onDecide(s.id, true)}>{t("Approuver")}</Button>
+        <Button size="sm" variant="ghost" onClick={() => onDecide(s.id, false)}>{t("Refuser")}</Button>
+      </div>
+    ),
+    s.kind === "approval" && st?.status === "waiting" && st.until && <p key="until" className="mt-1.5 text-caption text-ink-3">{s.onExpire === "approve" ? t("Approuvé tout seul à {0}", clock(st.until)) : t("Refusé tout seul à {0}", clock(st.until))}</p>,
+    s.kind === "delay" && st?.status === "waiting" && st.until && (
+      <div key="delay" className="flex items-center gap-2">
+        <span className="flex-1 text-caption text-ink-3">{t("Reprend à {0}", clock(st.until))}</span>
+        {onSkip && <Button size="sm" variant="ghost" onClick={() => onSkip(s.id)}><SkipForward size={13} /> {t("Passer")}</Button>}
+      </div>
+    ),
+    s.kind === "condition" && st?.result && <p key="result" className="text-caption font-semibold">{st.result === "yes" ? t("Réponse : oui") : t("Réponse : non")}</p>,
+    s.kind === "approval" && st?.by && <p key="by" className="text-caption text-ink-3">{st.output}</p>,
+  ].filter(Boolean);
+  return { status, icon, title, extra, children: parts.length ? parts : null };
+}
+
+function ListRow({ id, icon, title, extra, text, status, branch, children, after, selected, onSelect }: { selected: string | null; onSelect: (id: string) => void; id: string; icon: React.ReactNode; title: string; extra?: React.ReactNode; text: string; status?: string; branch?: "yes" | "no"; children?: React.ReactNode; after?: string }) {
+  return (
+    <div className={cn("rounded-[14px] border bg-card transition-[border-color,opacity]", selected === id ? "border-foreground/60" : "border-border", status === "skipped" && "opacity-55")}>
+      <button type="button" onClick={() => onSelect(id)} className="flex w-full items-start gap-2.5 rounded-[14px] p-3 text-left focus-visible:outline-2 focus-visible:outline-ring">
+        {icon}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="min-w-0 truncate text-ui font-semibold">{title}</span>
+            {branch && <span className={cn("shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold", branch === "yes" ? "bg-foreground text-background" : "border border-border-strong text-ink-2")}>{branch === "yes" ? t("Si oui") : t("Si non")}</span>}
+            {extra}
+          </span>
+          <span className="mt-0.5 line-clamp-2 block text-caption leading-snug text-ink-2">{text}</span>
+          {after && <span className="mt-1 block truncate text-[11px] text-ink-3">{t("Après : {0}", after)}</span>}
+        </span>
+        <Status status={status} />
+      </button>
+      {children && <div className="flex flex-col gap-1.5 px-3 pb-3 pl-[46px]">{children}</div>}
+    </div>
+  );
+}
+
+// ── La liste : les mêmes étapes, l'une sous l'autre (sur téléphone, ou au choix) ──
+function StepList({ draft, agents, run, selected, onSelect, onDecide, onSkip, footer }: { draft: Draft; agents: any[]; run?: any; selected: string | null; onSelect: (id: string) => void; onDecide?: (step: string, approve: boolean) => void; onSkip?: (step: string) => void; footer?: React.ReactNode }) {
+  const rows = useMemo(() => levels(draft.steps), [draft.steps]);
+  const state = run?.state ?? {};
+  const named = (id: string) => {
+    const s = draft.steps.find((x) => x.id === id);
+    return s ? look(s, undefined, agents).title : "";
+  };
+  return (
+    <ol className="mx-auto flex w-full max-w-2xl flex-col gap-0 px-4 py-5">
+      <li className="relative pb-4 pl-7">
+        <span aria-hidden className="absolute bottom-0 left-[9px] top-6 w-px border-l border-dashed border-border-strong" />
+        <span aria-hidden className="absolute left-0 top-4 grid size-[19px] place-items-center rounded-full bg-active text-ink-2"><Zap size={11} /></span>
+        <ListRow selected={selected} onSelect={onSelect} id={TRIGGER} icon={<KindIcon kind="trigger" />} title={t("Déclencheur")} extra={draft.trigger.kind === "webhook" ? <Webhook size={13} className="text-ink-3" /> : null} text={triggerLabel(draft.trigger)} status={run ? "done" : undefined} />
+      </li>
+      {rows.map((row, i) => {
+        const previous = rows[i - 1] ?? [];
+        return (
+          <li key={i} className="relative pb-4 pl-7">
+            {(i < rows.length - 1 || footer) && <span aria-hidden className="absolute bottom-0 left-[9px] top-6 w-px border-l border-dashed border-border-strong" />}
+            <span aria-hidden className="absolute left-0 top-4 grid size-[19px] place-items-center rounded-full bg-active text-[11px] font-semibold text-ink-2">{i + 1}</span>
+            {row.length > 1 && <p className="mb-1.5 mt-0.5 text-caption text-ink-3">{t("{0} étapes en même temps", row.length)}</p>}
+            <div className="flex flex-col gap-2">
+              {row.map((s) => {
+                const v = look(s, state[s.id], agents, onDecide, onSkip);
+                // On précise ce qu'elle attend quand ce n'est pas simplement l'étape juste au-dessus.
+                const plain = s.after.length === 0 || (previous.length === 1 && s.after.length === 1 && s.after[0] === previous[0].id);
+                return <ListRow selected={selected} onSelect={onSelect} key={s.id} id={s.id} icon={v.icon} title={v.title} extra={v.extra} text={summary(s)} status={v.status} branch={s.when} after={plain ? undefined : s.after.map(named).join(", ")}>{v.children}</ListRow>;
+              })}
+            </div>
+          </li>
+        );
+      })}
+      {footer && <li className="pl-7">{footer}</li>}
+    </ol>
   );
 }
 
@@ -572,7 +624,7 @@ function Details({ step, st, run, current, agents, approvals, onClose, onChange,
   const approval = st?.approval ? approvals.find((a) => a.id === st.approval) : null;
   const title = step ? step.label || (step.kind === "pok" ? (agents.find((a) => a.id === step.agentId)?.name ?? KINDS.pok.label) : KINDS[step.kind].label) : t("Déclencheur");
   return (
-    <aside className="w-96 shrink-0 overflow-y-auto border-l border-border p-4 max-lg:w-80">
+    <aside className="w-96 shrink-0 overflow-y-auto border-l border-border p-4 max-lg:w-80 max-md:fixed max-md:inset-0 max-md:z-40 max-md:w-full max-md:border-0 max-md:bg-background max-md:pb-[calc(var(--safe-bottom,0px)+1rem)] max-md:pt-[calc(var(--safe-top,0px)+1rem)]">
       <div className="mb-3 flex items-center gap-2">
         {step?.agentId && agents.some((a) => a.id === step.agentId) ? <AgentAvatar agent={{ ...agents.find((a) => a.id === step.agentId), paused: false, offline: null }} size={24} /> : <KindIcon kind={step?.kind ?? "trigger"} />}
         <h3 className="min-w-0 flex-1 truncate text-ui font-semibold">{title}</h3>
@@ -811,7 +863,8 @@ function LaunchDialog({ ask, onClose, onLaunch }: { ask?: string; onClose: () =>
 export function Workflows({ workflows, agents, approvals = [], onChange }: { workflows: any[]; agents: any[]; approvals?: any[]; onChange: () => Promise<any> }) {
   const toast = useToast();
   const confirm = useConfirm();
-  const [open, setOpen] = useState<string | null>(workflows[0]?.id ?? null);
+  // Sur téléphone, on arrive sur la liste ; sur ordinateur, sur le premier workflow.
+  const [open, setOpen] = useState<string | null>(() => (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches ? null : (workflows[0]?.id ?? null)));
   const [draft, setDraft] = useState<Draft | null>(null); // en modification
   const [gallery, setGallery] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -819,6 +872,11 @@ export function Workflows({ workflows, agents, approvals = [], onChange }: { wor
   const [selected, setSelected] = useState<string | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Sur téléphone : la liste des workflows, puis les étapes en liste. Sur ordinateur : schéma ou liste, au choix.
+  const narrow = useMedia("(max-width: 767px)");
+  const [layout, setLayoutState] = useState<"flow" | "list">(() => (typeof window === "undefined" ? "flow" : store.get("pokko-workflow-layout", "flow")));
+  const setLayout = (next: "flow" | "list") => (setLayoutState(next), store.set("pokko-workflow-layout", next));
+  const asList = narrow || layout === "list";
   const current = workflows.find((w) => w.id === open) ?? null;
   const run = current?.runs.find((r) => r.id === runId) ?? current?.runs[0];
   const running = workflows.some((w) => live(w.runs[0]));
@@ -830,14 +888,14 @@ export function Workflows({ workflows, agents, approvals = [], onChange }: { wor
     return () => clearInterval(timer);
   }, [running]);
   useEffect(() => {
-    if (!current && workflows[0] && !draft && !gallery) setOpen(workflows[0].id);
-  }, [workflows, current, draft, gallery]);
+    if (!current && workflows[0] && !draft && !gallery && !narrow) setOpen(workflows[0].id);
+  }, [workflows, current, draft, gallery, narrow]);
 
   const edit = (d: Draft) => {
     setDraft(d);
     setGallery(false);
     setImporting(false);
-    setSelected(TRIGGER);
+    setSelected(narrow ? null : TRIGGER);
   };
 
   async function save() {
@@ -901,39 +959,46 @@ export function Workflows({ workflows, agents, approvals = [], onChange }: { wor
   const paused = current && current.options?.enabled === false;
   const resumable = !editing && run && ["failed", "stopped"].includes(run.status) && run.id === current?.runs[0]?.id;
 
+  // Téléphone, rien d'ouvert : la liste prend tout l'écran.
+  const listOnly = narrow && !open && !editing && !gallery && workflows.length > 0;
+  const back = () => (setDraft(null), setGallery(false), setOpen(null), setSelected(null), setRunId(null));
+
   return (
     <div className="flex h-full min-w-0">
       {/* La liste */}
-      <aside className="flex w-64 shrink-0 flex-col border-r border-border max-md:hidden">
+      <aside className={cn("flex w-64 shrink-0 flex-col border-r border-border", narrow && (listOnly ? "w-full border-r-0" : "hidden"))}>
         <div className="flex h-14 shrink-0 items-center justify-between px-4">
-          <h1 className="text-[15px] font-semibold tracking-tight">{t("Workflows")}</h1>
+          <h1 className="text-[15px] font-semibold tracking-tight max-md:sr-only">{t("Workflows")}</h1>
+          {narrow && <span className="text-caption text-ink-3">{t("{0} workflows", workflows.length)}</span>}
           <Button size="sm" variant="ghost" icon aria-label={t("Nouveau workflow")} onClick={() => (setDraft(null), setOpen(null), setGallery(true))}><Plus size={17} /></Button>
         </div>
-        <div className="flex flex-col gap-0.5 overflow-y-auto px-2 pb-3">
+        <div className={cn("flex flex-col gap-0.5 overflow-y-auto px-2 pb-3", narrow && "gap-2 px-3")}>
           {workflows.map((w) => (
-            <button key={w.id} type="button" onClick={() => (setDraft(null), setGallery(false), setOpen(w.id), setRunId(null), setSelected(null))} className={cn("flex flex-col items-start gap-0.5 rounded-[10px] px-2.5 py-2 text-left transition-colors", open === w.id && !editing && !gallery ? "bg-accent" : "hover:bg-accent/60")}>
+            <button key={w.id} type="button" onClick={() => (setDraft(null), setGallery(false), setOpen(w.id), setRunId(null), setSelected(null))} className={cn("flex flex-col items-start gap-0.5 rounded-[10px] px-2.5 py-2 text-left transition-colors", narrow && "rounded-[14px] border border-border bg-card px-3.5 py-3", open === w.id && !editing && !gallery ? "bg-accent" : "hover:bg-accent/60")}>
               <span className="flex w-full items-center gap-2">
                 <span className={cn("min-w-0 flex-1 truncate text-ui font-medium", w.options?.enabled === false && "text-ink-3")}>{w.name}</span>
                 {live(w.runs[0]) ? <Status status={runStatus(w.runs[0])} /> : w.options?.enabled === false ? <Pause size={13} className="text-ink-3" aria-label={t("En pause")} /> : null}
+                {narrow && <ChevronRight size={16} className="shrink-0 text-ink-3" />}
               </span>
               <span className="w-full truncate text-caption text-ink-3">{triggerLabel(w.trigger)} · {t("{0} étapes", w.steps.length)}</span>
+              {narrow && w.runs[0] && <span className="w-full truncate text-caption text-ink-3">{t("Dernière exécution {0}", ago(w.runs[0].startedAt))}</span>}
             </button>
           ))}
         </div>
       </aside>
 
       {/* Le schéma */}
-      <section className="flex min-w-0 flex-1 flex-col">
+      <section className={cn("flex min-w-0 flex-1 flex-col", listOnly && "hidden")}>
         {gallery || (!shown && !editing) ? (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <Gallery agents={agents} onPick={edit} onImport={() => setImporting(true)} onClose={workflows.length ? () => (setGallery(false), setOpen(workflows[0].id)) : undefined} />
+            <Gallery agents={agents} onPick={edit} onImport={() => setImporting(true)} onClose={workflows.length ? () => (setGallery(false), setOpen(narrow ? null : workflows[0].id)) : undefined} />
           </div>
         ) : (
           <>
-            <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
-              <Workflow size={17} className="shrink-0 text-ink-3" />
+            <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4 max-md:px-2">
+              {narrow ? <Button size="sm" variant="ghost" icon aria-label={t("Tous les workflows")} onClick={back}><ArrowLeft size={18} /></Button> : <Workflow size={17} className="shrink-0 text-ink-3" />}
               {editing ? (
-                <input aria-label={t("Nom du workflow")} className="field h-8 max-w-xs flex-1 text-ui font-semibold" maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+                <input aria-label={t("Nom du workflow")} className="field h-8 min-w-0 max-w-xs flex-1 text-ui font-semibold" maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
               ) : (
                 <>
                   <h2 className="min-w-0 truncate text-[15px] font-semibold tracking-tight">{current.name}</h2>
@@ -941,25 +1006,34 @@ export function Workflows({ workflows, agents, approvals = [], onChange }: { wor
                 </>
               )}
               <span className="flex-1" />
+              {!narrow && (
+                <div role="radiogroup" aria-label={t("Affichage")} className="flex rounded-[9px] bg-active p-0.5">
+                  {([["flow", Workflow, t("Schéma")], ["list", List, t("Liste")]] as const).map(([id, Icon, label]) => (
+                    <button key={id} type="button" role="radio" aria-checked={layout === id} aria-label={label} title={label} onClick={() => setLayout(id)} className={cn("grid size-7 place-items-center rounded-[7px] transition-colors", layout === id ? "bg-background text-foreground shadow-sm" : "text-ink-3 hover:text-foreground")}>
+                      <Icon size={14} />
+                    </button>
+                  ))}
+                </div>
+              )}
               {editing ? (
                 <>
-                  <Menu
+                  {!asList && <Menu
                     label={t("Ajouter une étape")}
                     width={250}
                     items={(Object.keys(KINDS) as Kind[]).map((k) => ({ label: <span className="flex flex-col py-0.5"><span>{KINDS[k].label}</span><span className="text-caption text-muted-foreground">{KINDS[k].hint}</span></span>, icon: KINDS[k].icon, onSelect: () => add(k) }))}
-                    trigger={<Button size="sm" variant="secondary"><Plus size={14} /> {t("Ajouter")}</Button>}
-                  />
+                    trigger={<Button size="sm" variant="secondary" aria-label={t("Ajouter une étape")}><Plus size={14} /> <span className="max-sm:hidden">{t("Ajouter")}</span></Button>}
+                  />}
                   <Button size="sm" variant="ghost" onClick={() => (setDraft(null), setSelected(null))}>{t("Annuler")}</Button>
                   <Button size="sm" variant="primary" busy={busy} onClick={save}>{t("Enregistrer")}</Button>
                 </>
               ) : (
                 <>
                   {live(run) ? (
-                    <Button size="sm" variant="secondary" onClick={() => act({ action: "stop", run: run.id })}><Pause size={14} /> {t("Arrêter")}</Button>
+                    <Button size="sm" variant="secondary" onClick={() => act({ action: "stop", run: run.id })}><Pause size={14} /> <span className="max-sm:hidden">{t("Arrêter")}</span></Button>
                   ) : (
                     <Button size="sm" variant="primary" onClick={launch}><Play size={14} /> {t("Lancer")}</Button>
                   )}
-                  <Button size="sm" variant="secondary" onClick={() => edit({ id: current.id, name: current.name, trigger: current.trigger, steps: current.steps, options: current.options ?? DEFAULT_OPTIONS })}>{t("Modifier")}</Button>
+                  <Button size="sm" variant="secondary" onClick={() => edit({ id: current.id, name: current.name, trigger: current.trigger, steps: current.steps, options: current.options ?? DEFAULT_OPTIONS })} aria-label={t("Modifier")}><Pencil size={14} /> <span className="max-sm:hidden">{t("Modifier")}</span></Button>
                   <Menu
                     label={t("Actions pour {0}", current.name)}
                     width={240}
@@ -991,12 +1065,39 @@ export function Workflows({ workflows, agents, approvals = [], onChange }: { wor
             )}
             {!editing && current.options?.description && !current.runs.length && <p className="border-b border-border px-4 py-2 text-caption text-muted-foreground">{current.options.description}</p>}
             <div className="flex min-h-0 flex-1">
-              <div className="min-w-0 flex-1 overflow-auto bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] [background-size:20px_20px]">
-                <Flow draft={shown} agents={agents} run={editing ? null : run} selected={selected} onSelect={setSelected} onDecide={(s, approve) => act({ action: approve ? "approve" : "reject", run: run.id, step: s })} onSkip={(s) => act({ action: "skip", run: run.id, step: s })} />
+              <div className={cn("min-w-0 flex-1 overflow-auto", !asList && "bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] [background-size:20px_20px]")}>
+                {asList ? (
+                  <StepList
+                    draft={shown}
+                    agents={agents}
+                    run={editing ? null : run}
+                    selected={selected}
+                    onSelect={setSelected}
+                    onDecide={(s, approve) => act({ action: approve ? "approve" : "reject", run: run.id, step: s })}
+                    onSkip={(s) => act({ action: "skip", run: run.id, step: s })}
+                    footer={
+                      editing ? (
+                        <Menu
+                          label={t("Ajouter une étape")}
+                          width={250}
+                          align="start"
+                          items={(Object.keys(KINDS) as Kind[]).map((k) => ({ label: <span className="flex flex-col py-0.5"><span>{KINDS[k].label}</span><span className="text-caption text-muted-foreground">{KINDS[k].hint}</span></span>, icon: KINDS[k].icon, onSelect: () => add(k) }))}
+                          trigger={<button type="button" className="flex h-11 w-full items-center justify-center gap-2 rounded-[14px] border border-dashed border-border-strong text-ui text-ink-2 transition-colors hover:bg-accent/60"><Plus size={15} /> {t("Ajouter une étape")}</button>}
+                        />
+                      ) : null
+                    }
+                  />
+                ) : (
+                  <Flow draft={shown} agents={agents} run={editing ? null : run} selected={selected} onSelect={setSelected} onDecide={(s, approve) => act({ action: approve ? "approve" : "reject", run: run.id, step: s })} onSkip={(s) => act({ action: "skip", run: run.id, step: s })} />
+                )}
               </div>
               {editing && selected && (
-                <aside className="w-80 shrink-0 overflow-y-auto border-l border-border p-4 max-lg:w-72">
-                  <h3 className="mb-3 flex items-center gap-2 text-ui font-semibold"><KindIcon kind={selected === TRIGGER ? "trigger" : (step?.kind ?? "pok")} /> {selected === TRIGGER ? t("Déclencheur") : step ? KINDS[step.kind].label : ""}</h3>
+                <aside className="w-80 shrink-0 overflow-y-auto border-l border-border p-4 max-lg:w-72 max-md:fixed max-md:inset-0 max-md:z-40 max-md:w-full max-md:border-0 max-md:bg-background max-md:pb-[calc(var(--safe-bottom,0px)+1rem)] max-md:pt-[calc(var(--safe-top,0px)+1rem)]">
+                  <h3 className="mb-3 flex items-center gap-2 text-ui font-semibold">
+                    <KindIcon kind={selected === TRIGGER ? "trigger" : (step?.kind ?? "pok")} />
+                    <span className="min-w-0 flex-1 truncate">{selected === TRIGGER ? t("Déclencheur") : step ? KINDS[step.kind].label : ""}</span>
+                    {narrow ? <Button size="sm" variant="primary" onClick={() => setSelected(null)}>{t("OK")}</Button> : <Button size="sm" variant="ghost" icon aria-label={t("Fermer")} onClick={() => setSelected(null)}><X size={15} /></Button>}
+                  </h3>
                   {selected === TRIGGER ? (
                     <TriggerForm draft={draft} token={draft.id ? workflows.find((w) => w.id === draft.id)?.token : null} onChange={setDraft} />
                   ) : step ? (
