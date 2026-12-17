@@ -62,7 +62,7 @@ export function ThemePicker({ theme, onChange, compact }: { theme?: any; onChang
             aria-pressed={theme.surface === id}
             onClick={() => set({ surface: id })}
             className={cn(
-              "w-[116px] overflow-hidden rounded-card border border-border-strong text-left ring-offset-2 ring-offset-background transition-shadow",
+              "w-[116px] max-sm:w-[calc((100%-24px)/4)] overflow-hidden rounded-card border border-border-strong text-left ring-offset-2 ring-offset-background transition-shadow",
               theme.surface === id && "ring-2 ring-brand",
               !dark && "opacity-70 hover:opacity-100",
             )}

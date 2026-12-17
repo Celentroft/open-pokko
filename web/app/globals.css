@@ -546,3 +546,36 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
   @keyframes settings-wave { 50% { transform: scaleY(0.45); } }
   .settings-wave i { animation: settings-wave 1s ease-in-out infinite; }
 }
+
+/* Réglages sur téléphone : chaque sous-page reprend le style de la liste (titres en petites capitales,
+   cartes arrondies sur fond surélevé, boutons d'envoi pleine largeur). Les panneaux restent ceux du bureau. */
+@media (max-width: 639px) {
+  .settings-page .section-title,
+  .settings-page legend {
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    padding-inline: 4px;
+  }
+  .settings-page .rounded-card.border:not([role="radio"]) {
+    border-color: transparent;
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  .settings-page .rounded-card.border.ring-2 { box-shadow: none; }
+  .settings-page .bg-border > .bg-background { background: var(--surface); }
+  .settings-page .rounded-card.border-warning\/40 { background: var(--color-warning-tint); }
+  .settings-page form .flex-wrap > button { flex: 1 1 0; }
+  .settings-page dl.border-y {
+    border: 0;
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--border);
+    padding-inline: 16px;
+  }
+  .settings-page p.text-muted-foreground:not(.text-caption) { font-size: 14px; line-height: 20px; }
+}

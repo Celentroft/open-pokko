@@ -84,7 +84,7 @@ export function VoicePanel() {
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-4">
-        <h3 className="text-body font-semibold">{t("Reconnaissance vocale dans le cloud")}</h3>
+        <h3 className="section-title">{t("Reconnaissance vocale dans le cloud")}</h3>
         <p className="text-muted-foreground">
           {t("Pour que tes Poks t’entendent sans installer de serveur : Whisper chez Groq, OpenAI ou tout service qui parle comme l’API audio d’OpenAI. Seul ce que tu dictes lui est envoyé : le mot de réveil des mains libres reste sur ton serveur de voix.")}
         </p>
@@ -110,7 +110,7 @@ export function VoicePanel() {
         </form>
       </section>
       <section className="flex flex-col gap-6">
-      <h3 className="text-body font-semibold">{t("Serveur de voix chez toi")}</h3>
+      <h3 className="section-title">{t("Serveur de voix chez toi")}</h3>
       <p className="text-muted-foreground">
         {t("Tes Poks parlent à voix haute et t’entendent, gratuitement et chez toi. Il faut un petit serveur de voix,")} <strong>{t("Pokko Chirp")}</strong>{t(" : il ne consomme presque rien tant que personne ne parle.")}
       </p>

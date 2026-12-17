@@ -141,8 +141,8 @@ export function SettingsDialog({ tab, onClose, onLogout, data, initialId, ...pan
           {current ? (
             <div ref={pageBox} key={current.id} data-autofocus tabIndex={-1} className="settings-page min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(32px+var(--safe-bottom))] pt-5 outline-none">
               {current.panels.map(({ id: panel, title, Panel }: { id: string; title?: string; Panel: any }, i) => (
-                <div key={panel} id={`settings-${panel}`} className={cn(i > 0 && "mt-10")}>
-                  {i > 0 && <h3 className="mb-4 text-ui font-semibold">{title}</h3>}
+                <div key={panel} id={`settings-${panel}`} className={cn(i > 0 && "mt-8")}>
+                  {i > 0 && <h3 className="section-title mb-2">{title}</h3>}
                   <Panel data={data} initialId={initialId} onTab={openPanel} {...(panel === "agents" ? { onDirty: setDirty } : {})} {...panelProps} />
                 </div>
               ))}
