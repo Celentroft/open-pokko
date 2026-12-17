@@ -11,7 +11,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Field, SecretInput } from "@/components/ui/field";
 import { Switch, SwitchRow } from "@/components/ui/switch";
 import { Tip } from "@/components/ui/tip";
-import { ACCESSORIES, ACCESSORY_NAMES, AGENT_TYPES, BANNERS, BANNER_NAMES, COLORS, COLOR_NAMES, EYES, EYES_NAMES, MOUTHS, MOUTH_NAMES, PATTERNS, PATTERN_NAMES, SHAPES, SHAPE_NAMES, TYPE_GROUPS, isStockPrompt, randomLook, soulPrompt } from "@/lib/agents";
+import { AGENT_TYPES, BANNERS, BANNER_NAMES, COLORS, COLOR_NAMES, EYES, EYES_NAMES, MOUTHS, MOUTH_NAMES, PATTERN_NAMES, SHAPES, SHAPE_NAMES, TYPE_GROUPS, isStockPrompt, randomLook, soulPrompt } from "@/lib/agents";
 import { bannerMarkup } from "@/lib/avatar";
 import { api } from "@/lib/client";
 import { randomName } from "@/lib/names";
@@ -69,6 +69,9 @@ function Mission({ value, onChange }: { value?: any; onChange?: (...args: any[])
 }
 
 // Une rangée d'options d'apparence, chacune prévisualisée sur l'avatar du Pok.
+// Le personnage n'a que deux rendus : mat (uni) ou brillant (reflet doux).
+const LOOK_PATTERNS = ["plain", "glow"];
+
 function LookOptions({ label, field, options, names, config, set, preview = (v) => ({ [field]: v }) }: { label?: any; field?: any; options?: any; names?: any; config?: any; set?: any; preview?: any }) {
   return (
     <fieldset>
@@ -207,8 +210,7 @@ export function IdentityFields({ config, onChange, error, nameRef, taken = [] }:
       <LookOptions label={t("Forme")} field="shape" options={SHAPES} names={SHAPE_NAMES} config={config} set={set} />
       <LookOptions label={t("Yeux")} field="eyes" options={EYES} names={EYES_NAMES} config={config} set={set} />
       <LookOptions label={t("Bouche")} field="mouth" options={MOUTHS} names={MOUTH_NAMES} config={config} set={set} />
-      <LookOptions label={t("Motif")} field="pattern" options={PATTERNS} names={PATTERN_NAMES} config={config} set={set} />
-      <LookOptions label={t("Accessoire")} field="accessory" options={ACCESSORIES} names={ACCESSORY_NAMES} config={config} set={set} />
+      <LookOptions label={t("Rendu")} field="pattern" options={LOOK_PATTERNS} names={{ ...PATTERN_NAMES, plain: t("Mat"), glow: t("Brillant") }} config={config} set={set} />
       <BannerPicker config={config} set={set} />
       {/* Changer d'âme remplace aussi les instructions tant qu'elles n'ont pas été personnalisées. */}
       <Mission value={config.type} onChange={(type) => set({ type, ...(isStockPrompt(config.prompt) ? { prompt: soulPrompt(type) } : {}) })} />

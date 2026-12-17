@@ -1,10 +1,27 @@
 import { t } from "@/lib/i18n";
-// Banque d'apparence des agents, dessinée en SVG (viewBox 40×40).
-// Partagée par l'app (components/agents/agent-avatar.jsx) et l'avatar Discord (lib/server/discord.js) :
-// chaque fonction renvoie du balisage SVG sous forme de texte.
+// Banque d'apparence des Poks, dessinée en SVG (viewBox 40×40).
+// Un Pok est un petit personnage : une forme pleine de sa couleur, deux yeux découpés
+// dedans (on voit le fond à travers) qui regardent un peu de côté, et c'est tout.
+// Partagée par l'app (components/agents/agent-avatar.tsx), l'avatar Discord (lib/server/discord.ts)
+// et les PDF : chaque fonction renvoie du balisage SVG sous forme de texte.
 
-export const SHAPES = ["pebble", "squircle", "square", "circle", "hexagon", "leaf"];
-export const SHAPE_NAMES = { pebble: t("Galet"), squircle: t("Arrondi"), square: t("Carré"), circle: t("Rond"), hexagon: t("Hexagone"), leaf: t("Feuille") };
+export const SHAPES = ["pebble", "circle", "squircle", "bean", "drop", "cloud", "capsule", "dome", "hexagon", "star", "heart", "onigiri", "square", "leaf"];
+export const SHAPE_NAMES = {
+  pebble: t("Galet"),
+  circle: t("Rond"),
+  squircle: t("Arrondi"),
+  bean: t("Haricot"),
+  drop: t("Goutte"),
+  cloud: t("Nuage"),
+  capsule: t("Gélule"),
+  dome: t("Dôme"),
+  hexagon: t("Gemme"),
+  star: t("Étoile"),
+  heart: t("Cœur"),
+  onigiri: t("Onigiri"),
+  square: t("Carré"),
+  leaf: t("Feuille"),
+};
 
 export const EYES = ["capsules", "dots", "round", "sleepy", "visor", "pixel", "cyclops", "wink"];
 export const EYES_NAMES = {
@@ -21,6 +38,7 @@ export const EYES_NAMES = {
 export const MOUTHS = ["none", "smile", "grin", "flat", "o", "cat", "smirk"];
 export const MOUTH_NAMES = { none: t("Aucune"), smile: t("Sourire"), grin: t("Rieur"), flat: t("Neutre"), o: t("Surpris"), cat: t("Chat"), smirk: t("Narquois") };
 
+// Gardés pour les anciennes fiches : les personnages n'en affichent plus.
 export const ACCESSORIES = ["none", "glasses", "antenna", "cap", "headphones", "crown", "halo", "horns", "bow", "monocle", "mustache", "headband", "beanie", "scarf"];
 export const ACCESSORY_NAMES = {
   none: t("Aucun"),
@@ -42,19 +60,143 @@ export const ACCESSORY_NAMES = {
 export const PATTERNS = ["plain", "gradient", "duo", "stripes", "dots", "glow"];
 export const PATTERN_NAMES = { plain: t("Uni"), gradient: t("Dégradé"), duo: t("Bicolore"), stripes: t("Rayures"), dots: t("Pois"), glow: t("Halo") };
 
-const RADIUS = { squircle: 13, square: 7, circle: 20 };
-const GOLD = "#F2C94C";
+// ── Formes ───────────────────────────────────────────────
+const f = (n) => +n.toFixed(2);
 
-// Contour de la forme, pour le découpage (clipPath).
-export function shapeOutline(shape) {
-  // Le galet à pousse, comme Pip.
-  if (shape === "pebble") return '<path d="M20 6c11.5 0 19 7.5 19 17.5S31.5 39.5 20 39.5 1 33.500 1 23.500 8.500 6 20 6z"/><path d="M20 6.500c0-4 2.500-6 6-6-.5 4-2.500 6-6 6z"/>';
-  if (shape === "hexagon") return '<path d="M20 1.5 36.5 11v18L20 38.5 3.5 29V11z"/>';
-  if (shape === "leaf") return '<path d="M15 0h25v25a15 15 0 0 1-15 15H0V15A15 15 0 0 1 15 0z"/>';
-  return `<rect width="40" height="40" rx="${RADIUS[shape] ?? RADIUS.squircle}"/>`;
+// Polygone aux coins arrondis (gemme, étoile, onigiri).
+function roundedPoly(points, r) {
+  const n = points.length;
+  return (
+    points
+      .map(([x, y], i) => {
+        const [px, py] = points[(i + n - 1) % n];
+        const [nx, ny] = points[(i + 1) % n];
+        const toward = (tx, ty) => {
+          const len = Math.hypot(tx - x, ty - y);
+          const k = Math.min(r, len / 2) / len;
+          return `${f(x + (tx - x) * k)} ${f(y + (ty - y) * k)}`;
+        };
+        return `${i ? "L" : "M"}${toward(px, py)}Q${f(x)} ${f(y)} ${toward(nx, ny)}`;
+      })
+      .join("") + "Z"
+  );
+}
+const ring = (count, cx, cy, radius, start = -90, inner = 0) =>
+  Array.from({ length: count * (inner ? 2 : 1) }, (_, i) => {
+    const a = ((start + (i * 360) / (count * (inner ? 2 : 1))) * Math.PI) / 180;
+    const rr = inner && i % 2 ? inner : radius;
+    return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr];
+  });
+
+// `d` : silhouette ; `eye` : centre du regard, posé en haut à droite pour une vue de trois-quarts.
+export const BODIES = {
+  pebble: { d: "M20 9c10 0 17 6.2 17 14.3S29.6 36.5 20 36.5 3 31.3 3 23.3 10 9 20 9zM20.6 9.4c-.5-3.3 1.4-5.8 5-6.3.2 3.4-1.7 5.8-5 6.3z", eye: [24.2, 20.2] },
+  circle: { d: "M20 6a15 15 0 1 1 0 30 15 15 0 1 1 0-30z", eye: [24.4, 18.6] },
+  squircle: { d: "M20 5.5c12 0 15 3 15 15s-3 15-15 15-15-3-15-15 3-15 15-15z", eye: [24.6, 18] },
+  bean: { d: "M13.5 7.5c4.5 0 6.4 2.8 10 2.8 7 0 12.5 4.8 12.5 12.7 0 8-7.3 13.5-16 13.5S4 31 4 21.5C4 13.4 8 7.5 13.5 7.5z", eye: [24.4, 19.6] },
+  drop: { d: "M20 3.5c5 7 15 13 15 21.5a15 15 0 0 1-30 0C5 16.5 15 10.5 20 3.5z", eye: [23.6, 23.4] },
+  cloud: { d: "M10.5 34a7.2 7.2 0 0 1-2-14.1A9.6 9.6 0 0 1 20 10.2a9.4 9.4 0 0 1 12.4 8.8A7.6 7.6 0 0 1 30 34z", eye: [23.4, 24] },
+  capsule: { d: "M4 21.5C4 15.1 9.1 10 15.5 10h9C30.9 10 36 15.1 36 21.5S30.9 33 24.5 33h-9C9.1 33 4 27.9 4 21.5z", eye: [25.4, 19.8] },
+  dome: { d: "M5 33V21a15 15 0 0 1 30 0v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z", eye: [24.6, 18.6] },
+  hexagon: { d: roundedPoly(ring(6, 20, 21, 16.5), 4), eye: [24.2, 19] },
+  star: { d: roundedPoly(ring(5, 20, 22, 18, -90, 9.5), 2.6), eye: [21.6, 22] },
+  heart: { d: "M20 36C9.5 29 3.5 23 3.5 15.5c0-5.2 3.9-9 8.7-9 3.4 0 6 1.9 7.8 4.8 1.8-2.9 4.4-4.8 7.8-4.8 4.8 0 8.7 3.8 8.7 9C36.5 23 30.5 29 20 36z", eye: [23.6, 17.6] },
+  onigiri: { d: roundedPoly([[20, 4.5], [37, 34.5], [3, 34.5]], 7), eye: [22.6, 25] },
+  square: { d: "M12 6h16a7 7 0 0 1 7 7v16a7 7 0 0 1-7 7H12a7 7 0 0 1-7-7V13a7 7 0 0 1 7-7z", eye: [24.8, 17.6] },
+  leaf: { d: "M5.5 35C5 19.5 14.5 6.5 35 5c.9 20-11.2 30.6-29.5 30z", eye: [20.2, 22.6] },
+};
+export const bodyOf = (shape) => BODIES[shape] ?? BODIES.pebble;
+
+// Rétrocompatibilité : contour de la forme (découpages).
+export const shapeOutline = (shape) => `<path d="${bodyOf(shape).d}"/>`;
+
+// ── Visage ───────────────────────────────────────────────
+// Les traits sont des trous : noirs dans le masque, ils laissent voir le fond.
+// Chaque œil porte la classe `pok-eye` (clignement) ; l'humeur peut remplacer le style.
+const GAP = 3.6; // demi-écart entre les yeux
+
+export function eyeMarkup(style, mood = "available") {
+  const L = -GAP, R = GAP;
+  const oval = (x, rx = 1.8, ry = 2.7) => `<ellipse class="pok-eye" cx="${x}" cy="0" rx="${rx}" ry="${ry}"/>`;
+  const line = (x) => `<path d="M${x - 1.7} 0h3.4" fill="none" stroke-width="1.5" stroke-linecap="round"/>`;
+  switch (mood) {
+    case "offline":
+      return line(L) + line(R);
+    case "done":
+      return [L, R].map((x) => `<path d="M${x - 1.8} .9q1.8-2.6 3.6 0" fill="none" stroke-width="1.5" stroke-linecap="round"/>`).join("");
+    case "blocked":
+      return `<path d="M${L - 1.9} -1.2l3.6 1.3v1.4q-1.8 1.4-3.6-.6z"/><path d="M${R + 1.9} -1.2l-3.6 1.3v1.4q1.8 1.4 3.6-.6z"/>`;
+    case "waiting":
+      return `<g class="pok-lids">${oval(L, 1.7, 1.25)}${oval(R, 1.7, 1.25)}</g>`;
+  }
+  switch (style) {
+    case "dots":
+      return oval(L, 1.75, 1.75) + oval(R, 1.75, 1.75);
+    case "round":
+      return oval(L - 0.4, 2.4, 2.4) + oval(R + 0.4, 2.4, 2.4);
+    case "sleepy":
+      return oval(L, 1.9, 1.05) + oval(R, 1.9, 1.05);
+    case "visor":
+      return `<rect class="pok-eye" x="${L - 2}" y="-1.3" width="${2 * R + 4}" height="2.6" rx="1.3"/>`;
+    case "pixel":
+      return [L, R].map((x) => `<rect class="pok-eye" x="${x - 1.4}" y="-1.6" width="2.8" height="3.2" rx=".5"/>`).join("");
+    case "cyclops":
+      return `<ellipse class="pok-eye" cx="0" cy="0" rx="2.6" ry="2.8"/>`;
+    case "wink":
+      return oval(L) + line(R);
+    default:
+      return oval(L) + oval(R);
+  }
 }
 
-// Motif posé sur la couleur de fond. `uid` : préfixe des identifiants (dégradés, motifs).
+// Petite bouche sous les yeux, en creux aussi.
+export function mouthMarkup(mouth) {
+  const line = `fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"`;
+  switch (mouth) {
+    case "smile":
+      return `<path d="M-1.6 4.4q1.6 1.5 3.2 0" ${line}/>`;
+    case "grin":
+      return `<path d="M-2 4h4q-.4 2.4-2 2.4T-2 4z"/>`;
+    case "flat":
+      return `<path d="M-1.2 5h2.4" ${line}/>`;
+    case "o":
+      return `<ellipse cx="0" cy="5.2" rx="1" ry="1.2"/>`;
+    case "cat":
+      return `<path d="M-2 4.4q1 1 2 0q1 1 2 0" ${line}/>`;
+    case "smirk":
+      return `<path d="M-1.4 5.2q1.8.4 3-1.2" ${line}/>`;
+    default:
+      return "";
+  }
+}
+
+// Reflet doux optionnel (motifs « dégradé » et « halo ») ; les autres motifs restent unis.
+export function shadeLayer(pattern, d, uid) {
+  if (pattern !== "glow" && pattern !== "gradient") return "";
+  return `<defs><radialGradient id="${uid}l" cx=".3" cy=".22" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><path d="${d}" fill="url(#${uid}l)"/>`;
+}
+
+// Le visage est tourné : un léger penché vers la droite donne la vue de trois-quarts.
+export const faceTransform = (shape) => {
+  const [x, y] = bodyOf(shape).eye;
+  return `translate(${x} ${y}) rotate(-8)`;
+};
+
+// Personnage complet au repos, en texte (bannières, Discord, PDF).
+export function faceMarkup(config, _ink?, uid = "f") {
+  const body = bodyOf(config.shape);
+  const holes = `<g transform="${faceTransform(config.shape)}" fill="#000" stroke="#000">${eyeMarkup(config.eyes)}${mouthMarkup(config.mouth)}</g>`;
+  return `<mask id="${uid}m" maskUnits="userSpaceOnUse" x="-10" y="-10" width="60" height="60"><rect x="-10" y="-10" width="60" height="60" fill="#fff"/>${holes}</mask><g mask="url(#${uid}m)"><path d="${body.d}" fill="${config.color}"/>${shadeLayer(config.pattern, body.d, uid)}</g>`;
+}
+
+// Avatar complet, en texte. `full` : fond sombre plein cadre (Discord découpe en rond).
+export function avatarMarkup(config, ink, { full = false, size = 512, uid = "a" }: { full?: any; size?: any; uid?: any } = {}) {
+  if (full)
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1C1C1F"/><g transform="translate(5 4.5) scale(.75)">${faceMarkup(config, ink, uid)}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 40 40">${faceMarkup(config, ink, uid)}</svg>`;
+}
+
+// Motif plein cadre (bannière « sobre »).
 export function patternLayer(pattern, uid = "p") {
   switch (pattern) {
     case "gradient":
@@ -70,108 +212,6 @@ export function patternLayer(pattern, uid = "p") {
     default:
       return "";
   }
-}
-
-// Yeux au repos, sans couleur : le parent leur donne `fill` (et l'animation selon l'humeur).
-export function eyeShapes(style) {
-  switch (style) {
-    case "dots":
-      return '<circle cx="14.25" cy="19" r="2.6"/><circle cx="25.75" cy="19" r="2.6"/>';
-    case "round":
-      return '<circle cx="14" cy="19" r="3.9"/><circle cx="26" cy="19" r="3.9"/>';
-    case "sleepy":
-      return '<rect x="11" y="18" width="6.5" height="3.2" rx="1.6"/><rect x="22.5" y="18" width="6.5" height="3.2" rx="1.6"/>';
-    case "visor":
-      return '<rect x="9.5" y="15.5" width="21" height="6.5" rx="3.25"/>';
-    case "pixel":
-      return '<rect x="11.5" y="15.5" width="5.5" height="6.5" rx="0.8"/><rect x="23" y="15.5" width="5.5" height="6.5" rx="0.8"/>';
-    case "cyclops":
-      return '<circle cx="20" cy="19" r="4.6"/>';
-    case "wink":
-      return '<rect x="12" y="14" width="4.5" height="10" rx="2.25"/><rect x="22.5" y="18" width="6.5" height="3.2" rx="1.6"/>';
-    default:
-      return '<rect x="12" y="14" width="4.5" height="10" rx="2.25"/><rect x="23.5" y="14" width="4.5" height="10" rx="2.25"/>';
-  }
-}
-
-export function mouthShape(mouth, ink) {
-  const line = `fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"`;
-  switch (mouth) {
-    case "smile":
-      return `<path d="M16 28.2q4 3.4 8 0" ${line}/>`;
-    case "grin":
-      return `<path d="M14.8 27.6h10.4q-1 5-5.2 5t-5.2-5z" fill="${ink}"/>`;
-    case "flat":
-      return `<path d="M17 29.4h6" ${line}/>`;
-    case "o":
-      return `<circle cx="20" cy="29.6" r="1.9" fill="${ink}"/>`;
-    case "cat":
-      return `<path d="M15.6 28.4q2.2 2.2 4.4 0q2.2 2.2 4.4 0" ${line}/>`;
-    case "smirk":
-      return `<path d="M17 30q4 .6 6.6-2.2" ${line}/>`;
-    default:
-      return "";
-  }
-}
-
-// Accessoire en trois couches : `inside` (découpé par la forme, derrière les yeux),
-// `above` (au-dessus de la tête, non découpé) et `front` (devant les yeux).
-export function accessoryLayers(kind, ink) {
-  const empty = { inside: "", above: "", front: "" };
-  switch (kind) {
-    case "glasses":
-      return { ...empty, front: `<g fill="none" stroke="${ink}" stroke-width="1.6" opacity="0.9"><rect x="9" y="12.5" width="10.5" height="13" rx="4"/><rect x="20.5" y="12.5" width="10.5" height="13" rx="4"/><path d="M19.5 17.5h1"/></g>` };
-    case "antenna":
-      return { ...empty, above: `<path d="M20 9.5V5.5" stroke="${ink}" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/><circle cx="20" cy="4.5" r="2.4" fill="${ink}" opacity="0.85"/>` };
-    case "cap":
-      return { ...empty, inside: '<path d="M0 11.5C3 4.5 10 1 20 1s17 3.5 20 10.5z" fill="#000" opacity="0.28"/><rect x="20" y="9.5" width="20" height="3" rx="1.5" fill="#000" opacity="0.38"/>' };
-    case "headphones":
-      return {
-        ...empty,
-        front: `<path d="M6 21a14 14 0 0 1 28 0" fill="none" stroke="${ink}" stroke-width="2" opacity="0.85"/><rect x="3" y="18" width="5.5" height="10" rx="2.5" fill="${ink}" opacity="0.9"/><rect x="31.5" y="18" width="5.5" height="10" rx="2.5" fill="${ink}" opacity="0.9"/>`,
-      };
-    case "crown":
-      return { ...empty, above: `<path d="M11.5 10.5 10 3l5 4 5-5.5 5 5.5 5-4-1.5 7.5z" fill="${GOLD}" stroke="${ink}" stroke-width="0.9" stroke-linejoin="round"/>` };
-    case "halo":
-      return { ...empty, above: `<ellipse cx="20" cy="4" rx="8.5" ry="2.4" fill="none" stroke="${GOLD}" stroke-width="2"/>` };
-    case "horns":
-      return { ...empty, above: `<path d="M7.5 10.5 9.5 2l5 6.5zM32.5 10.5 30.5 2l-5 6.5z" fill="${ink}" opacity="0.8" stroke-linejoin="round"/>` };
-    case "bow":
-      return { ...empty, above: `<g fill="${ink}" opacity="0.88"><path d="M31 7.5 25.5 3.8v7.4zM31 7.5l5.5-3.7v7.4z"/><circle cx="31" cy="7.5" r="1.7"/></g>` };
-    case "monocle":
-      return { ...empty, front: `<g fill="none" stroke="${ink}" stroke-width="1.5" opacity="0.9"><circle cx="25.75" cy="19" r="5.6"/><path d="M31.2 20.5q1.6 6-1.4 11"/></g>` };
-    case "mustache":
-      return { ...empty, front: `<path d="M20 27.6c-1.8-2.3-5.6-2.3-7.3.3 2.6-.3 4.8.5 7.3 1.4 2.5-.9 4.7-1.7 7.3-1.4-1.7-2.6-5.5-2.6-7.3-.3z" fill="${ink}"/>` };
-    case "headband":
-      return { ...empty, inside: '<rect y="8" width="40" height="3.6" fill="#000" opacity="0.3"/><path d="M33 9.8l5-3.4v6.8z" fill="#000" opacity="0.3"/>' };
-    case "beanie":
-      return {
-        ...empty,
-        inside: '<path d="M0 12.5C2 4 10 0 20 0s18 4 20 12.5z" fill="#000" opacity="0.26"/><rect y="9.5" width="40" height="3.5" fill="#000" opacity="0.36"/>',
-        above: `<circle cx="20" cy="2.2" r="2.4" fill="${ink}" opacity="0.8"/>`,
-      };
-    case "scarf":
-      return { ...empty, inside: '<rect y="33" width="40" height="7" fill="#000" opacity="0.3"/><rect x="25" y="33" width="5" height="7" fill="#000" opacity="0.18"/>' };
-    default:
-      return empty;
-  }
-}
-
-// Visage complet au repos (forme découpée, fond, motif, yeux, bouche, accessoire) dans le repère 40×40.
-export function faceMarkup(config, ink, uid = "f") {
-  const acc = accessoryLayers(config.accessory, ink);
-  return `<clipPath id="${uid}c">${shapeOutline(config.shape)}</clipPath><g clip-path="url(#${uid}c)"><rect width="40" height="40" fill="${config.color}"/>${patternLayer(config.pattern, uid)}${acc.inside}</g>${acc.above}<g fill="${ink}">${eyeShapes(config.eyes)}</g>${mouthShape(config.mouth, ink)}${acc.front}`;
-}
-
-// Avatar complet au repos, en texte (Discord, exports). `full` : fond plein cadre, visage réduit
-// pour rester entier une fois découpé en rond par Discord.
-export function avatarMarkup(config, ink, { full = false, size = 512, uid = "a" }: { full?: any; size?: any; uid?: any } = {}) {
-  const acc = accessoryLayers(config.accessory, ink);
-  if (full) {
-    const face = `${acc.above}<g fill="${ink}">${eyeShapes(config.eyes)}</g>${mouthShape(config.mouth, ink)}${acc.front}`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 40 40"><rect width="40" height="40" fill="${config.color}"/>${patternLayer(config.pattern, uid)}<g transform="translate(2 2.5) scale(0.9)">${acc.inside}${face}</g></svg>`;
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 40 40">${faceMarkup(config, ink, uid)}</svg>`;
 }
 
 // ── Bannières (profil Discord, 5:2) ──────────────────────

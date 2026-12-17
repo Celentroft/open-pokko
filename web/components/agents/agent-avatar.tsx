@@ -1,8 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { accessoryLayers, eyeShapes, mouthShape, patternLayer, shapeOutline } from "@/lib/avatar";
-import { readableOn } from "@/lib/theme";
+import { bodyOf, eyeMarkup, faceTransform, mouthMarkup, shadeLayer } from "@/lib/avatar";
 import { TONE_DOT } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
@@ -11,54 +10,41 @@ const seed = (id = "") => [...String(id)].reduce((a, c) => (a * 31 + c.charCodeA
 
 const svg = (markup) => ({ dangerouslySetInnerHTML: { __html: markup } });
 
-// Les yeux gardent le style choisi ; certaines humeurs ont une expression commune à tous.
-function Eyes({ mood, ink, delay, style }: { mood?: any; ink?: any; delay?: any; style?: any }) {
-  const shapes = eyeShapes(style);
-  switch (mood) {
-    case "offline":
-      return <path d="M11 19h6M23 19h6" stroke={ink} strokeWidth="2.5" strokeLinecap="round" />;
-    case "done":
-      return <path d="M11 21l3.25-3.5L17.5 21M22.5 21l3.25-3.5L29 21" fill="none" stroke={ink} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />;
-    case "blocked":
-      return (
-        <g fill={ink}>
-          <path d="M10.5 11.5l7 2.5M29.5 11.5l-7 2.5" stroke={ink} strokeWidth="2.2" strokeLinecap="round" />
-          <g transform="translate(0 2.5)" {...svg(shapes)} />
-        </g>
-      );
-    case "waiting":
-      return <g fill={ink} className="origin-[20px_21px] motion-safe:animate-[breathe_3s_ease-in-out_infinite]" style={{ transform: "scaleY(0.5)" }} {...svg(shapes)} />;
-    case "thinking":
-      return <g fill={ink} className="motion-safe:animate-[ponder_2.4s_ease-in-out_infinite]" style={{ transform: "translate(0,-2px)" }} {...svg(shapes)} />;
-    case "working":
-      return <g fill={ink} className="motion-safe:animate-[look_1.8s_ease-in-out_infinite]" {...svg(shapes)} />;
-    default:
-      return <g fill={ink} className="origin-[20px_19px] motion-safe:animate-[blink_5s_infinite]" style={{ animationDelay: `-${delay}ms` }} {...svg(shapes)} />;
-  }
-}
+// Le regard porte l'humeur : coup d'œil au repos, yeux en l'air quand il réfléchit,
+// balayage quand il travaille (animations `pok-gaze-*` de globals.css).
+const GAZE = { available: "pok-gaze-idle", thinking: "pok-gaze-think", working: "pok-gaze-scan", waiting: "pok-gaze-wait" };
 
-// Visage géométrique : forme, motif, yeux, bouche et accessoire (banque de lib/avatar.js) ;
-// le corps et les yeux portent l'état (animations `pok-*` de globals.css). `mood` : available | thinking | working | waiting | blocked | done | offline
+// Petit personnage : une forme pleine de sa couleur, des yeux découpés dedans (on voit le fond),
+// tournés de trois-quarts. Le corps et le regard portent l'état.
+// `mood` : available | thinking | working | waiting | blocked | done | offline
 export function AgentAvatar({ agent, size = 40, mood, tone, className }: { agent?: any; size?: any; mood?: any; tone?: any; className?: string }) {
   const uid = useId().replace(/:/g, "");
   const state = mood ?? (agent.paused || agent.offline ? "offline" : "available");
   const offline = state === "offline";
-  const ink = readableOn(agent.color);
-  const delay = seed(agent.id ?? agent.name) % 5000;
-  const acc = accessoryLayers(agent.accessory, ink);
+  const delay = seed(agent.id ?? agent.name) % 6000;
+  const body = bodyOf(agent.shape);
+  const face = eyeMarkup(agent.eyes, state) + (state === "offline" || state === "blocked" ? "" : mouthMarkup(agent.mouth));
 
   return (
-    <span className={cn("relative inline-grid shrink-0", className)} style={{ width: size, height: size }}>
-      <svg aria-hidden width={size} height={size} viewBox="0 0 40 40" className={cn("pok-body overflow-visible", `pok-${state}`, offline && "opacity-60 saturate-0")} style={{ animationDelay: state === "available" ? `-${delay}ms` : undefined }}>
-        <clipPath id={`${uid}c`} {...svg(shapeOutline(agent.shape))} />
-        <g clipPath={`url(#${uid}c)`}>
-          <rect width="40" height="40" fill={agent.color} />
-          <g {...svg(patternLayer(agent.pattern, uid) + acc.inside)} />
+    <span className={cn("pok-avatar relative inline-grid shrink-0", className)} style={{ width: size, height: size }}>
+      <svg
+        aria-hidden
+        width={size}
+        height={size}
+        viewBox="0 0 40 40"
+        className={cn("pok-body overflow-visible", `pok-${state}`, offline && "opacity-55 saturate-0")}
+        style={{ animationDelay: state === "available" ? `-${delay}ms` : undefined, ["--pok-delay" as any]: `-${delay}ms` }}
+      >
+        <mask id={`${uid}m`} maskUnits="userSpaceOnUse" x="-10" y="-10" width="60" height="60">
+          <rect x="-10" y="-10" width="60" height="60" fill="#fff" />
+          <g transform={faceTransform(agent.shape)}>
+            <g className={GAZE[state]} fill="#000" stroke="#000" {...svg(face)} />
+          </g>
+        </mask>
+        <g mask={`url(#${uid}m)`}>
+          <path d={body.d} fill={agent.color} />
+          <g {...svg(shadeLayer(agent.pattern, body.d, uid))} />
         </g>
-        {acc.above && <g {...svg(acc.above)} />}
-        <Eyes mood={state} ink={ink} delay={delay} style={agent.eyes} />
-        {agent.mouth && agent.mouth !== "none" && <g {...svg(mouthShape(agent.mouth, ink))} />}
-        {acc.front && <g {...svg(acc.front)} />}
       </svg>
       {state === "blocked" && !tone && (
         <span aria-hidden className="absolute -right-0.5 -top-0.5 rounded-full bg-[#F59E0B] ring-2 ring-background" style={{ width: Math.max(6, Math.round(size * 0.22)), height: Math.max(6, Math.round(size * 0.22)) }} />

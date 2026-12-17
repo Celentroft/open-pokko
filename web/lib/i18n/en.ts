@@ -2,6 +2,18 @@
 // Les phrases écrites par le serveur sont dans en-server.ts.
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
+  "Rendu": "Finish",
+  "Mat": "Matte",
+  "Brillant": "Glossy",
+  "Haricot": "Bean",
+  "Goutte": "Drop",
+  "Nuage": "Cloud",
+  "Gélule": "Capsule",
+  "Dôme": "Dome",
+  "Gemme": "Gem",
+  "Étoile": "Star",
+  "Cœur": "Heart",
+  "Onigiri": "Onigiri",
   "Mode secours · {0} i/s": "Fallback mode · {0} fps",
   "En direct": "Live",
   "Ouvrir dans un nouvel onglet": "Open in a new tab",
