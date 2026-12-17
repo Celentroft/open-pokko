@@ -1141,3 +1141,10 @@ test("un résultat d'agenda devient une frise, d'où qu'il vienne", async () => 
   assert.equal(agendaView("send_mail", google), null);
   assert.equal(agendaView("list_events", "Aucun événement sur cette période."), null);
 });
+
+test("l'aperçu d'un mail perd le bandeau d'Outlook et les adresses de liens", async () => {
+  const { cleanPreview } = await import("@/lib/server/result-views");
+  assert.equal(cleanPreview("You don't often get email from dsi@juniortaker.com. [https://aka.ms/LearnAboutSenderIdentification] Learn why this is important Finalisez votre compte"), "Finalisez votre compte");
+  assert.equal(cleanPreview("You don't often get email from matis@x.com. Learn why this is important<https://aka.ms/LearnAboutSenderIdentification> Vous êtes accepté(e)"), "Vous êtes accepté(e)");
+  assert.equal(cleanPreview("Bonjour,\n  voici le lien https://exemple.fr/a?b=1 merci"), "Bonjour, voici le lien merci");
+});

@@ -280,8 +280,9 @@ export async function runTool(call, context) {
     }
     // `view` : données d'affichage propres à l'outil (ex. la consultation d'un collègue).
     // `image` : une capture d'écran que le modèle doit voir.
-    const { data, lines, view, image } = await tool.run(args, context);
-    return { view: { ...base, ...view, ok: true, lines, ms: Date.now() - started }, result: JSON.stringify(data), image };
+    // `last` : l'affichage est la réponse, le Pok ne parle pas après (« check mes mails »).
+    const { data, lines, view, image, last } = await tool.run(args, context);
+    return { view: { ...base, ...view, ok: true, lines, ms: Date.now() - started }, result: JSON.stringify(data), image, last: !!last };
   } catch (error) {
     return failed(error.message);
   }

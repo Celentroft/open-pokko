@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Paperclip, TriangleAlert } from "lucide-react";
+import { AtSign, ChevronDown, Copy, MailOpen, Paperclip, Reply, Search, Sparkles, TriangleAlert } from "lucide-react";
 import { copyText, useToast } from "@/components/ui/feedback";
+import { ContextMenu, type MenuItem } from "@/components/ui/menu";
 import { clock, dayLabel, shortDate } from "@/lib/format";
 import { language, t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -58,24 +59,23 @@ function Suggestions({ items, onPick }: { items: string[]; onPick?: (text: strin
   );
 }
 
-function Mail({ mail, onPick }: { mail: MailItem; onPick?: (text: string) => void }) {
-  const toast = useToast();
-  const about = `${mail.from} « ${mail.subject} »`;
-  const actions: [string, () => void][] = mail.code
-    ? [[t("Copier le code"), async () => (await copyText(mail.code)) && toast(t("Code copié"), { detail: mail.code })]]
-    : onPick
-      ? [
-          [t("Lire"), () => onPick(t("Lis-moi le mail de {0}", about))],
-          ...(mail.group === "news" ? [] : ([[t("Répondre"), () => onPick(t("Prépare une réponse au mail de {0}", about))]] as [string, () => void][])),
-        ]
-      : [];
+function Mail({ mail, onMenu }: { mail: MailItem; onMenu: (mail: MailItem, x: number, y: number, el: HTMLElement) => void }) {
   return (
-    <li className="group/mail relative">
+    <li className="relative">
       <button
         type="button"
-        disabled={!onPick && !mail.code}
-        onClick={actions[0]?.[1]}
-        className="grid w-full grid-cols-[30px_1fr_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 text-left hover:bg-accent/40 disabled:cursor-default"
+        onClick={(e) => onMenu(mail, e.clientX, e.clientY, e.currentTarget)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onMenu(mail, e.clientX, e.clientY, e.currentTarget);
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
+          e.preventDefault();
+          const box = e.currentTarget.getBoundingClientRect();
+          onMenu(mail, box.left + 40, box.bottom, e.currentTarget);
+        }}
+        className="grid w-full grid-cols-[30px_1fr_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 text-left hover:bg-accent/40"
       >
         {mail.unread && <span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-brand" aria-label={t("Non lu")} />}
         <span className="row-span-2 grid size-[30px] place-items-center rounded-full text-caption font-semibold text-black" style={{ background: tint(mail.address || mail.from) }} aria-hidden>
@@ -95,17 +95,31 @@ function Mail({ mail, onPick }: { mail: MailItem; onPick?: (text: string) => voi
         </span>
         <span className="col-start-2 min-w-0 truncate text-caption text-ink-3 max-sm:hidden">{mail.preview}</span>
       </button>
-      {actions.length > 0 && (
-        <span className="absolute right-3 top-1/2 hidden -translate-y-1/2 gap-1 rounded-[9px] bg-popover p-0.5 shadow-sm ring-1 ring-border-strong sm:group-hover/mail:flex">
-          {actions.map(([label, act]) => <button key={label} type="button" onClick={act} className="rounded-[6px] px-2 py-1 text-caption text-ink-2 hover:bg-accent hover:text-foreground">{label}</button>)}
-        </span>
-      )}
     </li>
   );
 }
 
 export function MailCard({ mails, onPick }: { mails: Mails; onPick?: (text: string) => void }) {
   const [closed, setClosed] = useState<Record<string, boolean>>({ news: true });
+  const [menu, setMenu] = useState<{ mail: MailItem; x: number; y: number; returnFocus: HTMLElement } | null>(null);
+  const toast = useToast();
+  // Un clic sur un mail : on demande au Pok de s'en occuper, comme si on l'avait écrit.
+  const actions = (mail: MailItem): MenuItem[] => {
+    const about = `${mail.from} « ${mail.subject} »`;
+    const ask = (text: string) => onPick?.(text);
+    return [
+      ...(mail.code ? [{ label: t("Copier le code {0}", mail.code), icon: Copy, onSelect: async () => (await copyText(mail.code)) && toast(t("Code copié"), { detail: mail.code }) }] : []),
+      ...(onPick
+        ? [
+            { label: t("Résume-moi ce mail"), icon: Sparkles, onSelect: () => ask(t("Résume-moi le mail de {0}", about)) },
+            { label: t("Lis-le en entier"), icon: MailOpen, onSelect: () => ask(t("Lis-moi le mail de {0} en entier", about)) },
+            ...(mail.group === "news" ? [] : [{ label: t("Prépare une réponse"), icon: Reply, onSelect: () => ask(t("Prépare une réponse au mail de {0}", about)) }]),
+            { label: t("Les autres mails de {0}", mail.from), icon: Search, onSelect: () => ask(t("Montre-moi les autres mails de {0}", mail.address || mail.from)) },
+          ]
+        : []),
+      ...(mail.address ? ["separator" as const, { label: t("Copier l’adresse"), icon: AtSign, onSelect: async () => (await copyText(mail.address)) && toast(t("Adresse copiée"), { detail: mail.address }) }] : []),
+    ];
+  };
   const items = mails.items ?? [];
   const unread = items.filter((m) => m.unread).length;
   const count = (group: string) => items.filter((m) => m.group === group).length;
@@ -127,9 +141,10 @@ export function MailCard({ mails, onPick }: { mails: Mails; onPick?: (text: stri
             {g.label} <span className="font-medium normal-case tracking-normal">· {count(g.id)}</span>
             <ChevronDown size={13} className={cn("ml-auto transition-transform", closed[g.id] && "-rotate-90")} aria-hidden />
           </button>
-          {!closed[g.id] && <ul>{items.filter((m) => m.group === g.id).map((m) => <Mail key={m.id || `${m.from}${m.date}`} mail={m} onPick={onPick} />)}</ul>}
+          {!closed[g.id] && <ul>{items.filter((m) => m.group === g.id).map((m) => <Mail key={m.id || `${m.from}${m.date}`} mail={m} onMenu={(mail, x, y, el) => setMenu({ mail, x, y, returnFocus: el })} />)}</ul>}
         </section>
       ))}
+      <ContextMenu point={menu} label={menu ? menu.mail.subject : undefined} items={menu ? actions(menu.mail) : []} onClose={() => setMenu(null)} />
       <Suggestions
         onPick={onPick}
         items={[

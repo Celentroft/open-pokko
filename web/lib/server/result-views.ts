@@ -14,6 +14,20 @@ export function sender(from: string) {
   return { name: (name && name !== address ? name : address.split("@")[0]) || text || "?", address };
 }
 
+// L'aperçu d'un mail sans le bandeau d'Outlook (« You don't often get email from… ») ni les adresses de liens.
+export function cleanPreview(text: string) {
+  return String(text ?? "")
+    .replace(/\s+/g, " ")
+    .replace(/you don['’]t often get email from \S+\.?/gi, "")
+    .replace(/vous ne recevez pas souvent (de )?(courriers?|e-?mails?) (de|from) \S+\.?/gi, "")
+    .replace(/(learn why this is important|d[ée]couvrez pourquoi (ceci|cela) est important|pourquoi (ceci|cela|c['’]est) (est )?important)/gi, "")
+    .replace(/<https?:\/\/[^>\s]*>|\[https?:\/\/[^\]\s]*\]|\(https?:\/\/[^)\s]*\)/g, "")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.:,;-]+/, "")
+    .trim();
+}
+
 const AMOUNT = /(?:(\d{1,3}(?:[  .]\d{3})*,\d{2}|\d+[.,]\d{2}|\d+)\s?(€|EUR\b)|(€|\$|£)\s?(\d+(?:[.,]\d{2})?))/i;
 const BILL = /factur|invoice|re[çc]u\b|receipt|commande|order|livraison|livr[ée]|colis|exp[ée]di|paiement|payment|pr[ée]l[èe]vement|abonnement|subscription|remboursement|refund|ticket de caisse/i;
 const BULK = /no-?reply|newsletter|news(letter)?@|marketing|promo|mailing|notifications?@|digest|info@|hello@|bonjour@/i;
@@ -41,7 +55,7 @@ export function mailView(mails: any[], { query, total }: { query?: string; total
       address: who.address.slice(0, 120),
       subject: String(m.subject ?? "").slice(0, 200) || "(sans objet)",
       date: Number(m.date) > 1e12 ? Number(m.date) : Number(m.date) * 1000,
-      preview: String(m.preview ?? "").replace(/\s+/g, " ").slice(0, 220),
+      preview: cleanPreview(m.preview).slice(0, 220),
       ...sorted,
       ...(typeof m.unread === "boolean" ? { unread: m.unread } : {}),
       ...(m.attachments ? { attachments: Number(m.attachments) } : {}),

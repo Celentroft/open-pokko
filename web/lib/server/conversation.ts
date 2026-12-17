@@ -354,9 +354,12 @@ export async function startConversation({ user, row, text, signal, via = "web", 
         // Une action attend toujours l'utilisateur : la réponse s'arrête là.
         let stuck = false;
         let screen = null;
+        // Tous les outils du tour ont affiché leur réponse eux-mêmes : le Pok n'a rien à ajouter.
+        let shown = true;
         for (const call of calls) {
           const signature = `${call.name} ${call.arguments}`;
           if (stuck || refused.has(signature)) {
+            shown = false;
             const note = stuck ? "Pas lancé : une action attend encore l'utilisateur." : "L'utilisateur a déjà refusé cette action.";
             messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ error: note }) });
             continue;
@@ -365,6 +368,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
           // progress : un outil long (discussion entre Poks) s'affiche au fur et à mesure.
           const progress = (view) => emit({ type: "tool_progress", id: call.id, view });
           const done: any = await runTool(call, { user, row, config, via, signal, progress, ...extra });
+          shown &&= !!done.last;
           reply.tools.push(done.view);
           if (call.name.startsWith("computer_web_") || call.name.startsWith("outil_") || call.name === "connector_connect") {
             browsed = true;
@@ -452,6 +456,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
           }
           break;
         }
+        if (shown && !stuck) break;
         if (round + 1 >= (reply.tools.some((t: any) => t.browser) ? MAX_DESKTOP_ROUNDS : MAX_ROUNDS)) break;
         current = null;
       }
