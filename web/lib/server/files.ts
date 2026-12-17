@@ -130,7 +130,8 @@ const textOf = async (name: string, bytes: Buffer) => (await readPages(name, byt
 const readable = (text: string) => text.replace(/\f/g, "\n\n");
 
 // Lit et vérifie tous les fichiers avant d'en enregistrer un seul.
-export async function saveFiles(userId: number, agentId: string, uploads: Upload[]): Promise<FileRef[]> {
+// keep : un fichier sans texte lisible (PDF scanné) est gardé quand même, pour être téléchargé.
+export async function saveFiles(userId: number, agentId: string, uploads: Upload[], { keep = false } = {}): Promise<FileRef[]> {
   if (uploads.length > MAX_FILES) throw new Error(`${MAX_FILES} fichiers au maximum par message.`);
   const read = [];
   for (const upload of uploads) {
@@ -144,11 +145,13 @@ export async function saveFiles(userId: number, agentId: string, uploads: Upload
       try {
         text = (await textOf(name, bytes)).slice(0, MAX_TEXT);
       } catch (error) {
-        throw new Error(`Impossible de lire « ${name} » : ${error.message}.`);
+        if (!keep) throw new Error(`Impossible de lire « ${name} » : ${error.message}.`);
+        text = `(Texte illisible : ${error.message}.)`;
       }
     }
     const original = image ? null : documentType(name, bytes);
-    read.push({ id: randomUUID(), name, kind: image ? ("image" as const) : ("text" as const), mime: image ?? original ?? "text/plain", text, data: image || original ? bytes : null });
+    const unreadable = keep && text?.startsWith("(Texte illisible");
+    read.push({ id: randomUUID(), name, kind: image ? ("image" as const) : ("text" as const), mime: image ?? original ?? (unreadable ? "application/octet-stream" : "text/plain"), text, data: image || original || keep ? bytes : null });
   }
   const insert = db().prepare("INSERT INTO files (id, user_id, agent_id, name, kind, mime, text, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
   for (const f of read) insert.run(f.id, userId, agentId, f.name, f.kind, f.mime, f.text, f.data, Date.now());

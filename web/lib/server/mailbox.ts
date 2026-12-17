@@ -252,7 +252,7 @@ export const MAIL_TOOLS: Record<string, any> = {
         if (/Action inconnue/.test(error.message)) throw new Error("Le terrier doit être mis à jour pour lire les pièces jointes.");
         throw error;
       });
-      const [saved] = await saveFiles(context.user.id, context.row.id, [{ name: file.name, data: file.base64 } as any]);
+      const [saved] = await saveFiles(context.user.id, context.row.id, [{ name: file.name, data: file.base64 } as any], { keep: true });
       return {
         data: { status: "received", file: file.name, type: file.type, bytes: file.size, next: "L'utilisateur voit le fichier sous ta réponse, avec un bouton pour le télécharger. Pour en connaître le contenu : read_file." },
         view: { file: { id: saved.id, name: file.name, size: file.size } },

@@ -345,6 +345,11 @@ test("documents : mis à jour, gardés depuis le chat, emportés dans un .pok", 
   // Le PDF d'origine est gardé octet pour octet : c'est lui qui se télécharge, pas son texte.
   const stored = db().prepare("SELECT mime, data FROM files WHERE id = ?").get(file.id) as any;
   assert.deepEqual([stored.mime, Buffer.from(stored.data).equals(original)], ["application/pdf", true]);
+  // Une pièce jointe sans texte lisible (un scan) se garde quand même, pour être téléchargée.
+  const scan = Buffer.from("%PDF-1.4 scan");
+  await assert.rejects(saveFiles(ines, pip, [{ name: "scan.pdf", data: scan.toString("base64") } as any]));
+  const [kept1] = await saveFiles(ines, pip, [{ name: "scan.pdf", data: scan.toString("base64") } as any], { keep: true });
+  assert.ok(Buffer.from((db().prepare("SELECT data FROM files WHERE id = ?").get(kept1.id) as any).data).equals(scan));
   const kept = keepFile(ines, file.id, { agents: [pip] });
   assert.deepEqual([kept.pages, pageText(kept.id, 2)], [2, "Les seismes"]);
   assert.throws(() => keepFile(hugo, file.id, {}));
