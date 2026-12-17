@@ -27,7 +27,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // Google demandent (elle ne se coche plus après coup : les anciens clients sont remplacés).
 type App = { clientId: string; clientSecret: string; project: string; agent?: boolean };
 // Un geste connu : cliquer ou remplir l'élément d'une sorte donnée, désigné par son nom.
-type Move = { kind: string; name: RegExp; type?: "app" | "email"; text?: string; enter?: boolean };
+// when : le geste n'est fait que si la page le demande (sinon il est sauté).
+type Move = { kind: string; name: RegExp; type?: "app" | "email"; text?: string; enter?: boolean; when?: (page: any) => boolean };
 type Step = {
   id: string;
   url: (project: string) => string;
@@ -80,7 +81,26 @@ const CONSENT: Step = {
     click("bouton", /^continue$/i),
     click("bouton", /^create$/i),
   ],
-  done: (page) => /OAuth configuration created|Create OAuth client/i.test(page.text),
+  // Ou déjà configuré (un essai précédent) : la page d'accueil montre alors ses graphiques, sans « Get started ».
+  done: (page) => /OAuth configuration created|Create OAuth client/i.test(page.text) || (page.address.includes("/auth/overview") && /Metrics|Traffic/i.test(page.text) && !has(page, "Get started")),
+};
+// La page « Branding » complète : sans elle, Google refuse de publier (« complete your configuration on the
+// Branding page »). Utile surtout quand un essai précédent s'est arrêté en route.
+const BRANDING: Step = {
+  id: "branding",
+  url: (project) => `${CONSOLE}/auth/branding?hl=en&project=${project}`,
+  goal: "Compléter la page Branding : nom de l'application « Open-Pokko », e-mail d'assistance (celui de l'utilisateur), e-mail de contact du développeur (le même) s'il manque, puis « Save ».",
+  moves: [
+    write(/^app name/i),
+    click("liste", /user support email/i),
+    click("choix", /@/),
+    { ...write(/text field for emails/i, "email"), enter: true, when: (page) => !has(page, "Click to remove email") },
+    click("bouton", /^save$/i),
+  ],
+  // Rien à enregistrer et l'e-mail de contact déjà là : c'est complet.
+  done: (page) => page.address.includes("/auth/branding") && has(page, "Click to remove email") && !has(page, "Save") && has(page, "Add domain"),
+  settle: true,
+  patience: 90_000,
 };
 const PUBLISH: Step = {
   id: "publish",
@@ -191,7 +211,9 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
   if (computer.burrow) await job("web_signin_wait", { close: true }, 30_000).catch(() => {});
 
   let app = saved(userId);
-  let project = app?.project ?? "";
+  // Le projet d'un essai précédent qui s'est arrêté en route : on reprend dedans au lieu d'en recréer un.
+  const started = getSetting(`google_project_${userId}`, "");
+  let project = app?.project ?? started;
   const found: { id?: string; secret?: string } = {};
 
   // Ce qui s'est passé, pour comprendre où ça coince quand Google change ses pages.
@@ -258,6 +280,7 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
       if (step.settle && !todo.length) return finished("gestes faits");
 
       const elements = (page.elements ?? []).map((e: string) => e.match(ELEMENT)).filter(Boolean);
+      for (const move of [...todo]) if (move.when && !move.when(page)) todo.splice(todo.indexOf(move), 1);
       let acted = false;
       // Le premier geste connu dont l'élément est à l'écran.
       for (const [i, move] of todo.entries()) {
@@ -307,11 +330,12 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
   const mcps = [...new Set(services.map((s) => s.mcpApi))].filter((api) => !apis.includes(api));
   const enables = [...(services.some((s) => s.billing) ? [BILLING] : []), ...apis.map((api) => enable(api)), ...mcps.map((api) => enable(api, 60_000)), ...(ids.includes("google-chat") ? [CHAT_APP] : [])];
   // Un ancien client, créé avant les serveurs MCP : on en crée un nouveau dans le même projet.
-  const steps = !app ? [PROJECT, ...enables, CONSENT, PUBLISH, CLIENT] : app.agent ? enables : [...enables, CLIENT];
+  const steps = !app ? [...(started ? [] : [PROJECT]), ...enables, CONSENT, BRANDING, PUBLISH, CLIENT] : app.agent ? enables : [...enables, CLIENT];
   for (const [i, step] of steps.entries()) {
     const number = `${i + 1} sur ${steps.length + 1}`;
     if (step === PUBLISH) await openAccess(number);
     else await walk(step, number);
+    if (step === PROJECT && project) setSetting(`google_project_${userId}`, project);
   }
   if (!app?.agent) {
     app = { clientId: found.id, clientSecret: found.secret, project, agent: true };
