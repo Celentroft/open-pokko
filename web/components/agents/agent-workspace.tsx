@@ -11,6 +11,7 @@ import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { speakAloud, stopSpeaking, useVoiceStatus } from "@/components/agents/voice";
 import { setChatBusy, takeSpoken } from "@/components/agents/hands-free";
 import { ChartCard } from "@/components/agents/chart-card";
+import { WeatherCard } from "@/components/agents/weather-card";
 import { KpiCards } from "@/components/agents/kpi-cards";
 import { AgendaCard, MailCard } from "@/components/agents/result-cards";
 import { TableCard } from "@/components/agents/table-card";
@@ -386,7 +387,7 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
   const asking = streaming && message.approvals?.some((id) => approvals.find((a) => a.id === id)?.status === "pending");
   const stopped = message.error === "Réponse arrêtée.";
   // Une discussion ou un collègue consulté ont leur propre affichage : pas besoin de la ligne d'outil en plus.
-  const chips = tools.filter((t) => !t.discussion && !t.chart && !t.kpis && !t.table && !t.mails && !t.agenda && !t.file && !t.choices && !eventOf(t));
+  const chips = tools.filter((t) => !t.discussion && !t.chart && !t.kpis && !t.table && !t.mails && !t.agenda && !t.weather && !t.file && !t.choices && !eventOf(t));
   const choices = onPick && !streaming ? tools.findLast((t) => t.choices)?.choices : null;
   const events = tools.map(eventOf).filter(Boolean);
   const people = [agent, ...agents.filter((a) => a.id !== agent.id)];
@@ -406,6 +407,7 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
           {label} <CalendarClock size={13} aria-hidden /> <span className="font-medium text-foreground">{detail}</span>
         </Separator>
       ))}
+      {tools.filter((t) => t.weather).map((t, i) => <WeatherCard key={i} weather={t.weather} />)}
       {tools.filter((t) => t.kpis).map((t, i) => <KpiCards key={i} items={t.kpis} />)}
       {tools.filter((t) => t.chart).map((t, i) => <ChartCard key={i} chart={t.chart} />)}
       {tools.filter((t) => t.table).map((t, i) => <TableCard key={i} table={t.table} />)}

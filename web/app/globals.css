@@ -465,6 +465,22 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
 .chart-draw { stroke-dasharray: 1; animation: chart-draw 900ms var(--ease-out) both; }
 .chart-pop { transform-origin: 50% 50%; animation: chart-pop 480ms var(--ease-out) both; }
 
+/* Météo : le soleil tourne, les nuages dérivent, la pluie et la neige tombent. */
+@keyframes wx-spin { to { transform: rotate(360deg); } }
+@keyframes wx-drift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(2.5px); } }
+@keyframes wx-fall { 0% { transform: translateY(-5px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(5px); opacity: 0; } }
+@keyframes wx-snow { 0% { transform: translate(0, -5px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(1.5px, 5px); opacity: 0; } }
+@keyframes wx-flash { 0%, 82%, 100% { opacity: 1; } 86%, 94% { opacity: 0.25; } }
+@keyframes wx-twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+@keyframes wx-rain { from { transform: translateY(-20px) rotate(12deg); } to { transform: translateY(200px) rotate(12deg); } }
+.wx-spin { animation: wx-spin 24s linear infinite; }
+.wx-drift { animation: wx-drift 6s ease-in-out infinite; }
+.wx-fall { animation: wx-fall 1s linear infinite; }
+.wx-snow { animation: wx-snow 1.8s linear infinite; }
+.wx-flash { animation: wx-flash 3.5s ease-in-out infinite; }
+.wx-twinkle { animation: wx-twinkle 3s ease-in-out infinite; }
+.wx-rain { animation: wx-rain 1s linear infinite; }
+
 /* ── Mouvement réduit : partout ────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

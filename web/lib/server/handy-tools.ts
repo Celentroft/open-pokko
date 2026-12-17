@@ -293,14 +293,37 @@ export const HANDY_TOOLS: Record<string, any> = {
       const place = (await json(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: city, count: "1", language: "fr" })}`, "La météo")).results?.[0];
       if (!place) throw new Error(`Ville « ${city} » introuvable.`);
       const days = Math.min(7, Math.max(1, Math.round(Number(args.days) || 3)));
+      // Toujours 7 jours et le détail heure par heure : la carte montrée à l'utilisateur en a besoin.
       const w = await json(
-        `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({ latitude: place.latitude, longitude: place.longitude, current: "temperature_2m,apparent_temperature,weather_code,wind_speed_10m", daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max", timezone: "auto", forecast_days: String(days) })}`,
+        `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
+          latitude: place.latitude,
+          longitude: place.longitude,
+          current: "temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,is_day",
+          hourly: "temperature_2m,weather_code,precipitation_probability,is_day",
+          daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,wind_speed_10m_max,uv_index_max",
+          timezone: "auto",
+          forecast_days: "7",
+        })}`,
         "La météo",
       );
       const where = [place.name, place.country].filter(Boolean).join(", ");
-      const now = { sky: sky(w.current.weather_code), temperature: w.current.temperature_2m, feels_like: w.current.apparent_temperature, wind_kmh: w.current.wind_speed_10m };
-      const forecast = w.daily.time.map((date: string, i: number) => ({ date, sky: sky(w.daily.weather_code[i]), min: w.daily.temperature_2m_min[i], max: w.daily.temperature_2m_max[i], rain_chance: w.daily.precipitation_probability_max[i] }));
-      return { data: { place: where, now, forecast, source: "Open-Meteo" }, lines: [`${where} : ${Math.round(now.temperature)} °C, ${now.sky}`] };
+      const c = w.current ?? {};
+      const now = { sky: sky(c.weather_code), temperature: c.temperature_2m, feels_like: c.apparent_temperature, wind_kmh: c.wind_speed_10m, humidity: c.relative_humidity_2m };
+      const d = w.daily ?? {};
+      const forecast = (d.time ?? []).slice(0, days).map((date: string, i: number) => ({ date, sky: sky(d.weather_code[i]), min: d.temperature_2m_min[i], max: d.temperature_2m_max[i], rain_chance: d.precipitation_probability_max[i] }));
+      const h = w.hourly ?? {};
+      const weather = {
+        place: place.name,
+        region: [place.admin1, place.country].filter(Boolean).join(", "),
+        now: { time: c.time, code: c.weather_code, temp: c.temperature_2m, feels: c.apparent_temperature, wind: c.wind_speed_10m, humidity: c.relative_humidity_2m, day: c.is_day !== 0 },
+        hours: (h.time ?? []).map((time: string, i: number) => ({ time, temp: h.temperature_2m[i], code: h.weather_code[i], rain: h.precipitation_probability?.[i] ?? null, day: h.is_day?.[i] !== 0 })),
+        days: (d.time ?? []).map((date: string, i: number) => ({ date, code: d.weather_code[i], min: d.temperature_2m_min[i], max: d.temperature_2m_max[i], rain: d.precipitation_probability_max?.[i] ?? null, sunrise: d.sunrise?.[i], sunset: d.sunset?.[i], wind: d.wind_speed_10m_max?.[i], uv: d.uv_index_max?.[i] })),
+      };
+      return {
+        data: { place: where, now, forecast, source: "Open-Meteo", note: "L'utilisateur voit déjà une carte météo (maintenant, heure par heure, 7 jours) : ne recopie pas les chiffres, réponds à sa question en une ou deux phrases." },
+        view: { weather },
+        lines: [`${where} : ${Math.round(now.temperature)} °C, ${now.sky}`],
+      };
     },
   },
   convert_currency: {
