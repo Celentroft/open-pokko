@@ -14,7 +14,7 @@ const KEYS: Record<string, string> = {
 const WIDTH = 1280;
 const HEIGHT = 800;
 
-export type ScreenState = { live: boolean; fps: number; error: string };
+export type ScreenState = { live: boolean; fps: number; error: string; stream?: boolean };
 
 // Le bureau d'un terrier en direct. Les images arrivent en flux (le terrier les pousse quand l'écran
 // change) ; un terrier d'avant le direct est interrogé à la place. Souris, clavier, coller et glisser
@@ -42,16 +42,17 @@ export function LiveScreen({ id, name, control = true, full = false, onState }: 
       const now = Date.now();
       frames.current = [...frames.current.filter((at) => now - at < 2000), now];
     };
-    // Repli : on demande une capture toutes les demi-secondes.
+    // Repli : une capture toutes les demi-secondes, tant que le direct n'arrive pas.
+    let streamed = 0;
     const poll = async () => {
       if (polling) return;
       polling = true;
-      while (open) {
+      while (open && Date.now() - streamed > 4000) {
         let pause = 500;
         if (!document.hidden) {
           try {
             const { image } = await api(`computers/${id}`, "POST", { kind: "screen" });
-            if (open) shown(`data:image/jpeg;base64,${image}`);
+            if (open && Date.now() - streamed > 4000) shown(`data:image/jpeg;base64,${image}`);
           } catch (e) {
             if (open) setError(e.message);
             pause = 3000;
@@ -59,29 +60,27 @@ export function LiveScreen({ id, name, control = true, full = false, onState }: 
         }
         await new Promise((r) => setTimeout(r, pause));
       }
+      polling = false;
     };
+    // Le direct reste ouvert (le navigateur le reconnecte seul) : dès qu'une image arrive, le repli s'arrête.
     const source = new EventSource(`/api/computers/${id}/stream`);
-    let first = false;
     source.onmessage = (e) => {
-      first = true;
+      streamed = Date.now();
       if (open) shown(`data:image/jpeg;base64,${e.data}`);
     };
-    // Rien après 4 s : terrier pas encore à jour, on passe aux captures.
-    const fallback = setTimeout(() => {
-      if (!first && open) {
-        source.close();
-        poll();
-      }
-    }, 4000);
+    // Un écran immobile n'envoie une image que toutes les 3 s : sans nouvelles depuis 4 s, on passe aux captures.
+    const watchdog = setInterval(() => {
+      if (open && Date.now() - streamed > 4000) poll();
+    }, 1000);
     const meter = setInterval(() => {
       const now = Date.now();
       const recent = frames.current.filter((at) => now - at < 2000);
-      report.current?.({ live: !!recent.length || (now - (frames.current.at(-1) ?? 0) < 5000), fps: Math.round(recent.length / 2), error: "" });
+      report.current?.({ live: !!recent.length || now - (frames.current.at(-1) ?? 0) < 5000, fps: Math.round(recent.length / 2), error: "", stream: now - streamed < 4000 });
     }, 1000);
     return () => {
       open = false;
       source.close();
-      clearTimeout(fallback);
+      clearInterval(watchdog);
       clearInterval(meter);
     };
   }, [id]);

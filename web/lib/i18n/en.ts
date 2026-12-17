@@ -2,6 +2,8 @@
 // Les phrases écrites par le serveur sont dans en-server.ts.
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
+  "Mode secours · {0} i/s": "Fallback mode · {0} fps",
+  "En direct": "Live",
   "Ouvrir dans un nouvel onglet": "Open in a new tab",
   "Bureau": "Desktop",
   "Ce terrier n’existe plus ou n’est pas à toi.": "This burrow no longer exists or isn’t yours.",

@@ -69,8 +69,8 @@ export function ScreenPage({ computer, onBack }: { computer: any; onBack: () => 
         <span className="grid size-7 place-items-center rounded-[8px] bg-muted text-muted-foreground"><Monitor size={15} /></span>
         <span className="min-w-0 truncate text-ui font-semibold">{computer.name}</span>
         <span className="flex items-center gap-1.5 rounded-full bg-accent px-2 py-0.5 text-micro text-muted-foreground">
-          <span className={cn("size-1.5 rounded-full", !usable ? "bg-border-strong" : state.live ? "animate-pulse bg-success" : "bg-warning")} />
-          {!usable ? t("Éteint") : state.live ? t("En direct · {0} i/s", state.fps) : t("Connexion…")}
+          <span className={cn("size-1.5 rounded-full", !usable ? "bg-border-strong" : state.live && state.stream ? "animate-pulse bg-success" : "bg-warning")} />
+          {!usable ? t("Éteint") : !state.live ? t("Connexion…") : state.stream ? (state.fps > 1 ? t("En direct · {0} i/s", state.fps) : t("En direct")) : t("Mode secours · {0} i/s", state.fps)}
         </span>
         <div className="ml-auto flex items-center gap-1">
           <button onClick={paste} className={bar} title={t("Colle le texte de ton presse-papiers dans le terrier")}><ClipboardPaste size={15} /> <span className="max-sm:hidden">{t("Coller")}</span></button>
