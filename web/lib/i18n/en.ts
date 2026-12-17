@@ -1388,6 +1388,7 @@ const en: Record<string, string> = {
   "Tout Google": "All of Google",
   "Agenda, Gmail, Drive, Docs, Sheets, Slides, Tasks et Contacts en une seule autorisation. Met aussi à jour les services Google déjà branchés.": "Calendar, Gmail, Drive, Docs, Sheets, Slides, Tasks and Contacts in a single authorization. Also updates the Google services already connected.",
   "Retrouver tes contacts et en ajouter.": "Find your contacts and add new ones.",
+  "Explorer tes données et les interroger en SQL.": "Explore your data and query it in SQL.",
   "Lieux, météo et itinéraires (compte de facturation Google Cloud, 10 000 recherches gratuites par mois).": "Places, weather and routes (Google Cloud billing account, 10,000 free searches a month).",
   "Mise à jour disponible": "Update available",
   "Mise à jour disponible : plus d’outils, par le serveur MCP officiel de Google. Demande à un Pok « Mets à jour mes services Google » : une seule autorisation, et tes réglages restent.": "Update available: more tools, through Google's official MCP server. Ask a Pok “Update my Google services”: a single authorization, and your settings stay.",

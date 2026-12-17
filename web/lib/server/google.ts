@@ -91,8 +91,9 @@ const body = (a: any) => ({
 // `probe` : un appel en lecture qui prouve que le serveur MCP accepte le jeton. null : on appelle un de ses
 // outils de lecture sur un fichier qui n'existe pas (seul un refus d'accès compte comme un échec).
 // `readOnly` : tous les outils du serveur MCP ne font que lire. `note` : ajoutée à chaque résultat du serveur MCP.
-// `billing` : Google exige un compte de facturation sur le projet.
-export const GOOGLE: Record<string, { name: string; api: string; mcpApi: string; mcp: string; probe: [string, any] | null; keep: string[]; scope: string; tools: Tool[]; readOnly?: boolean; note?: string; billing?: boolean }> = {
+// `billing` : Google exige un compte de facturation sur le projet. `project` : ses outils demandent un projectId
+// (par défaut celui du projet Google Cloud d'Open-Pokko ; « {project} » dans probe).
+export const GOOGLE: Record<string, { name: string; api: string; mcpApi: string; mcp: string; probe: [string, any] | null; keep: string[]; scope: string; tools: Tool[]; readOnly?: boolean; note?: string; billing?: boolean; project?: boolean }> = {
   "google-calendar": {
     name: "Google Agenda",
     api: "calendar-json.googleapis.com",
@@ -471,6 +472,19 @@ export const GOOGLE: Record<string, { name: string; api: string; mcpApi: string;
     billing: true,
     // Exigé par les conditions de Google Maps.
     note: "(Note du système : Google exige que ta réponse cite, juste après, les liens Google Maps des lieux utilisés, avec la mention « Google Maps ».)",
+    tools: [],
+  },
+  // Requêtes SQL sur les données de l'utilisateur. Le serveur MCP vient avec l'API BigQuery ; sans compte de
+  // facturation, BigQuery tourne en « bac à sable ». Les requêtes sont facturées au projet donné en projectId.
+  "google-bigquery": {
+    name: "BigQuery",
+    api: "bigquery.googleapis.com",
+    mcpApi: "bigquery.googleapis.com",
+    mcp: "https://bigquery.googleapis.com/mcp",
+    probe: ["list_dataset_ids", { projectId: "{project}" }],
+    keep: [],
+    scope: scopes("bigquery"),
+    project: true,
     tools: [],
   },
 };

@@ -90,6 +90,7 @@ const NAMES: Record<string, string> = {
   "google-chat": "(?:google ?chat|chat google)",
   "google-contacts": "(?:google ?contacts?|contacts google)",
   "google-maps": "(?:google ?maps|maps google)",
+  "google-bigquery": "(?:(?:google )?big ?query)",
 };
 
 // « Branche-moi GitHub », « fais-toi un MCP pour mes repos GitHub » : le service que l'utilisateur

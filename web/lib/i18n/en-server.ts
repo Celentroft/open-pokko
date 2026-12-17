@@ -214,6 +214,7 @@ const server: Record<string, string> = {
   "Lire tes présentations, en créer et les modifier (toujours après ton accord).": "Read your presentations, create and edit them (always after your approval).",
   "Lire, ajouter, cocher et supprimer tes tâches.": "Read, add, check off and delete your tasks.",
   "Lire tes contacts et en ajouter.": "Read your contacts and add new ones.",
+  "Explorer tes jeux de données BigQuery et lancer des requêtes SQL. Une requête qui modifie ou supprime des données demande toujours ton accord.": "Explore your BigQuery datasets and run SQL queries. A query that changes or deletes data always asks for your approval.",
   "Chercher des lieux, la météo et des itinéraires. Il faut lier un compte de facturation à ton projet Google Cloud : 10 000 recherches gratuites par mois, puis payant.": "Search places, weather and routes. You need to link a billing account to your Google Cloud project: 10,000 free searches a month, then paid.",
   "À toi · étape {0}": "Your turn · step {0}",
   "À toi : lie un compte de facturation à ce projet (« Link a billing account », choisis le compte, « Set account »). Google Maps donne 10 000 recherches gratuites par mois, puis il est payant. Je ne touche jamais à la facturation.": "Your turn: link a billing account to this project (“Link a billing account”, choose the account, “Set account”). Google Maps gives 10,000 free searches a month, then it's paid. I never touch billing.",

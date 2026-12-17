@@ -117,6 +117,8 @@ async function googleClient(row: any, force = false) {
 }
 
 async function viaGoogleMcp(row: any, name: string, args: any) {
+  const config = JSON.parse(decrypt(row.config));
+  if (GOOGLE[config.service]?.project && config.project && !args?.projectId) args = { ...args, projectId: config.project };
   // Jeton refusé (en erreur HTTP ou dans la réponse) : l'appel n'a pas eu lieu, on réessaie une fois avec un jeton neuf.
   const refused = (text: string) => GOOGLE_AUTH.test(text);
   const first = (result: any) => (result.isError ? String(result.content?.[0]?.text ?? "") : "");
@@ -129,7 +131,7 @@ async function viaGoogleMcp(row: any, name: string, args: any) {
   if (!result || refused(first(result))) result = await (await googleClient(row, true)).callTool({ name, arguments: args });
   const text = (result.content ?? []).map((part) => (part.type === "text" ? part.text : `[${part.type}]`)).join("\n").trim() || (result.structuredContent ? JSON.stringify(result.structuredContent) : "(réponse vide)");
   if (result.isError) throw new Error(`${row.name} : ${text.slice(0, 300)}`);
-  const note = GOOGLE[JSON.parse(decrypt(row.config)).service]?.note;
+  const note = GOOGLE[config.service]?.note;
   return note ? `${text.slice(0, MAX_RESULT - note.length - 2)}\n\n${note}` : text.slice(0, MAX_RESULT);
 }
 
@@ -145,12 +147,17 @@ export async function checkGoogleMcp(id: string) {
   let next: any;
   try {
     const client = await googleClient(row);
-    const tools = (await listTools(client)).map((t) => (service.readOnly ? { ...t, readOnly: true } : t));
+    const tools = (await listTools(client)).map((t) => ({
+      ...t,
+      ...(service.readOnly ? { readOnly: true } : {}),
+      // Le modèle ne connaît pas l'id du projet : on le lui donne.
+      ...(service.project && config.project ? { description: `${t.description ?? ""}\n(projectId par défaut, le projet de l'utilisateur : ${config.project})` } : {}),
+    }));
     // La liste se lit sans jeton : un vrai appel, en lecture seule, prouve que le service est activé.
     if (service.probe) {
       const [probe, probeArgs] = service.probe;
       if (tools.some((t) => t.name === probe)) {
-        const answer: any = await client.callTool({ name: probe, arguments: probeArgs });
+        const answer: any = await client.callTool({ name: probe, arguments: JSON.parse(JSON.stringify(probeArgs).replaceAll("{project}", config.project ?? "")) });
         if (answer.isError) throw new Error(String(answer.content?.[0]?.text ?? "refus").slice(0, 200));
       }
     } else {

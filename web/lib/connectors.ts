@@ -194,6 +194,13 @@ export const CATALOG: Connector[] = [
     transport: "oauth",
   },
   {
+    id: "google-bigquery",
+    name: "BigQuery",
+    tagline: t("Explorer tes données et les interroger en SQL."),
+    category: GOOGLE,
+    transport: "oauth",
+  },
+  {
     id: "google-chat",
     name: "Google Chat",
     tagline: t("Lire tes conversations et y répondre (compte Google Workspace)."),
