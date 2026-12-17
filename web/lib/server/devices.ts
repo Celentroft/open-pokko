@@ -23,24 +23,48 @@ const hub = (): Hub => ((globalThis as any).__pokkoHub ??= { live: new Map(), qu
 
 // Le bureau en direct d'un terrier : tant qu'un onglet le regarde, le terrier pousse ses images
 // (seulement quand l'écran change) et on les relaie aussitôt. Personne ne regarde : il s'arrête.
-type Stream = { watchers: Set<(image: string) => void>; frame: string; at: number };
+// Les Poks au travail y laissent aussi leur curseur : où ils viennent d'agir, avec leur nom et leur couleur.
+export type Cursor = { name: string; color: string; x?: number; y?: number; x2?: number; y2?: number; kind: string; at: number };
+type Stream = { watchers: Set<(image: string) => void>; pointers: Set<(cursor: Cursor) => void>; cursors: Map<string, Cursor>; frame: string; at: number };
 const streams = (): Map<string, Stream> => ((globalThis as any).__pokkoStreams ??= new Map());
 const FRESH_MS = 3000;
 
 export const watching = (id: string) => (streams().get(id)?.watchers.size ?? 0) > 0;
 
-export function watch(id: string, push: (image: string) => void) {
+const CURSOR_MS = 8000;
+const streamOf = (id: string) => {
   const all = streams();
-  const stream = all.get(id) ?? { watchers: new Set(), frame: "", at: 0 };
+  const stream = all.get(id) ?? { watchers: new Set(), pointers: new Set(), cursors: new Map(), frame: "", at: 0 };
   all.set(id, stream);
+  return stream;
+};
+
+export function watch(id: string, push: (image: string) => void, point?: (cursor: Cursor) => void) {
+  const stream = streamOf(id);
   const first = stream.watchers.size === 0;
   stream.watchers.add(push);
+  if (point) {
+    stream.pointers.add(point);
+    for (const cursor of stream.cursors.values()) if (Date.now() - cursor.at < CURSOR_MS) point(cursor);
+  }
   if (stream.frame && Date.now() - stream.at < FRESH_MS) push(stream.frame);
   // Le terrier attend peut-être du travail : on lui répond tout de suite pour qu'il commence à filmer.
   if (first) hub().waiting.get(id)?.(null);
   return () => {
     stream.watchers.delete(push);
+    if (point) stream.pointers.delete(point);
   };
+}
+
+// Un Pok agit sur l'ordinateur : ceux qui regardent voient son curseur bouger.
+export function pointer(id: string, cursor: Omit<Cursor, "at">) {
+  const stream = streamOf(id);
+  const full = { ...cursor, at: Date.now() };
+  // Sans position (frappe, raccourci) : il reste là où il était.
+  const last = stream.cursors.get(cursor.name);
+  if (full.x === undefined && last) Object.assign(full, { x: last.x2 ?? last.x, y: last.y2 ?? last.y });
+  stream.cursors.set(cursor.name, full);
+  for (const point of stream.pointers) point(full);
 }
 
 export function frame(id: string, image: string) {

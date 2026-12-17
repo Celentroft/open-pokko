@@ -1,5 +1,5 @@
 import { saveShot } from "./browser";
-import { computersOf, perform, pick, settings, supports } from "./computer";
+import { computersOf, cursorAfter, perform, pick, settings, showCursor, supports } from "./computer";
 import { send } from "./devices";
 import { findFile, saveFiles } from "./files";
 import { ELEMENT } from "./web-memory";
@@ -41,8 +41,11 @@ function computerFor(context: any, feature: string, wanted?: string, needs?: "we
 // `approved` seulement quand l'utilisateur a validé la carte.
 async function job(context: any, kind: string, args: any, wanted?: string, timeout = 60_000, approved = false) {
   const { computer, config } = computerFor(context, kind, wanted);
+  // Son curseur bouge pour qui regarde le bureau en direct.
+  showCursor(computer.id, config, kind, args);
   const result = await send(computer.id, { kind, args, approved: computer.burrow || approved, by: config.name }, timeout);
   if (result.error) throw new Error(result.error);
+  cursorAfter(computer.id, config, kind, result);
   return { result, computer };
 }
 

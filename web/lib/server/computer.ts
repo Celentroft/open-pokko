@@ -1,7 +1,7 @@
 import { saveShot } from "./browser";
 import { getSetting } from "./db";
 import { givenAccount } from "./handoff";
-import { listComputers, send } from "./devices";
+import { listComputers, pointer, send } from "./devices";
 import { hideKeys, record, remember } from "./web-memory";
 import { listConnectors } from "./mcp";
 
@@ -55,12 +55,27 @@ export async function googleSignIn(computerId: string, by: string, then: string,
   if (result.error) throw new Error(result.error);
 }
 
+// Le curseur du Pok, pour qui regarde le bureau en direct : sa position quand l'action en a une.
+const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.round(n) : undefined);
+export function showCursor(computerId: string, config: any, kind: string, args: any) {
+  if (!["click", "click_text", "type", "key", "scroll", "move", "drag", "app"].includes(kind)) return;
+  pointer(computerId, { name: config.name, color: config.color, kind, x: num(args?.x), y: num(args?.y), x2: num(args?.x2), y2: num(args?.y2) });
+}
+
+// Après l'action : le clic sur un texte dit où il a cliqué (« Cliqué sur « … » (x, y). »).
+export function cursorAfter(computerId: string, config: any, kind: string, result: any) {
+  const spot = kind === "click_text" && String(result?.output ?? "").match(/\((\d+), (\d+)\)\.?$/);
+  if (spot) showCursor(computerId, config, "click", { x: Number(spot[1]), y: Number(spot[2]) });
+}
+
 export async function perform(kind: string, args: any, context: any, approved = false, needs?: Needs) {
   const { user, row } = context;
   const config = settings(context);
   const computer = pick(user.id, config, args.computer, needs);
+  showCursor(computer.id, config, kind, args);
   let result = await send(computer.id, { kind, args, approved, by: config.name });
   if (result.error) throw new Error(result.error);
+  cursorAfter(computer.id, config, kind, result);
   if (needs === "web" && needsGoogleSignIn(result)) {
     const target = kind === "web_open" ? String(args.url) : (new URL(result.url).searchParams.get("continue") ?? "https://myaccount.google.com/");
     const given = givenAccount(user.id, row?.id);

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
+import { readableOn } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -15,6 +16,36 @@ const WIDTH = 1280;
 const HEIGHT = 800;
 
 export type ScreenState = { live: boolean; fps: number; error: string; stream?: boolean };
+
+// Le curseur d'un Pok qui agit sur le bureau (événements « cursor » du direct).
+type Cursor = { name: string; color: string; x?: number; y?: number; x2?: number; y2?: number; kind: string; at: number };
+const CURSOR_MS = 6000;
+
+// Une flèche à sa couleur et une étiquette à son nom. Elle glisse d'une action à l'autre,
+// fait une onde quand il clique, et s'efface quand il ne fait plus rien.
+function PokCursor({ cursor, scale, left, top, now }: { cursor: Cursor; scale: number; left: number; top: number; now: number }) {
+  const ink = readableOn(cursor.color);
+  const idle = now - cursor.at > CURSOR_MS;
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute left-0 top-0 z-10 transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      style={{ transform: `translate(${left + (cursor.x ?? 0) * scale}px, ${top + (cursor.y ?? 0) * scale}px)`, opacity: idle ? 0 : 1 }}
+    >
+      {cursor.kind === "click" && <span key={cursor.at} className="absolute -left-3 -top-3 size-6 rounded-full border-2" style={{ borderColor: cursor.color, animation: "ping 700ms ease-out both" }} />}
+      <svg width="26" height="26" viewBox="0 0 22 22" className="-translate-x-[3px] -translate-y-[2px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+        <path d="M3 2.5v15.2l4.4-4.1 2.9 6.2 2.6-1.2-2.9-6.1h6.1z" fill={cursor.color} stroke="#fff" strokeWidth="1.4" strokeLinejoin="round" />
+      </svg>
+      <span
+        className="absolute left-5 top-5 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold leading-none shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
+        style={{ background: cursor.color, color: ink }}
+      >
+        {cursor.name}
+        {(cursor.kind === "type" || cursor.kind === "key") && !idle && <span className="ml-1 opacity-70">⌨</span>}
+      </span>
+    </div>
+  );
+}
 
 // Le bureau d'un terrier en direct. Les images arrivent en flux (le terrier les pousse quand l'écran
 // change) ; un terrier d'avant le direct est interrogé à la place. Souris, clavier, coller et glisser
@@ -32,6 +63,24 @@ export function LiveScreen({ id, name, control = true, full = false, onState }: 
   const frames = useRef<number[]>([]);
   const report = useRef(onState);
   report.current = onState;
+  const [cursors, setCursors] = useState<Record<string, Cursor>>({});
+  const [area, setArea] = useState({ width: 0, height: 0 });
+  const [now, setNow] = useState(Date.now());
+
+  // La taille de l'écran affiché, pour poser les curseurs au bon endroit (bandes noires comprises).
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setArea({ width: entry.contentRect.width, height: entry.contentRect.height }));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  // Les curseurs inactifs s'effacent : il faut se redessiner de temps en temps.
+  useEffect(() => {
+    if (!Object.keys(cursors).length) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [cursors]);
 
   useEffect(() => {
     let open = true;
@@ -68,6 +117,15 @@ export function LiveScreen({ id, name, control = true, full = false, onState }: 
       streamed = Date.now();
       if (open) shown(`data:image/jpeg;base64,${e.data}`);
     };
+    // Un Pok vient d'agir. Un glisser part du point de départ puis file vers l'arrivée.
+    source.addEventListener("cursor", (e) => {
+      if (!open) return;
+      const cursor: Cursor = JSON.parse((e as MessageEvent).data);
+      if (cursor.x === undefined) return;
+      setNow(Date.now());
+      setCursors((all) => ({ ...all, [cursor.name]: cursor }));
+      if (cursor.x2 !== undefined) setTimeout(() => open && setCursors((all) => ({ ...all, [cursor.name]: { ...cursor, x: cursor.x2, y: cursor.y2, kind: "move" } })), 350);
+    });
     // Un écran immobile n'envoie une image que toutes les 3 s : sans nouvelles depuis 4 s, on passe aux captures.
     const watchdog = setInterval(() => {
       if (open && Date.now() - streamed > 4000) poll();
@@ -170,6 +228,12 @@ export function LiveScreen({ id, name, control = true, full = false, onState }: 
           if (text) act({ kind: "type", text });
         }}
       >
+        {image && area.width > 0 && (() => {
+          const scale = Math.min(area.width / WIDTH, area.height / HEIGHT);
+          const left = (area.width - WIDTH * scale) / 2;
+          const top = (area.height - HEIGHT * scale) / 2;
+          return Object.values(cursors).map((c) => <PokCursor key={c.name} cursor={c} scale={scale} left={left} top={top} now={now} />);
+        })()}
         {image ? (
           <img ref={picture} src={image} alt={t("Écran de {0}", name)} draggable={false} className={cn("size-full select-none", full && "object-contain")} />
         ) : (
