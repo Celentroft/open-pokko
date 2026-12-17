@@ -282,8 +282,8 @@ function publicConnector(row: any) {
     catalog: row.catalog,
     name: row.name,
     source: sourceOf(config),
-    // Droits Google élargis depuis : il faut rebrancher pour les obtenir.
-    outdated: config.transport === "oauth" && config.scope !== GOOGLE[config.service]?.scope,
+    // Droits Google élargis depuis, ou client trop ancien pour le serveur MCP de Google : il faut rebrancher.
+    outdated: config.transport === "oauth" && (config.scope !== GOOGLE[config.service]?.scope || (config.via === "api" && !config.agent && !!config.mcpError)),
     // Connexion refusée ou périmée : il faut se reconnecter.
     expired: !!config.oauth?.expired,
     ...(config.hosts ? { hosts: config.hosts } : {}),
@@ -519,8 +519,16 @@ export async function addApi(userId: number, { name, spec, base, headers }: { na
 
 // Un service autorisé en OAuth2 : ses outils sont connus d'avance.
 export function addOAuthConnector(userId: number, catalog: string, service: { name: string; tools: any[] }, config: any) {
-  db().prepare("DELETE FROM connectors WHERE user_id = ? AND catalog = ?").run(userId, catalog);
-  const id = save(userId, { name: service.name, catalog, config }, service.tools.map(({ run, ...t }) => t));
+  const tools = service.tools.map(({ run, ...t }) => t);
+  // Rebranché (mise à niveau) : on garde le connecteur, ses Poks et les modes de ses outils.
+  const old: any = db().prepare("SELECT * FROM connectors WHERE user_id = ? AND catalog = ?").get(userId, catalog);
+  if (old) {
+    db().prepare("DELETE FROM connectors WHERE user_id = ? AND catalog = ? AND id != ?").run(userId, catalog, old.id);
+    googleClients().get(old.id)?.client.then((c) => c.close()).catch(() => {});
+    googleClients().delete(old.id);
+    replaceTools(old, config, tools);
+  }
+  const id = old?.id ?? save(userId, { name: service.name, catalog, config }, tools);
   // Tout de suite sur l'API ; le serveur MCP de Google prend le relais s'il répond.
   void checkGoogleMcp(id);
   return id;

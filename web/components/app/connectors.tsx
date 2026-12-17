@@ -208,6 +208,8 @@ export function Connectors({ agents, computers, email, onAsk, onAllow, market }:
                     <span className="block truncate text-ui font-medium">{t(c.name)}</span>
                     {c.expired ? (
                       <span className="block truncate text-caption text-warning">{t("Accès expiré : reconnecte-toi.")}</span>
+                    ) : c.outdated ? (
+                      <span className="block truncate text-caption text-warning">{t("Mise à jour disponible")}</span>
                     ) : (
                       <span className="block truncate text-caption text-muted-foreground">
                         {plural(c.tools.filter((t) => t.mode !== "off").length, "outil")} · {c.agents ? (c.agents.length ? plural(c.agents.length, "Pok") : t("aucun Pok")) : t("toute la bande")}
@@ -426,6 +428,11 @@ function Manage({ connector, agents, onClose, onChange }: { connector: any; agen
           <div className="flex items-center justify-between gap-3 rounded-card border border-warning/30 bg-warning-tint px-4 py-3 text-ui text-warning">
             {t("L’accès a expiré : tes Poks ne peuvent plus s’en servir.")}
             <Button size="sm" onClick={reconnect}>{t("Se reconnecter")}</Button>
+          </div>
+        )}
+        {connector.outdated && !connector.expired && (
+          <div className="rounded-card border border-warning/30 bg-warning-tint px-4 py-3 text-ui text-warning">
+            {t("Mise à jour disponible : plus d’outils, par le serveur MCP officiel de Google. Demande à un Pok « Mets à jour mes services Google » : une seule autorisation, et tes réglages restent.")}
           </div>
         )}
         <section>

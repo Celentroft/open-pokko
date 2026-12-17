@@ -12,6 +12,15 @@ const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets";
 const SLIDES = "https://slides.googleapis.com/v1/presentations";
 const TASKS = "https://tasks.googleapis.com/tasks/v1";
 const CHAT = "https://chat.googleapis.com/v1";
+const PEOPLE = "https://people.googleapis.com/v1";
+const scopes = (...names: string[]) => names.map((n) => `https://www.googleapis.com/auth/${n}`).join(" ");
+const person = (p: any) => ({
+  id: p.resourceName,
+  name: p.names?.[0]?.displayName,
+  ...(p.emailAddresses?.length ? { emails: p.emailAddresses.map((e: any) => e.value) } : {}),
+  ...(p.phoneNumbers?.length ? { phones: p.phoneNumbers.map((e: any) => e.value) } : {}),
+  ...(p.organizations?.[0]?.name ? { company: p.organizations[0].name } : {}),
+});
 // Un espace de Chat : « spaces/AAAA », ou juste « AAAA ».
 const space = (value: unknown) => {
   const id = String(value ?? "").trim().replace(/^spaces\//, "");
@@ -89,7 +98,7 @@ export const GOOGLE: Record<string, { name: string; api: string; mcpApi: string;
     mcp: "https://calendarmcp.googleapis.com/mcp/v1self",
     probe: ["list_events", {}],
     keep: ["delete_event"],
-    scope: "https://www.googleapis.com/auth/calendar.events",
+    scope: scopes("calendar.events", "calendar.calendarlist.readonly", "calendar.events.freebusy"),
     tools: [
       {
         name: "list_events",
@@ -116,7 +125,7 @@ export const GOOGLE: Record<string, { name: string; api: string; mcpApi: string;
     mcp: "https://gmailmcp.googleapis.com/mcp/v1self",
     probe: ["list_labels", {}],
     keep: ["send_mail"],
-    scope: "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose",
+    scope: scopes("gmail.readonly", "gmail.compose", "gmail.modify"),
     tools: [
       {
         name: "search_mail",
@@ -396,7 +405,60 @@ export const GOOGLE: Record<string, { name: string; api: string; mcpApi: string;
       },
     ],
   },
+  // L'API People sert elle-même de serveur MCP (pas d'adresse « self », ses outils ne font que lire).
+  "google-contacts": {
+    name: "Google Contacts",
+    api: "people.googleapis.com",
+    mcpApi: "people.googleapis.com",
+    mcp: "https://people.googleapis.com/mcp/v1",
+    probe: ["get_user_profile", {}],
+    // Le serveur MCP ne sait pas ajouter un contact.
+    keep: ["create_contact"],
+    scope: scopes("contacts", "contacts.readonly", "directory.readonly", "userinfo.profile"),
+    tools: [
+      {
+        name: "find_contact",
+        title: "Chercher un contact",
+        description: "Les contacts dont le nom, l'adresse e-mail ou le numéro contient ce mot (sans mot : les premiers contacts).",
+        schema: object({ search: text("Nom, adresse ou numéro") }),
+        readOnly: true,
+        async run(get, a) {
+          const mask = "names,emailAddresses,phoneNumbers,organizations";
+          const word = String(a.search ?? "").trim();
+          if (!word) return ((await get(`${PEOPLE}/people/me/connections?${new URLSearchParams({ personFields: mask, pageSize: "50", sortOrder: "FIRST_NAME_ASCENDING" })}`)).connections ?? []).map(person);
+          // Google demande une recherche vide d'abord, pour préparer son cache.
+          await get(`${PEOPLE}/people:searchContacts?${new URLSearchParams({ query: "", readMask: "names" })}`).catch(() => {});
+          return ((await get(`${PEOPLE}/people:searchContacts?${new URLSearchParams({ query: word, readMask: mask, pageSize: "30" })}`)).results ?? []).map((r: any) => person(r.person));
+        },
+      },
+      {
+        name: "create_contact",
+        title: "Ajouter un contact",
+        description: "Ajoute un contact dans Google Contacts.",
+        schema: object({ name: text("Nom complet"), email: text("Adresse e-mail"), phone: text("Numéro de téléphone"), company: text("Entreprise") }, ["name"]),
+        readOnly: false,
+        async run(get, a) {
+          const [given, ...rest] = String(a.name ?? "").trim().split(/\s+/);
+          if (!given) throw new Error("Il faut un nom.");
+          const created = await get(`${PEOPLE}/people:createContact?personFields=names,emailAddresses,phoneNumbers,organizations`, {
+            method: "POST",
+            body: {
+              names: [{ givenName: given, ...(rest.length ? { familyName: rest.join(" ") } : {}) }],
+              ...(a.email ? { emailAddresses: [{ value: String(a.email) }] } : {}),
+              ...(a.phone ? { phoneNumbers: [{ value: String(a.phone) }] } : {}),
+              ...(a.company ? { organizations: [{ name: String(a.company) }] } : {}),
+            },
+          });
+          return person(created);
+        },
+      },
+    ],
+  },
 };
+
+// Les services branchés par « Tout Google » quand rien d'autre n'est demandé. Chat n'y est pas : il faut
+// un compte Google Workspace.
+export const GOOGLE_SUITE = ["google-calendar", "gmail", "google-drive", "google-docs", "google-sheets", "google-slides", "google-tasks", "google-contacts"];
 
 // Échange un code ou un jeton de renouvellement contre un jeton d'accès.
 export async function exchange(form: Record<string, string>) {

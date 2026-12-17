@@ -19,7 +19,9 @@ import gitlab from "./logos/gitlab.svg";
 import globalping from "./logos/globalping.png";
 import gmail from "./logos/gmail.png";
 import googleCalendar from "./logos/google-calendar.png";
+import google from "./logos/google.png";
 import googleChat from "./logos/google-chat.png";
+import googleContacts from "./logos/google-contacts.png";
 import googleDocs from "./logos/google-docs.png";
 import googleDrive from "./logos/google-drive.png";
 import googleSheets from "./logos/google-sheets.png";
@@ -83,7 +85,9 @@ const LOGOS: Record<string, { src: string }> = {
   globalping,
   gmail,
   "google-calendar": googleCalendar,
+  google,
   "google-chat": googleChat,
+  "google-contacts": googleContacts,
   "google-docs": googleDocs,
   "google-drive": googleDrive,
   "google-sheets": googleSheets,

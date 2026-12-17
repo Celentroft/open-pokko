@@ -2,7 +2,7 @@ import { CATALOG } from "@/lib/connectors";
 import { forgetAccount, givenAccount } from "./handoff";
 import { computersOf } from "./computer";
 import { GOOGLE } from "./google";
-import { connectGoogle } from "./google-setup";
+import { connectGoogle, googleServices } from "./google-setup";
 import { addApi, addConnector, listConnectors } from "./mcp";
 import { compile, fetchSpec } from "./openapi";
 import { fetchKey, SERVICES } from "./web-flows";
@@ -74,8 +74,8 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
     label: "Connecter un service",
     icon: "run",
     description:
-      "Branche GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail, Google Drive, Docs, Sheets, Slides, Tasks ou Chat de bout en bout : ouvre les pages dans le navigateur, fait la configuration (y compris OAuth chez Google), attend que l'utilisateur se connecte et autorise. C'est l'outil à utiliser dès qu'on te demande de connecter un de ces services.",
-    parameters: { type: "object", properties: { connector: { type: "string", enum: [...Object.keys(SERVICES), ...Object.keys(GOOGLE)] }, email: { type: "string", description: "Pour Google : l'adresse Gmail de l'utilisateur, si tu la connais (elle est tapée pour lui à la connexion)" } }, required: ["connector"], additionalProperties: false },
+      "Branche GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail, Google Drive, Docs, Sheets, Slides, Tasks, Contacts ou Chat de bout en bout : ouvre les pages dans le navigateur, fait la configuration (y compris OAuth chez Google), attend que l'utilisateur se connecte et autorise. C'est l'outil à utiliser dès qu'on te demande de connecter un de ces services. connector « google » : toute la suite Google en une seule autorisation, et la mise à jour des services Google déjà branchés.",
+    parameters: { type: "object", properties: { connector: { type: "string", enum: [...Object.keys(SERVICES), "google", ...Object.keys(GOOGLE)] }, email: { type: "string", description: "Pour Google : l'adresse Gmail de l'utilisateur, si tu la connais (elle est tapée pour lui à la connexion)" } }, required: ["connector"], additionalProperties: false },
     chip: (a: any) => CATALOG.find((c) => c.id === a.connector)?.name ?? String(a.connector ?? ""),
     logo: (a: any) => a.connector,
     approval: true,
@@ -83,17 +83,18 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
     background: true,
     prepare(args: any, { user, row }: any) {
       admin(user);
-      const google = Object.hasOwn(GOOGLE, args.connector);
+      const google = Object.hasOwn(GOOGLE, args.connector) || args.connector === "google";
+      const names = google ? googleServices(user.id, args.connector).map((id) => GOOGLE[id].name) : [];
       // Sur un terrier, la fenêtre s'ouvre dans son bureau : on la voit depuis la page Ordinateurs.
       const burrow = computersOf(user.id, JSON.parse(row.config)).some((c) => c.web && c.burrow);
       const service = google
-        ? { todo: "Google demande que tu te connectes dans une fenêtre à part : connecte-toi, puis ferme-la. Ensuite clique « Autoriser » à la fin. Je fais la configuration (compte 5 minutes la première fois) ; si un bouton me résiste, je te l’indique dans la page.", rights: { "google-calendar": "Lire et modifier tes événements.", gmail: "Lire tes mails, écrire des brouillons et en envoyer (toujours après ton accord).", "google-drive": "Lire tes fichiers et créer de nouveaux documents (jamais modifier les autres).", "google-docs": "Lire tes documents, en créer et les modifier (toujours après ton accord).", "google-sheets": "Lire tes tableurs, en créer et les remplir (toujours après ton accord).", "google-slides": "Lire tes présentations, en créer et les modifier (toujours après ton accord).", "google-tasks": "Lire, ajouter, cocher et supprimer tes tâches.", "google-chat": "Lire tes conversations Google Chat et envoyer des messages (toujours après ton accord). Il faut un compte Google Workspace." }[args.connector as string] }
+        ? { todo: "Google demande que tu te connectes dans une fenêtre à part : connecte-toi, puis ferme-la. Ensuite clique « Autoriser » à la fin. Je fais la configuration (compte 5 minutes la première fois) ; si un bouton me résiste, je te l’indique dans la page.", rights: { "google-calendar": "Lire et modifier tes événements.", gmail: "Lire tes mails, écrire des brouillons et en envoyer (toujours après ton accord).", "google-drive": "Lire tes fichiers et créer de nouveaux documents (jamais modifier les autres).", "google-docs": "Lire tes documents, en créer et les modifier (toujours après ton accord).", "google-sheets": "Lire tes tableurs, en créer et les remplir (toujours après ton accord).", "google-slides": "Lire tes présentations, en créer et les modifier (toujours après ton accord).", "google-tasks": "Lire, ajouter, cocher et supprimer tes tâches.", "google-chat": "Lire tes conversations Google Chat et envoyer des messages (toujours après ton accord). Il faut un compte Google Workspace.", "google-contacts": "Lire tes contacts et en ajouter.", google: `Une seule autorisation pour : ${names.join(", ")}. Ce qui écrit ou envoie demande toujours ton accord.` }[args.connector as string] }
         : Object.hasOwn(SERVICES, args.connector)
           ? SERVICES[args.connector]
           : null;
       const entry = CATALOG.find((c) => c.id === args.connector);
       if (!service || !entry) throw new Error("Je ne sais pas encore brancher ce service tout seul.");
-      if (listConnectors(user.id).some((c) => c.catalog === entry.id && !c.outdated)) throw new Error(`${entry.name} est déjà branché.`);
+      if (entry.id !== "google" && listConnectors(user.id).some((c) => c.catalog === entry.id && !c.outdated)) throw new Error(`${entry.name} est déjà branché.`);
       return {
         args: { connector: entry.id },
         title: `Connecter ${entry.name}`,
@@ -106,7 +107,7 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
       const entry = CATALOG.find((c) => c.id === connector);
       // Le compte donné en confiant la tâche (« Confier à… ») : l'adresse par défaut, et le mot de passe, jamais vu par le modèle.
       const given = givenAccount(user.id, row.id);
-      if (Object.hasOwn(GOOGLE, connector)) {
+      if (Object.hasOwn(GOOGLE, connector) || connector === "google") {
         const done = await connectGoogle(user.id, JSON.parse(row.config), connector, String(email || given?.email || ""), progress, given?.password ?? "");
         forgetAccount(user.id, row.id);
         return done;

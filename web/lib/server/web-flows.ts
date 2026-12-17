@@ -74,6 +74,8 @@ export const SERVICES: Record<string, Service> = {
 };
 
 const NAMES: Record<string, string> = {
+  // Toute la suite, ou la mise à jour des services déjà branchés.
+  google: "(?:tout google|toute la suite google|tous (?:mes|les) services google|(?:mes|les) services google|google workspace|(?:mes |les )?connexions google)",
   github: "git ?hub",
   notion: "notion",
   linear: "linear",
@@ -86,6 +88,7 @@ const NAMES: Record<string, string> = {
   "google-slides": "(?:google ?slides?|slides google)",
   "google-tasks": "(?:google ?tasks?|tasks google|google ?t[âa]ches)",
   "google-chat": "(?:google ?chat|chat google)",
+  "google-contacts": "(?:google ?contacts?|contacts google)",
 };
 
 // « Branche-moi GitHub », « fais-toi un MCP pour mes repos GitHub » : le service que l'utilisateur
@@ -95,7 +98,7 @@ export function wantedService(text: string) {
   for (const [id, name] of Object.entries(NAMES)) {
     if (!new RegExp(`(?<![\\p{L}])${name}(?![\\p{L}])`, "u").test(said)) continue;
     // « MCP » ou « connecteur » n'importe où, ou « branche… <service> » dans la même phrase.
-    const verb = new RegExp(`(?<![\\p{L}])(connect(?:e[rz]?)?|branche[rz]?|relie[rz]?|configure[rz]?|link|plug in|set up)(?![\\p{L}])[^.!?\\n]{0,40}${name}`, "u");
+    const verb = new RegExp(`(?<![\\p{L}])(connect(?:e[rz]?)?|branche[rz]?|relie[rz]?|configure[rz]?|link|plug in|set up|mets? à jour|mettre à jour|update|upgrade)(?![\\p{L}])[^.!?\\n]{0,40}${name}`, "u");
     if (/(?<![\p{L}])(mcps?|connecteurs?)(?![\p{L}])/u.test(said) || verb.test(said)) return id;
   }
   return null;

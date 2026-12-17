@@ -124,6 +124,13 @@ export const CATALOG: Connector[] = [
     help: { text: t("Installer l’application ntfy"), url: "https://ntfy.sh" },
   },
   {
+    id: "google",
+    name: t("Tout Google"),
+    tagline: t("Agenda, Gmail, Drive, Docs, Sheets, Slides, Tasks et Contacts en une seule autorisation. Met aussi à jour les services Google déjà branchés."),
+    category: GOOGLE,
+    transport: "oauth",
+  },
+  {
     id: "google-calendar",
     name: t("Google Agenda"),
     tagline: t("Ton agenda : voir, créer et déplacer des événements."),
@@ -169,6 +176,13 @@ export const CATALOG: Connector[] = [
     id: "google-tasks",
     name: "Google Tasks",
     tagline: t("Ta liste de tâches : ajouter, cocher, ranger."),
+    category: GOOGLE,
+    transport: "oauth",
+  },
+  {
+    id: "google-contacts",
+    name: "Google Contacts",
+    tagline: t("Retrouver tes contacts et en ajouter."),
     category: GOOGLE,
     transport: "oauth",
   },

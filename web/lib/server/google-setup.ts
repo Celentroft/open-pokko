@@ -5,9 +5,9 @@ import { FORBIDDEN, nextGesture } from "./autopilot";
 import { googleSignIn, needsGoogleSignIn, pick } from "./computer";
 import { getSetting, setSetting } from "./db";
 import { send } from "./devices";
-import { AUTH_URL, exchange, GOOGLE } from "./google";
+import { AUTH_URL, exchange, GOOGLE, GOOGLE_SUITE } from "./google";
 import { say } from "./lang";
-import { addOAuthConnector } from "./mcp";
+import { addOAuthConnector, listConnectors } from "./mcp";
 import { dataDir, decrypt, encrypt } from "./secret";
 import { ELEMENT } from "./web-memory";
 
@@ -23,7 +23,9 @@ const REDIRECT = "http://127.0.0.1:53682/pokko";
 const TOTAL_MS = 13 * 60_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-type App = { clientId: string; clientSecret: string; project: string };
+// agent : client créé avec la case « Use this client for an AI-powered agent », que les serveurs MCP de
+// Google demandent (elle ne se coche plus après coup : les anciens clients sont remplacés).
+type App = { clientId: string; clientSecret: string; project: string; agent?: boolean };
 // Un geste connu : cliquer ou remplir l'élément d'une sorte donnée, désigné par son nom.
 type Move = { kind: string; name: RegExp; type?: "app" | "email"; text?: string; enter?: boolean };
 type Step = {
@@ -129,10 +131,19 @@ const saved = (userId: number): App | null => {
   return value ? JSON.parse(decrypt(value)) : null;
 };
 
-export async function connectGoogle(userId: number, config: any, serviceId: string, address = "", progress?: (view: any) => void, password = "") {
-  const service = GOOGLE[serviceId];
+// Les services à brancher : un seul, ou « google » pour toute la suite (plus ceux déjà branchés, mis à niveau).
+export function googleServices(userId: number, wanted: string) {
+  if (wanted !== "google") return [wanted];
+  const connected = listConnectors(userId).map((c) => c.catalog).filter((c) => Object.hasOwn(GOOGLE, c));
+  return [...new Set([...GOOGLE_SUITE, ...connected])];
+}
+
+export async function connectGoogle(userId: number, config: any, wanted: string, address = "", progress?: (view: any) => void, password = "") {
+  const ids = googleServices(userId, wanted);
+  const services = ids.map((id) => GOOGLE[id]);
   const computer = pick(userId, config, undefined, "web");
-  const end = Date.now() + TOTAL_MS;
+  // Une minute et demie de plus par service à activer.
+  const end = Date.now() + TOTAL_MS + ids.length * 90_000;
   const job = async (kind: string, args: any = {}, timeout = 60_000) => {
     const result = await send(computer.id, { kind, args, approved: true, by: config.name }, timeout);
     if (result.error) throw new Error(result.error);
@@ -269,16 +280,18 @@ export async function connectGoogle(userId: number, config: any, serviceId: stri
   };
   // Le serveur MCP officiel de Google est un service à part. S'il refuse de s'activer, tant pis :
   // le Pok passera par l'API.
-  const mcp = enable(service.mcpApi, 60_000);
-  const extra = serviceId === "google-chat" ? [CHAT_APP] : [];
-  const steps = app ? [enable(service.api), mcp, ...extra] : [PROJECT, enable(service.api), mcp, ...extra, CONSENT, PUBLISH, CLIENT];
+  const apis = [...new Set(services.map((s) => s.api))];
+  const mcps = [...new Set(services.map((s) => s.mcpApi))].filter((api) => !apis.includes(api));
+  const enables = [...apis.map((api) => enable(api)), ...mcps.map((api) => enable(api, 60_000)), ...(ids.includes("google-chat") ? [CHAT_APP] : [])];
+  // Un ancien client, créé avant les serveurs MCP : on en crée un nouveau dans le même projet.
+  const steps = !app ? [PROJECT, ...enables, CONSENT, PUBLISH, CLIENT] : app.agent ? enables : [...enables, CLIENT];
   for (const [i, step] of steps.entries()) {
     const number = `${i + 1} sur ${steps.length + 1}`;
     if (step === PUBLISH) await openAccess(number);
     else await walk(step, number);
   }
-  if (!app) {
-    app = { clientId: found.id, clientSecret: found.secret, project };
+  if (!app?.agent) {
+    app = { clientId: found.id, clientSecret: found.secret, project, agent: true };
     // Gardée pour les prochains services Google : plus qu'à activer l'API et autoriser.
     setSetting(`google_app_${userId}`, encrypt(JSON.stringify(app)));
   }
@@ -290,7 +303,7 @@ export async function connectGoogle(userId: number, config: any, serviceId: stri
     client_id: app.clientId,
     redirect_uri: REDIRECT,
     response_type: "code",
-    scope: service.scope,
+    scope: [...new Set(services.flatMap((s) => s.scope.split(" ")))].join(" "),
     access_type: "offline",
     prompt: "consent",
     state,
@@ -311,17 +324,30 @@ export async function connectGoogle(userId: number, config: any, serviceId: stri
       if (!code) throw new Error("Autorisation refusée.");
       const token = await exchange({ grant_type: "authorization_code", code, client_id: app.clientId, client_secret: app.clientSecret, redirect_uri: REDIRECT, code_verifier: verifier });
       if (!token.refresh_token) throw new Error("Google n’a pas donné d’accès durable. Recommence.");
-      addOAuthConnector(userId, serviceId, service, {
-        transport: "oauth",
-        service: serviceId,
-        scope: service.scope,
-        clientId: app.clientId,
-        clientSecret: app.clientSecret,
-        refreshToken: token.refresh_token,
-        accessToken: token.access_token,
-        expires: Date.now() + token.expires_in * 1000,
-      });
-      return `${service.name} est branché. Ses outils sont disponibles à partir du prochain message.`;
+      // Google laisse décocher des droits : un service sans aucun de ses droits n'est pas branché, un service
+      // à qui il en manque l'est, mais reste « à mettre à jour ».
+      const granted = new Set(String(token.scope ?? "").split(" "));
+      const done: string[] = [];
+      for (const id of ids) {
+        const service = GOOGLE[id];
+        const asked = service.scope.split(" ");
+        const got = asked.filter((s) => granted.has(s));
+        if (granted.size && !got.length) continue;
+        addOAuthConnector(userId, id, service, {
+          transport: "oauth",
+          service: id,
+          scope: !granted.size || got.length === asked.length ? service.scope : got.join(" "),
+          agent: true,
+          clientId: app.clientId,
+          clientSecret: app.clientSecret,
+          refreshToken: token.refresh_token,
+          accessToken: token.access_token,
+          expires: Date.now() + token.expires_in * 1000,
+        });
+        done.push(service.name);
+      }
+      if (!done.length) throw new Error("Tu n’as donné aucun droit à Google. Recommence et laisse les cases cochées.");
+      return done.length === 1 ? `${done[0]} est branché. Ses outils sont disponibles à partir du prochain message.` : `Branchés : ${done.join(", ")}. Leurs outils sont disponibles à partir du prochain message.`;
     }
     // « Accès bloqué » : l'appli est restée en test sans l'utilisateur. On répare et on revient.
     if (address.pathname.includes("/oauth/error") || /access_denied|Accès bloqué|Access blocked/i.test(page.text)) {
