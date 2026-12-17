@@ -1164,3 +1164,11 @@ test("un long emploi du temps coupé donne quand même une frise", async () => {
   const view = agendaView("list_events", JSON.stringify(events).slice(0, 12_000));
   assert.ok(view && view.agenda.events.length > 20);
 });
+
+test("une demande d'agenda ou de mails réclame l'outil à carte", async () => {
+  const { cardTools } = await import("../lib/server/conversation");
+  const tools = ["mail_search", "epitech_2030_465e__list_events", "show_table"].map((name) => ({ function: { name } }));
+  assert.deepEqual(cardTools(tools, "c'est quoi mes prochains cours ?"), ["epitech_2030_465e__list_events"]);
+  assert.deepEqual(cardTools(tools, "check mes mails"), ["mail_search"]);
+  assert.deepEqual(cardTools(tools, "raconte une blague"), []);
+});

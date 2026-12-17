@@ -117,6 +117,18 @@ Mails, agenda, emploi du temps : rappelle TOUJOURS l'outil, même si la réponse
 // group : la conversation d'un groupe (lib/server/groups.ts) : son histoire et son journal remplacent ceux du Pok.
 // interactive : quelqu'un regarde le chat, la réponse peut attendre son accord avant de continuer.
 // Une demande courte, sans autre action : la carte d'un outil (mails, agenda) suffit comme réponse.
+// Les outils à carte (mails, agenda) qu'une demande réclame.
+const ASKS_MAIL = /(?<!\p{L})(e-?mails?|mails?|courriels?|bo[iî]te de r[ée]ception|inbox)(?!\p{L})/iu;
+const ASKS_AGENDA = /(?<!\p{L})(agenda|calendrier|emploi du temps|planning|cours|rdv|rendez-vous|r[ée]unions?|[ée]v[ée]nements?|activit[ée]s|schedule|calendar|meetings?|classes|events?)(?!\p{L})/iu;
+export function cardTools(tools: any[] | undefined, text: unknown) {
+  const said = String(text ?? "");
+  const names = (tools ?? []).map((t) => t.function?.name as string).filter(Boolean);
+  return [
+    ...(ASKS_MAIL.test(said) ? names.filter((n) => n === "mail_search") : []),
+    ...(ASKS_AGENDA.test(said) ? names.filter((n) => /__.*(event|calendar|agenda)/i.test(n)) : []),
+  ];
+}
+
 export function justLooking(text: unknown) {
   const said = String(text ?? "").trim();
   return said.length <= 90 && !/(?<!\p{L})(et|puis|ensuite|ajoute|cr[ée]e|envoie|r[ée]ponds|supprime|annule|d[ée]place|r[ée]sume|traduis|combien|pourquoi|and|then|add|create|send|reply|delete|cancel|move|summari[sz]e|how many|why)(?!\p{L})/iu.test(said);
@@ -254,6 +266,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
     try {
       let current = null;
       let badCalls = 0;
+      let nudged = false;
       let shrinks = 0;
       let cuts = 0;
       // Actions que l'utilisateur a refusées : on ne les lui repropose pas.
@@ -345,6 +358,17 @@ export async function startConversation({ user, row, text, signal, via = "web", 
           continue;
         }
         if (out.usage) for (const k of Object.keys(tokens)) tokens[k] += out.usage[k];
+        // Mails ou agenda demandés, réponse sans outil (recopiée de plus haut, souvent) : on efface et on relance,
+        // pour que la carte s'affiche avec des données à jour.
+        const needed = !out.toolCalls.length && round === 0 && !nudged && from === "user" && via === "web" && justLooking(text) ? cardTools(tools, text) : [];
+        if (needed.length) {
+          nudged = true;
+          reply.text = before;
+          emit({ type: "switch", text: before, model, relay: reply.relay ?? null });
+          messages.push({ role: "user", content: `(Système) Appelle maintenant ${needed.join(" ou ")}, avec les bonnes dates ou la bonne recherche : l'utilisateur doit voir la carte. Ne réponds pas sans.` });
+          current = null;
+          continue;
+        }
         if (!out.toolCalls.length || current?.toolsDisabled) break;
 
         const calls = out.toolCalls.slice(0, 8).map((c, i) => ({ ...c, id: c.id || `call_${round}_${i}` }));
