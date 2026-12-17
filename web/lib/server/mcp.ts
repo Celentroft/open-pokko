@@ -100,6 +100,7 @@ async function listTools(client: Client) {
 // Même compte, même jeton. On vérifie à la connexion (et de temps en temps ensuite) que le serveur MCP
 // accepte vraiment nos appels : il faut que le service MCP soit activé dans le projet Google Cloud.
 const RECHECK_MS = 6 * 3600_000;
+const GOOGLE_REFUSED = /SERVICE_DISABLED|has not been used|is disabled|not been enabled|ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficient.*scope|unauthori[sz]ed|invalid.?token|\b401\b/i;
 const googleClients = (): Map<string, { client: Promise<Client>; token: string }> => ((globalThis as any).__pokkoGoogleMcp ??= new Map());
 
 async function googleClient(row: any, force = false) {
@@ -142,10 +143,27 @@ export async function checkGoogleMcp(id: string) {
     const client = await googleClient(row);
     const tools = await listTools(client);
     // La liste se lit sans jeton : un vrai appel, en lecture seule, prouve que le service est activé.
-    const [probe, probeArgs] = service.probe;
-    if (tools.some((t) => t.name === probe)) {
-      const answer: any = await client.callTool({ name: probe, arguments: probeArgs });
-      if (answer.isError) throw new Error(String(answer.content?.[0]?.text ?? "refus").slice(0, 200));
+    if (service.probe) {
+      const [probe, probeArgs] = service.probe;
+      if (tools.some((t) => t.name === probe)) {
+        const answer: any = await client.callTool({ name: probe, arguments: probeArgs });
+        if (answer.isError) throw new Error(String(answer.content?.[0]?.text ?? "refus").slice(0, 200));
+      }
+    } else {
+      // Pas d'outil de lecture sans argument : on lit un fichier qui n'existe pas. « Introuvable » prouve
+      // que le serveur a accepté le jeton ; seul un refus d'accès (service non activé, droit manquant) compte.
+      const reader = tools.find((t) => /^(read|get)_/.test(t.name));
+      if (reader) {
+        const args = Object.fromEntries((reader.schema?.required ?? []).map((key: string) => [key, "pokko-probe"]));
+        let refused = "";
+        try {
+          const answer: any = await client.callTool({ name: reader.name, arguments: args });
+          if (answer.isError) refused = String(answer.content?.[0]?.text ?? "");
+        } catch (error) {
+          refused = String(error.message ?? error);
+        }
+        if (GOOGLE_REFUSED.test(refused)) throw new Error(refused.slice(0, 200));
+      }
     }
     const names = new Set(tools.map((t) => t.name));
     next = { via: "mcp", mcpTools: [...names], tools: [...tools, ...ours.filter((t) => service.keep.includes(t.name) && !names.has(t.name))] };

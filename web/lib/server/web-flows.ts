@@ -81,6 +81,10 @@ const NAMES: Record<string, string> = {
   "google-calendar": "(?:google ?(?:calendar|agenda|calendrier)|(?:calendar|agenda|calendrier) google)",
   gmail: "g ?mail",
   "google-drive": "(?:google ?drive|drive google)",
+  "google-docs": "(?:google ?docs?|docs google)",
+  "google-sheets": "(?:google ?sheets?|sheets google)",
+  "google-slides": "(?:google ?slides?|slides google)",
+  "google-tasks": "(?:google ?tasks?|tasks google|google ?t[âa]ches)",
 };
 
 // « Branche-moi GitHub », « fais-toi un MCP pour mes repos GitHub » : le service que l'utilisateur

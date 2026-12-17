@@ -74,8 +74,8 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
     label: "Connecter un service",
     icon: "run",
     description:
-      "Branche GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail ou Google Drive de bout en bout : ouvre les pages dans le navigateur, fait la configuration (y compris OAuth chez Google), attend que l'utilisateur se connecte et autorise. C'est l'outil à utiliser dès qu'on te demande de connecter un de ces services.",
-    parameters: { type: "object", properties: { connector: { type: "string", enum: [...Object.keys(SERVICES), "google-calendar", "gmail", "google-drive"] }, email: { type: "string", description: "Pour Google : l'adresse Gmail de l'utilisateur, si tu la connais (elle est tapée pour lui à la connexion)" } }, required: ["connector"], additionalProperties: false },
+      "Branche GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail, Google Drive, Docs, Sheets, Slides ou Tasks de bout en bout : ouvre les pages dans le navigateur, fait la configuration (y compris OAuth chez Google), attend que l'utilisateur se connecte et autorise. C'est l'outil à utiliser dès qu'on te demande de connecter un de ces services.",
+    parameters: { type: "object", properties: { connector: { type: "string", enum: [...Object.keys(SERVICES), ...Object.keys(GOOGLE)] }, email: { type: "string", description: "Pour Google : l'adresse Gmail de l'utilisateur, si tu la connais (elle est tapée pour lui à la connexion)" } }, required: ["connector"], additionalProperties: false },
     chip: (a: any) => CATALOG.find((c) => c.id === a.connector)?.name ?? String(a.connector ?? ""),
     logo: (a: any) => a.connector,
     approval: true,
@@ -87,7 +87,7 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
       // Sur un terrier, la fenêtre s'ouvre dans son bureau : on la voit depuis la page Ordinateurs.
       const burrow = computersOf(user.id, JSON.parse(row.config)).some((c) => c.web && c.burrow);
       const service = google
-        ? { todo: "Google demande que tu te connectes dans une fenêtre à part : connecte-toi, puis ferme-la. Ensuite clique « Autoriser » à la fin. Je fais la configuration (compte 5 minutes la première fois) ; si un bouton me résiste, je te l’indique dans la page.", rights: { "google-calendar": "Lire et modifier tes événements.", gmail: "Lire tes mails, écrire des brouillons et en envoyer (toujours après ton accord).", "google-drive": "Lire tes fichiers et créer de nouveaux documents (jamais modifier les autres)." }[args.connector as string] }
+        ? { todo: "Google demande que tu te connectes dans une fenêtre à part : connecte-toi, puis ferme-la. Ensuite clique « Autoriser » à la fin. Je fais la configuration (compte 5 minutes la première fois) ; si un bouton me résiste, je te l’indique dans la page.", rights: { "google-calendar": "Lire et modifier tes événements.", gmail: "Lire tes mails, écrire des brouillons et en envoyer (toujours après ton accord).", "google-drive": "Lire tes fichiers et créer de nouveaux documents (jamais modifier les autres).", "google-docs": "Lire tes documents, en créer et les modifier (toujours après ton accord).", "google-sheets": "Lire tes tableurs, en créer et les remplir (toujours après ton accord).", "google-slides": "Lire tes présentations, en créer et les modifier (toujours après ton accord).", "google-tasks": "Lire, ajouter, cocher et supprimer tes tâches." }[args.connector as string] }
         : Object.hasOwn(SERVICES, args.connector)
           ? SERVICES[args.connector]
           : null;

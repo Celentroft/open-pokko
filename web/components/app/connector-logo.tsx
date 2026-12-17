@@ -19,7 +19,11 @@ import gitlab from "./logos/gitlab.svg";
 import globalping from "./logos/globalping.png";
 import gmail from "./logos/gmail.png";
 import googleCalendar from "./logos/google-calendar.png";
+import googleDocs from "./logos/google-docs.png";
 import googleDrive from "./logos/google-drive.png";
+import googleSheets from "./logos/google-sheets.png";
+import googleSlides from "./logos/google-slides.png";
+import googleTasks from "./logos/google-tasks.png";
 import granola from "./logos/granola.png";
 import homeAssistant from "./logos/home-assistant.svg";
 import huggingface from "./logos/huggingface.png";
@@ -78,7 +82,11 @@ const LOGOS: Record<string, { src: string }> = {
   globalping,
   gmail,
   "google-calendar": googleCalendar,
+  "google-docs": googleDocs,
   "google-drive": googleDrive,
+  "google-sheets": googleSheets,
+  "google-slides": googleSlides,
+  "google-tasks": googleTasks,
   granola,
   "home-assistant": homeAssistant,
   huggingface,
