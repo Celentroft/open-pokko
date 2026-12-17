@@ -245,7 +245,8 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
       if (page.login) continue;
       // Parti ailleurs (un lien d'aide) : on revient.
       // (Sauf quand c'est à l'utilisateur d'agir : il peut avoir à créer son compte de facturation ailleurs.)
-      if (!page.address.startsWith(`${CONSOLE}/`) && !step.user) {
+      // Ni chez Google Accounts : une vérification (code, téléphone) peut y être en cours.
+      if (!page.address.startsWith(`${CONSOLE}/`) && !page.address.startsWith("https://accounts.google.com/") && !step.user) {
         note(`  hors de la console (${page.address.slice(0, 80)}), retour`);
         await job("web_open", { url: step.url(project) });
         continue;

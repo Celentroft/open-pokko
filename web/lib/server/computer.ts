@@ -43,7 +43,16 @@ export const settings = (context: any) => context.config ?? JSON.parse(context.r
 // Google refuse qu'on se connecte dans un navigateur piloté : l'utilisateur le fait dans une fenêtre
 // ordinaire, qu'il ferme ensuite. La session reste dans le navigateur du Pok.
 const GOOGLE_LOGIN = "https://accounts.google.com/";
-export const needsGoogleSignIn = (page: any) => String(page.url ?? "").startsWith(GOOGLE_LOGIN) && (page.login || /may not be secure|pas sécurisé/i.test(page.text ?? ""));
+// Une page de connexion de Google, même encore en train de s'afficher (son champ pas encore là) : on la
+// reconnaît à son adresse. Les pages d'autorisation (/signin/oauth/…) n'en sont pas : là, on attend « Autoriser ».
+const GOOGLE_SIGNIN_PATH = /^\/(v\d\/)?(signin|ServiceLogin|InteractiveLogin|AccountChooser|CheckCookie)\b/i;
+export const needsGoogleSignIn = (page: any) => {
+  const address = String(page.url || page.address || "");
+  if (!address.startsWith(GOOGLE_LOGIN)) return false;
+  if (page.login || /may not be secure|pas sécurisé/i.test(page.text ?? "")) return true;
+  const path = new URL(address).pathname;
+  return GOOGLE_SIGNIN_PATH.test(path) && !/^\/(v\d\/)?signin\/oauth\b/i.test(path);
+};
 
 // email : tapée pour lui dans la fenêtre (terrier seulement), il n'a plus qu'à finir.
 // password : seulement celui que l'utilisateur a donné en confiant la tâche (handoff.ts), tapé par le terrier
