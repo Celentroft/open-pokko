@@ -47,8 +47,9 @@ const PROJECT: Step = {
   moves: [click("case", /terms of service|i agree/i), click("bouton", /^agree and continue$/i), write(/^project name/i), click("bouton", /^create$/i)],
   done: (page) => /[?&]project=/.test(page.address) && !page.address.includes("/projectcreate"),
 };
-const enable = (api: string): Step => ({
+const enable = (api: string, patience?: number): Step => ({
   id: "api",
+  patience,
   url: (project) => `${CONSOLE}/apis/library/${api}?hl=en&project=${project}`,
   goal: "Activer cette API (bouton « Enable »).",
   moves: [click("bouton", /^enable$/i)],
@@ -94,8 +95,8 @@ const TESTER: Step = {
 const CLIENT: Step = {
   id: "client",
   url: (project) => `${CONSOLE}/auth/clients/create?hl=en&project=${project}`,
-  goal: "Créer un client OAuth de type « Desktop app » nommé « Open-Pokko », et laisser affichés son Client ID et son Client secret.",
-  moves: [click("liste", /application type/i), click("choix", /^desktop app$/i), write(/^name/i), click("bouton", /^create$/i)],
+  goal: "Créer un client OAuth de type « Desktop app » nommé « Open-Pokko » (cocher « Use this client for an AI-powered agent » si la case existe), et laisser affichés son Client ID et son Client secret.",
+  moves: [click("liste", /application type/i), click("choix", /^desktop app$/i), write(/^name/i), click("case", /ai-powered agent/i), click("bouton", /^create$/i)],
   done: () => false,
 };
 
@@ -244,7 +245,10 @@ export async function connectGoogle(userId: number, config: any, serviceId: stri
   const openAccess = async (number: string) => {
     if (!(await walk(PUBLISH, number))) await walk(TESTER, number);
   };
-  const steps = app ? [enable(service.api)] : [PROJECT, enable(service.api), CONSENT, PUBLISH, CLIENT];
+  // Le serveur MCP officiel de Google est un service à part. S'il refuse de s'activer, tant pis :
+  // le Pok passera par l'API.
+  const mcp = enable(service.mcpApi, 60_000);
+  const steps = app ? [enable(service.api), mcp] : [PROJECT, enable(service.api), mcp, CONSENT, PUBLISH, CLIENT];
   for (const [i, step] of steps.entries()) {
     const number = `${i + 1} sur ${steps.length + 1}`;
     if (step === PUBLISH) await openAccess(number);

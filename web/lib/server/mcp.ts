@@ -4,7 +4,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { type Connector, CATALOG } from "@/lib/connectors";
 import { db } from "./db";
-import { callGoogle, GOOGLE } from "./google";
+import { callGoogle, GOOGLE, googleToken } from "./google";
 import { LoginNeeded, REFUSED, type OAuthState, oauthProvider, tidyOAuthError } from "./mcp-oauth";
 import { callApi, compile, fetchSpec } from "./openapi";
 import { decrypt, encrypt } from "./secret";
@@ -96,10 +96,80 @@ async function listTools(client: Client) {
   });
 }
 
+// ── Google : son serveur MCP officiel quand il répond, sinon son API ──
+// Même compte, même jeton. On vérifie à la connexion (et de temps en temps ensuite) que le serveur MCP
+// accepte vraiment nos appels : il faut que le service MCP soit activé dans le projet Google Cloud.
+const RECHECK_MS = 6 * 3600_000;
+const googleClients = (): Map<string, { client: Promise<Client>; token: string }> => ((globalThis as any).__pokkoGoogleMcp ??= new Map());
+
+async function googleClient(row: any, force = false) {
+  const config = JSON.parse(decrypt(row.config));
+  const token = await googleToken(row, force);
+  const cached = googleClients().get(row.id);
+  if (cached && cached.token === token) return cached.client;
+  cached?.client.then((c) => c.close()).catch(() => {});
+  const client = open({ transport: "http", url: GOOGLE[config.service].mcp, headers: { Authorization: `Bearer ${token}` } });
+  googleClients().set(row.id, { client, token });
+  client.catch(() => googleClients().delete(row.id));
+  return client;
+}
+
+async function viaGoogleMcp(row: any, name: string, args: any) {
+  let result: any;
+  try {
+    result = await (await googleClient(row)).callTool({ name, arguments: args });
+  } catch (error) {
+    // Jeton refusé : l'appel n'a pas eu lieu, on réessaie une fois avec un jeton neuf.
+    if (!/401|unauthori[sz]ed|invalid_token/i.test(String(error.message))) throw new Error(`${row.name} : ${String(error.message).slice(0, 300)}`);
+    result = await (await googleClient(row, true)).callTool({ name, arguments: args });
+  }
+  const text = (result.content ?? []).map((part) => (part.type === "text" ? part.text : `[${part.type}]`)).join("\n").trim() || (result.structuredContent ? JSON.stringify(result.structuredContent) : "(réponse vide)");
+  if (result.isError) throw new Error(`${row.name} : ${text.slice(0, 300)}`);
+  return text.slice(0, MAX_RESULT);
+}
+
+// Choisit le chemin d'un connecteur Google et met sa liste d'outils à jour : ceux du serveur MCP
+// (plus les nôtres qu'il n'a pas), ou ceux de l'API. Ne lève jamais d'erreur : au pire, on reste sur l'API.
+export async function checkGoogleMcp(id: string) {
+  const row: any = db().prepare("SELECT * FROM connectors WHERE id = ?").get(id);
+  if (!row) return;
+  const config = JSON.parse(decrypt(row.config));
+  const service = GOOGLE[config.service];
+  if (config.transport !== "oauth" || !service) return;
+  const ours = service.tools.map(({ run, ...t }) => t);
+  let next: any;
+  try {
+    const client = await googleClient(row);
+    const tools = await listTools(client);
+    // La liste se lit sans jeton : un vrai appel, en lecture seule, prouve que le service est activé.
+    const [probe, probeArgs] = service.probe;
+    if (tools.some((t) => t.name === probe)) {
+      const answer: any = await client.callTool({ name: probe, arguments: probeArgs });
+      if (answer.isError) throw new Error(String(answer.content?.[0]?.text ?? "refus").slice(0, 200));
+    }
+    const names = new Set(tools.map((t) => t.name));
+    next = { via: "mcp", mcpTools: [...names], tools: [...tools, ...ours.filter((t) => service.keep.includes(t.name) && !names.has(t.name))] };
+  } catch (error) {
+    googleClients().delete(row.id);
+    next = { via: "api", mcpError: String(error.message ?? error).slice(0, 200), tools: ours };
+  }
+  const latest: any = db().prepare("SELECT * FROM connectors WHERE id = ?").get(id);
+  if (!latest) return;
+  const { tools, ...change } = next;
+  replaceTools(latest, { ...JSON.parse(decrypt(latest.config)), ...change, checkedAt: Date.now() }, tools);
+}
+
+async function callGoogleTool(row: any, config: any, name: string, args: any) {
+  // Sur l'API : de temps en temps, on regarde si le serveur MCP est devenu disponible.
+  if (config.via !== "mcp" && Date.now() - (config.checkedAt ?? 0) > RECHECK_MS) void checkGoogleMcp(row.id);
+  if (config.via === "mcp" && (config.mcpTools ?? []).includes(name)) return viaGoogleMcp(row, name, args);
+  return callGoogle(row, name, args);
+}
+
 async function call(row: any, name: string, args: any) {
   const config = JSON.parse(decrypt(row.config));
-  // Un service branché en OAuth2 : pas de serveur MCP, on appelle son API.
-  if (config.transport === "oauth") return callGoogle(row, name, args);
+  // Un service Google branché avec le compte de l'utilisateur : son serveur MCP officiel, ou son API.
+  if (config.transport === "oauth") return callGoogleTool(row, config, name, args);
   if (config.transport === "openapi") return callApi(config, name, args);
   if (config.transport === "ssh") return callServer(row.user_id, config, name, args);
   if (config.transport === "service") return (await callService(config, name, args)).slice(0, MAX_RESULT);
@@ -178,7 +248,7 @@ export function connectorTools(userId: number, agentId: string): Record<string, 
 
 // D'où vient un connecteur : l'adresse sans ses paramètres (ils peuvent contenir une clé), ou le seul nom du programme.
 function sourceOf(config: any) {
-  if (config.transport === "oauth") return "Connecté avec ton compte Google";
+  if (config.transport === "oauth") return config.via === "mcp" ? "Connecté avec ton compte Google · serveur MCP officiel" : "Connecté avec ton compte Google";
   if (config.transport === "stdio") return config.command;
   if (config.transport === "ssh") return config.hosts.map((h: Host) => h.name).join(", ");
   if (config.transport === "service") return config.values.address || config.values.profile || config.values.server || (config.values.url ? new URL(config.values.url.replace(/^webcals?:/i, "https:")).hostname : "Avec ta clé");
@@ -432,7 +502,10 @@ export async function addApi(userId: number, { name, spec, base, headers }: { na
 // Un service autorisé en OAuth2 : ses outils sont connus d'avance.
 export function addOAuthConnector(userId: number, catalog: string, service: { name: string; tools: any[] }, config: any) {
   db().prepare("DELETE FROM connectors WHERE user_id = ? AND catalog = ?").run(userId, catalog);
-  save(userId, { name: service.name, catalog, config }, service.tools.map(({ run, ...t }) => t));
+  const id = save(userId, { name: service.name, catalog, config }, service.tools.map(({ run, ...t }) => t));
+  // Tout de suite sur l'API ; le serveur MCP de Google prend le relais s'il répond.
+  void checkGoogleMcp(id);
+  return id;
 }
 
 const find = (userId: number, id: string): any => db().prepare("SELECT * FROM connectors WHERE id = ? AND user_id = ?").get(id, userId);

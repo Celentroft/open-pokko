@@ -2061,6 +2061,7 @@ const en: Record<string, string> = {
   "Modèle de transcription": "Transcription model",
   "Une clé est déjà enregistrée : laisse vide pour la garder.": "A key is already saved: leave empty to keep it.",
   "Reconnaissance vocale branchée": "Speech recognition connected",
+  "Connecté avec ton compte Google · serveur MCP officiel": "Connected with your Google account · official MCP server",
   "Impossible de brancher la reconnaissance vocale": "Couldn't connect speech recognition",
   "Reconnaissance vocale retirée": "Speech recognition removed",
   "Serveur de voix chez toi": "Voice server at home",

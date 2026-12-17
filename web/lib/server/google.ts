@@ -48,10 +48,19 @@ const body = (a: any) => ({
   ...(a.location ? { location: a.location } : {}),
 });
 
-export const GOOGLE: Record<string, { name: string; api: string; scope: string; tools: Tool[] }> = {
+// Google a ses propres serveurs MCP (un par produit), qu'il demande aux agents d'IA d'utiliser à partir du
+// 1er février 2027 : https://developers.google.com/workspace/guides/configure-mcp-servers
+// `mcpApi` : le service à activer dans le projet Google Cloud, en plus de l'API. `mcp` : l'adresse « self »,
+// pour les clients sans dialogue de confirmation (elicitation) : nos validations jouent ce rôle.
+// `keep` : nos outils qui restent en appel direct parce que le serveur MCP « self » ne les a pas.
+export const GOOGLE: Record<string, { name: string; api: string; mcpApi: string; mcp: string; probe: [string, any]; keep: string[]; scope: string; tools: Tool[] }> = {
   "google-calendar": {
     name: "Google Agenda",
     api: "calendar-json.googleapis.com",
+    mcpApi: "calendarmcp.googleapis.com",
+    mcp: "https://calendarmcp.googleapis.com/mcp/v1self",
+    probe: ["list_events", {}],
+    keep: ["delete_event"],
     scope: "https://www.googleapis.com/auth/calendar.events",
     tools: [
       {
@@ -75,6 +84,10 @@ export const GOOGLE: Record<string, { name: string; api: string; scope: string; 
   gmail: {
     name: "Gmail",
     api: "gmail.googleapis.com",
+    mcpApi: "gmailmcp.googleapis.com",
+    mcp: "https://gmailmcp.googleapis.com/mcp/v1self",
+    probe: ["list_labels", {}],
+    keep: ["send_mail"],
     scope: "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose",
     tools: [
       {
@@ -127,6 +140,10 @@ export const GOOGLE: Record<string, { name: string; api: string; scope: string; 
   "google-drive": {
     name: "Google Drive",
     api: "drive.googleapis.com",
+    mcpApi: "drivemcp.googleapis.com",
+    mcp: "https://drivemcp.googleapis.com/mcp/v1self",
+    probe: ["list_recent_files", {}],
+    keep: [],
     scope: "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file",
     tools: [
       {
@@ -182,18 +199,28 @@ export async function exchange(form: Record<string, string>) {
   return json;
 }
 
-// Un appel d'outil sur un connecteur Google : renouvelle le jeton s'il a expiré.
+// Le jeton d'accès du connecteur, renouvelé s'il a expiré (ou si `force`). Sert aux API et aux serveurs MCP.
+export async function googleToken(row: any, force = false) {
+  const config = JSON.parse(decrypt(row.config));
+  if (force || !config.accessToken || Date.now() > config.expires - 60_000) {
+    const token = await exchange({ grant_type: "refresh_token", refresh_token: config.refreshToken, client_id: config.clientId, client_secret: config.clientSecret });
+    config.accessToken = token.access_token;
+    config.expires = Date.now() + token.expires_in * 1000;
+    // Relu avant d'écrire : d'autres réglages ont pu changer entre-temps (serveur MCP, vérification).
+    const fresh: any = db().prepare("SELECT config FROM connectors WHERE id = ?").get(row.id);
+    const latest = fresh ? { ...JSON.parse(decrypt(fresh.config)), accessToken: config.accessToken, expires: config.expires } : config;
+    row.config = encrypt(JSON.stringify(latest));
+    db().prepare("UPDATE connectors SET config = ? WHERE id = ?").run(row.config, row.id);
+  }
+  return config.accessToken as string;
+}
+
+// Un appel d'outil sur un connecteur Google, par son API : renouvelle le jeton s'il a expiré.
 export async function askGoogle(row: any, name: string, args: any) {
   const config = JSON.parse(decrypt(row.config));
   const tool = GOOGLE[config.service]?.tools.find((t) => t.name === name);
   if (!tool) throw new Error("Outil inconnu.");
-  if (!config.accessToken || Date.now() > config.expires - 60_000) {
-    const token = await exchange({ grant_type: "refresh_token", refresh_token: config.refreshToken, client_id: config.clientId, client_secret: config.clientSecret });
-    config.accessToken = token.access_token;
-    config.expires = Date.now() + token.expires_in * 1000;
-    row.config = encrypt(JSON.stringify(config));
-    db().prepare("UPDATE connectors SET config = ? WHERE id = ?").run(row.config, row.id);
-  }
+  config.accessToken = await googleToken(row);
   const get: Get = async (url, { method = "GET", body, raw, upload } = {}) => {
     // Un envoi de fichier : les métadonnées en JSON, puis le contenu, dans un même message.
     const edge = `pokko${Date.now().toString(36)}`;
