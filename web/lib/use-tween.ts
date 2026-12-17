@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 
 // Un nombre qui glisse vers sa nouvelle valeur au lieu de sauter.
-export function useTween(value: number, ms = 450) {
-  const [shown, setShown] = useState(value);
-  const from = useRef(value);
+// `start` : d'où partir au premier affichage (0 pour un chiffre qui monte en arrivant).
+export function useTween(value: number, ms = 450, start = value) {
+  const [shown, setShown] = useState(start);
+  const from = useRef(start);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setShown(value);
     const start = performance.now();

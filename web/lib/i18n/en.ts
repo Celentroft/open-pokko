@@ -2,6 +2,14 @@
 // Les phrases écrites par le serveur sont dans en-server.ts.
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
+  "Type de graphique": "Chart type",
+  "Barres": "Bars",
+  "Courbe": "Line",
+  "Aires": "Areas",
+  "Le plus haut · {0}": "Highest · {0}",
+  "{0} → {1}": "{0} → {1}",
+  "min {0}": "min {0}",
+  "moyenne {0}": "average {0}",
   "non lus": "unread",
   "1 non lu": "1 unread",
   "dans {0}": "in {0}",

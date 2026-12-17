@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChartColumn, Table2, ZoomOut } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChartArea, ChartColumn, ChartLine, Table2, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tip";
 import { cn } from "@/lib/utils";
 import { language, t } from "@/lib/i18n";
+import { useTween } from "@/lib/use-tween";
 
 type Chart = { title: string; type: "bars" | "line" | "area" | "pie"; labels: string[]; series: { name: string; values: number[] }[]; unit: string };
 
@@ -48,7 +49,11 @@ const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(h
 // Un graphique demandé par un Pok : barres, courbes, aires empilées ou anneau. On masque une série en cliquant
 // sa légende, on zoome en glissant sur le graphique, et les chiffres sont au survol ou en tableau.
 export function ChartCard({ chart }: { chart: Chart }) {
-  const { title, type, labels, series, unit } = chart;
+  const { title, labels, series, unit } = chart;
+  // On passe des barres à la courbe (ou aux aires) d'un clic ; un anneau reste un anneau.
+  const [type, setType] = useState(chart.type);
+  const shapes = chart.type === "pie" ? [] : chart.type === "area" ? (["area", "line", "bars"] as const) : (["bars", "line"] as const);
+  const drawn = { ...chart, type };
   const [table, setTable] = useState(false);
   const [hidden, setHidden] = useState<number[]>([]);
   const [range, setRange] = useState<[number, number] | null>(null);
@@ -63,7 +68,22 @@ export function ChartCard({ chart }: { chart: Chart }) {
     <figure className="my-1.5 w-full rounded-card border border-border bg-surface p-4" style={{ animation: "fade-up 320ms var(--ease-out) both" }}>
       <div className="flex items-start justify-between gap-3">
         <figcaption className="text-ui font-semibold">{title}</figcaption>
-        <div className="-mr-1.5 -mt-1.5 flex gap-0.5">
+        <div className="-mr-1.5 -mt-1.5 flex items-center gap-0.5">
+          {!table && shapes.length > 1 && (
+            <div className="mr-1 flex rounded-control bg-muted p-0.5" role="radiogroup" aria-label={t("Type de graphique")}>
+              {shapes.map((shape) => {
+                const Icon = shape === "bars" ? ChartColumn : shape === "line" ? ChartLine : ChartArea;
+                const name = shape === "bars" ? t("Barres") : shape === "line" ? t("Courbe") : t("Aires");
+                return (
+                  <Tip key={shape} label={name}>
+                    <button type="button" role="radio" aria-checked={type === shape} aria-label={name} onClick={() => setType(shape)} className={cn("grid size-7 place-items-center rounded-[7px] transition-[background-color,color,transform] active:scale-90", type === shape ? "bg-surface text-foreground shadow-sm" : "text-ink-3 hover:text-foreground")}>
+                      <Icon size={15} />
+                    </button>
+                  </Tip>
+                );
+              })}
+            </div>
+          )}
           {range && !table && (
             <Tip label={t("Tout afficher")}>
               <Button variant="ghost" icon aria-label={t("Tout afficher")} onClick={() => setRange(null)} className="size-8"><ZoomOut size={16} /></Button>
@@ -93,9 +113,9 @@ export function ChartCard({ chart }: { chart: Chart }) {
           </table>
         </div>
       ) : pie ? (
-        <Donut chart={chart} hidden={hidden} toggle={toggle} full={full} />
+        <Donut chart={drawn} hidden={hidden} toggle={toggle} full={full} />
       ) : (
-        <Plot chart={chart} hidden={hidden} range={range} setRange={setRange} full={full} />
+        <Plot chart={drawn} hidden={hidden} range={range} setRange={setRange} full={full} />
       )}
     </figure>
   );
@@ -146,7 +166,7 @@ function Plot({ chart, hidden, range, setRange, full }: Shared & { range: [numbe
   // Une seule série de quelques barres : sa valeur s'écrit dessus.
   const direct = type === "bars" && shown.length === 1 && band > Math.max(...shown[0].values.map((v) => short(v).length)) * 7 + 4;
   // Le dessin se rejoue quand ce qu'il montre change (série masquée, zoom), pas au survol.
-  const replay = `${hidden.join(",")}|${from}|${labels.length}`;
+  const replay = `${type}|${hidden.join(",")}|${from}|${labels.length}`;
   const zoomable = chart.labels.length > 4;
 
   const index = (e: React.PointerEvent) => clamp(Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left - left) / band), 0, labels.length - 1);
@@ -158,8 +178,33 @@ function Plot({ chart, hidden, range, setRange, full }: Shared & { range: [numbe
   const sweep = drag && [Math.min(...drag), Math.max(...drag)];
   const total = at !== null && stacked && shown.length > 1 ? tops.at(-1)![at] : null;
 
+  // Le grand chiffre du haut : la valeur survolée, sinon la dernière (courbe) ou la plus haute (barres).
+  const one = shown.length === 1 || (stacked && shown.length > 1);
+  const line = shown.length === 1 ? shown[0].values : stacked ? tops.at(-1) : [];
+  const peak = line.length ? line.indexOf(Math.max(...line)) : 0;
+  const pointAt = at ?? (type === "bars" ? peak : line.length - 1);
+  const value = line[pointAt] ?? 0;
+  // L'écart : avec le point d'avant au survol, depuis le début sinon.
+  const ref = at !== null ? line[pointAt - 1] : type === "bars" ? undefined : line[0];
+  const change = ref ? ((value - ref) / Math.abs(ref)) * 100 : null;
+  const heroValue = useTween(value);
+
   return (
     <div ref={box} className="relative mt-2" onPointerLeave={() => { setAt(null); stop(); }}>
+      {one && line.length > 0 && (
+        <div className="mb-1 flex flex-wrap items-baseline gap-x-2.5">
+          <span className="text-title font-semibold tabular-nums">{full(Number(heroValue.toPrecision(12)) === value ? value : Math.round(heroValue * 100) / 100)}</span>
+          {change !== null && Number.isFinite(change) && (
+            <span className={cn("inline-flex items-center gap-0.5 text-caption font-medium tabular-nums", change >= 0 ? "text-success" : "text-destructive")}>
+              {change >= 0 ? <ArrowUpRight size={13} aria-hidden /> : <ArrowDownRight size={13} aria-hidden />}
+              {change > 0 ? "+" : ""}{change.toLocaleString(language(), { maximumFractionDigits: 1 })} %
+            </span>
+          )}
+          <span key={pointAt} className="min-w-0 truncate text-caption text-ink-3" style={{ animation: "fade-up 200ms var(--ease-out) both" }}>
+            {at !== null ? labels[at] : type === "bars" ? t("Le plus haut · {0}", labels[peak]) : t("{0} → {1}", labels[0], labels.at(-1))}
+          </span>
+        </div>
+      )}
       <svg
         width={width}
         height={HEIGHT}
@@ -180,7 +225,20 @@ function Plot({ chart, hidden, range, setRange, full }: Shared & { range: [numbe
           </g>
         ))}
         {labels.map((label, i) => i % every === 0 && <text key={i} x={x(i)} y={HEIGHT - 8} textAnchor="middle" fontSize={11} fill="var(--ink-3)">{cut(label)}</text>)}
+        {/* La colonne survolée, en léger fond. */}
+        {at !== null && !drag && <rect x={left + at * band} y={TOP} width={band} height={HEIGHT - TOP - BOTTOM} rx={6} fill="var(--muted)" opacity={0.55} />}
         <g key={replay}>
+          {type === "line" && shown.length === 1 && (
+            <>
+              <defs>
+                <linearGradient id={`fill-${replay}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor={COLORS[shown[0].color]} stopOpacity={0.28} />
+                  <stop offset="1" stopColor={COLORS[shown[0].color]} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <path d={`${shown[0].values.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join("")}L${x(labels.length - 1)},${HEIGHT - BOTTOM}L${x(0)},${HEIGHT - BOTTOM}Z`} fill={`url(#fill-${replay})`} className="wx-fade" />
+            </>
+          )}
           {type === "bars" && shown.map((s, n) => s.values.map((v, i) => (
             <path key={`${s.color}-${i}`} d={bar(x(i) - group / 2 + n * (thick + 2), thick, base, y(v))} fill={COLORS[s.color]} opacity={at === null || at === i ? 1 : 0.45} className="chart-grow" style={{ transformOrigin: `0px ${base}px`, animationDelay: `${Math.min(i * 22, 400)}ms` }} />
           )))}
@@ -205,7 +263,7 @@ function Plot({ chart, hidden, range, setRange, full }: Shared & { range: [numbe
         {type !== "line" && <line x1={left} x2={left + plot} y1={base} y2={base} stroke="var(--border-strong)" />}
         {direct && shown[0].values.map((v, i) => <text key={i} x={x(i)} y={y(v) + (v < 0 ? 14 : -6)} textAnchor="middle" fontSize={11} fontWeight={500} fill="var(--foreground)" className="tabular-nums">{short(v)}</text>)}
         {type !== "bars" && at !== null && <line x1={x(at)} x2={x(at)} y1={TOP} y2={HEIGHT - BOTTOM} stroke="var(--border-strong)" />}
-        {type !== "bars" && shown.map((s, n) => <circle key={s.color} cx={x(at ?? labels.length - 1)} cy={y(stacked ? tops[n][at ?? labels.length - 1] : s.values[at ?? labels.length - 1])} r={4} fill={COLORS[s.color]} stroke="var(--surface)" strokeWidth={2} />)}
+        {type !== "bars" && shown.map((s, n) => <circle key={s.color} cx={x(at ?? labels.length - 1)} cy={y(stacked ? tops[n][at ?? labels.length - 1] : s.values[at ?? labels.length - 1])} r={at === null ? 4 : 5.5} fill={COLORS[s.color]} stroke="var(--surface)" strokeWidth={2} style={{ transition: "r 150ms, cx 120ms var(--ease-out), cy 120ms var(--ease-out)" }} />)}
         {sweep && <rect x={left + sweep[0] * band} y={TOP} width={(sweep[1] - sweep[0] + 1) * band} height={HEIGHT - TOP - BOTTOM} fill="var(--brand)" opacity={0.14} stroke="var(--brand)" strokeOpacity={0.5} />}
         {/* Pour le clavier : chaque colonne reçoit le focus et se lit à voix haute. */}
         {labels.map((label, i) => (
@@ -274,7 +332,7 @@ function Donut({ chart, hidden, toggle, full }: Shared & { toggle: (i: number) =
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-9 text-center">
           <span className="max-w-full truncate text-caption text-ink-3">{at === null ? t("Total") : labels[at]}</span>
-          <span className="text-title font-semibold tabular-nums">{full(at === null ? total : values[at])}</span>
+          <span className="text-title font-semibold tabular-nums"><Tweened value={at === null ? total : values[at]} full={full} /></span>
           {at !== null && <span className="text-caption text-muted-foreground tabular-nums">{percent(values[at])}</span>}
         </div>
       </div>
@@ -291,4 +349,10 @@ function Donut({ chart, hidden, toggle, full }: Shared & { toggle: (i: number) =
       </ul>
     </div>
   );
+}
+
+// Un chiffre qui glisse vers le suivant (le centre de l'anneau).
+function Tweened({ value, full }: { value: number; full: (n: number) => string }) {
+  const shown = useTween(value);
+  return <>{full(Math.abs(shown - value) < 1e-9 ? value : Math.round(shown * 100) / 100)}</>;
 }
