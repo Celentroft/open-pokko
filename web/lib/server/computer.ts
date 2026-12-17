@@ -57,11 +57,40 @@ export const needsGoogleSignIn = (page: any) => {
 // email : tapée pour lui dans la fenêtre (terrier seulement), il n'a plus qu'à finir.
 // password : seulement celui que l'utilisateur a donné en confiant la tâche (handoff.ts), tapé par le terrier
 // quand l'écran le demande ; il ne passe jamais par le modèle.
-export async function googleSignIn(computerId: string, by: string, then: string, email = "", password = "") {
-  const url = `${GOOGLE_LOGIN}ServiceLogin?continue=${encodeURIComponent(then)}`;
+// Une fois connecté, Google ouvre cette recherche : son titre (« open-pokko - Google Search ») dit au serveur
+// que c'est fini. La page de connexion, elle, porte le nom du service visé (« Google Cloud Platform »…).
+const SIGNED_IN_PAGE = "https://www.google.com/search?q=open-pokko&hl=en";
+const SIGNED_IN_TITLE = /open-pokko|before you continue|avant d.accéder/i;
+
+export async function googleSignIn(computerId: string, by: string, then: string, email = "", password = "", burrow = false) {
   const address = /^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(email) ? email : "";
-  const result = await send(computerId, { kind: "web_signin", args: { url, ...(address ? { email: address } : {}), ...(address && password ? { password } : {}) }, approved: true, by }, 6 * 60_000);
-  if (result.error) throw new Error(result.error);
+  const job = async (kind: string, args: any, timeout = 60_000) => {
+    const result = await send(computerId, { kind, args, approved: true, by }, timeout);
+    if (result.error) throw new Error(result.error);
+    return result;
+  };
+  const account = { ...(address ? { email: address } : {}), ...(address && password ? { password } : {}) };
+  if (!burrow) {
+    await job("web_signin", { url: `${GOOGLE_LOGIN}ServiceLogin?continue=${encodeURIComponent(then)}`, ...account }, 6 * 60_000);
+    return;
+  }
+  // Sur un terrier : l'utilisateur n'a pas à fermer la fenêtre. On suit son titre, et on la ferme nous-mêmes
+  // (proprement : le navigateur garde la session) dès que la connexion est faite. L'appelant rouvre ensuite `then`.
+  await job("web_signin", { url: `${GOOGLE_LOGIN}ServiceLogin?continue=${encodeURIComponent(SIGNED_IN_PAGE)}`, ...account, wait: false }, 60_000);
+  const end = Date.now() + 6 * 60_000;
+  while (Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    const listed = await job("app", { action: "list" }, 20_000).catch(() => null);
+    const titles: string[] = (listed?.windows ?? []).map((w: any) => String(w.title ?? ""));
+    if (titles.some((t) => SIGNED_IN_TITLE.test(t))) {
+      await job("web_signin_wait", { close: true }, 30_000);
+      return;
+    }
+    // Plus aucune fenêtre de navigateur : l'utilisateur l'a fermée lui-même.
+    if (listed && !titles.some((t) => /google|chrom|sign in|connexion/i.test(t)) && (await job("web_signin_wait", {}, 120_000)).closed) return;
+  }
+  await job("web_signin_wait", { close: true }, 30_000).catch(() => {});
+  throw new Error("La connexion à Google n'a pas été faite. Redemande-moi quand tu es prêt.");
 }
 
 // Le curseur du Pok, pour qui regarde le bureau en direct : sa position quand l'action en a une.
@@ -88,7 +117,7 @@ export async function perform(kind: string, args: any, context: any, approved = 
   if (needs === "web" && needsGoogleSignIn(result)) {
     const target = kind === "web_open" ? String(args.url) : (new URL(result.url).searchParams.get("continue") ?? "https://myaccount.google.com/");
     const given = givenAccount(user.id, row?.id);
-    await googleSignIn(computer.id, config.name, target, given?.email, given?.password);
+    await googleSignIn(computer.id, config.name, target, given?.email, given?.password, !!computer.burrow);
     result = await send(computer.id, { kind: "web_open", args: { url: target }, approved: true, by: config.name });
     if (result.error) throw new Error(result.error);
     if (needsGoogleSignIn(result)) throw new Error("La connexion à Google n'a pas été faite. Redemande-moi quand tu es prêt.");

@@ -177,12 +177,20 @@ export async function startConversation({ user, row, text, signal, via = "web", 
     carded = false;
     return { role: "user", content: note + said + joined };
   });
+  // Une action validée qui travaille encore en arrière-plan (brancher un service…) : sans cette note, le
+  // modèle prend « c'est bon » pour la fin et invente qu'elle a réussi.
+  const running = db()
+    .prepare("SELECT args FROM approvals WHERE agent_id = ? AND status = 'approved' AND result IS NULL AND created_at > ?")
+    .all(row.id, Date.now() - 30 * 60_000)
+    .map((a: any) => JSON.parse(a.args)?.title)
+    .filter(Boolean);
+  const pending = running.length ? `(Note du système : encore en cours, sans résultat pour l'instant : ${running.map((t) => `« ${t} »`).join(", ")}. Ne dis jamais que c'est fait ou réussi : dis que tu attends la fin, son résultat s'affichera ici.)\n` : "";
   let model = modelFor(line.provider, config.model);
   const open = (withTools?: any) => openStream(line.provider, { model, messages, tools: withTools, signal, onWait, patience: line.patience });
   const messages = [
     { role: "system", content: systemPrompt(config, via, group ? [] : colleagues(row), user.lang ?? "fr") + (group?.prompt ?? "") },
     ...history,
-    { role: "user", content: (files.length ? messageWithFiles(user.id, text, files) : (carded ? CARD_HINT : "") + (from === "user" ? text : `${from} (agent) : ${text}`)) as any },
+    { role: "user", content: (files.length ? messageWithFiles(user.id, pending + text, files) : pending + (carded ? CARD_HINT : "") + (from === "user" ? text : `${from} (agent) : ${text}`)) as any },
   ];
 
   // « Juste un Pok » : aucun outil, il discute seulement.

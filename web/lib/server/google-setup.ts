@@ -183,9 +183,12 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
   // La fenêtre de connexion, puis retour là où on en était.
   async function signIn(url: string) {
     if (signIns++ >= 2) throw new Error("La connexion à Google n’a pas été faite. Redemande-moi quand tu es prêt.");
-    await googleSignIn(computer.id, config.name, url, address, password);
+    await googleSignIn(computer.id, config.name, url, address, password, !!computer.burrow);
     await job("web_open", { url });
   }
+
+  // Une fenêtre de connexion restée ouverte d'un essai précédent bloquerait le navigateur des Poks.
+  if (computer.burrow) await job("web_signin_wait", { close: true }, 30_000).catch(() => {});
 
   let app = saved(userId);
   let project = app?.project ?? "";
