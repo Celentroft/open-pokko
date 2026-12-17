@@ -2,6 +2,7 @@
 // Les phrases écrites par le serveur sont dans en-server.ts.
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
+  "Pièce jointe d'un mail": "Mail attachment",
   "{0} – {1}": "{0} – {1}",
   "Bloque ce créneau": "Block this slot",
   "Ajoute un événement dans mon agenda {0}. Demande-moi le titre.": "Add an event to my calendar on {0}. Ask me for the title.",

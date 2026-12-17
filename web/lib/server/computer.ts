@@ -340,7 +340,7 @@ export function computerPrompt(userId: number, config: any) {
   prompt += " Tu es autonome : ne demande JAMAIS à l'utilisateur de faire lui-même ce qu'un de tes outils sait faire (ouvrir une appli, lire ses mails, aller sur un site). Si un outil échoue, réessaie ou prends-en un autre, puis dis-lui précisément ce qui bloque.";
   // La boîte mail branchée dans Thunderbird : c'est LA façon de lire ses mails, à dire en premier pour un petit modèle.
   const mailbox = computers.find((c) => c.burrow && getSetting(`mailbox_${c.id}`, null));
-  if (mailbox) prompt += ` SES MAILS : sa boîte est branchée dans Thunderbird sur ${mailbox.name}. Pour toute question sur ses mails (« mes derniers mails », « un mail de X », « résume mes mails ») : appelle mail_search (sans query = les derniers mails), puis mail_read avec l'id pour en lire un en entier. Pas de navigateur ni d'Outlook web pour ça, et ne lui dis jamais d'ouvrir sa boîte lui-même.`;
+  if (mailbox) prompt += ` SES MAILS : sa boîte est branchée dans Thunderbird sur ${mailbox.name}. Pour toute question sur ses mails (« mes derniers mails », « un mail de X », « résume mes mails ») : appelle mail_search (sans query = les derniers mails), puis mail_read avec l'id pour en lire un en entier ; une pièce jointe (PDF, facture…) : mail_attachment, qui la lui donne en fichier. Pas de navigateur ni d'Outlook web pour ça, et ne lui dis jamais d'ouvrir sa boîte lui-même.`;
   const can = (feature: string) => computers.some((c) => supports(c, feature));
   if (computers.some((c) => c.desktop)) {
     prompt += " Pour ce qui se fait en commandes ou en fichiers, préfère computer_run, c'est plus sûr que cliquer.";

@@ -287,6 +287,8 @@ const server: Record<string, string> = {
   "Envoyer un mail": "Send an email",
   "Mail envoyé à {0}.": "Email sent to {0}.",
   "Lire un mail": "Read an email",
+  "Pièce jointe d'un mail": "Mail attachment",
+  "Le terrier doit être mis à jour pour lire les pièces jointes.": "The burrow needs an update to read attachments.",
   "Chercher dans mon Drive": "Search my Drive",
   "Créer un document": "Create a document",
   "Lire un fichier": "Read a file",

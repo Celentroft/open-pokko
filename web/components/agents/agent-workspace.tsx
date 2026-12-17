@@ -79,6 +79,7 @@ const TOOL_LABELS = {
   computer_web_upload: t("Joindre un fichier"),
   mail_search: t("Chercher dans les mails"),
   mail_read: t("Lire un mail"),
+  mail_attachment: t("Pièce jointe d'un mail"),
   mail_wait_code: t("Attendre un code par mail"),
   computer_click: t("Clic"),
   computer_type: t("Saisie"),
