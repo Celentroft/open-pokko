@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
 import {
   DropdownMenu,
@@ -72,7 +73,8 @@ export function ContextMenu({ point, items, label, width = 240, onClose }: { poi
   return (
     <DropdownMenu key={`${point.x}-${point.y}`} open modal={false} onOpenChange={(open) => !open && onClose()}>
       <DropdownMenuTrigger asChild>
-        <span aria-hidden className="pointer-events-none fixed size-0" style={{ left: point.x, top: point.y }} />
+        {/* Rendu dans body : un parent animé (transform) décalerait le `fixed`. */}
+        {createPortal(<span aria-hidden className="pointer-events-none fixed size-0" style={{ left: point.x, top: point.y }} />, document.body)}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"

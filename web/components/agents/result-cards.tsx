@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AtSign, ChevronDown, Copy, MailOpen, Paperclip, Reply, Search, Sparkles, TriangleAlert } from "lucide-react";
 import { copyText, useToast } from "@/components/ui/feedback";
 import { ContextMenu, type MenuItem } from "@/components/ui/menu";
+import { cleanPreview } from "@/lib/server/result-views";
 import { clock, dayLabel, shortDate } from "@/lib/format";
 import { language, t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -93,7 +94,7 @@ function Mail({ mail, onMenu }: { mail: MailItem; onMenu: (mail: MailItem, x: nu
             {!!mail.attachments && <span className="flex items-center gap-0.5 rounded-[6px] bg-muted px-1.5 text-micro text-ink-2"><Paperclip size={10} aria-hidden />{mail.attachments}</span>}
           </span>
         </span>
-        <span className="col-start-2 min-w-0 truncate text-caption text-ink-3 max-sm:hidden">{mail.preview}</span>
+        <span className="col-start-2 min-w-0 truncate text-caption text-ink-3 max-sm:hidden">{cleanPreview(mail.preview)}</span>
       </button>
     </li>
   );

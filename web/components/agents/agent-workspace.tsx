@@ -371,7 +371,7 @@ function WaitNotice({ wait }: { wait?: any }) {
 }
 
 // inGroup : son avatar et son nom sont déjà affichés à côté.
-export function AgentMessage({ agent, agents = [], message, streaming, approvals, onDecide, onRetry, onScreen, onPick, inGroup = false }: { inGroup?: boolean; onPick?: (text: string) => void; agent?: any; agents?: any; message?: any; streaming?: any; approvals?: any; onDecide?: (...args: any[]) => any; onRetry?: (...args: any[]) => any; onScreen?: () => void }) {
+export function AgentMessage({ agent, agents = [], message, streaming, approvals, onDecide, onRetry, onScreen, onPick, onAsk, inGroup = false }: { inGroup?: boolean; onPick?: (text: string) => void; onAsk?: (text: string) => void; agent?: any; agents?: any; message?: any; streaming?: any; approvals?: any; onDecide?: (...args: any[]) => any; onRetry?: (...args: any[]) => any; onScreen?: () => void }) {
   const tools = message.tools ?? [];
   const running = tools.some((t) => t.running);
   const thinking = streaming && !message.text && !!message.reasoning && !tools.length;
@@ -407,7 +407,7 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
       {tools.filter((t) => t.kpis).map((t, i) => <KpiCards key={i} items={t.kpis} />)}
       {tools.filter((t) => t.chart).map((t, i) => <ChartCard key={i} chart={t.chart} />)}
       {tools.filter((t) => t.table).map((t, i) => <TableCard key={i} table={t.table} />)}
-      {tools.filter((t) => t.mails).map((t, i) => <MailCard key={i} mails={t.mails} onPick={streaming ? undefined : onPick} />)}
+      {tools.filter((t) => t.mails).map((t, i) => <MailCard key={i} mails={t.mails} onPick={streaming ? undefined : onAsk} />)}
       {tools.filter((t) => t.agenda).map((t, i) => <AgendaCard key={i} agenda={t.agenda} />)}
       {message.text ? (
         <StreamingText className={tools.some((t) => t.discussion) && "mt-2.5"} text={message.text} sources={message.sources} streaming={streaming} agents={people} joined={chips.length > 0} meta={meta(message)} metaDetail={metaDetail(message)} onRetry={onRetry}>
@@ -761,6 +761,7 @@ export function AgentWorkspace({
           onDecide={onDecide}
           onScreen={screen}
           onPick={!pending && !offline && i === shown.length - 1 ? send : undefined}
+          onAsk={!pending && !offline ? send : undefined}
           onRetry={i === shown.length - 1 && before && before.id === editable ? () => send(before.text, [], before.id) : undefined}
         />
       ),
