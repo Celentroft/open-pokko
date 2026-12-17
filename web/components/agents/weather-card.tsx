@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Droplets, Sunrise, Sunset, Wind } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Droplets, RotateCcw, Sunrise, Sunset, Wind } from "lucide-react";
 import { language, t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -159,12 +159,65 @@ export function SkyIcon({ code, day = true, size = 28, live = false }: { code: n
 
 const COLUMN = 56;
 
+// Un nombre qui glisse vers sa nouvelle valeur au lieu de sauter.
+function useTween(value: number, ms = 450) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setShown(value);
+    const start = performance.now();
+    const origin = from.current;
+    let frame = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / ms);
+      const v = origin + (value - origin) * (1 - (1 - k) ** 3);
+      from.current = v;
+      setShown(v);
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value, ms]);
+  return shown;
+}
+
 export function WeatherCard({ weather }: { weather: Weather }) {
   const [picked, setPicked] = useState(0);
+  // L'heure regardée : survolée (aperçu) ou touchée (épinglée).
+  const [hovered, setHovered] = useState<Hour | null>(null);
+  const [pinned, setPinned] = useState<Hour | null>(null);
+  const strip = useRef<HTMLDivElement>(null);
   const { now, days = [], hours = [] } = weather;
-  if (!now || !days.length) return null;
-  const today = (now.time ?? days[0].date).slice(0, 10);
+  const focus = hovered ?? pinned;
   const day = days[picked] ?? days[0];
+  const today = (now?.time ?? day?.date ?? "").slice(0, 10);
+
+  // Ce que montre l'en-tête : l'heure regardée, sinon le jour choisi, sinon maintenant.
+  const head = focus
+    ? { temp: focus.temp, code: focus.code, day: focus.day, when: `${dayLabel(focus.time.slice(0, 10), today)} · ${hourLabel(focus.time)}`, rain: focus.rain }
+    : picked > 0 && day
+      ? { temp: day.max, code: day.code, day: true, when: dayLabel(day.date, today), rain: day.rain }
+      : now
+        ? { temp: now.temp, code: now.code, day: now.day, when: null, rain: null }
+        : null;
+  const temp = useTween(head?.temp ?? 0);
+
+  // Une molette verticale fait défiler les heures de côté.
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
+      const end = e.deltaY > 0 ? el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 : el.scrollLeft <= 0;
+      if (end) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, []);
+
+  if (!now || !day || !head) return null;
 
   // Aujourd'hui : les 24 prochaines heures. Un autre jour : ce jour-là, de 0 h à 23 h.
   const start = picked === 0 ? hours.findIndex((h) => h.time.slice(0, 13) >= now.time.slice(0, 13)) : hours.findIndex((h) => h.time.startsWith(day.date));
@@ -181,39 +234,76 @@ export function WeatherCard({ weather }: { weather: Weather }) {
   const temps = shown.map((h) => h.temp);
   const [low, high] = [Math.min(...temps), Math.max(...temps)];
   const y = (v: number) => (high === low ? 20 : 30 - ((v - low) / (high - low)) * 22);
-  const points = slots.map((s, i) => ("hour" in s ? [i * COLUMN + COLUMN / 2, y(s.hour.temp)] : null)).filter(Boolean) as number[][];
-  const curve = points.map(([x, py], i) => (i ? `S${x - COLUMN / 2} ${py} ${x} ${py}` : `M${x} ${py}`)).join(" ");
+  const points = slots.map((s, i) => ("hour" in s ? { x: i * COLUMN + COLUMN / 2, y: y(s.hour.temp), hour: s.hour } : null)).filter(Boolean);
+  const curve = points.map((p, i) => (i ? `S${p.x - COLUMN / 2} ${p.y} ${p.x} ${p.y}` : `M${p.x} ${p.y}`)).join(" ");
+  const area = points.length ? `${curve} L${points.at(-1).x} 36 L${points[0].x} 36 Z` : "";
+  const focused = points.find((p) => p.hour.time === focus?.time);
 
   const weekLow = Math.min(...days.map((d) => d.min));
   const weekHigh = Math.max(...days.map((d) => d.max));
   const at = (v: number) => (weekHigh === weekLow ? 0 : ((v - weekLow) / (weekHigh - weekLow)) * 100);
-  const kind = kindOf(now.code);
+  const backdrop = (code: number, isDay: boolean) => backgroundOf(kindOf(code), isDay);
+  const current = backdrop(head.code, head.day);
+  // Tous les fonds possibles, empilés : on passe de l'un à l'autre en fondu.
+  const layers = [...new Set([backdrop(now.code, now.day), ...shown.map((h) => backdrop(h.code, h.day)), ...days.map((d) => backdrop(d.code, true))])];
+  const kind = kindOf(head.code);
+
+  const pick = (i: number) => {
+    setPicked(i);
+    setPinned(null);
+    setHovered(null);
+    strip.current?.scrollTo({ left: 0, behavior: "smooth" });
+  };
 
   return (
     <section
       aria-label={t("Météo à {0}", weather.place)}
       className="relative my-1.5 w-full max-w-[30rem] overflow-hidden rounded-card text-white shadow-[0_10px_30px_-12px_rgb(0_0_0/0.45)]"
-      style={{ background: backgroundOf(kind, now.day), animation: "fade-up 320ms var(--ease-out) both" }}
+      style={{ animation: "fade-up 320ms var(--ease-out) both" }}
     >
-      {kind === "clear" && !now.day && <Stars />}
+      {layers.map((bg) => (
+        <div key={bg} aria-hidden className="absolute inset-0 transition-opacity duration-700" style={{ background: bg, opacity: bg === current ? 1 : 0 }} />
+      ))}
+      {kind === "clear" && !head.day && <Stars />}
       {(kind === "rain" || kind === "drizzle" || kind === "storm") && <Rain heavy={kind !== "drizzle"} />}
 
       <header className="relative flex items-start justify-between gap-3 px-5 pt-4">
         <div className="min-w-0">
           <p className="truncate text-body font-semibold">{weather.place}</p>
           {weather.region && <p className="truncate text-caption text-white/65">{weather.region}</p>}
-          <p className="mt-1 text-[3.25rem] font-extralight leading-none tracking-tight tabular-nums">{deg(now.temp)}</p>
-          <p className="mt-1.5 text-body font-medium">{skyLabel(now.code)}</p>
+          <p className="mt-1 text-[3.25rem] font-extralight leading-none tracking-tight tabular-nums" aria-live="polite">{deg(temp)}</p>
+          <p key={`${head.code}${head.when}`} className="mt-1.5 flex items-center gap-2 text-body font-medium" style={{ animation: "fade-up 260ms var(--ease-out) both" }}>
+            {skyLabel(head.code)}
+            {head.when && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide">{head.when}</span>}
+          </p>
           <p className="text-caption text-white/75 tabular-nums">
-            {t("Max {0}", deg(days[0].max))} · {t("Min {0}", deg(days[0].min))} · {t("Ressenti {0}", deg(now.feels))}
+            {focus
+              ? [(focus.rain ?? 0) > 0 && t("Pluie {0} %", focus.rain), t("Maintenant {0}", deg(now.temp))].filter(Boolean).join(" · ")
+              : picked > 0
+                ? [t("Max {0}", deg(day.max)), t("Min {0}", deg(day.min)), (day.rain ?? 0) > 0 && t("Pluie {0} %", day.rain)].filter(Boolean).join(" · ")
+                : `${t("Max {0}", deg(days[0].max))} · ${t("Min {0}", deg(days[0].min))} · ${t("Ressenti {0}", deg(now.feels))}`}
           </p>
         </div>
-        <SkyIcon code={now.code} day={now.day} size={84} live />
+        <div className="flex flex-col items-end gap-2">
+          <span key={`${head.code}${head.day}`} className="wx-in block transition-transform duration-300 hover:-rotate-6 hover:scale-110">
+            <SkyIcon code={head.code} day={head.day} size={84} live />
+          </span>
+          {(pinned || picked > 0) && (
+            <button
+              type="button"
+              onClick={() => pick(0)}
+              className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-semibold transition-colors hover:bg-white/30 active:scale-95"
+              style={{ animation: "fade-up 200ms var(--ease-out) both" }}
+            >
+              <RotateCcw size={11} aria-hidden /> {t("Maintenant")}
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="relative mx-3 mt-3 flex flex-wrap gap-x-4 gap-y-1 px-2 text-caption text-white/80 tabular-nums">
-        <span className="inline-flex items-center gap-1"><Wind size={13} aria-hidden />{t("{0} km/h", Math.round(now.wind))}</span>
-        {now.humidity != null && <span className="inline-flex items-center gap-1"><Droplets size={13} aria-hidden />{t("Humidité {0} %", Math.round(now.humidity))}</span>}
+        <span className="inline-flex items-center gap-1"><Wind size={13} aria-hidden />{t("{0} km/h", Math.round(picked > 0 && day.wind != null ? day.wind : now.wind))}</span>
+        {picked === 0 && now.humidity != null && <span className="inline-flex items-center gap-1"><Droplets size={13} aria-hidden />{t("Humidité {0} %", Math.round(now.humidity))}</span>}
         {day.sunrise && <span className="inline-flex items-center gap-1"><Sunrise size={13} aria-hidden />{clockLabel(day.sunrise)}</span>}
         {day.sunset && <span className="inline-flex items-center gap-1"><Sunset size={13} aria-hidden />{clockLabel(day.sunset)}</span>}
       </div>
@@ -223,18 +313,29 @@ export function WeatherCard({ weather }: { weather: Weather }) {
           <p className="px-3 pt-2.5 text-[11px] font-medium uppercase tracking-wide text-white/60">
             {picked === 0 ? t("Heure par heure") : `${dayLabel(day.date, today)} · ${t("Heure par heure")}`}
           </p>
-          <div className="overflow-x-auto pb-2 [scrollbar-width:none]">
-            <div className="relative" style={{ width: slots.length * COLUMN }}>
+          <div ref={strip} className="overflow-x-auto pb-2 [scrollbar-width:none]" onPointerLeave={() => setHovered(null)}>
+            <div key={picked} className="relative" style={{ width: slots.length * COLUMN }}>
               <div className="flex">
                 {slots.map((s, i) =>
                   "hour" in s ? (
-                    <div key={i} className="flex flex-col items-center gap-1 pt-1.5" style={{ width: COLUMN }}>
+                    <button
+                      key={i}
+                      type="button"
+                      onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(s.hour)}
+                      onFocus={() => setHovered(s.hour)}
+                      onBlur={() => setHovered(null)}
+                      onClick={() => setPinned(pinned?.time === s.hour.time ? null : s.hour)}
+                      aria-pressed={pinned?.time === s.hour.time}
+                      aria-label={`${hourLabel(s.hour.time)}, ${deg(s.hour.temp)}, ${skyLabel(s.hour.code)}`}
+                      className={cn("wx-rise flex flex-col items-center gap-1 rounded-[10px] pb-1 pt-1.5 outline-none transition-colors focus-visible:bg-white/15", focus?.time === s.hour.time && "bg-white/15")}
+                      style={{ width: COLUMN, animationDelay: `${Math.min(i, 12) * 30}ms` }}
+                    >
                       <span className="text-caption text-white/80">{i === 0 && picked === 0 ? t("Maint.") : hourLabel(s.hour.time)}</span>
-                      <SkyIcon code={s.hour.code} day={s.hour.day} size={26} />
+                      <span className={cn("transition-transform duration-200", focus?.time === s.hour.time && "scale-125")}><SkyIcon code={s.hour.code} day={s.hour.day} size={26} live={focus?.time === s.hour.time} /></span>
                       <span className={cn("h-3.5 text-[11px] font-medium leading-none text-sky-200 tabular-nums", (s.hour.rain ?? 0) < 20 && "invisible")}>{s.hour.rain ?? 0} %</span>
-                    </div>
+                    </button>
                   ) : (
-                    <div key={i} className="flex flex-col items-center gap-1 pt-1.5" style={{ width: COLUMN }}>
+                    <div key={i} className="wx-rise flex flex-col items-center gap-1 pb-1 pt-1.5" style={{ width: COLUMN, animationDelay: `${Math.min(i, 12) * 30}ms` }}>
                       <span className="text-caption text-white/80 tabular-nums">{clockLabel(s.mark.time)}</span>
                       {s.mark.rise ? <Sunrise size={22} className="my-0.5 text-amber-200" aria-hidden /> : <Sunset size={22} className="my-0.5 text-orange-200" aria-hidden />}
                       <span className="h-3.5 text-[11px] leading-none text-white/70">{s.mark.rise ? t("Lever") : t("Coucher")}</span>
@@ -242,19 +343,33 @@ export function WeatherCard({ weather }: { weather: Weather }) {
                   ),
                 )}
               </div>
-              {/* La courbe des températures, avec la valeur au-dessus de chaque point. */}
-              <div className="relative h-12">
-                <svg className="absolute inset-0" width={slots.length * COLUMN} height={48} aria-hidden>
-                  <path d={curve} fill="none" stroke="rgb(255 255 255 / 0.55)" strokeWidth={2} strokeLinecap="round" transform="translate(0 12)" />
-                  {points.map(([x, py], i) => <circle key={i} cx={x} cy={py + 12} r={i === 0 && picked === 0 ? 3.5 : 2.5} fill="#fff" />)}
+              {/* La courbe des températures : elle se dessine, et suit l'heure regardée. */}
+              <div className="pointer-events-none relative h-12">
+                <svg className="absolute inset-0 overflow-visible" width={slots.length * COLUMN} height={48} aria-hidden>
+                  <defs>
+                    <linearGradient id={`wx-fill-${picked}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stopColor="#fff" stopOpacity="0.22" />
+                      <stop offset="1" stopColor="#fff" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <g transform="translate(0 12)">
+                    <path d={area} fill={`url(#wx-fill-${picked})`} className="wx-fade" />
+                    <path d={curve} pathLength={1} fill="none" stroke="rgb(255 255 255 / 0.6)" strokeWidth={2} strokeLinecap="round" className="chart-draw" />
+                    {focused && <line x1={focused.x} x2={focused.x} y1={-12} y2={36} stroke="#fff" strokeOpacity={0.5} strokeDasharray="2 3" />}
+                    {points.map((p, i) => (
+                      <circle key={i} cx={p.x} cy={p.y} r={focused === p ? 5 : i === 0 && picked === 0 ? 3.5 : 2.5} fill="#fff" className="transition-all duration-200" />
+                    ))}
+                  </g>
                 </svg>
-                {slots.map((s, i) =>
-                  "hour" in s ? (
-                    <span key={i} className="absolute -translate-x-1/2 text-caption font-semibold tabular-nums" style={{ left: i * COLUMN + COLUMN / 2 + 2, top: y(s.hour.temp) - 8 }}>
-                      {deg(s.hour.temp)}
-                    </span>
-                  ) : null,
-                )}
+                {points.map((p, i) => (
+                  <span
+                    key={i}
+                    className={cn("absolute -translate-x-1/2 text-caption font-semibold tabular-nums transition-transform duration-200", focused === p && "scale-125")}
+                    style={{ left: p.x + 2, top: p.y - 8 }}
+                  >
+                    {deg(p.hour.temp)}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
@@ -267,21 +382,21 @@ export function WeatherCard({ weather }: { weather: Weather }) {
           <button
             key={d.date}
             type="button"
-            onClick={() => setPicked(i)}
+            onClick={() => pick(i)}
             aria-pressed={picked === i}
-            className={cn("grid w-full grid-cols-[5.75rem_1.75rem_2.5rem_2rem_1fr_2rem] items-center gap-2 px-3 py-1.5 text-left text-body tabular-nums transition-colors hover:bg-white/10", picked === i && "bg-white/15")}
+            className={cn("group grid w-full grid-cols-[5.75rem_1.75rem_2.5rem_2rem_1fr_2rem] items-center gap-2 px-3 py-1.5 text-left text-body tabular-nums transition-colors hover:bg-white/10 active:bg-white/20", picked === i && "bg-white/15")}
           >
             <span className="truncate font-medium">{dayLabel(d.date, today)}</span>
-            <SkyIcon code={d.code} size={24} />
+            <span className="transition-transform duration-200 group-hover:scale-125"><SkyIcon code={d.code} size={24} live={picked === i} /></span>
             <span className={cn("text-[11px] font-medium text-sky-200", (d.rain ?? 0) < 20 && "invisible")}>{d.rain ?? 0} %</span>
             <span className="text-right text-white/65">{deg(d.min)}</span>
             <span className="relative h-1.5 rounded-full bg-black/20">
               <span
-                className="absolute inset-y-0 rounded-full"
-                style={{ left: `${at(d.min)}%`, right: `${100 - at(d.max)}%`, background: `linear-gradient(90deg, ${tempColor(d.min)}, ${tempColor(d.max)})` }}
+                className="wx-grow absolute inset-y-0 rounded-full"
+                style={{ left: `${at(d.min)}%`, right: `${100 - at(d.max)}%`, background: `linear-gradient(90deg, ${tempColor(d.min)}, ${tempColor(d.max)})`, animationDelay: `${120 + i * 60}ms` }}
               />
               {i === 0 && now.temp >= d.min && now.temp <= d.max && (
-                <span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-transparent shadow" style={{ left: `${at(now.temp)}%` }} />
+                <span className="wx-in absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-transparent shadow" style={{ left: `${at(now.temp)}%`, animationDelay: "600ms" }} />
               )}
             </span>
             <span className="text-right font-medium">{deg(d.max)}</span>

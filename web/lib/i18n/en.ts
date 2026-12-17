@@ -2,6 +2,8 @@
 // Les phrases écrites par le serveur sont dans en-server.ts.
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
+  "Pluie {0} %": "Rain {0}%",
+  "Maintenant {0}": "Now {0}",
   "Ciel clair": "Clear",
   "Plutôt clair": "Mostly clear",
   "Partiellement nuageux": "Partly cloudy",

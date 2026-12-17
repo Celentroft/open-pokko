@@ -480,6 +480,14 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
 .wx-flash { animation: wx-flash 3.5s ease-in-out infinite; }
 .wx-twinkle { animation: wx-twinkle 3s ease-in-out infinite; }
 .wx-rain { animation: wx-rain 1s linear infinite; }
+@keyframes wx-in { from { opacity: 0; transform: scale(0.7) rotate(-8deg); } to { opacity: 1; transform: none; } }
+@keyframes wx-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes wx-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes wx-fade { from { opacity: 0; } to { opacity: 1; } }
+.wx-in { animation: wx-in 420ms var(--ease-out) both; }
+.wx-grow { transform-origin: left center; animation: wx-grow 600ms var(--ease-out) both; }
+.wx-rise { animation: wx-rise 320ms var(--ease-out) both; }
+.wx-fade { animation: wx-fade 900ms var(--ease-out) both; }
 
 /* ── Mouvement réduit : partout ────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
