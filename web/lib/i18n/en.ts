@@ -2,6 +2,11 @@
 // Les phrases écrites par le serveur sont dans en-server.ts.
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
+  "Saturation et luminosité": "Saturation and brightness",
+  "Teinte": "Hue",
+  "Code hexadécimal": "Hex code",
+  "Prendre une couleur à l’écran": "Pick a color from the screen",
+  "Pipette": "Eyedropper",
   "Général": "General",
   "envoi entrée raccourci étapes outils langue": "send enter shortcut steps tools language",
   "thème sombre clair couleur accent fond charbon": "theme dark light color accent background charcoal",

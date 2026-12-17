@@ -2,6 +2,8 @@
 
 import { Check, RotateCcw, TriangleAlert } from "lucide-react";
 import { Choice, SettingRow, SettingsGroup } from "@/components/settings/rows";
+import { ColorPicker } from "@/components/ui/color-picker";
+import { COLORS } from "@/lib/agents";
 import { ACCENTS, ACCENT_NAMES, DEFAULT_THEME, MONO, SURFACES, contrast, isDark, readableOn } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -39,9 +41,11 @@ export function AppearancePanel({ data, onTheme }: { data?: any; onTheme?: (...a
                 {theme.accent === color && <Check size={13} strokeWidth={2.5} />}
               </button>
             ))}
-            <label title={t("Personnalisée")} className={cn("relative grid size-7 cursor-pointer place-items-center rounded-full ring-offset-2 ring-offset-surface", custom && "ring-2 ring-foreground/70")} style={{ background: custom ? theme.accent : "conic-gradient(#FF6B4A, #F59E0B, #10B981, #3B82F6, #8B5CF6, #EC4899, #FF6B4A)" }}>
-              <input type="color" value={hex(theme.accent)} onChange={(e) => set({ accent: e.target.value.toUpperCase() })} className="absolute inset-0 cursor-pointer opacity-0" aria-label={t("Couleur d’accent personnalisée")} />
-            </label>
+            <ColorPicker label={t("Couleur d’accent personnalisée")} value={hex(theme.accent)} presets={COLORS} onChange={(accent) => set({ accent })}>
+              <button type="button" title={t("Personnalisée")} aria-label={t("Couleur d’accent personnalisée")} className={cn("grid size-7 place-items-center rounded-full ring-offset-2 ring-offset-surface", custom && "ring-2 ring-foreground/70")} style={{ background: custom ? theme.accent : "conic-gradient(#FF6B4A, #F59E0B, #10B981, #3B82F6, #8B5CF6, #EC4899, #FF6B4A)" }}>
+                {custom && <Check size={13} strokeWidth={2.5} style={{ color: readableOn(theme.accent) }} />}
+              </button>
+            </ColorPicker>
           </div>
         </SettingRow>
         {weak && (

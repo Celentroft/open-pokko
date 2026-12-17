@@ -41,10 +41,28 @@ const packed = (file: string) => Buffer.from((snapshot.files as Record<string, s
 const LOOK = ["name", "color", "shape", "eyes", "mouth", "pattern", "accessory", "banner"];
 export const lookOf = (config: any) => Object.fromEntries(LOOK.map((key) => [key, config[key]]));
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
-// Le visage d'un Pok du catalogue, si on a déjà son fichier.
+// Le visage d'un Pok du catalogue : depuis l'exemplaire livré avec l'app, sinon depuis son fichier en
+// ligne (le catalogue a changé depuis). Gardé par empreinte : un fichier ne se télécharge qu'une fois.
+const faces = new Map<string, any>();
 function faceOf(e: { file: string; sha256: string }) {
   const bytes = packed(e.file);
-  return bytes.length && digest(bytes) === e.sha256 ? lookOf(open(bytes).config) : null;
+  return bytes.length && digest(bytes) === e.sha256 ? lookOf(open(bytes).config) : (faces.get(e.sha256) ?? null);
+}
+async function fetchFaces(entries: Entry[], base: string) {
+  const missing = entries.filter((e) => !e.look && !faces.has(e.sha256)).slice(0, 40);
+  await Promise.all(
+    missing.map(async (e) => {
+      try {
+        const url = new URL(e.file, base);
+        if (url.origin !== new URL(base).origin) return;
+        const bytes = await download(url.href, MAX_POK, "Pok");
+        if (digest(bytes) === e.sha256) faces.set(e.sha256, lookOf(open(bytes).config));
+      } catch {
+        // Sans visage, la fiche garde l'icône par défaut.
+      }
+    }),
+  );
+  for (const e of entries) e.look ??= faces.get(e.sha256) ?? null;
 }
 
 // Le catalogue. Chaque fiche est revérifiée : on ne garde que ce qu'on attend.
@@ -79,6 +97,7 @@ export async function catalog(): Promise<Entry[]> {
       look: faceOf(e),
       ...(typeof e.en?.file === "string" && /^[0-9a-f]{64}$/.test(e.en.sha256 ?? "") ? { en: { name: text(e.en.name, 40), description: text(e.en.description, 400), tags: strings(e.en.tags, 6, 24), needs: strings(e.en.needs, 6, 40), file: e.en.file, sha256: e.en.sha256 } } : {}),
     }));
+  if (!local) await fetchFaces(entries, url);
   cache = { at: Date.now(), url, entries, local };
   return entries;
 }

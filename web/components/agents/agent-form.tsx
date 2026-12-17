@@ -16,6 +16,7 @@ import { bannerMarkup } from "@/lib/avatar";
 import { api } from "@/lib/client";
 import { randomName } from "@/lib/names";
 import { readableOn } from "@/lib/theme";
+import { ColorPicker } from "@/components/ui/color-picker";
 import { cn } from "@/lib/utils";
 import { LANGUAGES, fromServer, t } from "@/lib/i18n";
 
@@ -186,19 +187,21 @@ export function IdentityFields({ config, onChange, error, nameRef, taken = [] }:
               {config.color === color && <Check size={15} strokeWidth={2.5} />}
             </button>
           ))}
-          {/* Couleur libre : le sélecteur natif, habillé comme une pastille. */}
-          <label
-            title={t("Couleur personnalisée")}
-            className={cn(
-              "relative grid size-8 cursor-pointer place-items-center rounded-full border border-dashed border-border-strong text-muted-foreground ring-offset-2 ring-offset-background hover:text-foreground",
-              custom && "border-solid ring-2 ring-foreground/70",
-            )}
-            style={custom ? { background: config.color, color: readableOn(config.color), borderColor: "transparent" } : undefined}
-          >
-            <Pipette size={14} />
-            <span className="sr-only">{t("Couleur personnalisée")}</span>
-            <input type="color" className="absolute inset-0 cursor-pointer opacity-0" value={config.color.toLowerCase()} onChange={(e) => set({ color: e.target.value.toUpperCase() })} />
-          </label>
+          {/* Couleur libre : notre sélecteur, habillé comme une pastille. */}
+          <ColorPicker label={t("Couleur personnalisée")} value={config.color} presets={COLORS} onChange={(color) => set({ color })} align="start">
+            <button
+              type="button"
+              title={t("Couleur personnalisée")}
+              aria-label={t("Couleur personnalisée")}
+              className={cn(
+                "relative grid size-8 cursor-pointer place-items-center rounded-full border border-dashed border-border-strong text-muted-foreground ring-offset-2 ring-offset-background hover:text-foreground",
+                custom && "border-solid ring-2 ring-foreground/70",
+              )}
+              style={custom ? { background: config.color, color: readableOn(config.color), borderColor: "transparent" } : undefined}
+            >
+              <Pipette size={14} />
+            </button>
+          </ColorPicker>
         </div>
       </fieldset>
       <LookOptions label={t("Forme")} field="shape" options={SHAPES} names={SHAPE_NAMES} config={config} set={set} />

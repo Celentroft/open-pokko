@@ -13,7 +13,6 @@ import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { fromServer, t } from "@/lib/i18n";
 
-const CARD = "rounded-card border border-border";
 
 // « Instructions : parle d'argent » : l'endroit, puis la raison.
 const whyOf = (f: { why: string }) => f.why.split(" : ").map(fromServer).join(t(" : "));
@@ -48,25 +47,38 @@ export function Shop({ onInstalled, bare }: { onInstalled: (agentId: string) => 
         {!poks && !error && <p className="text-muted-foreground">{t("Chargement…")}</p>}
         {poks && !poks.length && <EmptyState icon={Store} title={t("Le catalogue est vide pour l’instant.")} />}
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {poks?.map((p) => (
-            <li key={p.id} className={cn(CARD, "flex flex-col gap-3 p-4 transition-colors hover:border-border-strong")}>
-              <div className="flex items-center gap-3">
-                {p.look ? <AgentAvatar agent={{ ...p.look, paused: false, offline: null }} size={44} /> : <span className="grid size-11 shrink-0 place-items-center rounded-control bg-muted text-ink-3"><Store size={20} /></span>}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-title font-semibold">{p.name}</span>
-                  <span className="block truncate text-caption text-muted-foreground">{t("par")} {p.author}</span>
-                </span>
-                {p.reviewed && (
-                  <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground" title={t("Relu par l’équipe Open-Pokko avant d’entrer au catalogue")}>
-                    <BadgeCheck size={14} /> {t("Relu")}
+          {poks?.map((p, i) => {
+            const tint = p.look?.color ?? "var(--muted)";
+            return (
+              <li key={p.id} className="animate-page" style={{ animationDelay: `${i * 40}ms` }}>
+                <button type="button" onClick={() => setOpen(p.id)} className="group flex h-full w-full flex-col overflow-hidden rounded-[18px] bg-surface text-left ring-1 ring-border transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:ring-border-strong">
+                  <span className="relative flex h-24 items-end px-4 pb-0" style={{ background: `radial-gradient(120% 140% at 20% 0%, color-mix(in oklab, ${tint} 38%, transparent), color-mix(in oklab, ${tint} 10%, transparent))` }}>
+                    {p.reviewed && (
+                      <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-background/70 px-2 py-0.5 text-micro font-medium backdrop-blur" title={t("Relu par l’équipe Open-Pokko avant d’entrer au catalogue")}>
+                        <BadgeCheck size={12} /> {t("Relu")}
+                      </span>
+                    )}
+                    <span className="translate-y-1/3 transition-transform duration-300 ease-[var(--ease-out)] group-hover:translate-y-[24%]">
+                      {p.look ? <AgentAvatar agent={{ ...p.look, id: p.id, paused: false, offline: null }} size={64} /> : <span className="grid size-16 place-items-center rounded-[18px] bg-muted text-ink-3"><Store size={26} /></span>}
+                    </span>
                   </span>
-                )}
-              </div>
-              <p className="flex-1 text-ui text-muted-foreground">{p.description}</p>
-              {p.needs.length > 0 && <p className="text-caption text-muted-foreground">{t("Pour en profiter :")} {p.needs.join(", ")}</p>}
-              <Button size="sm" className="self-start" onClick={() => setOpen(p.id)}>{t("Voir")}</Button>
-            </li>
-          ))}
+                  <span className="flex flex-1 flex-col gap-2 px-4 pb-4 pt-7">
+                    <span className="flex items-baseline gap-2">
+                      <span className="truncate text-title font-semibold">{p.name}</span>
+                      <span className="truncate text-caption text-ink-3">{t("par")} {p.author}</span>
+                    </span>
+                    <span className="line-clamp-3 flex-1 text-ui text-muted-foreground">{p.description}</span>
+                    {(p.tags?.length > 0 || p.needs.length > 0) && (
+                      <span className="mt-1 flex flex-wrap gap-1.5">
+                        {p.tags?.map((tag) => <span key={tag} className="rounded-full bg-accent px-2 py-0.5 text-micro text-muted-foreground">{tag}</span>)}
+                        {p.needs.map((need) => <span key={need} className="rounded-full px-2 py-0.5 text-micro text-muted-foreground ring-1 ring-border" title={t("Pour en profiter :")}>{need}</span>)}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       {open && <Detail id={open} onClose={() => setOpen(null)} onInstalled={async (id) => { setOpen(null); await onInstalled(id); }} />}
     </Shell>
@@ -106,9 +118,9 @@ function Detail({ id, onClose, onInstalled }: { id: string; onClose: () => void;
         {error && <p role="alert" className="text-destructive [overflow-wrap:anywhere]">{error}</p>}
         {info && (
           <>
-            <div className="flex items-center gap-4">
-              <AgentAvatar agent={{ ...info.look, paused: false, offline: null }} size={64} />
-              <p className="text-muted-foreground">{info.entry.description}<span className="mt-1 block text-caption">{t("par")} {info.entry.author}{info.entry.reviewed ? t(" · relu par l’équipe Open-Pokko") : t(" · pas encore relu")}</span></p>
+            <div className="flex items-center gap-4 rounded-[18px] p-4" style={{ background: `radial-gradient(120% 160% at 0% 0%, color-mix(in oklab, ${info.look.color} 34%, transparent), color-mix(in oklab, ${info.look.color} 8%, transparent))` }}>
+              <AgentAvatar agent={{ ...info.look, id: info.entry.id, paused: false, offline: null }} size={72} />
+              <p className="text-ui">{info.entry.description}<span className="mt-1 block text-caption text-muted-foreground">{t("par")} {info.entry.author}{info.entry.reviewed ? t(" · relu par l’équipe Open-Pokko") : t(" · pas encore relu")}</span></p>
             </div>
 
             {blocks.length > 0 && (

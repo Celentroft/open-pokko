@@ -2,6 +2,8 @@
 
 import { Check, Monitor, Moon, RotateCcw, Sun, TriangleAlert } from "lucide-react";
 import { Segmented } from "@/components/ui/segmented";
+import { ColorPicker } from "@/components/ui/color-picker";
+import { COLORS } from "@/lib/agents";
 import { ACCENTS, ACCENT_NAMES, DEFAULT_THEME, MONO, SURFACES, contrast, isDark, readableOn } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -90,13 +92,12 @@ export function ThemePicker({ theme, onChange, compact }: { theme?: any; onChang
             {theme.accent === color && <Check size={15} strokeWidth={2.5} />}
           </button>
         ))}
-        <label
-          className={cn("relative ml-1 flex h-8 cursor-pointer items-center gap-2 rounded-full border border-border-strong pl-1 pr-3 text-caption font-medium hover:bg-accent/50", custom && "border-brand bg-accent-tint")}
-        >
-          <span className="size-6 rounded-full" style={{ background: custom ? theme.accent : "conic-gradient(#FF6B4A, #F59E0B, #10B981, #3B82F6, #8B5CF6, #EC4899, #FF6B4A)" }} />
-          {t("Personnalisée")}
-          <input type="color" value={hex(theme.accent)} onChange={(e) => set({ accent: e.target.value.toUpperCase() })} className="absolute inset-0 cursor-pointer opacity-0" aria-label={t("Couleur d’accent personnalisée")} />
-        </label>
+        <ColorPicker label={t("Couleur d’accent personnalisée")} value={hex(theme.accent)} presets={COLORS} onChange={(accent) => set({ accent })} align="start">
+          <button type="button" className={cn("relative ml-1 flex h-8 cursor-pointer items-center gap-2 rounded-full border border-border-strong pl-1 pr-3 text-caption font-medium hover:bg-accent/50", custom && "border-brand bg-accent-tint")}>
+            <span className="size-6 rounded-full" style={{ background: custom ? theme.accent : "conic-gradient(#FF6B4A, #F59E0B, #10B981, #3B82F6, #8B5CF6, #EC4899, #FF6B4A)" }} />
+            {t("Personnalisée")}
+          </button>
+        </ColorPicker>
       </Group>
       {weak && (
         <p className="flex items-start gap-2 rounded-card border border-warning/40 bg-warning-tint px-3 py-2.5 text-caption">
