@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Camera, Check, Globe, Laptop, Lightbulb, Monitor, MousePointerClick, Pencil, Plug, Plus, Share2, Trash2, X } from "lucide-react";
+import { Camera, Check, Globe, Laptop, Lightbulb, Monitor, MousePointerClick, Pencil, Plug, Plus, Share2, Trash2, X, ExternalLink } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { FileCard } from "@/components/agents/file-card";
 import { CreateDesk, useBurrows } from "@/components/app/desk";
 import { AddDocuments, Uploads, useDocuments } from "@/components/app/document-upload";
 import { KIND_ICONS, lengthOf } from "@/components/app/documents";
 import { LiveScreen } from "@/components/app/live-screen";
+import { openScreen } from "@/components/app/computers";
 import { TaskRows } from "@/components/beautiful-ui/task-rows";
 import { toolState } from "@/components/beautiful-ui/tool-chips";
 import { Button } from "@/components/ui/button";
@@ -346,9 +347,12 @@ function Computer({ computer: c }: { computer: any }) {
           </p>
         </div>
         {usable && (c.burrow ? (
-          <Button size="sm" variant={control ? "primary" : "secondary"} aria-pressed={control} onClick={() => setControl(!control)}>
-            {control ? <><Check size={14} /> {t("Rendre la main")}</> : <><MousePointerClick size={14} /> {t("Prendre la main")}</>}
-          </Button>
+          <span className="flex gap-1">
+            <Button size="sm" variant={control ? "primary" : "secondary"} aria-pressed={control} onClick={() => setControl(!control)}>
+              {control ? <><Check size={14} /> {t("Rendre la main")}</> : <><MousePointerClick size={14} /> {t("Prendre la main")}</>}
+            </Button>
+            <Button size="sm" variant="ghost" icon aria-label={t("Ouvrir dans un nouvel onglet")} title={t("Ouvrir dans un nouvel onglet")} onClick={() => openScreen(c.id)}><ExternalLink size={14} /></Button>
+          </span>
         ) : (
           <Button size="sm" busy={busy} onClick={look}><Camera size={14} /> {t("Voir l’écran")}</Button>
         ))}

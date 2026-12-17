@@ -12,9 +12,10 @@ const parseRoute = (hash: string) => {
   const [page, id] = hash.replace(/^#\/?/, "").split("/");
   if (page === "agent" && id) return id;
   if (page === "group" && id) return groupView(id);
+  if (page === "screen" && id) return `screen/${id}`;
   return isPage(page) ? page : "overview";
 };
-const routeHash = (view: string) => (view === "overview" ? "#/" : isPage(view) || view.startsWith("group/") ? `#/${view}` : `#/agent/${view}`);
+const routeHash = (view: string) => (view === "overview" ? "#/" : isPage(view) || view.startsWith("group/") || view.startsWith("screen/") ? `#/${view}` : `#/agent/${view}`);
 
 export function useRoute(): [string, (next: string) => void] {
   const [view, setView] = useState(() => (typeof window === "undefined" ? "overview" : parseRoute(window.location.hash)));

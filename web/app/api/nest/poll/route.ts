@@ -1,3 +1,7 @@
-import { fromNest, poll } from "@/lib/server/devices";
+import { fromNest, poll, watching } from "@/lib/server/devices";
 
-export const POST = fromNest(async ({ device, body, request }) => Response.json({ job: await poll(device.id, body, request.signal) }));
+// `stream` : quelqu'un regarde le bureau de ce terrier, il peut lui envoyer ses images.
+export const POST = fromNest(async ({ device, body, request }) => {
+  const job = await poll(device.id, body, request.signal);
+  return Response.json({ job, stream: watching(device.id) });
+});

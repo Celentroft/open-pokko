@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Camera, Monitor, MonitorPlay, Plus, Terminal, Wrench, X } from "lucide-react";
+import { Camera, ExternalLink, Monitor, MonitorPlay, Plus, Wrench, X } from "lucide-react";
 import { ConnectComputer } from "@/components/app/connect-computer";
 import { CreateDesk, useBurrows } from "@/components/app/desk";
-import { LiveScreen } from "@/components/app/live-screen";
 import { TeachTask } from "@/components/app/teach-task";
 import { Button } from "@/components/ui/button";
 import { useConfirm, useToast } from "@/components/ui/feedback";
@@ -104,26 +103,25 @@ function Recipes({ computers }: { computers: any[] }) {
   );
 }
 
+// Ouvre le bureau d'un terrier dans un nouvel onglet, pour le piloter soi-même.
+export const openScreen = (id: string) => window.open(`${location.pathname}#/screen/${id}`, `pokko-screen-${id}`);
+
 function Computer({ computer: c, onChange }: { computer: any; onChange: () => Promise<void> }) {
   const [screen, setScreen] = useState("");
-  const [command, setCommand] = useState("");
-  const [output, setOutput] = useState("");
-  const [busy, setBusy] = useState("");
-  const [live, setLive] = useState(false);
+  const [busy, setBusy] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();
   const usable = c.online && !c.paused;
 
-  async function ask(kind: "screen" | "run") {
-    setBusy(kind);
+  async function look() {
+    setBusy(true);
     try {
-      const result = await api(`computers/${c.id}`, "POST", { kind, command });
-      if (kind === "screen") setScreen(`data:image/png;base64,${result.image}`);
-      else setOutput(`$ ${command}\n${result.output || "(rien)"}${result.code ? `\n(code ${result.code})` : ""}`);
+      const result = await api(`computers/${c.id}`, "POST", { kind: "screen" });
+      setScreen(`data:image/png;base64,${result.image}`);
     } catch (e) {
-      toast(kind === "screen" ? t("Pas de capture") : t("Commande non lancée"), { tone: "error", detail: e.message });
+      toast(t("Pas de capture"), { tone: "error", detail: e.message });
     }
-    setBusy("");
+    setBusy(false);
   }
 
   async function remove() {
@@ -148,31 +146,18 @@ function Computer({ computer: c, onChange }: { computer: any; onChange: () => Pr
           </p>
         </div>
         {c.burrow ? (
-          <Button size="sm" disabled={!usable} onClick={() => setLive(!live)}>
-            {live ? <><X size={16} /> {t("Fermer le bureau")}</> : <><MonitorPlay size={16} /> {t("Ouvrir le bureau")}</>}
-          </Button>
+          <Button size="sm" disabled={!usable} onClick={() => openScreen(c.id)}><MonitorPlay size={16} /> {t("Prendre la main")} <ExternalLink size={13} className="text-ink-3" /></Button>
         ) : (
-          <Button size="sm" disabled={!usable} busy={busy === "screen"} onClick={() => ask("screen")}><Camera size={16} /> {t("Voir l’écran")}</Button>
+          <Button size="sm" disabled={!usable} busy={busy} onClick={look}><Camera size={16} /> {t("Voir l’écran")}</Button>
         )}
         <Button variant="ghost" size="sm" onClick={remove}>{t("Retirer")}</Button>
       </div>
-      {live && usable && <LiveScreen id={c.id} name={c.name} />}
-      {screen && <img src={screen} alt={t("Écran de {0}", c.name)} className="w-full rounded-card border border-border" />}
-      {usable && c.remote ? (
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (command.trim()) ask("run");
-          }}
-        >
-          <input className="field min-w-0 flex-1 font-mono" aria-label={t("Commande")} placeholder={t("ls ~/Documents")} value={command} onChange={(e) => setCommand(e.target.value)} spellCheck={false} />
-          <Button type="submit" variant="primary" busy={busy === "run"}><Terminal size={16} /> {t("Lancer")}</Button>
-        </form>
-      ) : (
-        usable && <p className="text-caption text-muted-foreground">{t("Pour taper des commandes d’ici, active « Contrôle à distance » dans Pokko Nest.")}</p>
+      {screen && (
+        <div className="relative">
+          <img src={screen} alt={t("Écran de {0}", c.name)} className="w-full rounded-card border border-border" />
+          <Button size="sm" variant="ghost" icon aria-label={t("Fermer")} className="absolute right-2 top-2 bg-background/80" onClick={() => setScreen("")}><X size={15} /></Button>
+        </div>
       )}
-      {output && <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-card bg-muted p-3 font-mono text-caption">{output}</pre>}
     </section>
   );
 }

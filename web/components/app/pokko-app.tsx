@@ -9,6 +9,7 @@ import { Agenda } from "@/components/app/agenda";
 import { Computers } from "@/components/app/computers";
 import { Documents } from "@/components/app/documents";
 import { Marketplace } from "@/components/app/marketplace";
+import { ScreenPage } from "@/components/app/screen-page";
 import { DocumentViewer } from "@/components/app/document-viewer";
 import { GroupDialog, GroupWorkspace } from "@/components/app/group";
 import { Place, pickPok } from "@/components/app/place";
@@ -275,7 +276,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
 
   // Un Pok supprimé ou inconnu dans l'URL : retour à l'accueil.
   useEffect(() => {
-    if (!isPage(view) && !agent && !group) go("overview");
+    if (!isPage(view) && !agent && !group && !view.startsWith("screen/")) go("overview");
   }, [view, agent, group, go]);
 
   // Une demande faite dans un groupe se règle dans le groupe, pas dans la conversation du Pok.
@@ -367,6 +368,12 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
     go(target.id);
   };
   useMissionAlerts(data);
+
+  // « Prendre la main » sur un terrier : un onglet à part, rien que son bureau.
+  if (view.startsWith("screen/")) {
+    const computer = data.computers.find((c) => c.id === view.slice(7));
+    return <ScreenPage computer={computer} onBack={() => go("computers")} />;
+  }
 
   return (
     <div className="relative flex h-dvh overflow-hidden bg-background pl-[var(--safe-left)] pr-[var(--safe-right)] text-foreground">

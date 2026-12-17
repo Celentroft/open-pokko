@@ -20,6 +20,37 @@ type Hub = {
   codes: Map<string, { userId: number; expires: number }>;
 };
 const hub = (): Hub => ((globalThis as any).__pokkoHub ??= { live: new Map(), queues: new Map(), waiting: new Map(), pending: new Map(), codes: new Map() });
+
+// Le bureau en direct d'un terrier : tant qu'un onglet le regarde, le terrier pousse ses images
+// (seulement quand l'écran change) et on les relaie aussitôt. Personne ne regarde : il s'arrête.
+type Stream = { watchers: Set<(image: string) => void>; frame: string; at: number };
+const streams = (): Map<string, Stream> => ((globalThis as any).__pokkoStreams ??= new Map());
+const FRESH_MS = 3000;
+
+export const watching = (id: string) => (streams().get(id)?.watchers.size ?? 0) > 0;
+
+export function watch(id: string, push: (image: string) => void) {
+  const all = streams();
+  const stream = all.get(id) ?? { watchers: new Set(), frame: "", at: 0 };
+  all.set(id, stream);
+  const first = stream.watchers.size === 0;
+  stream.watchers.add(push);
+  if (stream.frame && Date.now() - stream.at < FRESH_MS) push(stream.frame);
+  // Le terrier attend peut-être du travail : on lui répond tout de suite pour qu'il commence à filmer.
+  if (first) hub().waiting.get(id)?.(null);
+  return () => {
+    stream.watchers.delete(push);
+  };
+}
+
+export function frame(id: string, image: string) {
+  const stream = streams().get(id);
+  if (!stream) return false;
+  stream.frame = image;
+  stream.at = Date.now();
+  for (const push of stream.watchers) push(image);
+  return stream.watchers.size > 0;
+}
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export function createDevice(userId: number, name: string, platform: string) {

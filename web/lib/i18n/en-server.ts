@@ -1,6 +1,9 @@
 // Ce que le serveur écrit, en anglais : erreurs, demandes d'accord, résultats des outils, messages des bots.
 // La clé est le texte français ; un trou {0} remplace ce que le serveur y met (voir translate, lib/i18n.ts).
 const server: Record<string, string> = {
+  "Réservé aux terriers.": "Burrows only.",
+  "Image illisible.": "Unreadable image.",
+  "Le direct est réservé aux terriers.": "The live view is for burrows only.",
   // Général
   "Demande invalide.": "Invalid request.",
   "Introuvable.": "Not found.",
