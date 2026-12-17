@@ -32,9 +32,9 @@ export function AuthScreen({ setup, onDone }: { setup?: any; onDone?: (...args: 
       <div className="relative z-10 w-full max-w-[360px]" style={{ animation: "fade-up 360ms var(--ease-out) both" }}>
         {/* La bande, Pip au milieu */}
         <div className="flex items-end justify-center gap-2" aria-hidden>
-          <LivePok color={POK_COLORS.amber} mood="happy" size={40} style={{ animation: "hop 500ms var(--ease-out) 250ms both" }} />
+          <LivePok color={POK_COLORS.amber} mood="happy" shape="cloud" size={40} style={{ animation: "hop 500ms var(--ease-out) 250ms both" }} />
           <LivePok size={76} style={{ animation: "hop 600ms var(--ease-out) 80ms both" }} />
-          <LivePok color={POK_COLORS.sky} mood="wow" size={40} style={{ animation: "hop 500ms var(--ease-out) 380ms both" }} />
+          <LivePok color={POK_COLORS.sky} mood="wow" shape="drop" size={40} style={{ animation: "hop 500ms var(--ease-out) 380ms both" }} />
         </div>
         <h1 className="mt-6 text-center text-page font-semibold">
           {setup.needsAdmin ? t("Crée le compte admin") : register ? t("Crée ton compte") : t("Content de te revoir !")}

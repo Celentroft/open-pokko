@@ -1,34 +1,42 @@
+"use client";
+
+import { useId } from "react";
+import { bodyOf, eyeMarkup, faceTransform, mouthMarkup } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 
-// La mascotte : un galet, une pousse, une humeur.
+// La mascotte, dans le même style que les Poks : une forme pleine, des yeux découpés
+// (on voit le fond à travers), tournés de trois-quarts. Pip est un galet à pousse.
 export const POK_COLORS = { coral: "#FF6B4A", amber: "#F59E0B", mint: "#10B981", sky: "#3B82F6" };
 export type PokMood = "smile" | "happy" | "wow";
 
-const INK = "#161210";
+export type PokProps = { color?: string; mood?: PokMood; shape?: string; size?: number; className?: string; style?: React.CSSProperties; closed?: boolean };
 
-export type PokProps = { color?: string; mood?: PokMood; size?: number; className?: string; style?: React.CSSProperties; closed?: boolean };
+const html = (markup: string) => ({ dangerouslySetInnerHTML: { __html: markup } });
 
-export function Pok({ color = POK_COLORS.coral, mood = "smile", size = 64, className, style, closed }: PokProps) {
+function features(mood: PokMood, closed?: boolean) {
+  // Yeux fermés (mot de passe) : deux arcs vers le bas.
+  if (closed) return { eyes: [-3.6, 3.6].map((x) => `<path d="M${x - 1.9} -.6q1.9 2.4 3.8 0" fill="none" stroke-width="1.5" stroke-linecap="round"/>`).join(""), mouth: mouthMarkup("smile") };
+  if (mood === "happy") return { eyes: eyeMarkup("capsules", "done"), mouth: mouthMarkup("smile") };
+  if (mood === "wow") return { eyes: eyeMarkup("round"), mouth: mouthMarkup("o") };
+  return { eyes: eyeMarkup("capsules"), mouth: mouthMarkup("smile") };
+}
+
+export function Pok({ color = POK_COLORS.coral, mood = "smile", shape = "pebble", size = 64, className, style, closed }: PokProps) {
+  const uid = useId().replace(/:/g, "");
+  const { eyes, mouth } = features(mood, closed);
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={cn("shrink-0", className)} style={style}>
-      <path d="M50 14c26 0 42 18 42 42 0 23-16 34-42 34S8 79 8 56c0-24 16-42 42-42Z" fill={color} />
-      <path d="M50 15c0-8 5-12 12-12-1 8-5 12-12 12Z" fill={color} />
-      {/* Le visage et les yeux bougent séparément (voir live-pok.tsx). */}
-      <g className="pok-face">
-        <g className="pok-eyes">
-          {closed ? (
-            <path d="M28 49q7 7 14 0M58 49q7 7 14 0" fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" />
-          ) : mood === "happy" ? (
-            <path d="M28 51q7-8 14 0M58 51q7-8 14 0" fill="none" stroke={INK} strokeWidth="5" strokeLinecap="round" />
-          ) : (
-            <g className="pok-blink" fill={INK}>
-              <ellipse cx="35" cy="50" rx="5" ry="8" />
-              <ellipse cx="65" cy="50" rx="5" ry="8" />
-            </g>
-          )}
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden className={cn("shrink-0 overflow-visible", className)} style={style}>
+      <mask id={`${uid}m`} maskUnits="userSpaceOnUse" x="-10" y="-10" width="60" height="60">
+        <rect x="-10" y="-10" width="60" height="60" fill="#fff" />
+        <g transform={faceTransform(shape)} fill="#000" stroke="#000">
+          {/* Le visage et les yeux bougent séparément (voir live-pok.tsx). */}
+          <g className="pok-face">
+            <g className="pok-eyes" {...html(eyes)} />
+            <g {...html(mouth)} />
+          </g>
         </g>
-        {mood === "wow" ? <circle cx="50" cy="69" r="6" fill={INK} /> : <path d="M42 66q8 8 16 0" fill="none" stroke={INK} strokeWidth="4.5" strokeLinecap="round" />}
-      </g>
+      </mask>
+      <path d={bodyOf(shape).d} fill={color} mask={`url(#${uid}m)`} />
     </svg>
   );
 }

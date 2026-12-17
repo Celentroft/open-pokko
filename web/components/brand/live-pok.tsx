@@ -44,8 +44,9 @@ export function LivePok(props: PokProps) {
       const uy = (dy / distance) * pull;
       const face = host!.querySelector<SVGGElement>(".pok-face");
       const eyes = host!.querySelector<SVGGElement>(".pok-eyes");
-      if (face) face.style.transform = `translate(${ux * 7}px, ${uy * 6}px)`;
-      if (eyes) eyes.style.transform = `translate(${ux * 3}px, ${uy * 3}px)`;
+      // Unités du dessin (viewBox 40) : le visage glisse, les yeux un peu plus.
+      if (face) face.style.transform = `translate(${ux * 3}px, ${uy * 2.4}px)`;
+      if (eyes) eyes.style.transform = `translate(${ux * 1.2}px, ${uy * 1.2}px)`;
     }
 
     const read = (field: Field) => {

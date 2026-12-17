@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Wordmark } from "@/components/brand/pok";
+import { bodyOf, eyeMarkup, faceTransform, mouthMarkup } from "@/lib/avatar";
+
+const [BODY, STEM] = bodyOf("pebble").d.split(/z(?=M)/).map((d, i) => (i ? d : `${d}z`));
+const html = (markup: string) => ({ dangerouslySetInnerHTML: { __html: markup } });
 
 // L'écran de lancement : le Pok tombe, s'écrase un peu, cligne des yeux, puis s'efface quand l'application
 // est prête (événement READY, envoyé par pokko-app une fois les données là). Une seule fois par
@@ -42,14 +46,19 @@ export function Splash() {
     <div className="splash fixed inset-0 z-[200] grid place-items-center bg-background text-foreground" data-phase={phase} aria-hidden>
       <div className="flex flex-col items-center">
         <div className="splash-shadow" />
-        <svg viewBox="0 0 100 100" className="splash-pok size-[88px]">
-          <path d="M50 14c26 0 42 18 42 42 0 23-16 34-42 34S8 79 8 56c0-24 16-42 42-42Z" fill="#FF6B4A" />
-          <path className="splash-stem" d="M50 15c0-8 5-12 12-12-1 8-5 12-12 12Z" fill="#FF6B4A" />
-          <g className="splash-eyes" fill="#161210">
-            <ellipse cx="35" cy="50" rx="5" ry="8" />
-            <ellipse cx="65" cy="50" rx="5" ry="8" />
+        {/* Pip, dans le style des Poks : yeux et bouche découpés (on voit le fond). */}
+        <svg viewBox="0 0 40 40" className="splash-pok size-[88px]">
+          <mask id="splash-m" maskUnits="userSpaceOnUse" x="-10" y="-10" width="60" height="60">
+            <rect x="-10" y="-10" width="60" height="60" fill="#fff" />
+            <g transform={faceTransform("pebble")} fill="#000" stroke="#000">
+              <g className="splash-eyes" {...html(eyeMarkup("capsules"))} />
+              <g {...html(mouthMarkup("smile"))} />
+            </g>
+          </mask>
+          <g mask="url(#splash-m)" fill="#FF6B4A">
+            <path d={BODY} />
+            <path className="splash-stem" d={STEM} />
           </g>
-          <path d="M42 66q8 8 16 0" fill="none" stroke="#161210" strokeWidth="4.5" strokeLinecap="round" />
         </svg>
         <Wordmark className="splash-word mt-5 block text-[22px]" />
       </div>
