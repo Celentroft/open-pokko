@@ -47,16 +47,17 @@
 
 .dark {
   color-scheme: dark;
-  --background: #0B0B0D;
-  --surface: #18181C;
+  --background: #1A1A1C;
+  --surface: #242427;
   --foreground: #F4F4F5;
-  --muted: #1D1D22;
+  --muted: #2A2A2E;
   --muted-foreground: #A1A1AA;
-  --border: #222226;
-  --input: #2C2C32;
-  --accent: #222227;
+  --border: #313135;
+  --input: #3A3A3F;
+  --accent: #2E2E32;
   --active: color-mix(in oklab, var(--accent), var(--foreground) 2%);
-  --sidebar: color-mix(in oklab, var(--background), var(--surface) 46%);
+  /* La colonne de gauche (icônes et conversations) : un cran plus sombre que le chat. */
+  --sidebar: color-mix(in oklab, var(--background), black 22%);
   --brand: #F4F4F5;
   --brand-foreground: #09090B;
   --ring: #A1A1AA;
@@ -291,9 +292,10 @@ input::placeholder, textarea::placeholder { color: var(--ink-3); }
     line-height: 1.5;
     overflow-wrap: anywhere;
   }
-  .bubble-user { background: var(--brand); color: var(--brand-foreground); }
-  .bubble-pok { background: var(--bubble); color: var(--foreground); }
-  .dark .bubble-pok { box-shadow: inset 0 0 0 1px var(--border); }
+  /* Tes messages : la couleur de Pokko (corail), ou ton accent si tu en as choisi un (lib/theme.ts). */
+  .bubble-user { background: var(--bubble-me, #FF6B4A); color: var(--bubble-me-ink, #161210); font-weight: 500; }
+  /* Les réponses du Pok : du texte posé sur le fond, sans bulle. Les cartes (mails, agenda…) gardent la leur. */
+  .bubble-pok { background: transparent; color: var(--foreground); padding-left: 2px; padding-right: 2px; }
   .joined-above > .bubble-user, .joined-above.bubble-user { border-top-right-radius: 6px; }
   .joined-below > .bubble-user, .joined-below.bubble-user { border-bottom-right-radius: 6px; }
   .joined-above.bubble-pok { border-top-left-radius: 6px; }

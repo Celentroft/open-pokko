@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, ChevronRight, ChevronUp, Laptop, Library, LogOut, MessagesSquare, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronRight, ChevronUp, Folder, Laptop, Library, LogOut, MessagesSquare, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, X } from "lucide-react";
 import { AgentAvatar, AvatarCluster } from "@/components/agents/agent-avatar";
 import { AskBar, NowCards, Scene, hello } from "@/components/app/home-scene";
 import { LogoMark } from "@/components/brand/logo";
@@ -60,7 +60,29 @@ function useSeen(view: string, last: Record<string, number>) {
 
 const ROW = "flex w-full items-center gap-3 rounded-control px-2.5 py-2 text-left outline-offset-[-2px] transition-colors duration-100 hover:bg-accent aria-[current=page]:bg-active";
 
-function Row({ active, avatar, name, time, preview, live, dot, pinned, onClick }: { active: boolean; pinned?: boolean; avatar: React.ReactNode; name: string; time?: string; preview: string; live?: boolean; dot?: { className: string; label: string } | null; onClick: () => void }) {
+function Row({ active, avatar, name, role, time, preview, live, dot, pinned, onClick, wide }: { active: boolean; pinned?: boolean; avatar: React.ReactNode; name: string; role?: string; time?: string; preview: string; live?: boolean; dot?: { className: string; label: string } | null; onClick: () => void; wide?: boolean }) {
+  if (wide) {
+    return (
+      <li>
+        <button onClick={onClick} aria-current={active ? "page" : undefined} className="flex w-full items-center gap-3 rounded-[10px] px-2 py-2 text-left outline-offset-[-2px] transition-colors duration-100 hover:bg-accent/70 aria-[current=page]:bg-accent" data-roster>
+          {avatar}
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5">
+              <span className="min-w-0 shrink truncate text-ui font-semibold">{name}</span>
+              {role && <span className="shrink-0 truncate rounded-[5px] border border-border-strong px-1.5 text-[10.5px] font-medium leading-4 text-ink-2">{role}</span>}
+              <span className="flex-1" />
+              {pinned && <Pin size={11} role="img" aria-label={t("Épinglé")} className="shrink-0 text-ink-3" />}
+              {time && <span className="shrink-0 text-micro tabular-nums text-ink-3">{time}</span>}
+            </span>
+            <span className="mt-0.5 flex items-center gap-2">
+              <span className={cn("min-w-0 flex-1 truncate text-caption", live ? "text-foreground" : "text-ink-3")}>{preview}</span>
+              {dot && <span role="img" aria-label={dot.label} title={dot.label} className={cn("size-2 shrink-0 rounded-full", dot.className)} />}
+            </span>
+          </span>
+        </button>
+      </li>
+    );
+  }
   return (
     <li>
       <button onClick={onClick} aria-current={active ? "page" : undefined} className={ROW} data-roster>
@@ -84,6 +106,13 @@ function Row({ active, avatar, name, time, preview, live, dot, pinned, onClick }
 // Le roster : la bande, puis chaque Pok avec son état et son dernier message. C'est aussi l'accueil sur mobile.
 export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGroup, onSearch, onSettings, onTheme, onLogout, onAsk, onDecide, handsFreeSlot, className }: { data: any; view: string; activity: Record<string, string | null>; pendingFor: (id: string) => number; onGo: (id: string) => void; onNew: () => void; onNewGroup: () => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void; onAsk: (agent: any, text: string) => void; onDecide: (id: number, approve: boolean) => Promise<void>; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
   const [query, setQuery] = useState("");
+  const [only, setOnly] = useState<"all" | "unread">("all");
+  const [closed, setClosed] = useState<Record<string, boolean>>(() => store.get("pokko-folders", {}));
+  const fold = (id: string) => setClosed((c) => {
+    const next = { ...c, [id]: !c[id] };
+    store.set("pokko-folders", next);
+    return next;
+  });
   const [drawer, setDrawer] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -122,7 +151,9 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
     return {
       id,
       name: g.name,
-      avatar: <AvatarCluster agents={members} size={36} />,
+      avatar: <AvatarCluster agents={members} size={wide ? 40 : 36} />,
+      role: t("{0} Poks", members.length),
+      group: true,
       time: shown ? when(shown.time) : "",
       // Un groupe tout neuf se range en haut.
       at: last?.time ?? g.createdAt,
@@ -148,7 +179,9 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
       return {
         id: a.id,
         name: a.name,
-        avatar: <AgentAvatar agent={a} size={36} mood={status.mood} />,
+        avatar: <AgentAvatar agent={a} size={wide ? 40 : 36} mood={status.mood} />,
+        role: a.shared ? t("chez {0}", a.shared.ownerName) : AGENT_TYPES[a.type]?.label,
+        group: false,
         time: shown ? when(shown.time) : "",
         at: last?.time ?? 0,
         live: speaks,
@@ -203,6 +236,65 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
           </div>
         </div>
   );
+
+  if (wide) {
+    const shown = rows.filter((r) => only === "all" || r.dot);
+    const folders = [
+      { id: "groups", label: t("Groupes"), rows: shown.filter((r) => r.group), band: bandShown && only === "all" },
+      { id: "poks", label: t("Poks"), rows: shown.filter((r) => !r.group), band: false },
+    ].filter((f) => f.rows.length || f.band);
+    return (
+      <aside aria-label={t("Tes Poks")} onKeyDown={onKeyDown} className={cn("flex w-[300px] shrink-0 flex-col bg-sidebar pt-[calc(10px+var(--safe-top))]", className)}>
+        <div className="flex shrink-0 items-center gap-2 px-2.5">
+          <div className="min-w-0 flex-1 [&>div]:p-0">{searchBox}</div>
+          <Menu
+            label={t("Ajouter")}
+            width={200}
+            items={[
+              { label: t("Nouveau Pok"), icon: Plus, onSelect: onNew },
+              { label: t("Nouveau groupe"), icon: MessagesSquare, disabled: data.agents.length < 2, onSelect: onNewGroup },
+              { label: t("Parcourir le Shop"), icon: Store, onSelect: () => onGo("shop") },
+            ]}
+            trigger={<Button variant="ghost" icon aria-label={t("Ajouter")} className="size-9 shrink-0 rounded-[10px] border border-border bg-surface"><Plus size={17} /></Button>}
+          />
+        </div>
+        <div role="tablist" aria-label={t("Filtre")} className="mx-2.5 mt-2.5 flex shrink-0 gap-4 border-b border-border px-1">
+          {([["all", t("Tous")], ["unread", t("Non lus")]] as const).map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={only === id} onClick={() => setOnly(id)} className="-mb-px border-b-2 border-transparent pb-2 text-caption font-medium text-ink-3 hover:text-foreground aria-selected:border-foreground aria-selected:text-foreground">{label}</button>
+          ))}
+        </div>
+        <nav aria-label={t("Conversations")} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2.5 py-2.5">
+          <ul ref={list} className="contents">
+            {folders.map((f) => (
+              <li key={f.id} className="rounded-[12px] bg-surface/70 p-1 ring-1 ring-border/60">
+                <button type="button" onClick={() => fold(f.id)} aria-expanded={!closed[f.id]} className="flex w-full items-center gap-2 rounded-[8px] px-2 py-1.5 text-caption font-medium text-ink-2 hover:text-foreground">
+                  <Folder size={14} strokeWidth={1.75} className="text-ink-3" />
+                  <span className="flex-1 text-left">{f.label}</span>
+                  <ChevronDown size={14} className={cn("text-ink-3 transition-transform", closed[f.id] && "-rotate-90")} />
+                </button>
+                {!closed[f.id] && (
+                  <ul className="flex flex-col gap-0.5">
+                    {f.band && <Row wide active={view === "band" || view === "overview"} avatar={<AvatarCluster agents={agents} size={40} />} name={t("La bande")} role={t("{0} Poks", agents.length)} preview={t("Demande, le bon Pok répond")} onClick={() => onGo("band")} />}
+                    {f.rows.map((r) => (
+                      <Row key={r.id} wide active={view === r.id} avatar={r.avatar} name={r.name} role={r.role} time={r.time} preview={r.preview} live={r.live} dot={r.dot} pinned={pins.includes(r.id)} onClick={() => onGo(r.id)} />
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+          {only === "unread" && !shown.length && <p className="px-3 py-8 text-center text-caption text-ink-3">{t("Tout est lu.")}</p>}
+          {!rows.length && !bandShown && q && <p className="px-3 py-8 text-center text-caption text-ink-3">{t("Aucun résultat pour «")} {query} »</p>}
+          {!agents.length && (
+            <div className="px-3 py-8 text-center">
+              <p className="text-caption text-muted-foreground">{t("Personne pour l’instant.")}</p>
+              <Button size="sm" className="mt-3" onClick={onNew}><Plus size={14} /> {t("Nouveau Pok")}</Button>
+            </div>
+          )}
+        </nav>
+      </aside>
+    );
+  }
 
   return (
     <aside aria-label={t("Tes Poks")} onKeyDown={onKeyDown} className={cn("flex w-full shrink-0 flex-col bg-sidebar pt-[var(--safe-top)] md:w-[280px] md:border-r md:border-border", className)}>

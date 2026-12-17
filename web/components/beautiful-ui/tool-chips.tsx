@@ -60,30 +60,37 @@ function Row({ tool, approvals }: { tool?: any; approvals?: any }) {
   );
 }
 
-// Les outils utilisés : une seule ligne animée pendant l'exécution, puis « ✓ Outil → résultat ».
-// Au-delà de quatre, la liste terminée se replie derrière son résumé.
+// Les outils utilisés : une ligne discrète « 2 étapes · Lire un mail, … › », dépliable.
+// Pendant l'exécution, l'étape en cours s'anime ; un échec ou une validation en attente reste déplié.
 export function ToolChips({ tools, approvals }: { tools?: any; approvals?: any }) {
   const [chosen, setOpen] = useState<boolean | null>(null);
   const running = tools.findLast((tool) => tool.running);
-  const many = tools.length > 4;
-  const open = chosen ?? (!running && !many);
-  const label = running ? (
-    <Shimmer className="font-medium">{t(running.label)}…</Shimmer>
-  ) : (
-    <span className="font-medium">{t("{0} étapes", tools.length)}</span>
-  );
-  const toggle = running || many;
+  const states = tools.map((tool) => toolState(tool, approvals));
+  const failed = states.filter((s) => s === "failed").length;
+  const waiting = states.includes("pending");
+  const open = chosen ?? waiting;
+  const names = [...new Set(tools.map((tool) => t(tool.label)))];
   return (
-    <div className="bui bubble-pok min-w-0 text-ui">
-      {toggle && (
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-6 items-center gap-2 rounded-chip text-left">
-          {label}
-          {running && tools.length > 1 && <span className="text-caption tabular-nums text-ink-3">{tools.length}</span>}
-          <ChevronDown size={14} className={cn("text-ink-3 transition-transform duration-200", open && "rotate-180")} />
-        </button>
-      )}
-      {(open || !toggle) && (
-        <ul className={cn("flex flex-col gap-0.5", toggle && "mt-1")}>
+    <div className="bui min-w-0 max-w-full text-ui">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-6 max-w-full items-center gap-1.5 rounded-chip text-left text-caption text-ink-3 hover:text-foreground">
+        {running ? (
+          <>
+            <LoaderCircle size={13} className="shrink-0 animate-spin" />
+            <Shimmer className="truncate font-medium">{t(running.label)}…</Shimmer>
+            {tools.length > 1 && <span className="shrink-0 tabular-nums">{tools.length}</span>}
+          </>
+        ) : (
+          <>
+            <span className="shrink-0 font-medium text-ink-2">{tools.length > 1 ? t("{0} étapes", tools.length) : t("1 étape")}</span>
+            <span className="min-w-0 truncate">· {names.join(", ")}</span>
+            {failed > 0 && <span className="shrink-0 text-red">· {failed > 1 ? t("{0} échecs", failed) : t("1 échec")}</span>}
+            {waiting && <span className="shrink-0 text-warning">· {t("À valider")}</span>}
+          </>
+        )}
+        <ChevronDown size={13} className={cn("shrink-0 -rotate-90 transition-transform duration-200", open && "rotate-0")} />
+      </button>
+      {open && (
+        <ul className="mt-1.5 flex flex-col gap-0.5 rounded-[12px] bg-surface/70 px-3 py-2 ring-1 ring-border" style={{ animation: "fade-up 200ms var(--ease-out) both" }}>
           {tools.map((tool, i) => <Row key={i} tool={tool} approvals={approvals} />)}
         </ul>
       )}

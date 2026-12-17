@@ -14,6 +14,7 @@ import { DocumentViewer } from "@/components/app/document-viewer";
 import { GroupDialog, GroupWorkspace } from "@/components/app/group";
 import { Place, pickPok } from "@/components/app/place";
 import { QUICK, Roster, THEME_MODES } from "@/components/app/roster";
+import { Rail } from "@/components/app/rail";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { LogoMark } from "@/components/brand/logo";
 import { Onboarding } from "@/components/onboarding/onboarding";
@@ -27,7 +28,7 @@ import { AGENT_TYPES } from "@/lib/agents";
 import { api } from "@/lib/client";
 import { scheduleLabel } from "@/lib/format";
 import { disablePush, pushState } from "@/lib/push";
-import { useShortcut } from "@/lib/hooks";
+import { useMedia, useShortcut } from "@/lib/hooks";
 import { groupView, isPage, joinFromHash, useRoute } from "@/lib/routes";
 import { applyTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -240,6 +241,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   const [creating, setCreating] = useState(false);
   const [grouping, setGrouping] = useState<{ group?: any } | null>(null); // créer ou modifier un groupe
   const [palette, setPalette] = useState(false);
+  const wide = useMedia("(min-width: 768px)");
   const [drafts, setDrafts] = useState(() => (typeof window === "undefined" ? {} : JSON.parse(sessionStorage.getItem("pokko-drafts") ?? "{}")));
   const [activity, setActivity] = useState({}); // agentId → thinking | working | done
   const [outbox, setOutbox] = useState(null); // message tapé à la bande, envoyé à l'ouverture du chat
@@ -369,6 +371,17 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         {t("Aller au contenu")}
       </a>
 
+      {wide && (
+        <Rail
+          data={data}
+          view={view}
+          onGo={go}
+          onSettings={openSettings}
+          onTheme={(mode) => onTheme({ ...data.user.theme, mode })}
+          onLogout={logout}
+          handsFreeSlot={setHandsFreeSlot}
+        />
+      )}
       <Roster
         // Sur mobile, la liste des Poks est l'accueil : elle laisse la place à ce qu'on ouvre.
         className={cn(view !== "overview" && "max-md:hidden")}
@@ -453,6 +466,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onBrowser={() => patchAgent(agent, { browser: !agent.browser }, agent.browser ? t("{0} n’a plus de navigateur", agent.name) : t("{0} a un navigateur", agent.name))}
                 onInitiative={() => patchAgent(agent, { initiative: !agent.initiative }, agent.initiative ? t("{0} n’a plus d’initiative", agent.name) : t("{0} proposera ce qu’il peut prendre en charge", agent.name))}
                 onProviders={isAdmin ? () => openSettings("providers") : null}
+                ai={data.ai}
+                onModel={(model) => patchAgent(agent, { model }, t("{0} utilise maintenant {1}", agent.name, model || data.ai.defaultModel || t("le modèle par défaut")))}
               />
             ) : group ? (
               <GroupWorkspace

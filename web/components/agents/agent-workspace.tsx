@@ -26,6 +26,7 @@ import { ToolChips } from "@/components/beautiful-ui/tool-chips";
 import { Button } from "@/components/ui/button";
 import { copyText } from "@/components/ui/feedback";
 import { Menu, type MenuItem } from "@/components/ui/menu";
+import { Combobox } from "@/components/ui/combobox";
 import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
 import { useHistory } from "@/components/agents/use-history";
@@ -470,11 +471,14 @@ export const HOUR = 3600e3;
 // L'heure se lit dès qu'une conversation reprend après une pause, comme dans une messagerie.
 export const moment = (time) => `${dayLabel(time)} ${clock(time)}`;
 
+// « nvidia/nemotron-ultra-253b » → « nemotron-ultra-253b » : le fournisseur est dans la liste.
+const short = (model?: string) => String(model ?? "").split("/").pop();
+
 export function AgentWorkspace({
   agent, agents = [], messages: recent, approvals, focus, onFocused, firstMessage, draft, onDraft, activity, pending: pendingCount,
   computers = [], onPickComputer, topics = [], shortcuts = [], onShortcuts,
-  memories = [], reminders = [], routines = [], documents = [], onDocuments, onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, isAdmin, onChange, onConfigure, onPause, onClear, onProviders, onBrowser, onInitiative, onComputer,
-}: { documents?: any[]; onDocuments?: () => void; topics?: number[]; shortcuts?: { name: string; text: string }[]; onShortcuts?: () => void; focus?: number | null; onFocused?: () => void; firstMessage?: number; onBrowser?: (...args: any[]) => any; onInitiative?: () => void; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
+  memories = [], reminders = [], routines = [], documents = [], onDocuments, onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, isAdmin, onChange, onConfigure, onPause, onClear, onProviders, onBrowser, onInitiative, onComputer, ai, onModel,
+}: { ai?: { ready: boolean; name?: string; defaultModel?: string; models: string[] }; onModel?: (model: string) => void; documents?: any[]; onDocuments?: () => void; topics?: number[]; shortcuts?: { name: string; text: string }[]; onShortcuts?: () => void; focus?: number | null; onFocused?: () => void; firstMessage?: number; onBrowser?: (...args: any[]) => any; onInitiative?: () => void; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   const [panel, setPanel] = useInspector();
   const { messages, loadOlder, loading, more } = useHistory(agent.id, recent, firstMessage);
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
@@ -848,11 +852,26 @@ export function AgentWorkspace({
         )}
         <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border pl-2 pr-2.5 md:pl-5">
           <Button variant="ghost" icon onClick={onBack} aria-label={t("Retour aux Poks")} className="md:hidden"><ArrowLeft size={19} /></Button>
-          <AgentAvatar agent={agent} size={28} mood={status.mood} />
-          <h1 className="min-w-0 shrink truncate text-[15px] font-semibold tracking-tight">{agent.name}</h1>
-          <p className="min-w-0 flex-1 truncate text-caption text-ink-3">
-            <span className={cn(state && "max-sm:hidden")}>{AGENT_TYPES[agent.type].label}{agent.shared && ` ${of(agent.shared.ownerName)}`}{state && " · "}</span>{state && <span className={cn(status.mood !== "offline" && "text-warning")}>{state}</span>}
-          </p>
+          {/* Le Pok ouvert, comme un onglet : son nom, son rôle, ce qu'il fait. */}
+          <div className="flex min-w-0 shrink items-center gap-2 rounded-[9px] md:bg-surface md:py-1 md:pl-1.5 md:pr-3 md:ring-1 md:ring-border">
+            <AgentAvatar agent={agent} size={24} mood={status.mood} />
+            <h1 className="min-w-0 shrink-0 truncate text-ui font-semibold tracking-tight">{agent.name}</h1>
+            <p className="min-w-0 truncate text-caption text-ink-3">
+              <span className={cn(state && "max-sm:hidden")}>· {AGENT_TYPES[agent.type].label}{agent.shared && ` ${of(agent.shared.ownerName)}`}</span>{state && <span className={cn("ml-1", status.mood !== "offline" && "text-warning")}>· {state}</span>}
+            </p>
+          </div>
+          <span className="flex-1" />
+          {ai?.ready && onModel && !agent.shared && AGENT_TYPES[agent.type]?.tools !== "none" && (
+            // Le modèle du Pok, en haut à droite : on en change sans ouvrir ses réglages.
+            <Combobox
+              value={ai.models.includes(agent.model) ? agent.model : ""}
+              onChange={onModel}
+              options={[{ value: "", label: short(ai.defaultModel) || t("Par défaut"), hint: t("par défaut"), lead: <Sparkles size={13} className="shrink-0 text-ink-3" /> }, ...ai.models.filter((m) => m !== ai.defaultModel).map((m) => ({ value: m, label: short(m), hint: m.includes("/") ? m.split("/")[0] : undefined, lead: <Sparkles size={13} className="shrink-0 text-ink-3" /> }))]}
+              searchLabel={t("Chercher un modèle…")}
+              hideHint
+              className="!h-8 !w-auto max-w-[240px] gap-1.5 rounded-[9px] border-0 bg-transparent px-2.5 text-caption font-medium text-ink-2 shadow-none ring-0 hover:bg-accent hover:text-foreground max-md:hidden"
+            />
+          )}
           <div className="flex shrink-0 items-center gap-0.5">
             <Menu label={t("Actions pour {0}", agent.name)} width={250} items={menuItems} trigger={<Button variant="ghost" icon aria-label={t("Actions pour {0}", agent.name)}><Ellipsis size={18} /></Button>} />
             {!agent.shared && toggle("screen", t("Voir son écran"), Monitor)}

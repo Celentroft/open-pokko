@@ -12,7 +12,7 @@ export const SURFACES = {
   slate: { label: t("Ardoise"), background: "#12161D", surface: "#1B212B", muted: "#212834", border: "#28303D", input: "#333D4C", accent: "#262E3B" },
 };
 
-export const DEFAULT_THEME = { mode: "dark", surface: "obsidian", accent: MONO };
+export const DEFAULT_THEME = { mode: "dark", surface: "charcoal", accent: MONO };
 const STORAGE_KEY = "pokko-theme-2";
 // L'ancien corail par défaut n'était pas un choix : il devient monochrome. L'ancien bleu manquait de contraste.
 const RENAMED = { "#FF7A59": MONO, "#3678D6": "#3B82F6" };
@@ -52,7 +52,7 @@ export function themeVars(input) {
   const s = SURFACES[theme.surface];
   return {
     mode: theme.mode,
-    brand: theme.accent === MONO ? {} : { "--brand": theme.accent, "--ring": theme.accent, "--brand-foreground": readableOn(theme.accent) },
+    brand: theme.accent === MONO ? {} : { "--brand": theme.accent, "--ring": theme.accent, "--brand-foreground": readableOn(theme.accent), "--bubble-me": theme.accent, "--bubble-me-ink": readableOn(theme.accent) },
     dark: { "--background": s.background, "--surface": s.surface, "--muted": s.muted, "--border": s.border, "--input": s.input, "--accent": s.accent },
   };
 }
@@ -62,7 +62,7 @@ export function applyTheme(input) {
   const root = document.documentElement;
   const dark = isDark(vars);
   root.classList.toggle("dark", dark);
-  for (const k of ["--brand", "--ring", "--brand-foreground"]) {
+  for (const k of ["--brand", "--ring", "--brand-foreground", "--bubble-me", "--bubble-me-ink"]) {
     if (vars.brand[k]) root.style.setProperty(k, vars.brand[k]);
     else root.style.removeProperty(k);
   }

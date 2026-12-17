@@ -2,6 +2,18 @@
 // Les phrases écrites par le serveur sont dans en-server.ts.
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
+  "Non lus": "Unread",
+  "Poks": "Poks",
+  "Tout est lu.": "All caught up.",
+  "1 étape": "1 step",
+  "{0} échecs": "{0} failed",
+  "1 échec": "1 failed",
+  "Conversations": "Conversations",
+  "Pages": "Pages",
+  "par défaut": "default",
+  "{0} utilise maintenant {1}": "{0} now uses {1}",
+  "le modèle par défaut": "the default model",
+  "Filtre": "Filter",
   "Page {0}": "Page {0}",
   "Ouverture…": "Opening…",
   "{0} pages": "{0} pages",
