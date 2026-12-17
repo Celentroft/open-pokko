@@ -116,6 +116,10 @@ Mails, agenda, emploi du temps : rappelle TOUJOURS l'outil, même si la réponse
 // replace : id de la question que celle-ci remplace, avec sa réponse.
 // group : la conversation d'un groupe (lib/server/groups.ts) : son histoire et son journal remplacent ceux du Pok.
 // interactive : quelqu'un regarde le chat, la réponse peut attendre son accord avant de continuer.
+const CARD_HINT = "(Note du système : ta réponse précédente affichait une carte, ses données ne sont plus là. Pour en reparler, rappelle l'outil.)\n";
+// L'ancienne note, recopiée par un modèle dans sa réponse.
+const CARD_NOTE = /\s*\(J'ai montré une carte à l'utilisateur[^)]*\)/g;
+
 // Une demande courte, sans autre action : la carte d'un outil (mails, agenda) suffit comme réponse.
 // Les outils à carte (mails, agenda) qu'une demande réclame.
 const ASKS_MAIL = /(?<!\p{L})(e-?mails?|mails?|courriels?|bo[iî]te de r[ée]ception|inbox)(?!\p{L})/iu;
@@ -159,19 +163,26 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   // La carte (mails, agenda) de la dernière réponse : « rajoute le lundi aussi » parle encore d'elle.
   const lastReply = rows.findLast((r) => r.kind === "reply")?.data;
   const lastCard = lastReply?.tools?.some((t) => t.agenda) ? "agenda" : lastReply?.tools?.some((t) => t.mails) ? "mails" : null;
+  // Les données d'une carte ne restent pas : le modèle relance l'outil au lieu de recopier une vieille liste.
+  // La note va dans le message suivant de l'utilisateur : dans la réponse du Pok, il la recopierait.
+  let carded = false;
   const history = group ? group.history : rows.map(({ kind, data }) => {
-    const said = (data.text?.replace(/(<(tool_call|function_calls)>|<\|tool_call|<tool_call\|)[\s\S]*/, "").trim() || "(action)").slice(0, MAX_HISTORY_CHARS);
+    const said = (data.text?.replace(/(<(tool_call|function_calls)>|<\|tool_call|<tool_call\|)[\s\S]*/, "").replace(CARD_NOTE, "").trim() || "(action)").slice(0, MAX_HISTORY_CHARS);
     const joined = data.files?.length ? `\n(Fichiers joints : ${data.files.map((f) => f.name).join(", ")})` : "";
-    // Les données d'une carte ne restent pas : le modèle relance l'outil au lieu de recopier une vieille liste.
-    const card = data.tools?.some((t) => t.agenda || t.mails) ? "\n(J'ai montré une carte à l'utilisateur. Ses données ne sont plus là : pour en reparler ou la changer, rappelle l'outil.)" : "";
-    return { role: kind === "message" ? "user" : "assistant", content: said + joined + card };
+    if (kind !== "message") {
+      carded = !!data.tools?.some((t) => t.agenda || t.mails);
+      return { role: "assistant", content: said + joined };
+    }
+    const note = carded ? CARD_HINT : "";
+    carded = false;
+    return { role: "user", content: note + said + joined };
   });
   let model = modelFor(line.provider, config.model);
   const open = (withTools?: any) => openStream(line.provider, { model, messages, tools: withTools, signal, onWait, patience: line.patience });
   const messages = [
     { role: "system", content: systemPrompt(config, via, group ? [] : colleagues(row), user.lang ?? "fr") + (group?.prompt ?? "") },
     ...history,
-    { role: "user", content: (files.length ? messageWithFiles(user.id, text, files) : from === "user" ? text : `${from} (agent) : ${text}`) as any },
+    { role: "user", content: (files.length ? messageWithFiles(user.id, text, files) : (carded ? CARD_HINT : "") + (from === "user" ? text : `${from} (agent) : ${text}`)) as any },
   ];
 
   // « Juste un Pok » : aucun outil, il discute seulement.

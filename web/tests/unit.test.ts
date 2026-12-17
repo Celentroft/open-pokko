@@ -1184,3 +1184,13 @@ test("juste après une frise, « rajoute le lundi aussi » réclame encore l'age
   assert.deepEqual(cardTools(tools, "Rajoute le lundi 4 janvier aussi ?", "agenda"), ["epitech_2030_465e__list_events"]);
   assert.deepEqual(cardTools(tools, "Rajoute le lundi 4 janvier aussi ?"), []);
 });
+
+test("un mail a un id court et stable, retraduit pour le terrier", async () => {
+  const { shortId, realId } = await import("@/lib/server/mailbox");
+  const long = "<CAF8xYz123+abc@mail.gmail.com>";
+  const short = shortId(long);
+  assert.match(short, /^m[0-9a-f]{8}$/);
+  assert.equal(shortId(long), short);
+  assert.equal(realId(` ${short.toUpperCase()} `), long);
+  assert.equal(realId("<autre@x>"), "<autre@x>");
+});

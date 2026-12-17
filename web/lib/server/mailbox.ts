@@ -1,6 +1,7 @@
 import { PLATFORMS, sendMessage } from "./bots";
 import { computersOf, pick, settings } from "./computer";
 import { db, getSetting, setSetting } from "./db";
+import { createHash } from "node:crypto";
 import { send } from "./devices";
 import { saveFiles } from "./files";
 import { NOTHING } from "./initiative";
@@ -87,6 +88,19 @@ async function mailJob(context: any, kind: string, args: any, computerName?: str
   if (result.error) throw new Error(result.error);
   return result;
 }
+
+// Le Message-ID d'un mail est long (<CAF…@mail.gmail.com>) : un modèle le recopie mal.
+// Il reçoit un id court et stable, retraduit ici avant d'aller au terrier.
+const ids = (): Map<string, string> => ((globalThis as any).__pokkoMailIds ??= new Map());
+export function shortId(id: string) {
+  const short = `m${createHash("sha1").update(id).digest("hex").slice(0, 8)}`;
+  ids().set(short, id);
+  return short;
+}
+export const realId = (id: unknown) => {
+  const text = String(id ?? "").trim();
+  return ids().get(text.toLowerCase()) ?? text;
+};
 
 const when = (date: number) => (date ? new Date(date * 1000).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: process.env.TZ || "Europe/Paris" }) : "");
 
@@ -185,7 +199,7 @@ export const MAIL_TOOLS: Record<string, any> = {
       const listed = result.mails as Box[];
       const query = String(args.query ?? "").trim();
       const card = context.via === "web" && (listed.length > 1 || (!query && listed.length > 0));
-      const mails = listed.map((m) => ({ id: m.id, from: m.from, subject: m.subject, date: when(m.date), preview: cleanPreview(m.preview), kind: KINDS[sortMail(m).group], ...(m.unread ? { unread: true } : {}) }));
+      const mails = listed.map((m) => ({ id: shortId(m.id), from: m.from, subject: m.subject, date: when(m.date), preview: cleanPreview(m.preview), kind: KINDS[sortMail(m).group], ...(m.unread ? { unread: true } : {}) }));
       const next = mails.length ? "Pour lire un mail en entier : mail_read avec son id." : "Aucun mail ne correspond. Essaie moins de mots, ou folder: all.";
       return {
         data: {
@@ -212,11 +226,12 @@ export const MAIL_TOOLS: Record<string, any> = {
     parameters: { type: "object", properties: { id: { type: "string", description: "L'id du mail, donné par mail_search" } }, required: ["id"], additionalProperties: false },
     chip: () => "",
     async run(args: any, context: any) {
-      const mail = await mailJob(context, "mail_read", { id: String(args.id ?? "") });
+      const mail = await mailJob(context, "mail_read", { id: realId(args.id) });
       const found = extractCode(mail.subject, mail.text);
       const files = ((mail.attachments ?? []) as any[]).map((f) => ({ index: f.index, name: f.name, type: f.type, size: `${Math.max(1, Math.round(f.size / 1024))} Ko` }));
       return {
         data: {
+          id: shortId(mail.id),
           from: mail.from,
           subject: mail.subject,
           date: when(mail.date),
@@ -247,7 +262,7 @@ export const MAIL_TOOLS: Record<string, any> = {
     },
     chip: () => "",
     async run(args: any, context: any) {
-      const file = await mailJob(context, "mail_attachment", { id: String(args.id ?? ""), index: Math.max(0, Number(args.index ?? 0) || 0) }, undefined, 120_000).catch((error) => {
+      const file = await mailJob(context, "mail_attachment", { id: realId(args.id), index: Math.max(0, Number(args.index ?? 0) || 0) }, undefined, 120_000).catch((error) => {
         // Un vieux terrier ne connaît pas encore cette action.
         if (/Action inconnue/.test(error.message)) throw new Error("Le terrier doit être mis à jour pour lire les pièces jointes.");
         throw error;
