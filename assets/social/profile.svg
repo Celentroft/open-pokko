@@ -1,11 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-<defs>
-<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2B2B30"/><stop offset=".55" stop-color="#0B0B0D"/></linearGradient>
-<radialGradient id="body" cx=".5" cy=".45" r=".65" fx=".52" fy=".4"><stop offset="0" stop-color="#FF9A80"/><stop offset=".45" stop-color="#FF6B4A"/><stop offset="1" stop-color="#D9441F"/></radialGradient>
-</defs>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2B2B30"/><stop offset=".55" stop-color="#0B0B0D"/></linearGradient></defs>
 <rect width="1024" height="1024" fill="url(#bg)"/>
-<g transform="translate(530 640) scale(11.5) translate(-50 -52)">
-<path d="M50 14c26 0 42 18 42 42 0 23-16 34-42 34S8 79 8 56c0-24 16-42 42-42Z" fill="url(#body)"/>
-<path d="M50 15c0-8 5-12 12-12-1 8-5 12-12 12Z" fill="#FF6B4A"/>
-<g fill="#161210" transform="rotate(-14 50 48)"><rect x="25.500" y="36" width="9" height="22" rx="4.500"/><rect x="58" y="36" width="9" height="22" rx="4.500"/></g>
-</g></svg>
+<g transform="translate(-70 80) scale(27)"><mask id="p" maskUnits="userSpaceOnUse" x="-10" y="-10" width="60" height="60"><rect x="-10" y="-10" width="60" height="60" fill="#fff"/><g transform="translate(24.2 20.2) rotate(-8)" fill="#000" stroke="#000"><ellipse class="pok-eye" cx="-3.6" cy="0" rx="1.8" ry="2.7"/><ellipse class="pok-eye" cx="3.6" cy="0" rx="1.8" ry="2.7"/><path d="M-1.6 4.4q1.6 1.5 3.2 0" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g></mask><path d="M20 9c10 0 17 6.2 17 14.3S29.6 36.5 20 36.5 3 31.3 3 23.3 10 9 20 9zM20.6 9.4c-.5-3.3 1.4-5.8 5-6.3.2 3.4-1.7 5.8-5 6.3z" fill="#FF6B4A" mask="url(#p)"/></g>
+</svg>
