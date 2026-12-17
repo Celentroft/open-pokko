@@ -107,6 +107,68 @@ export async function fetchText(address: unknown) {
   throw new Error("Trop de redirections.");
 }
 
+// L'icône d'un site, récupérée par le serveur : le navigateur de l'utilisateur ne contacte jamais le site.
+// Seulement des images reconnues à leurs premiers octets (une page HTML déguisée est refusée).
+const ICON_BYTES = 100_000;
+const MAGIC: [string, (b: Buffer) => boolean][] = [
+  ["image/png", (b) => b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))],
+  ["image/x-icon", (b) => b.readUInt32BE(0) === 0x00000100],
+  ["image/gif", (b) => b.subarray(0, 3).toString() === "GIF"],
+  ["image/jpeg", (b) => b[0] === 0xff && b[1] === 0xd8],
+  ["image/webp", (b) => b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WEBP"],
+  ["image/svg+xml", (b) => /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(b.subarray(0, 2000).toString("utf8"))],
+];
+
+async function fetchImage(url: string, signal: AbortSignal) {
+  for (let hop = 0; hop < 4; hop++) {
+    const response = await get(url, signal);
+    const { statusCode: status, headers } = response;
+    if (status >= 300 && status < 400 && headers.location) {
+      response.destroy();
+      url = new URL(headers.location, url).href;
+      continue;
+    }
+    if (status >= 400) {
+      response.destroy();
+      return null;
+    }
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response) {
+      chunks.push(chunk);
+      if ((size += chunk.length) > ICON_BYTES) {
+        response.destroy();
+        return null;
+      }
+    }
+    const bytes = Buffer.concat(chunks);
+    const type = bytes.length >= 12 ? MAGIC.find(([, test]) => test(bytes))?.[0] : undefined;
+    return type ? { type, bytes } : null;
+  }
+  return null;
+}
+
+const icons = new Map<string, { at: number; icon: { type: string; bytes: Buffer } | null }>();
+
+export async function siteIcon(host: string) {
+  host = host.toLowerCase();
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) || host.length > 253) return null;
+  const known = icons.get(host);
+  if (known && Date.now() - known.at < 86_400_000) return known.icon;
+  const signal = AbortSignal.timeout(8000);
+  let icon = await fetchImage(`https://${host}/favicon.ico`, signal).catch(() => null);
+  if (!icon) {
+    // Sinon, l'icône annoncée par la page d'accueil.
+    const page = await fetchText(`https://${host}/`).catch(() => null);
+    const links = [...(page?.raw.slice(0, 200_000).matchAll(/<link\b[^>]*>/gi) ?? [])].map(([tag]) => tag).filter((tag) => /rel=["'][^"']*icon[^"']*["']/i.test(tag));
+    const href = links.map((tag) => decodeEntities(tag.match(/href=["']([^"']+)["']/i)?.[1] ?? "")).find(Boolean);
+    if (href) icon = await fetchImage(new URL(href, page.url).href, signal).catch(() => null);
+  }
+  if (icons.size > 1000) icons.delete(icons.keys().next().value);
+  icons.set(host, { at: Date.now(), icon });
+  return icon;
+}
+
 // Ce qu'une page dit d'elle-même : résumé, nom du site et titres de parties (pour la carte de l'utilisateur).
 export function pageMeta(html: string) {
   const meta = (name: string) => {
@@ -172,8 +234,17 @@ export const WEB_TOOLS = {
       const data = results.slice(0, 6).map((r) => ({ title: r.title, url: r.url, excerpt: String(r.content ?? "").slice(0, 300) }));
       if (!data.length) return { data, lines: ["Aucun résultat"] };
       // L'utilisateur voit les résultats dans une carte (titre, site, extrait, date).
-      const results_ = results.slice(0, 8).map((r) => ({ title: String(r.title ?? ""), url: String(r.url ?? ""), excerpt: String(r.content ?? "").slice(0, 300), date: r.publishedDate ? String(r.publishedDate) : "" }));
-      return { data: { results: data, note: "L'utilisateur voit déjà la liste des résultats : ne la recopie pas, lis les pages utiles et réponds." }, lines: data.map((r) => r.title), view: { search: { query, results: results_ } } };
+      // Sans la date ni les points de suspension que certains moteurs mettent en tête d'extrait.
+      const clean = (text: string) => text.replace(/^(?:(?:il y a )?.{0,4}\d.{0,16}?)?\s*(?:(?:\.\.\.|…)\s*)+/i, "").trim();
+      const results_ = results.slice(0, 8).map((r) => ({ title: String(r.title ?? ""), url: String(r.url ?? ""), excerpt: clean(String(r.content ?? "")).slice(0, 300), date: r.publishedDate ? String(r.publishedDate) : "" }));
+      return {
+        data: {
+          results: data,
+          note: "L'utilisateur voit déjà une carte avec ces résultats (titres, sites, dates, liens). Ta réponse tient en une à trois phrases courtes : l'essentiel seulement, sans refaire la liste, sans recopier les titres ni les liens, sans émojis.",
+        },
+        lines: data.map((r) => r.title),
+        view: { search: { query, results: results_ } },
+      };
     },
   },
   read_page: {
@@ -192,7 +263,7 @@ export const WEB_TOOLS = {
           excerpt: (page.text.split("\n").find((line) => line.length >= 80 && !/[{}<>|\\]/.test(line)) ?? "").slice(0, 400), words: Math.round(words * (length / Math.max(1, page.text.length))), read: Math.min(1, page.text.length / Math.max(1, length)),
         },
       };
-      return { data: page, lines: [page.title || page.url], view };
+      return { data: { ...page, note: "L'utilisateur voit déjà une carte de cette page (titre, résumé, lien) : ne la décris pas, réponds court." }, lines: [page.title || page.url], view };
     },
   },
 };

@@ -30,17 +30,35 @@ const pathOf = (url: string) => {
   }
 };
 
-// Le site en pastille : son initiale sur une couleur tirée de son nom (toujours la même pour un site).
+// Le site en pastille : son icône, servie par Open-Pokko (/api/favicon), sinon son initiale
+// sur une couleur tirée de son nom (toujours la même pour un site).
 const HUES = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 export function SiteMark({ url, size = 30 }: { url: string; size?: number }) {
   const host = hostOf(url);
+  const [icon, setIcon] = useState<"loading" | "ok" | "none">("loading");
   const name = host.split(".").at(-2) ?? host;
   let hash = 0;
   for (const c of host) hash = (hash * 31 + c.charCodeAt(0)) | 0;
   const color = HUES[Math.abs(hash) % HUES.length];
   return (
-    <span className="grid shrink-0 place-items-center rounded-[9px] font-semibold uppercase" style={{ width: size, height: size, fontSize: size * 0.42, color, background: `color-mix(in oklab, ${color} 16%, transparent)` }} aria-hidden>
-      {name[0] ?? "?"}
+    <span
+      className={cn("relative grid shrink-0 place-items-center overflow-hidden font-semibold uppercase transition-colors duration-300", size < 18 ? "rounded-[4px]" : "rounded-[9px]")}
+      style={{ width: size, height: size, fontSize: size * 0.42, color, background: icon === "ok" ? "#fff" : `color-mix(in oklab, ${color} 16%, transparent)` }}
+      aria-hidden
+    >
+      {icon !== "ok" && (name[0] ?? "?")}
+      {icon !== "none" && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/api/favicon?host=${encodeURIComponent(host)}`}
+          alt=""
+          loading="lazy"
+          onLoad={(e) => setIcon(e.currentTarget.naturalWidth > 1 ? "ok" : "none")}
+          onError={() => setIcon("none")}
+          className={cn("absolute inset-0 m-auto object-contain transition-[opacity,transform] duration-300", icon === "ok" ? "scale-100 opacity-100" : "scale-75 opacity-0")}
+          style={{ width: size < 18 ? size : size * 0.6, height: size < 18 ? size : size * 0.6 }}
+        />
+      )}
     </span>
   );
 }
@@ -108,7 +126,7 @@ export function SearchCard({ search, read }: { search: { query: string; results:
           {readCount > 0 && <> · {readCount > 1 ? t("{0} pages lues", readCount) : t("1 page lue")}</>}
         </div>
         {hosts.length >= 2 && hosts.length < results.length && (
-          <div className="-mx-1 mt-2 flex gap-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]" role="group" aria-label={t("Sites")}>
+          <div className="-mx-1 mt-2 flex gap-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t("Sites")}>
             {[null, ...hosts].map((h) => (
               <button
                 key={h ?? "*"}
@@ -148,7 +166,7 @@ export function SearchCard({ search, read }: { search: { query: string; results:
                   </a>
                   {r.excerpt && (
                     <button type="button" onClick={() => setOpened(open ? null : i)} aria-expanded={open} className="mt-0.5 block w-full text-left">
-                      <span className={cn("block text-caption leading-relaxed text-ink-2", !open && "line-clamp-2")}>{r.excerpt}</span>
+                      <span className={cn("block text-caption leading-relaxed text-ink-2", !open && "line-clamp-1")}>{r.excerpt}</span>
                     </button>
                   )}
                 </div>

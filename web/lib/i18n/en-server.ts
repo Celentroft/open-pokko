@@ -12,6 +12,7 @@ const server: Record<string, string> = {
   "Message vide.": "Empty message.",
   "Sujet manquant.": "Missing topic.",
   "Note introuvable.": "Note not found.",
+  "Pas d'icône.": "No icon.",
   "Souvenir introuvable.": "Memory not found.",
   "Regarde ce que je t’envoie.": "Look at what I'm sending you.",
   "Trop de données : 64 Ko au maximum.": "Too much data: 64 KB at most.",
