@@ -201,6 +201,13 @@ export const CATALOG: Connector[] = [
     transport: "oauth",
   },
   {
+    id: "google-classroom",
+    name: "Google Classroom",
+    tagline: t("Tes cours, devoirs et annonces."),
+    category: GOOGLE,
+    transport: "oauth",
+  },
+  {
     id: "google-chat",
     name: "Google Chat",
     tagline: t("Lire tes conversations et y répondre (compte Google Workspace)."),

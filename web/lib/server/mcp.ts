@@ -4,7 +4,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { type Connector, CATALOG } from "@/lib/connectors";
 import { db } from "./db";
-import { callGoogle, GOOGLE, googleToken } from "./google";
+import { callGoogle, fillDefaults, GOOGLE, googleToken } from "./google";
 import { LoginNeeded, REFUSED, type OAuthState, oauthProvider, tidyOAuthError } from "./mcp-oauth";
 import { callApi, compile, fetchSpec } from "./openapi";
 import { decrypt, encrypt } from "./secret";
@@ -118,7 +118,8 @@ async function googleClient(row: any, force = false) {
 
 async function viaGoogleMcp(row: any, name: string, args: any) {
   const config = JSON.parse(decrypt(row.config));
-  if (GOOGLE[config.service]?.project && config.project && !args?.projectId) args = { ...args, projectId: config.project };
+  const defaults = GOOGLE[config.service]?.defaults;
+  if (defaults) args = { ...fillDefaults(defaults, config), ...Object.fromEntries(Object.entries(args ?? {}).filter(([, v]) => v !== "" && v != null)) };
   // Jeton refusé (en erreur HTTP ou dans la réponse) : l'appel n'a pas eu lieu, on réessaie une fois avec un jeton neuf.
   const refused = (text: string) => GOOGLE_AUTH.test(text);
   const first = (result: any) => (result.isError ? String(result.content?.[0]?.text ?? "") : "");
@@ -147,17 +148,20 @@ export async function checkGoogleMcp(id: string) {
   let next: any;
   try {
     const client = await googleClient(row);
-    const tools = (await listTools(client)).map((t) => ({
+    const listed = await listTools(client);
+    // Une liste vide : le serveur existe mais ne nous ouvre rien (programme Developer Preview de Google…).
+    if (!listed.length) throw new Error("Le serveur MCP de Google ne propose aucun outil à ce compte.");
+    const tools = listed.map((t) => ({
       ...t,
       ...(service.readOnly ? { readOnly: true } : {}),
       // Le modèle ne connaît pas l'id du projet : on le lui donne.
-      ...(service.project && config.project ? { description: `${t.description ?? ""}\n(projectId par défaut, le projet de l'utilisateur : ${config.project})` } : {}),
+      ...(service.defaults ? { description: `${t.description ?? ""}\n(Par défaut : ${Object.entries(fillDefaults(service.defaults, config)).map(([k, v]) => `${k} = ${v}`).join(", ")})` } : {}),
     }));
     // La liste se lit sans jeton : un vrai appel, en lecture seule, prouve que le service est activé.
     if (service.probe) {
       const [probe, probeArgs] = service.probe;
       if (tools.some((t) => t.name === probe)) {
-        const answer: any = await client.callTool({ name: probe, arguments: JSON.parse(JSON.stringify(probeArgs).replaceAll("{project}", config.project ?? "")) });
+        const answer: any = await client.callTool({ name: probe, arguments: fillDefaults(probeArgs, config) });
         if (answer.isError) throw new Error(String(answer.content?.[0]?.text ?? "refus").slice(0, 200));
       }
     } else {
