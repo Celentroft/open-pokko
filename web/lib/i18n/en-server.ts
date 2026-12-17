@@ -213,6 +213,7 @@ const server: Record<string, string> = {
   "Lire tes tableurs, en créer et les remplir (toujours après ton accord).": "Read your spreadsheets, create and fill them (always after your approval).",
   "Lire tes présentations, en créer et les modifier (toujours après ton accord).": "Read your presentations, create and edit them (always after your approval).",
   "Lire, ajouter, cocher et supprimer tes tâches.": "Read, add, check off and delete your tasks.",
+  "Lire tes conversations Google Chat et envoyer des messages (toujours après ton accord). Il faut un compte Google Workspace.": "Read your Google Chat conversations and send messages (always after your approval). Requires a Google Workspace account.",
   "Je ne sais pas encore brancher ce service tout seul.": "I can't connect this service by myself yet.",
   "{0} est déjà branché.": "{0} is already connected.",
   "{0} est branché. Ses outils sont disponibles à partir du prochain message.": "{0} is connected. Its tools are available from the next message.",
@@ -271,7 +272,8 @@ const server: Record<string, string> = {
   "Configurer l'écran de consentement OAuth : Get started, nom de l'application « Open-Pokko », e-mail d'assistance (celui de l'utilisateur), audience « External », e-mail de contact (le même), accepter la politique, Create.": "set up the OAuth consent screen: Get started, app name “Open-Pokko”, support email (yours), audience “External”, contact email (the same), accept the policy, Create.",
   "Publier l'application (« Publish app » puis « Confirm ») pour qu'elle passe « In production ».": "publish the app (“Publish app” then “Confirm”) so that it becomes “In production”.",
   "Ajouter l'adresse e-mail de l'utilisateur dans « Test users » (bouton « Add users », saisir l'adresse, « Save »).": "add your email address to “Test users” (“Add users” button, type the address, “Save”).",
-  "Créer un client OAuth de type « Desktop app » nommé « Open-Pokko », et laisser affichés son Client ID et son Client secret.": "create a “Desktop app” OAuth client named “Open-Pokko”, and leave its Client ID and Client secret on screen.",
+  "Créer un client OAuth de type « Desktop app » nommé « Open-Pokko » (cocher « Use this client for an AI-powered agent » si la case existe), et laisser affichés son Client ID et son Client secret.": "create a “Desktop app” OAuth client named “Open-Pokko” (tick “Use this client for an AI-powered agent” if the box is there), and leave its Client ID and Client secret on screen.",
+  "Configurer l'application Google Chat : nom « Open-Pokko », adresse de l'avatar https://developers.google.com/chat/images/quickstart-app-avatar.png, description « Open-Pokko », désactiver « Enable interactive features », puis « Save ».": "set up the Google Chat app: name “Open-Pokko”, avatar URL https://developers.google.com/chat/images/quickstart-app-avatar.png, description “Open-Pokko”, turn off “Enable interactive features”, then “Save”.",
   "Je n’ai pas réussi à finir la configuration. Le détail est dans data/google-setup.log.": "I couldn't finish the setup. Details are in data/google-setup.log.",
   "Autorisation refusée.": "Permission denied.",
   "Google n’a pas donné d’accès durable. Recommence.": "Google didn't give lasting access. Try again.",
@@ -316,6 +318,10 @@ const server: Record<string, string> = {
   "Ajouter une tâche": "Add a task",
   "Cocher une tâche": "Check off a task",
   "Supprimer une tâche": "Delete a task",
+  "Voir mes conversations": "See my conversations",
+  "Lire une conversation": "Read a conversation",
+  "Le message est vide.": "The message is empty.",
+  "L'espace Google Chat est invalide.": "The Google Chat space is invalid.",
 
   // Mail, agenda, salons, cartes, films
   "Ce lien d’agenda est refusé ({0}) : recopie-le depuis ton agenda.": "This calendar link was refused ({0}): copy it again from your calendar.",

@@ -1384,6 +1384,7 @@ const en: Record<string, string> = {
   "Lire et remplir tes tableurs.": "Read and fill in your spreadsheets.",
   "Lire et modifier tes présentations.": "Read and edit your presentations.",
   "Ta liste de tâches : ajouter, cocher, ranger.": "Your to-do list: add, check off, organize.",
+  "Lire tes conversations et y répondre (compte Google Workspace).": "Read your conversations and reply (Google Workspace account).",
   "Avec ton compte Google": "With your Google account",
   "Chercher et lire tes mails.": "Search and read your emails.",
   "Retrouver et lire tes fichiers.": "Find and read your files.",

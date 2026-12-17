@@ -173,6 +173,13 @@ export const CATALOG: Connector[] = [
     transport: "oauth",
   },
   {
+    id: "google-chat",
+    name: "Google Chat",
+    tagline: t("Lire tes conversations et y répondre (compte Google Workspace)."),
+    category: GOOGLE,
+    transport: "oauth",
+  },
+  {
     id: "home-assistant",
     name: "Home Assistant",
     tagline: t("Ta maison connectée : lumières, chauffage, volets, capteurs."),

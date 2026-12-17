@@ -25,7 +25,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type App = { clientId: string; clientSecret: string; project: string };
 // Un geste connu : cliquer ou remplir l'élément d'une sorte donnée, désigné par son nom.
-type Move = { kind: string; name: RegExp; type?: "app" | "email"; enter?: boolean };
+type Move = { kind: string; name: RegExp; type?: "app" | "email"; text?: string; enter?: boolean };
 type Step = {
   id: string;
   url: (project: string) => string;
@@ -34,10 +34,13 @@ type Step = {
   done: (page: any, email: string) => boolean;
   // Au bout de ce temps on abandonne l'étape sans tout arrêter : il y a un plan B.
   patience?: number;
+  // Faite dès que tous ses gestes connus sont faits (la page ne dit pas clairement « c'est enregistré »).
+  settle?: boolean;
 };
 
 const click = (kind: string, name: RegExp): Move => ({ kind, name });
 const write = (name: RegExp, type: "app" | "email" = "app"): Move => ({ kind: "champ", name, type });
+const fill = (name: RegExp, text: string): Move => ({ kind: "champ", name, text });
 const has = (page: any, label: string) => (page.elements ?? []).some((e: string) => e.toLowerCase().includes(`« ${label.toLowerCase()} »`));
 
 const PROJECT: Step = {
@@ -98,6 +101,24 @@ const CLIENT: Step = {
   goal: "Créer un client OAuth de type « Desktop app » nommé « Open-Pokko » (cocher « Use this client for an AI-powered agent » si la case existe), et laisser affichés son Client ID et son Client secret.",
   moves: [click("liste", /application type/i), click("choix", /^desktop app$/i), write(/^name/i), click("case", /ai-powered agent/i), click("bouton", /^create$/i)],
   done: () => false,
+};
+
+// Google Chat n'accepte d'écrire qu'au nom d'une « Chat app » configurée dans le projet. Sans elle, la
+// lecture marche quand même : l'étape a une patience.
+const CHAT_APP: Step = {
+  id: "chat-app",
+  url: (project) => `${CONSOLE}/apis/api/chat.googleapis.com/hangouts-chat?hl=en&project=${project}`,
+  goal: "Configurer l'application Google Chat : nom « Open-Pokko », adresse de l'avatar https://developers.google.com/chat/images/quickstart-app-avatar.png, description « Open-Pokko », désactiver « Enable interactive features », puis « Save ».",
+  moves: [
+    write(/^app name/i),
+    fill(/^avatar url/i, "https://developers.google.com/chat/images/quickstart-app-avatar.png"),
+    fill(/^description/i, "Open-Pokko"),
+    click("case", /interactive features/i),
+    click("bouton", /^save$/i),
+  ],
+  done: () => false,
+  settle: true,
+  patience: 120_000,
 };
 
 const CLIENT_ID = /\b\d+-[a-z0-9]+\.apps\.googleusercontent\.com\b/;
@@ -204,13 +225,14 @@ export async function connectGoogle(userId: number, config: any, serviceId: stri
         continue;
       }
       if (page.next === step.id || step.done(page, email)) return finished("fait");
+      if (step.settle && !todo.length) return finished("gestes faits");
 
       const elements = (page.elements ?? []).map((e: string) => e.match(ELEMENT)).filter(Boolean);
       let acted = false;
       // Le premier geste connu dont l'élément est à l'écran.
       for (const [i, move] of todo.entries()) {
         const element = elements.find((m: RegExpMatchArray) => m[2] === move.kind && move.name.test(m[3]));
-        const text = move.type === "app" ? "Open-Pokko" : move.type === "email" ? email : undefined;
+        const text = move.text ?? (move.type === "app" ? "Open-Pokko" : move.type === "email" ? email : undefined);
         if (!element || text === "") continue;
         email ||= element[3].match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] ?? "";
         if (await gesture(element, text, "script", history, move.enter)) {
@@ -248,7 +270,8 @@ export async function connectGoogle(userId: number, config: any, serviceId: stri
   // Le serveur MCP officiel de Google est un service à part. S'il refuse de s'activer, tant pis :
   // le Pok passera par l'API.
   const mcp = enable(service.mcpApi, 60_000);
-  const steps = app ? [enable(service.api), mcp] : [PROJECT, enable(service.api), mcp, CONSENT, PUBLISH, CLIENT];
+  const extra = serviceId === "google-chat" ? [CHAT_APP] : [];
+  const steps = app ? [enable(service.api), mcp, ...extra] : [PROJECT, enable(service.api), mcp, ...extra, CONSENT, PUBLISH, CLIENT];
   for (const [i, step] of steps.entries()) {
     const number = `${i + 1} sur ${steps.length + 1}`;
     if (step === PUBLISH) await openAccess(number);
