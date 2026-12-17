@@ -489,7 +489,9 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               <GroupWorkspace
                 key={group.id}
                 group={group}
-                agents={data.agents}
+                me={data.user}
+                team={data.team.members}
+                agents={group.mine === false ? [...data.agents, ...(data.shared ?? [])] : data.agents}
                 approvals={data.approvals}
                 shortcuts={data.user.shortcuts}
                 draft={drafts[view] ?? ""}
@@ -498,6 +500,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onDecide={decide}
                 onChange={reload}
                 onEdit={() => setGrouping({ group })}
+                onTeam={() => go("team")}
                 onBack={() => go("overview")}
                 onDeleted={() => {
                   go("overview");

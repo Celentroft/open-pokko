@@ -148,12 +148,12 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
     const shown = hit ?? last;
     const pending = pendingFor(id);
     const live = !hit && (g.busy || !!activity[id]);
-    const by = shown?.from === "user" ? t("Toi : ") : shown ? `${agents.find((a) => a.id === shown.agentId)?.name ?? shown.name} : ` : "";
+    const by = shown?.from === "user" ? (shown.userId && shown.userId !== user.id ? `${shown.name} : ` : t("Toi : ")) : shown ? `${agents.find((a) => a.id === shown.agentId)?.name ?? shown.name} : ` : "";
     return {
       id,
       name: g.name,
       avatar: <AvatarCluster agents={members} size={wide ? 40 : 36} />,
-      role: t("{0} Poks", members.length),
+      role: g.people?.length > 1 ? t("{0} Poks · {1} personnes", members.length, g.people.length) : t("{0} Poks", members.length),
       group: true,
       time: shown ? when(shown.time) : "",
       // Un groupe tout neuf se range en haut.

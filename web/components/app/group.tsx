@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, Check, Ellipsis, Eraser, MessagesSquare, Pin, PinOff, Settings2, Trash2, UsersRound, Zap } from "lucide-react";
+import { ArrowDown, ArrowLeft, Check, DoorOpen, Ellipsis, Eraser, MessagesSquare, Pin, PinOff, Settings2, Trash2, UserPlus, UsersRound, Zap } from "lucide-react";
 import { AgentAvatar, AvatarCluster } from "@/components/agents/agent-avatar";
 import { AgentMessage, EMPTY, ErrorBox, HOUR, Separator, UserMessage, apply, calm, moment, peerOf } from "@/components/agents/agent-workspace";
-import { toUpload } from "@/components/agents/attachments";
+import { Attachments, toUpload } from "@/components/agents/attachments";
+import { Mentioned } from "@/components/agents/mention";
+import { UserAvatar } from "@/components/settings/user-avatar";
 import { useVoiceStatus } from "@/components/agents/voice";
 import { LoadingState } from "@/components/beautiful-ui/loading-state";
 import { PromptBar } from "@/components/beautiful-ui/prompt-bar";
@@ -87,6 +89,70 @@ export function GroupDialog({ group, agents, onClose, onSaved }: { group?: any; 
   );
 }
 
+// Multijoueur : inviter des membres de son équipe dans le groupe.
+export function InviteDialog({ group, team, onClose, onSaved, onTeam }: { group: any; team: any[]; onClose: () => void; onSaved: () => Promise<any>; onTeam: () => void }) {
+  const [chosen, setChosen] = useState<number[]>(group.people.slice(1).map((p) => p.id));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api(`groups/${group.id}`, "PATCH", { people: chosen });
+      await onSaved();
+      onClose();
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal label={t("Inviter dans « {0} »", group.name)} onClose={onClose} dismissable={!busy} className="max-w-[440px]">
+      <ModalHeader title={t("Inviter dans « {0} »", group.name)} onClose={onClose} />
+      <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-6 pt-1 max-sm:px-4">
+        <p className="text-ui text-muted-foreground">{t("Humains et Poks discutent dans le même fil. Quand un invité écrit, tes Poks lui répondent en invité : sans accès à tes données ni à tes services.")}</p>
+        {team.length ? (
+          <div className="flex flex-col gap-0.5 rounded-card border border-border p-1">
+            {team.map((person) => {
+              const on = chosen.includes(person.id);
+              return (
+                <label key={person.id} className="flex cursor-pointer items-center gap-3 rounded-control px-2.5 py-2 hover:bg-accent focus-within:outline focus-within:outline-2 focus-within:outline-ring">
+                  <input type="checkbox" className="sr-only" checked={on} onChange={() => setChosen((c) => (on ? c.filter((id) => id !== person.id) : [...c, person.id]))} />
+                  <UserAvatar user={person} size={30} />
+                  <span className="min-w-0 flex-1 truncate text-ui font-medium">{person.name}</span>
+                  <span aria-hidden className={cn("grid size-5 shrink-0 place-items-center rounded-full border", on ? "border-transparent bg-brand text-brand-foreground" : "border-border-strong")}>{on && <Check size={13} strokeWidth={3} />}</span>
+                </label>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-border-strong p-4">
+            <p className="text-ui text-muted-foreground">{t("Personne dans ton équipe pour l’instant. Invite d’abord quelqu’un dans l’Équipe, puis ajoute-le ici.")}</p>
+            <Button size="sm" onClick={onTeam}><UsersRound size={14} /> {t("Ouvrir l’Équipe")}</Button>
+          </div>
+        )}
+        {error && <p role="alert" className="text-ui text-destructive">{error}</p>}
+        {team.length > 0 && <Button type="submit" variant="primary" size="lg" busy={busy}>{t("Enregistrer")}</Button>}
+      </form>
+    </Modal>
+  );
+}
+
+// Le message d'un autre humain du groupe : à gauche, avec sa photo et son nom.
+function OtherHuman({ message, person, agents, follows }: { message: any; person: any; agents: any[]; follows?: boolean }) {
+  return (
+    <div className={cn("flex w-full items-start gap-2.5", follows ? "mt-1.5" : "mt-4")}>
+      <span className="w-7 shrink-0 pt-0.5">{!follows && <UserAvatar user={person} size={28} />}</span>
+      <div className="flex min-w-0 max-w-[min(72%,40rem)] flex-col items-start gap-1">
+        {!follows && <p className="pl-1 text-caption font-medium text-muted-foreground">{person.name}</p>}
+        {message.files?.length > 0 && <Attachments files={message.files} />}
+        {message.text && <p className="min-w-0 whitespace-pre-wrap rounded-[18px] rounded-tl-md bg-muted px-3.5 py-2 text-body"><Mentioned text={message.text} agents={agents} /></p>}
+      </div>
+    </div>
+  );
+}
+
 // Un Pok qui parle : son avatar et son nom, puis sa réponse, outils et validations compris.
 function Said({ message, agents, mood, follows, children }: { message: any; agents: any[]; mood?: string; follows?: boolean; children: React.ReactNode }) {
   const peer = peerOf(agents, message.agentId, message.name);
@@ -101,7 +167,7 @@ function Said({ message, agents, mood, follows, children }: { message: any; agen
   );
 }
 
-export function GroupWorkspace({ group, agents, approvals, shortcuts = [], draft, onDraft, onBack, onEdit, onDecide, onChange, onActivity, onDeleted }: { group: any; agents: any[]; approvals: any[]; shortcuts?: { name: string; text: string }[]; draft: string; onDraft: (text: string) => void; onBack: () => void; onEdit: () => void; onDecide: (...args: any[]) => any; onChange: () => Promise<any>; onActivity: (state: string | null) => void; onDeleted: () => void }) {
+export function GroupWorkspace({ group, me, team = [], agents, approvals, shortcuts = [], draft, onDraft, onBack, onEdit, onTeam, onDecide, onChange, onActivity, onDeleted }: { group: any; me: any; team?: any[]; agents: any[]; approvals: any[]; shortcuts?: { name: string; text: string }[]; draft: string; onDraft: (text: string) => void; onBack: () => void; onEdit: () => void; onTeam: () => void; onDecide: (...args: any[]) => any; onChange: () => Promise<any>; onActivity: (state: string | null) => void; onDeleted: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const pins = usePins();
@@ -119,6 +185,13 @@ export function GroupWorkspace({ group, agents, approvals, shortcuts = [], draft
   const [below, setBelow] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const [inviting, setInviting] = useState(false);
+  const people: any[] = group.people ?? [];
+  const shared = people.length > 1;
+  // Qui a écrit un message humain : un ancien message sans auteur est celui du propriétaire.
+  const authorOf = (m: any) => m.userId ?? people[0]?.id ?? me?.id;
+  const personOf = (m: any) => people.find((p) => p.id === authorOf(m)) ?? { id: authorOf(m), name: m.name ?? t("Quelqu’un") };
+  const mineMessage = (m: any) => m.from === "user" && authorOf(m) === me?.id;
 
   const members = group.agents.map((id) => agents.find((a) => a.id === id)).filter(Boolean);
   const ready = members.filter((a) => !offlineReason(a));
@@ -197,9 +270,18 @@ export function GroupWorkspace({ group, agents, approvals, shortcuts = [], draft
   }
 
   // On revient sur un groupe qui est en train de discuter : on rejoint la discussion là où elle en est.
+  // En multijoueur, on la rejoint aussi quand quelqu'un d'autre vient de la lancer.
   const left = useRef(false);
+  const joining = useRef(false);
   useEffect(() => {
     left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, [group.id]);
+  useEffect(() => {
+    if (talking || joining.current) return;
+    joining.current = true;
     const controller = new AbortController();
     let feed: ((event: any) => void) | null = null;
     const streaming: Promise<void> = followLive(
@@ -213,15 +295,25 @@ export function GroupWorkspace({ group, agents, approvals, shortcuts = [], draft
       },
       controller.signal,
     );
-    streaming.catch(() => {});
+    streaming.catch(() => {}).finally(() => (joining.current = false));
     return () => {
-      left.current = true;
+      joining.current = false;
       // Plus personne ne suit la réponse ici : la liste se fie de nouveau au serveur (`busy`), qui sait quand
       // elle se termine. Sinon le Pok restait « Réfléchit… » pour toujours après qu'on a quitté la conversation.
       onActivity(null);
       controller.abort();
     };
-  }, [group.id]);
+  }, [group.id, shared && group.busy]);
+
+  // Multijoueur : les messages des autres arrivent sans qu'on ait rien demandé. On relit l'état de temps en temps,
+  // seulement quand l'onglet est visible et que personne ne parle ici.
+  useEffect(() => {
+    if (!shared) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible" && !left.current) void onChange();
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [shared, group.id]);
 
   async function attach(added: File[]) {
     try {
@@ -272,14 +364,27 @@ export function GroupWorkspace({ group, agents, approvals, shortcuts = [], draft
   const empty = !messages.length && !asked && !busy;
   const stop = () => api(`groups/${group.id}/chat`, "DELETE").then(onChange, () => {});
   const chatter: MenuItem = { label: t("Les laisser discuter"), icon: MessagesSquare, disabled: busy || empty || ready.length < 2, onSelect: () => send(null) };
-  const items: MenuItem[] = [
-    chatter,
-    { label: t("Modifier le groupe"), icon: Settings2, onSelect: onEdit },
-    { label: pins.includes(pin) ? t("Ne plus épingler") : t("Épingler"), icon: pins.includes(pin) ? PinOff : Pin, onSelect: () => togglePin(pin) },
-    "separator",
-    { label: t("Effacer la conversation"), icon: Eraser, danger: true, disabled: empty, onSelect: clear },
-    { label: t("Supprimer le groupe"), icon: Trash2, danger: true, onSelect: remove },
-  ];
+  async function leave() {
+    if (!(await confirm({ title: t("Quitter « {0} » ?", group.name), body: t("Tu ne verras plus ce groupe. Son propriétaire pourra te réinviter."), action: t("Quitter"), danger: true }))) return;
+    try {
+      await api(`groups/${group.id}`, "PATCH", { leave: true });
+      onDeleted();
+    } catch (e) {
+      toast(t("Action impossible"), { tone: "error", detail: e.message });
+    }
+  }
+  const pinItem: MenuItem = { label: pins.includes(pin) ? t("Ne plus épingler") : t("Épingler"), icon: pins.includes(pin) ? PinOff : Pin, onSelect: () => togglePin(pin) };
+  const items: MenuItem[] = group.mine === false
+    ? [chatter, pinItem, "separator", { label: t("Quitter le groupe"), icon: DoorOpen, danger: true, onSelect: leave }]
+    : [
+        chatter,
+        { label: t("Inviter des personnes"), icon: UserPlus, onSelect: () => setInviting(true) },
+        { label: t("Modifier le groupe"), icon: Settings2, onSelect: onEdit },
+        pinItem,
+        "separator",
+        { label: t("Effacer la conversation"), icon: Eraser, danger: true, disabled: empty, onSelect: clear },
+        { label: t("Supprimer le groupe"), icon: Trash2, danger: true, onSelect: remove },
+      ];
   const sources = [
     ...ready.map((a) => ({ name: a.name, desc: AGENT_TYPES[a.type]?.label ?? "Pok", peer: a })),
     { name: t("tous"), desc: t("Chacun répond"), icon: UsersRound },
@@ -293,6 +398,13 @@ export function GroupWorkspace({ group, agents, approvals, shortcuts = [], draft
         <h1 className="min-w-0 shrink truncate text-[15px] font-semibold tracking-tight">{group.name}</h1>
         <p className="min-w-0 flex-1 truncate text-caption text-ink-3 max-sm:hidden">{members.map((a) => a.name).join(", ")}</p>
         <span className="flex-1 sm:hidden" />
+        {shared && (
+          <span className="flex -space-x-1.5 max-sm:hidden" title={people.map((p) => p.name).join(", ")}>
+            {people.slice(0, 4).map((p) => <UserAvatar key={p.id} user={p} size={26} className="ring-2 ring-background" />)}
+            {people.length > 4 && <span className="grid size-[26px] place-items-center rounded-full bg-active text-[11px] font-medium text-muted-foreground ring-2 ring-background">+{people.length - 4}</span>}
+          </span>
+        )}
+        {group.mine !== false && <Button size="sm" variant="secondary" onClick={() => setInviting(true)} className="max-sm:hidden"><UserPlus size={14} /> {t("Inviter")}</Button>}
         <Menu label={t("Actions pour {0}", group.name)} width={250} items={items} trigger={<Button variant="ghost" icon aria-label={t("Actions pour {0}", group.name)}><Ellipsis size={18} /></Button>} />
       </header>
 
@@ -319,8 +431,10 @@ export function GroupWorkspace({ group, agents, approvals, shortcuts = [], draft
                   return (
                     <div key={m.id} className="contents">
                       {later && <Separator className="tabular-nums">{moment(m.time)}</Separator>}
-                      {m.from === "user" ? (
-                        <UserMessage id={m.id} text={m.text} time={m.time} files={m.files} agents={agents} above={!later && before.from === "user"} below={messages[i + 1]?.from === "user" && messages[i + 1].time - m.time <= HOUR} />
+                      {m.from === "user" && !mineMessage(m) ? (
+                        <OtherHuman message={m} person={personOf(m)} agents={agents} follows={!later && before.from === "user" && authorOf(before) === authorOf(m)} />
+                      ) : m.from === "user" ? (
+                        <UserMessage id={m.id} text={m.text} time={m.time} files={m.files} agents={agents} above={!later && before.from === "user" && mineMessage(before)} below={messages[i + 1]?.from === "user" && mineMessage(messages[i + 1]) && messages[i + 1].time - m.time <= HOUR} />
                       ) : (
                         <Said message={m} agents={agents} follows={!later && before.agentId === m.agentId}>
                           <AgentMessage inGroup agent={peerOf(agents, m.agentId, m.name)} agents={agents} message={m} approvals={known} onDecide={onDecide} />
@@ -390,6 +504,7 @@ export function GroupWorkspace({ group, agents, approvals, shortcuts = [], draft
           </div>
         )}
       </div>
+      {inviting && <InviteDialog group={group} team={team} onClose={() => setInviting(false)} onSaved={onChange} onTeam={() => (setInviting(false), onTeam())} />}
     </div>
   );
 }

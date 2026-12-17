@@ -234,6 +234,8 @@ function migrate(db) {
   // Fournisseurs : « openai » (clé API) ou « chatgpt » (abonnement, voir chatgpt.ts).
   if (!db.prepare("PRAGMA table_info(agents)").all().some((c) => c.name === "slack")) db.exec("ALTER TABLE agents ADD COLUMN slack TEXT");
   if (!db.prepare("PRAGMA table_info(agents)").all().some((c) => c.name === "teams")) db.exec("ALTER TABLE agents ADD COLUMN teams TEXT");
+  // Multijoueur : les humains invités dans un groupe (identifiants, en JSON).
+  if (!db.prepare("PRAGMA table_info(groups)").all().some((c) => c.name === "people")) db.exec("ALTER TABLE groups ADD COLUMN people TEXT NOT NULL DEFAULT '[]'");
   // La fenêtre de contexte de chaque modèle, quand le fournisseur l'indique : { modèle: tokens }.
   if (!db.prepare("PRAGMA table_info(providers)").all().some((c) => c.name === "contexts")) db.exec("ALTER TABLE providers ADD COLUMN contexts TEXT NOT NULL DEFAULT '{}'");
   if (!db.prepare("PRAGMA table_info(providers)").all().some((c) => c.name === "kind")) db.exec("ALTER TABLE providers ADD COLUMN kind TEXT NOT NULL DEFAULT 'openai'");

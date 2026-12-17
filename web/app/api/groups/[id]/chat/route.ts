@@ -19,14 +19,18 @@ export const POST = authed(async ({ user, body, params }) => {
     // Plusieurs Poks, leurs outils et tes accords : il faut du temps.
     const run = startRound({ user, group, text, files, chat, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30 * 60_000)]) });
     // Fermer la page ne coupe pas la discussion : elle est gardée côté serveur, voir live.ts.
-    return detached(openLive({ userId: user.id, agentId: group.id, question: text, files, after: 0, abort }), abort, run);
+    // La discussion est rangée au nom du propriétaire : chaque personne du groupe la suit en direct.
+    return detached(openLive({ userId: group.user_id, agentId: group.id, question: text, files, after: 0, abort }), abort, run);
   } catch (error) {
     return fail(error.message, 409);
   }
 });
 
 // La page revient : elle rejoue la discussion en cours, puis la suit en direct.
-export const GET = authed(({ user, params }) => liveResponse(findGroup(user.id, params.id) ? liveRun(user.id, params.id) : null));
+export const GET = authed(({ user, params }) => {
+  const group = findGroup(user.id, params.id);
+  return liveResponse(group ? liveRun(group.user_id, group.id) : null);
+});
 
 // Arrête la réponse en cours, même si elle a été lancée depuis un autre onglet.
 export const DELETE = authed(({ user, params }) => {

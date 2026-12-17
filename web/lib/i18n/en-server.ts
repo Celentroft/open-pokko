@@ -396,6 +396,8 @@ const server: Record<string, string> = {
   "Trop de Poks en cascade : conclus avec ce que tu sais.": "Too many Poks in a row: conclude with what you know.",
   "Ce Pok est en mode prudent : il n'a pas accès à cet outil.": "This Pok is in careful mode: it can't use this tool.",
   "{0} Poks au maximum dans un groupe.": "{0} Poks at most in a group.",
+  "{0} personnes au maximum dans un groupe.": "{0} people at most in a group.",
+  "On n'invite dans un groupe que des membres de son équipe.": "You can only invite members of your team to a group.",
   "{0} groupes au maximum.": "{0} groups at most.",
   "{0} est en mode prudent : fais-lui d’abord confiance dans ses réglages.": "{0} is in careful mode: trust it first, in its settings.",
   "Il faut au moins deux Poks pour voter.": "Voting needs at least two Poks.",
