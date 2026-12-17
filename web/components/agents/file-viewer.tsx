@@ -116,7 +116,7 @@ export function FileViewer({ file, onClose }: { file: { id: string; name: string
   const [pages, setPages] = useState(0);
   const step = (by: number) => setZoom((z) => Math.min(ZOOMS.length - 1, Math.max(0, z + by)));
   return (
-    <Modal label={file.name} onClose={onClose} className="flex flex-col sm:h-[92dvh] sm:max-w-4xl">
+    <Modal label={file.name} onClose={onClose} className="flex flex-col max-sm:pt-[var(--safe-top)] sm:h-[92dvh] sm:max-w-4xl">
       <ModalHeader title={file.name} onClose={onClose} className="border-b border-border pb-3">
         {pages > 0 && <span className="text-caption tabular-nums text-ink-3 max-sm:hidden">{pages > 1 ? t("{0} pages", pages) : t("1 page")}</span>}
         <span className="flex items-center rounded-control border border-border">

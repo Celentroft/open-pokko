@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
 import { Modal, ModalHeader } from "@/components/ui/modal";
 import { language, t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const weight = (bytes: number) => (bytes < 1024 ? t("{0} octets", bytes) : t("{0} Ko", (bytes / 1024).toLocaleString(language(), { maximumFractionDigits: 1 })));
 
@@ -54,7 +55,7 @@ export function FileCard({ file }: { file: { id: string; name: string; size: num
       <Button asChild icon><a href={url} download={file.name} aria-label={t("Télécharger {0}", file.name)}><Download size={17} /></a></Button>
       {reading && <FileViewer file={file} onClose={() => setReading(false)} />}
       {content !== null && (
-        <Modal label={file.name} onClose={() => setContent(null)} className={page ? "max-w-5xl" : "max-w-3xl"}>
+        <Modal label={file.name} onClose={() => setContent(null)} className={cn(page ? "max-w-5xl" : "max-w-3xl", "max-sm:pt-[var(--safe-top)]")}>
           <ModalHeader title={file.name} onClose={() => setContent(null)}>
             {page && <Segmented size="sm" label={t("Affichage")} value={code} onChange={setCode} options={[{ id: false, label: t("Page") }, { id: true, label: t("Code") }]} />}
           </ModalHeader>
