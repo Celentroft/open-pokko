@@ -517,7 +517,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
             ) : view === "usage" ? (
               <Usage data={data} />
             ) : view === "workflows" ? (
-              <Workflows workflows={data.workflows ?? []} agents={data.agents} onChange={reload} />
+              <Workflows workflows={data.workflows ?? []} agents={data.agents} approvals={data.approvals ?? []} onChange={reload} />
             ) : view === "computers" ? (
               <Computers computers={data.computers} onChange={reload} />
             ) : view === "agenda" ? (

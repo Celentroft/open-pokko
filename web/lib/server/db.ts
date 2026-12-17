@@ -255,6 +255,11 @@ function migrate(db) {
   if (!db.prepare("PRAGMA table_info(agents)").all().some((c) => c.name === "teams")) db.exec("ALTER TABLE agents ADD COLUMN teams TEXT");
   // Multijoueur : les humains invités dans un groupe (identifiants, en JSON).
   if (!db.prepare("PRAGMA table_info(groups)").all().some((c) => c.name === "people")) db.exec("ALTER TABLE groups ADD COLUMN people TEXT NOT NULL DEFAULT '[]'");
+  // Workflows : réglages (description, actif, notifications), adresse secrète du déclencheur webhook,
+  // et ce qu'une exécution a reçu au départ.
+  if (!db.prepare("PRAGMA table_info(workflows)").all().some((c) => c.name === "options")) db.exec("ALTER TABLE workflows ADD COLUMN options TEXT NOT NULL DEFAULT '{}'");
+  if (!db.prepare("PRAGMA table_info(workflows)").all().some((c) => c.name === "token")) db.exec("ALTER TABLE workflows ADD COLUMN token TEXT; ALTER TABLE workflows ADD COLUMN token_hash TEXT");
+  if (!db.prepare("PRAGMA table_info(workflow_runs)").all().some((c) => c.name === "input")) db.exec("ALTER TABLE workflow_runs ADD COLUMN input TEXT; ALTER TABLE workflow_runs ADD COLUMN via TEXT NOT NULL DEFAULT 'manual'");
   // La fenêtre de contexte de chaque modèle, quand le fournisseur l'indique : { modèle: tokens }.
   if (!db.prepare("PRAGMA table_info(providers)").all().some((c) => c.name === "contexts")) db.exec("ALTER TABLE providers ADD COLUMN contexts TEXT NOT NULL DEFAULT '{}'");
   if (!db.prepare("PRAGMA table_info(providers)").all().some((c) => c.name === "kind")) db.exec("ALTER TABLE providers ADD COLUMN kind TEXT NOT NULL DEFAULT 'openai'");
