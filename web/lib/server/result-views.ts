@@ -82,7 +82,14 @@ export function agendaView(tool: string, result: string) {
   try {
     list = JSON.parse(result);
   } catch {
-    return null;
+    // Résultat coupé à la taille maximale : on garde les événements entiers.
+    const cut = result.lastIndexOf("},");
+    if (!result.trimStart().startsWith("[") || cut < 0) return null;
+    try {
+      list = JSON.parse(`${result.slice(0, cut + 1)}]`);
+    } catch {
+      return null;
+    }
   }
   if (!Array.isArray(list)) list = list?.events ?? list?.items ?? list?.value;
   if (!Array.isArray(list)) return null;

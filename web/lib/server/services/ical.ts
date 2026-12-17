@@ -99,7 +99,11 @@ export const ICAL_LINK: Service = {
         const zone = process.env.TZ || "Europe/Paris";
         const local = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: zone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
         if (!events.length) return "Aucun événement sur cette période.";
-        return events.slice(0, MAX_EVENTS).map((e) => (e.allDay ? e : { ...e, start: local(e.start), end: local(e.end), startsAt: e.start, endsAt: e.end }));
+        let list: any[] = events.slice(0, MAX_EVENTS).map((e) => (e.allDay ? e : { ...e, start: local(e.start), end: local(e.end), startsAt: e.start, endsAt: e.end }));
+        // Un emploi du temps d'école est long : sans les descriptions, le résultat tient en entier (et la frise s'affiche).
+        if (JSON.stringify(list).length > 10_000) list = list.map(({ description, ...e }) => e);
+        while (list.length > 10 && JSON.stringify(list).length > 11_000) list = list.slice(0, Math.floor(list.length * 0.8));
+        return list;
       },
     },
   ],

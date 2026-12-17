@@ -1157,3 +1157,10 @@ test("la carte suffit comme réponse seulement si on voulait juste voir", async 
   assert.equal(justLooking("crée un rdv demain si je suis libre"), false);
   assert.equal(justLooking("résume mes mails"), false);
 });
+
+test("un long emploi du temps coupé donne quand même une frise", async () => {
+  const { agendaView } = await import("@/lib/server/result-views");
+  const events = Array.from({ length: 60 }, (_, i) => ({ title: `Cours ${i}`, startsAt: new Date(Date.UTC(2026, 11, 18, 8 + (i % 10))).toISOString(), description: "x".repeat(300) }));
+  const view = agendaView("list_events", JSON.stringify(events).slice(0, 12_000));
+  assert.ok(view && view.agenda.events.length > 20);
+});
