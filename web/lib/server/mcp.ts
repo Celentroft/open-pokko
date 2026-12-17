@@ -155,8 +155,8 @@ export function connectorTools(userId: number, agentId: string): Record<string, 
           const excerpt = text.replace(/\s+/g, " ");
           const view = context?.via === "web" ? agendaView(t.name, text) : null;
           return {
-            data: { result: text, ...(view ? { note: "L'utilisateur voit déjà ces événements sur une frise sous ta réponse : ne recopie pas la liste, dis ce qui compte (un conflit, un trou, le premier rendez-vous)." } : {}) },
-            ...(view ? { view } : {}),
+            data: { result: text, ...(view ? { note: "L'utilisateur voit déjà ces événements sur une frise (trous et conflits compris) : ne recopie JAMAIS la liste. Réponds en une phrase au plus, seulement si on t'a demandé autre chose que de les voir." } : {}) },
+            ...(view ? { view, last: true } : {}),
             lines: [excerpt.length > 220 ? `${excerpt.slice(0, 220)}…` : excerpt],
           };
         },

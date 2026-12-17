@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AtSign, ChevronDown, Copy, MailOpen, Paperclip, Reply, Search, Sparkles, TriangleAlert } from "lucide-react";
+import { AlarmClock, AtSign, CalendarClock, CalendarPlus, CalendarX, ChevronDown, Copy, MailOpen, MapPin, Paperclip, Reply, Search, Sparkles, TriangleAlert } from "lucide-react";
 import { copyText, useToast } from "@/components/ui/feedback";
 import { ContextMenu, type MenuItem } from "@/components/ui/menu";
 import { cleanPreview } from "@/lib/server/result-views";
@@ -60,22 +60,28 @@ function Suggestions({ items, onPick }: { items: string[]; onPick?: (text: strin
   );
 }
 
+// Clic, clic droit, touche Menu ou Maj+F10 : le menu s'ouvre là où on a cliqué.
+type Open = (x: number, y: number, el: HTMLElement) => void;
+const opens = (open: Open) => ({
+  onClick: (e: React.MouseEvent<HTMLElement>) => open(e.clientX, e.clientY, e.currentTarget),
+  onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
+    e.preventDefault();
+    open(e.clientX, e.clientY, e.currentTarget);
+  },
+  onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
+    e.preventDefault();
+    const box = e.currentTarget.getBoundingClientRect();
+    open(box.left + 40, box.bottom, e.currentTarget);
+  },
+});
+
 function Mail({ mail, onMenu }: { mail: MailItem; onMenu: (mail: MailItem, x: number, y: number, el: HTMLElement) => void }) {
   return (
     <li className="relative">
       <button
         type="button"
-        onClick={(e) => onMenu(mail, e.clientX, e.clientY, e.currentTarget)}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          onMenu(mail, e.clientX, e.clientY, e.currentTarget);
-        }}
-        onKeyDown={(e) => {
-          if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
-          e.preventDefault();
-          const box = e.currentTarget.getBoundingClientRect();
-          onMenu(mail, box.left + 40, box.bottom, e.currentTarget);
-        }}
+        {...opens((x, y, el) => onMenu(mail, x, y, el))}
         className="grid w-full grid-cols-[30px_1fr_auto] items-center gap-x-3 gap-y-0.5 px-4 py-2 text-left hover:bg-accent/40"
       >
         {mail.unread && <span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-brand" aria-label={t("Non lu")} />}
@@ -176,7 +182,10 @@ function dayTitle(day: number) {
   return dayLabel(day);
 }
 
-function Day({ day, events, full }: { day: number; events: Event[]; full: boolean }) {
+type Pick = { event?: Timed; free?: { from: number; to: number } };
+type DayMenu = (pick: Pick, x: number, y: number, el: HTMLElement) => void;
+
+function Day({ day, events, full, onMenu }: { day: number; events: Event[]; full: boolean; onMenu: DayMenu }) {
   const allDay = events.filter((e) => e.allDay);
   const timed: Timed[] = events.filter((e) => !e.allDay).map((e) => {
     const from = parse(e.start);
@@ -199,7 +208,10 @@ function Day({ day, events, full }: { day: number; events: Event[]; full: boolea
       {!full && <div className="pb-1 pt-2 text-caption font-semibold">{dayTitle(day)}</div>}
       {allDay.length > 0 && (
         <div className="mb-1.5 flex flex-wrap gap-1.5">
-          {allDay.map((e, i) => <span key={i} className="rounded-full px-2.5 py-0.5 text-caption font-medium" style={{ background: `color-mix(in oklab, ${tint(e.title)} 16%, transparent)` }}>{e.title}</span>)}
+          {allDay.map((e, i) => {
+            const from = parse(e.start);
+            return <button type="button" key={i} {...opens((x, y, el) => onMenu({ event: { ...e, from, to: from } }, x, y, el))} className="rounded-full px-2.5 py-0.5 text-caption font-medium hover:brightness-125" style={{ background: `color-mix(in oklab, ${tint(e.title)} 16%, transparent)` }}>{e.title}</button>;
+          })}
         </div>
       )}
       {rows.map((row, i) => (
@@ -209,7 +221,7 @@ function Day({ day, events, full }: { day: number; events: Event[]; full: boolea
             <div className="grid grid-cols-[46px_14px_1fr] gap-x-2.5">
               <span className="pt-1.5 text-right text-caption tabular-nums text-ink-3">{clock(row.from)}</span>
               <span className="relative before:absolute before:inset-y-0 before:left-1.5 before:w-0.5 before:bg-border" />
-              <div className="my-1 rounded-[10px] border border-dashed border-border-strong px-3 py-1.5 text-caption text-ink-3">{t("Libre · {0}", duration(row.to - row.from))}</div>
+              <button type="button" {...opens((x, y, el) => onMenu({ free: { from: row.from, to: row.to } }, x, y, el))} className="my-1 rounded-[10px] border border-dashed border-border-strong px-3 py-1.5 text-left text-caption text-ink-3 hover:bg-accent/40">{t("Libre · {0}", duration(row.to - row.from))}</button>
             </div>
           ) : (
             <div className="grid grid-cols-[46px_14px_1fr] gap-x-2.5" style={{ "--c": row.event.clash ? "var(--destructive)" : tint(row.event.title) } as React.CSSProperties}>
@@ -217,14 +229,14 @@ function Day({ day, events, full }: { day: number; events: Event[]; full: boolea
               <span className="relative before:absolute before:inset-y-0 before:left-1.5 before:w-0.5 before:bg-border">
                 <i className="absolute left-0.5 top-3.5 size-2.5 rounded-full bg-[var(--c)] shadow-[0_0_0_3px_var(--surface)]" />
               </span>
-              <div className={cn("my-1 rounded-[10px] border-l-[3px] border-[var(--c)] bg-[color-mix(in_oklab,var(--c)_13%,transparent)] px-3 py-2", row.event.clash && "ring-1 ring-destructive/50", row.event.to < now && "opacity-55")}>
+              <button type="button" {...opens((x, y, el) => onMenu({ event: row.event }, x, y, el))} className={cn("my-1 rounded-[10px] border-l-[3px] border-[var(--c)] bg-[color-mix(in_oklab,var(--c)_13%,transparent)] px-3 py-2 text-left hover:bg-[color-mix(in_oklab,var(--c)_20%,transparent)]", row.event.clash && "ring-1 ring-destructive/50", row.event.to < now && "opacity-55")}>
                 <div className="font-semibold">{row.event.title}</div>
                 <div className="text-caption text-ink-2">
                   {clock(row.event.from)} – {clock(row.event.to)}
                   {row.event.location && ` · ${row.event.location}`}
                 </div>
                 {row.event.clash && <div className="mt-1 flex items-center gap-1 text-micro text-destructive"><TriangleAlert size={11} aria-hidden />{t("Même heure que « {0} »", row.event.clash)}</div>}
-              </div>
+              </button>
             </div>
           )}
         </div>
@@ -234,7 +246,37 @@ function Day({ day, events, full }: { day: number; events: Event[]; full: boolea
   );
 }
 
-export function AgendaCard({ agenda }: { agenda: { events: Event[] } }) {
+// « vendredi 18 décembre à 14:00 », pour que le Pok retrouve l'événement.
+const at = (time: number, allDay = false) => {
+  const day = new Date(time).toLocaleDateString(language(), { weekday: "long", day: "numeric", month: "long" });
+  return allDay ? day : t("{0} à {1}", day, clock(time));
+};
+
+export function AgendaCard({ agenda, onPick }: { agenda: { events: Event[] }; onPick?: (text: string) => void }) {
+  const [menu, setMenu] = useState<Pick & { x: number; y: number; returnFocus: HTMLElement } | null>(null);
+  const toast = useToast();
+  const actions = ({ event, free }: Pick): MenuItem[] => {
+    const ask = (text: string) => onPick?.(text);
+    if (free) {
+      const span = t("{0} – {1}", at(free.from), clock(free.to));
+      return onPick ? [{ label: t("Bloque ce créneau"), icon: CalendarPlus, onSelect: () => ask(t("Ajoute un événement dans mon agenda {0}. Demande-moi le titre.", span)) }] : [];
+    }
+    const about = t("« {0} » ({1})", event.title, at(event.from, event.allDay));
+    const time = event.allDay ? at(event.from, true) : t("{0} – {1}", at(event.from), clock(event.to));
+    return [
+      ...(onPick
+        ? [
+            { label: t("Prépare-moi pour ça"), icon: Sparkles, onSelect: () => ask(t("Prépare-moi pour {0} : ce qu'il faut savoir, apporter ou relire.", about)) },
+            ...(event.allDay ? [] : [{ label: t("Rappelle-le-moi avant"), icon: AlarmClock, onSelect: () => ask(t("Rappelle-moi {0} 15 minutes avant.", about)) }]),
+            { label: t("Déplace-le"), icon: CalendarClock, onSelect: () => ask(t("Je veux déplacer {0}. Propose-moi un autre créneau libre.", about)) },
+            { label: t("Annule-le"), icon: CalendarX, danger: true, onSelect: () => ask(t("Annule {0} dans mon agenda.", about)) },
+            ...(event.location ? [{ label: t("Comment j'y vais ?"), icon: MapPin, onSelect: () => ask(t("Comment aller à {0} pour {1} ?", event.location, about)) }] : []),
+            "separator" as const,
+          ]
+        : []),
+      { label: t("Copier"), icon: Copy, onSelect: async () => (await copyText([event.title, time, event.location].filter(Boolean).join("\n"))) && toast(t("Copié"), { detail: event.title }) },
+    ];
+  };
   const events = agenda.events ?? [];
   const byDay = new Map<number, Event[]>();
   for (const e of events) {
@@ -260,8 +302,10 @@ export function AgendaCard({ agenda }: { agenda: { events: Event[] } }) {
     <figure className="my-1.5 w-full overflow-hidden rounded-card border border-border bg-surface" style={{ animation: "fade-up 320ms var(--ease-out) both" }}>
       <Head title={single ? dayTitle(days[0]) : t("Agenda")} detail={detail} chips={clashes.size ? [{ text: Math.ceil(clashes.size / 2) > 1 ? t("{0} conflits", Math.ceil(clashes.size / 2)) : t("1 conflit"), hot: true }] : []} />
       <div className={cn(!single && "divide-y divide-border border-t border-border")}>
-        {days.map((day) => <Day key={day} day={day} events={byDay.get(day)} full={single} />)}
+        {days.map((day) => <Day key={day} day={day} events={byDay.get(day)} full={single} onMenu={(pick, x, y, el) => setMenu({ ...pick, x, y, returnFocus: el })} />)}
       </div>
+      <ContextMenu point={menu} label={menu ? (menu.event?.title ?? t("Libre")) : undefined} items={menu ? actions(menu) : []} onClose={() => setMenu(null)} />
+      <Suggestions onPick={onPick} items={clashes.size ? [t("Aide-moi à régler les conflits")] : []} />
     </figure>
   );
 }

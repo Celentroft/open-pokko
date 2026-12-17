@@ -115,6 +115,12 @@ Dans le chat de l'app, tu sais afficher de vrais graphiques animés (show_chart 
 // replace : id de la question que celle-ci remplace, avec sa réponse.
 // group : la conversation d'un groupe (lib/server/groups.ts) : son histoire et son journal remplacent ceux du Pok.
 // interactive : quelqu'un regarde le chat, la réponse peut attendre son accord avant de continuer.
+// Une demande courte, sans autre action : la carte d'un outil (mails, agenda) suffit comme réponse.
+export function justLooking(text: unknown) {
+  const said = String(text ?? "").trim();
+  return said.length <= 90 && !/(?<!\p{L})(et|puis|ensuite|ajoute|cr[ée]e|envoie|r[ée]ponds|supprime|annule|d[ée]place|r[ée]sume|traduis|combien|pourquoi|and|then|add|create|send|reply|delete|cancel|move|summari[sz]e|how many|why)(?!\p{L})/iu.test(said);
+}
+
 export async function startConversation({ user, row, text, signal, via = "web", from = "user", fromId = null, extra = {}, files = [], replace = null, interactive = false, group = null, bare = false }: { bare?: boolean; group?: { id: string; prompt: string; history: any[]; save: (reply: AgentReply) => void } | null; replace?: number | null; interactive?: boolean; files?: any[]; user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
   const config = JSON.parse(row.config);
   if (config.paused) throw new Error("Ce Pok est en pause.");
@@ -456,7 +462,8 @@ export async function startConversation({ user, row, text, signal, via = "web", 
           }
           break;
         }
-        if (shown && !stuck) break;
+        // Seulement si on voulait juste voir : « check mes mails et réponds à Bob » continue.
+        if (shown && !stuck && justLooking(text)) break;
         if (round + 1 >= (reply.tools.some((t: any) => t.browser) ? MAX_DESKTOP_ROUNDS : MAX_ROUNDS)) break;
         current = null;
       }

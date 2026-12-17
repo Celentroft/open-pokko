@@ -408,7 +408,7 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
       {tools.filter((t) => t.chart).map((t, i) => <ChartCard key={i} chart={t.chart} />)}
       {tools.filter((t) => t.table).map((t, i) => <TableCard key={i} table={t.table} />)}
       {tools.filter((t) => t.mails).map((t, i) => <MailCard key={i} mails={t.mails} onPick={streaming ? undefined : onAsk} />)}
-      {tools.filter((t) => t.agenda).map((t, i) => <AgendaCard key={i} agenda={t.agenda} />)}
+      {tools.filter((t) => t.agenda).map((t, i) => <AgendaCard key={i} agenda={t.agenda} onPick={streaming ? undefined : onAsk} />)}
       {message.text ? (
         <StreamingText className={tools.some((t) => t.discussion) && "mt-2.5"} text={message.text} sources={message.sources} streaming={streaming} agents={people} joined={chips.length > 0} meta={meta(message)} metaDetail={metaDetail(message)} onRetry={onRetry}>
           {cards}

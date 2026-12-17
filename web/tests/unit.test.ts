@@ -1148,3 +1148,12 @@ test("l'aperçu d'un mail perd le bandeau d'Outlook et les adresses de liens", a
   assert.equal(cleanPreview("You don't often get email from matis@x.com. Learn why this is important<https://aka.ms/LearnAboutSenderIdentification> Vous êtes accepté(e)"), "Vous êtes accepté(e)");
   assert.equal(cleanPreview("Bonjour,\n  voici le lien https://exemple.fr/a?b=1 merci"), "Bonjour, voici le lien merci");
 });
+
+test("la carte suffit comme réponse seulement si on voulait juste voir", async () => {
+  const { justLooking } = await import("../lib/server/conversation");
+  assert.equal(justLooking("check mes mails"), true);
+  assert.equal(justLooking("c'est quoi mon agenda demain ?"), true);
+  assert.equal(justLooking("check mes mails et réponds à Bob"), false);
+  assert.equal(justLooking("crée un rdv demain si je suis libre"), false);
+  assert.equal(justLooking("résume mes mails"), false);
+});
