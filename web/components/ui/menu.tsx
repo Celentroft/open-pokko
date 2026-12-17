@@ -72,10 +72,13 @@ export function ContextMenu({ point, items, label, width = 240, onClose }: { poi
   back.current = point.returnFocus ?? null;
   return (
     <DropdownMenu key={`${point.x}-${point.y}`} open modal={false} onOpenChange={(open) => !open && onClose()}>
-      <DropdownMenuTrigger asChild>
-        {/* Rendu dans body : un parent animé (transform) décalerait le `fixed`. */}
-        {createPortal(<span aria-hidden className="pointer-events-none fixed size-0" style={{ left: point.x, top: point.y }} />, document.body)}
-      </DropdownMenuTrigger>
+      {/* Rendu dans body : un parent animé (transform) décalerait le `fixed`. */}
+      {createPortal(
+        <DropdownMenuTrigger asChild>
+          <span aria-hidden className="pointer-events-none fixed size-0" style={{ left: point.x, top: point.y }} />
+        </DropdownMenuTrigger>,
+        document.body,
+      )}
       <DropdownMenuContent
         align="start"
         sideOffset={2}
