@@ -34,7 +34,7 @@ Bring your own model: any OpenAI-compatible provider, local or hosted. Add a sec
 **One box for everyone.** Type what you need. The Pok you name answers, otherwise the one whose job fits. The list on the left shows who is working, and who is waiting for you.
 
 <p align="center">
-  <img src="assets/screenshots/chat.png" alt="A chat where Poks discuss like in a group chat, next to the notebook of what this Pok knows" width="100%">
+  <img src="assets/screenshots/chat.png" alt="A chat where Pip asks Mochi and Tora about a weekend away, next to the notebook of what Pip knows" width="100%">
 </p>
 
 **They talk to each other.** Ask for a debate or a vote and watch them disagree. Each Pok keeps a notebook: what it remembers about you, what it has to remind you of, what it can do.
@@ -49,6 +49,12 @@ Bring your own model: any OpenAI-compatible provider, local or hosted. Add a sec
     <td valign="top"><b>One agenda.</b> Reminders and daily meetings in one place. Just tell a Pok, it writes it down.</td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="assets/screenshots/workflows.png" alt="A workflow drawn as a diagram: two Poks work in parallel, a third writes the report, then it waits for an approval before filing it in the Library" width="100%">
+</p>
+
+**Chain the work.** Workflows turn a routine into a diagram: a trigger (on demand, on a schedule or from a web address), Poks working in parallel, yes/no branches, waits, notifications and your approval before anything leaves. Follow each run live, or read it as a list on your phone.
 
 ## Quick start
 
@@ -88,6 +94,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 🐣 **Hatch other Poks** | "Make me a Pok that follows cycling": you check the card, it joins the crew |
 | 🎮 **Build little pages** | Ask for a mini game, a timer or a mock-up: it opens right in the chat, sealed off from your account and the internet |
 | 🗓️ **Work on a schedule** | Ready-made missions: morning brief, news watch, page watch, weekly review |
+| 🔀 **Follow a workflow** | Several Poks in a row or side by side, conditions, waits, approvals and retries, started by hand, on a schedule or by a webhook |
 | 🔔 **Reach you anywhere** | Notifications on your phone or computer when a mission is done, a reminder is due or an approval is waiting, even with the app closed |
 | 🧰 **Help every day** | To-do list, files to download, charts, exact maths, weather, currencies, news feeds |
 | 📅 **Set up Google Calendar** | One click in the Agenda, and a Pok does the configuration in front of you |
@@ -100,8 +107,8 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 🖧 **Look after your servers** | Over SSH or your private [Tailscale](https://tailscale.com) network: status and logs on their own, commands once you say yes |
 | ⚡ **Wake up when something happens** | A secret address for Zapier, n8n, GitHub or an iPhone shortcut, and a Pok gets to work |
 | ✋ **Ask first** | Sending a message or setting up a daily routine waits for your yes |
-| 💬 **Leave the browser** | Each Pok can be its own Discord or Telegram bot: text, voice messages, photos, and buttons to approve |
-| 👥 **Be shared** | Invite friends to talk to your crew |
+| 💬 **Leave the browser** | Each Pok can be its own Discord, Telegram, Slack or Teams bot: text, voice messages, photos, and buttons to approve |
+| 👥 **Play together** | Invite your team into a group: humans and Poks in the same thread, with @mentions for both |
 | 🗣️ **Speak your language** | English and French, from the interface to notifications, bots and voices |
 | 📦 **Pack up and travel** | A whole Pok in one `.pok` file: move it to another server, or share its personality with a friend |
 
