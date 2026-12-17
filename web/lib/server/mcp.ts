@@ -10,6 +10,7 @@ import { callApi, compile, fetchSpec } from "./openapi";
 import { decrypt, encrypt } from "./secret";
 import { callServer, checkHost, type Host, pasteCommand, readHost, serverTools, sshKey } from "./servers";
 import { callService, SERVICES } from "./services";
+import { agendaView } from "./result-views";
 import { privateFetch } from "./tailnet";
 
 // Connecteurs MCP : des services extérieurs dont les outils sont proposés aux Poks.
@@ -149,10 +150,15 @@ export function connectorTools(userId: number, agentId: string): Record<string, 
         description: `[${row.name}] ${t.description}`,
         parameters: t.schema,
         chip: (args) => String(Object.values(args ?? {}).find((v) => typeof v === "string") ?? "").slice(0, 60),
-        async run(args) {
+        async run(args, context) {
           const text = await call(row, t.name, args);
           const excerpt = text.replace(/\s+/g, " ");
-          return { data: { result: text }, lines: [excerpt.length > 220 ? `${excerpt.slice(0, 220)}…` : excerpt] };
+          const view = context?.via === "web" ? agendaView(t.name, text) : null;
+          return {
+            data: { result: text, ...(view ? { note: "L'utilisateur voit déjà ces événements sur une frise sous ta réponse : ne recopie pas la liste, dis ce qui compte (un conflit, un trou, le premier rendez-vous)." } : {}) },
+            ...(view ? { view } : {}),
+            lines: [excerpt.length > 220 ? `${excerpt.slice(0, 220)}…` : excerpt],
+          };
         },
         prepare: (args) => ({
           args,

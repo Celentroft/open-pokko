@@ -1113,3 +1113,31 @@ test("PDF des Poks : un vrai PDF à ses couleurs, signé de son nom, relisible e
   assert.match(pages.at(-1), new RegExp(`Page ${pages.length} / ${pages.length}`));
   assert.match(file.text, /Sous-total : 1 260,00 €\nTVA 20 % : 252,00 €\nTotal : 1 512,00 €/);
 });
+
+test("les mails se rangent sans IA : code, facture, newsletter, à traiter", async () => {
+  const { sortMail, sender, mailView } = await import("@/lib/server/result-views");
+  assert.deepEqual(sortMail({ from: "GitHub <noreply@github.com>", subject: "Your verification code", preview: "Verification code: 482 913" }), { group: "codes", code: "482913" });
+  assert.deepEqual(sortMail({ from: "Free <factures@free.fr>", subject: "Votre facture de décembre", preview: "Montant : 9,99 € prélevé le 22/12" }), { group: "bills", amount: "9,99 €" });
+  assert.equal(sortMail({ from: "Shop <news@shop.fr>", subject: "Soldes", preview: "-50 % sur tout" }).group, "news");
+  assert.equal(sortMail({ from: "Shop <a@shop.fr>", subject: "Soldes", bulk: true }).group, "news");
+  assert.equal(sortMail({ from: "Marie <marie@ecole.fr>", subject: "Soutenance déplacée", preview: "Jeudi 14 h, ça te va ?" }).group, "todo");
+  assert.deepEqual(sender("\"Marie Lefèvre\" <marie@ecole.fr>"), { name: "Marie Lefèvre", address: "marie@ecole.fr" });
+  assert.equal(sender("bob@x.fr").name, "bob");
+  const view = mailView([{ id: "1", from: "Marie <m@x.fr>", subject: "Salut", date: 1_766_000_000, preview: "Coucou", unread: true, attachments: 2 }], { total: 5 });
+  assert.equal(view.mails.items[0].date, 1_766_000_000_000);
+  assert.equal(view.mails.items[0].unread, true);
+  assert.equal(view.mails.total, 5);
+});
+
+test("un résultat d'agenda devient une frise, d'où qu'il vienne", async () => {
+  const { agendaView } = await import("@/lib/server/result-views");
+  const ical = JSON.stringify([{ title: "Cours", start: "jeu. 18 déc., 09:00", end: "jeu. 18 déc., 12:00", startsAt: "2026-12-18T08:00:00.000Z", endsAt: "2026-12-18T11:00:00.000Z", location: "B204" }, { title: "Férié", start: "2026-12-25", end: "2026-12-26", allDay: true }]);
+  const view = agendaView("list_events", ical);
+  assert.equal(view.agenda.events.length, 2);
+  assert.equal(view.agenda.events[0].start, "2026-12-18T08:00:00.000Z");
+  assert.equal(view.agenda.events[1].allDay, true);
+  const google = JSON.stringify([{ id: "a", title: "Resto", start: "2026-12-18T19:30:00+01:00", end: "2026-12-18T21:00:00+01:00" }]);
+  assert.equal(agendaView("list_events", google).agenda.events[0].start, "2026-12-18T18:30:00.000Z");
+  assert.equal(agendaView("send_mail", google), null);
+  assert.equal(agendaView("list_events", "Aucun événement sur cette période."), null);
+});

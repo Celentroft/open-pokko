@@ -85,6 +85,8 @@ export const EXEMPLE_TOOLS: Record<string, any> = {
 | `data` | **le modèle** (en JSON) | le résultat. Toujours un `status` et un `next` pour les outils qui pilotent quelque chose (§5) |
 | `lines` | l'utilisateur | le détail dépliable sous la ligne de l'outil. `lines[0]` = le résumé |
 | `view` | l'utilisateur | un affichage riche : `{ browser: { shot, url, title } }` (capture), graphique, tableau… |
+
+Un outil qui **lit une liste** (mails, agenda…) range lui-même le résultat dans une carte (`view.mails`, `view.agenda`, voir [`result-views.ts`](result-views.ts)) : le modèle n'a rien à mettre en forme. Dis-le-lui dans `data.note` (« l'utilisateur voit déjà la liste : résume ce qui compte »), sinon il recopie la liste en texte.
 | `image` | le modèle | une capture en base64 que le modèle doit **voir** (seulement pour les modèles qui lisent les images) |
 
 ### Où le brancher
