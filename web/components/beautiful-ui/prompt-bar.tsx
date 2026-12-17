@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, Command, Paperclip, Plus, Square } from "lucide-react";
+import { UserAvatar } from "@/components/settings/user-avatar";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Attachments } from "@/components/agents/attachments";
 import { MicButton } from "@/components/agents/voice";
@@ -112,7 +113,7 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
         onClick={() => pick(row)}
         className={cn("flex h-9 cursor-pointer items-center gap-2.5 rounded-chip px-2", i === index && "bg-hover")}
       >
-        {row.peer ? <AgentAvatar agent={row.peer} size={18} className="shrink-0" /> : <Icon size={16} className="shrink-0 text-ink-3" />}
+        {row.peer?.human ? <UserAvatar user={row.peer} size={18} /> : row.peer ? <AgentAvatar agent={row.peer} size={18} className="shrink-0" /> : <Icon size={16} className="shrink-0 text-ink-3" />}
         <span className="shrink-0 text-ui font-medium text-ink">{row.name}</span>
         <span className="min-w-0 flex-1 truncate text-caption text-ink-3">{row.desc}</span>
       </div>

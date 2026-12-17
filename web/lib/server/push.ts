@@ -71,5 +71,6 @@ export async function notify(userId: number, note: Note) {
 export const tell = {
   reminder: (userId: number, agent: { id: string; name: string }, text: string) => notify(userId, { title: say(userId, `⏰ ${agent.name} te rappelle`), body: text, agentId: agent.id }),
   mission: (userId: number, agent: { id: string; name: string }, title: string, text: string) => notify(userId, { title: `${agent.name} · ${title}`, body: text, agentId: agent.id }),
+  mention: (userId: number, group: { id: string; name: string }, from: string, text: string) => notify(userId, { title: say(userId, `${from} te mentionne dans ${group.name}`), body: text, group: group.id, tag: `mention-${group.id}` }),
   approval: (userId: number, agent: { id: string; name: string; group?: string }, title: string) => notify(userId, { title: say(userId, `${agent.name} attend ton accord`), body: say(userId, title), agentId: agent.id, group: agent.group, tag: `approval-${agent.id}` }),
 };

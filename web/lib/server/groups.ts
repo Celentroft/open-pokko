@@ -4,6 +4,7 @@ import { escape, mentioned } from "@/lib/mentions";
 import { startConversation } from "./conversation";
 import { db } from "./db";
 import { nextSpeaker } from "./discussion";
+import { tell } from "./push";
 
 // Un groupe : l'utilisateur et plusieurs de ses Poks dans la même conversation.
 // Chacun répond à son tour, avec ses outils, en lisant ce que les autres viennent de dire.
@@ -222,7 +223,12 @@ export function startRound({ user, group, text = "", files = [], chat = false, s
     try {
       if (asked) emit({ type: "said", message: asked });
       const cited = EVERYONE.test(text) ? members : mentioned(text, members);
-      const queue = chat ? [] : cited.length ? [...cited] : [...members];
+      // Un message adressé seulement à des humains du groupe : les Poks le lisent sans répondre,
+      // et les humains cités sont prévenus.
+      const people = chat ? [] : mentioned(text, humansOf(group).filter((h) => h.id !== user.id));
+      for (const person of people) void tell.mention(person.id, group, user.name, text);
+      const quiet = people.length > 0 && !cited.length && !EVERYONE.test(text);
+      const queue = chat || quiet ? [] : cited.length ? [...cited] : [...members];
       const limit = chat ? Math.min(MAX_CHAT, members.length * 2) : queue.length + MAX_CALLS;
       const last: any = db().prepare("SELECT agent_id FROM group_messages WHERE group_id = ? ORDER BY id DESC LIMIT 1").get(group.id);
       // Pour la suite d'une discussion : qui a parlé, et qui n'avait rien à dire.

@@ -2,6 +2,7 @@
 // Les phrases écrites par le serveur sont dans en-server.ts.
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
+  "Humain du groupe": "Group member",
   "Inviter dans « {0} »": "Invite to “{0}”",
   "Humains et Poks discutent dans le même fil. Quand un invité écrit, tes Poks lui répondent en invité : sans accès à tes données ni à tes services.": "Humans and Poks talk in the same thread. When a guest writes, your Poks answer them as a guest: no access to your data or your services.",
   "Personne dans ton équipe pour l’instant. Invite d’abord quelqu’un dans l’Équipe, puis ajoute-le ici.": "Nobody in your team yet. Invite someone to your Team first, then add them here.",

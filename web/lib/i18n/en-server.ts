@@ -71,6 +71,7 @@ const server: Record<string, string> = {
   "Cette action demande l'accord de l'utilisateur.": "This action needs your approval.",
   "⏰ {0} te rappelle": "⏰ {0} reminds you",
   "{0} attend ton accord": "{0} needs your approval",
+  "{0} te mentionne dans {1}": "{0} mentioned you in {1}",
   "Service": "Service",
   "Ensuite": "Next",
   "Droits": "Permissions",

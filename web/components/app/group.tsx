@@ -5,7 +5,7 @@ import { ArrowDown, ArrowLeft, Check, DoorOpen, Ellipsis, Eraser, MessagesSquare
 import { AgentAvatar, AvatarCluster } from "@/components/agents/agent-avatar";
 import { AgentMessage, EMPTY, ErrorBox, HOUR, Separator, UserMessage, apply, calm, moment, peerOf } from "@/components/agents/agent-workspace";
 import { Attachments, toUpload } from "@/components/agents/attachments";
-import { Mentioned } from "@/components/agents/mention";
+import { Mentioned, humanPeer } from "@/components/agents/mention";
 import { UserAvatar } from "@/components/settings/user-avatar";
 import { useVoiceStatus } from "@/components/agents/voice";
 import { LoadingState } from "@/components/beautiful-ui/loading-state";
@@ -192,6 +192,9 @@ export function GroupWorkspace({ group, me, team = [], agents, approvals, shortc
   const authorOf = (m: any) => m.userId ?? people[0]?.id ?? me?.id;
   const personOf = (m: any) => people.find((p) => p.id === authorOf(m)) ?? { id: authorOf(m), name: m.name ?? t("Quelqu’un") };
   const mineMessage = (m: any) => m.from === "user" && authorOf(m) === me?.id;
+  // Les autres humains se mentionnent avec @, comme les Poks ; tout le fil les colore.
+  const humans = useMemo(() => people.filter((p) => p.id !== me?.id).map(humanPeer), [people, me?.id]);
+  const named = useMemo(() => [...agents, ...humans], [agents, humans]);
 
   const members = group.agents.map((id) => agents.find((a) => a.id === id)).filter(Boolean);
   const ready = members.filter((a) => !offlineReason(a));
@@ -387,6 +390,7 @@ export function GroupWorkspace({ group, me, team = [], agents, approvals, shortc
       ];
   const sources = [
     ...ready.map((a) => ({ name: a.name, desc: AGENT_TYPES[a.type]?.label ?? "Pok", peer: a })),
+    ...humans.map((h) => ({ name: h.name, desc: t("Humain du groupe"), peer: h })),
     { name: t("tous"), desc: t("Chacun répond"), icon: UsersRound },
   ];
 
@@ -432,21 +436,21 @@ export function GroupWorkspace({ group, me, team = [], agents, approvals, shortc
                     <div key={m.id} className="contents">
                       {later && <Separator className="tabular-nums">{moment(m.time)}</Separator>}
                       {m.from === "user" && !mineMessage(m) ? (
-                        <OtherHuman message={m} person={personOf(m)} agents={agents} follows={!later && before.from === "user" && authorOf(before) === authorOf(m)} />
+                        <OtherHuman message={m} person={personOf(m)} agents={named} follows={!later && before.from === "user" && authorOf(before) === authorOf(m)} />
                       ) : m.from === "user" ? (
-                        <UserMessage id={m.id} text={m.text} time={m.time} files={m.files} agents={agents} above={!later && before.from === "user" && mineMessage(before)} below={messages[i + 1]?.from === "user" && mineMessage(messages[i + 1]) && messages[i + 1].time - m.time <= HOUR} />
+                        <UserMessage id={m.id} text={m.text} time={m.time} files={m.files} agents={named} above={!later && before.from === "user" && mineMessage(before)} below={messages[i + 1]?.from === "user" && mineMessage(messages[i + 1]) && messages[i + 1].time - m.time <= HOUR} />
                       ) : (
                         <Said message={m} agents={agents} follows={!later && before.agentId === m.agentId}>
-                          <AgentMessage inGroup agent={peerOf(agents, m.agentId, m.name)} agents={agents} message={m} approvals={known} onDecide={onDecide} />
+                          <AgentMessage inGroup agent={peerOf(agents, m.agentId, m.name)} agents={named} message={m} approvals={known} onDecide={onDecide} />
                         </Said>
                       )}
                     </div>
                   );
                 })}
-                {asked && <UserMessage text={asked.text} files={asked.files} agents={agents} />}
+                {asked && <UserMessage text={asked.text} files={asked.files} agents={named} />}
                 {live ? (
                   <Said message={live} agents={agents} mood={live.reply.tools.some((x) => x.running) ? "working" : "thinking"}>
-                    <AgentMessage inGroup agent={peerOf(agents, live.agentId)} agents={agents} message={live.reply} streaming approvals={known} onDecide={onDecide} />
+                    <AgentMessage inGroup agent={peerOf(agents, live.agentId)} agents={named} message={live.reply} streaming approvals={known} onDecide={onDecide} />
                   </Said>
                 ) : (
                   busy && <div className="mt-4"><LoadingState label={t("Le groupe réfléchit")} /></div>

@@ -3,6 +3,7 @@
 import { Fragment, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
+import { UserAvatar } from "@/components/settings/user-avatar";
 import { AGENT_TYPES } from "@/lib/agents";
 import { escape, splitMentions } from "@/lib/mentions";
 import { t } from "@/lib/i18n";
@@ -35,8 +36,21 @@ function Card({ agent, at }: { agent: any; at: { x: number; y: number; above: bo
   );
 }
 
-// Mini-avatar et nom coloré, dans le fil du texte.
-export function Mention({ agent }: { agent: any }) {
+// Un humain du groupe, mentionnable comme un Pok (`human: true`, voir group.tsx).
+export const humanPeer = (person: any) => ({ ...person, id: `user-${person.id}`, userId: person.id, human: true, color: "#A1A1AA" });
+
+// Mini-avatar et nom coloré, dans le fil du texte. Un humain : sa photo et son nom, sans fiche.
+export const Mention = ({ agent }: { agent: any }) =>
+  agent.human ? (
+    <span className="whitespace-nowrap font-medium">
+      <UserAvatar user={agent} size={15} className="mr-1 inline-grid align-[-2px]" />
+      <span className="text-foreground">{agent.name}</span>
+    </span>
+  ) : (
+    <PokMention agent={agent} />
+  );
+
+function PokMention({ agent }: { agent: any }) {
   const [at, setAt] = useState<null | { x: number; y: number; above: boolean }>(null);
   const el = useRef<HTMLSpanElement>(null);
   function open() {
