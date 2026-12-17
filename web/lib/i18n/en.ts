@@ -2,6 +2,12 @@
 // Les phrases écrites par le serveur sont dans en-server.ts.
 const en: Record<string, string> = {
   "Le Pok": "The Pok",
+  "Page {0}": "Page {0}",
+  "Ouverture…": "Opening…",
+  "{0} pages": "{0} pages",
+  "1 page": "1 page",
+  "Dézoomer": "Zoom out",
+  "Zoomer": "Zoom in",
   "Pièce jointe d'un mail": "Mail attachment",
   "{0} – {1}": "{0} – {1}",
   "Bloque ce créneau": "Block this slot",

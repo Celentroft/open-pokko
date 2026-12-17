@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Download, Eye, FileText, Play } from "lucide-react";
 import { Markdown } from "@/components/beautiful-ui/streaming-text";
 import { PageView } from "@/components/agents/page-view";
+import { FileViewer, viewable } from "@/components/agents/file-viewer";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
@@ -26,10 +27,13 @@ export function FileCard({ file }: { file: { id: string; name: string; size: num
   const page = isPage(file.name);
   const [code, setCode] = useState(false);
   const [content, setContent] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const readable = viewable(file.name);
   const toast = useToast();
   const url = `/api/files/${file.id}`;
 
   async function preview() {
+    if (readable) return setReading(true);
     try {
       const response = await fetch(`${url}?text`);
       if (!response.ok) throw new Error(t("Ce fichier a été effacé."));
@@ -42,12 +46,13 @@ export function FileCard({ file }: { file: { id: string; name: string; size: num
   return (
     <div className="mt-1.5 flex w-full max-w-md items-center gap-3 rounded-card border border-border bg-surface p-2.5" style={{ animation: "fade-up 260ms var(--ease-out) both" }}>
       <span className="grid size-10 shrink-0 place-items-center rounded-control bg-muted text-muted-foreground"><FileText size={19} /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-ui font-medium">{file.name}</span>
+      <button type="button" onClick={preview} className="min-w-0 flex-1 text-left">
+        <span className="block truncate text-ui font-medium hover:underline">{file.name}</span>
         <span className="block text-caption tabular-nums text-ink-3">{weight(file.size)}</span>
-      </span>
+      </button>
       {page ? <Button size="sm" variant="primary" onClick={preview}><Play size={13} /> {t("Ouvrir")}</Button> : <Button variant="ghost" icon aria-label={t("Aperçu de {0}", file.name)} onClick={preview}><Eye size={17} /></Button>}
       <Button asChild icon><a href={url} download={file.name} aria-label={t("Télécharger {0}", file.name)}><Download size={17} /></a></Button>
+      {reading && <FileViewer file={file} onClose={() => setReading(false)} />}
       {content !== null && (
         <Modal label={file.name} onClose={() => setContent(null)} className={page ? "max-w-5xl" : "max-w-3xl"}>
           <ModalHeader title={file.name} onClose={() => setContent(null)}>
