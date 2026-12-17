@@ -8,6 +8,7 @@ import { Check, Copy, RotateCcw } from "lucide-react";
 import { Mention, rehypeMentions } from "@/components/agents/mention";
 import { copyText } from "@/components/ui/feedback";
 import { Tip } from "@/components/ui/tip";
+import { WebLink } from "@/components/agents/web-cards";
 import { linkSources, openDocument, placeIn, type Source } from "@/lib/documents";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
@@ -53,7 +54,7 @@ function CodeBlock({ node, children, ...props }: { node?: any; children?: React.
 }
 
 const COMPONENTS = {
-  a: ({ node, ...props }: { node?: any; [key: string]: any }) => <a {...props} target="_blank" rel="noreferrer" />,
+  a: ({ node, ...props }: { node?: any; [key: string]: any }) => <WebLink {...props} />,
   table: ({ node, ...props }: { node?: any; [key: string]: any }) => <div className="table-wrap"><table {...props} /></div>,
   td: Cell,
   pre: CodeBlock,

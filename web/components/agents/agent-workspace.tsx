@@ -13,6 +13,7 @@ import { setChatBusy, takeSpoken } from "@/components/agents/hands-free";
 import { ChartCard } from "@/components/agents/chart-card";
 import { WeatherCard } from "@/components/agents/weather-card";
 import { PassagesCard, ReadingCard } from "@/components/agents/document-cards";
+import { LinkTitles, PageCard, SearchCard } from "@/components/agents/web-cards";
 import { KpiCards } from "@/components/agents/kpi-cards";
 import { AgendaCard, MailCard } from "@/components/agents/result-cards";
 import { TableCard } from "@/components/agents/table-card";
@@ -145,6 +146,15 @@ const TOOL_LABELS = {
 };
 export const EMPTY = { text: "", reasoning: "", tools: [], approvals: [] };
 const FOLLOW_PX = 80;
+
+// Les titres des pages trouvées ou lues dans une réponse : l'aperçu de ses liens les affiche.
+const titlesOf = (tools: any[]) =>
+  new Map<string, string>(
+    tools.flatMap((t) => [
+      ...(t.search?.results ?? []).map((r) => [r.url, r.title]),
+      ...(t.page ? [[t.page.url, t.page.title]] : []),
+    ]).filter(([url, title]) => url && title),
+  );
 
 // Applique un événement du serveur à la réponse en cours.
 export function apply(reply, event) {
@@ -388,7 +398,7 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
   const asking = streaming && message.approvals?.some((id) => approvals.find((a) => a.id === id)?.status === "pending");
   const stopped = message.error === "Réponse arrêtée.";
   // Une discussion ou un collègue consulté ont leur propre affichage : pas besoin de la ligne d'outil en plus.
-  const chips = tools.filter((t) => !t.discussion && !t.chart && !t.kpis && !t.table && !t.mails && !t.agenda && !t.weather && !t.passages && !t.reading && !t.file && !t.choices && !eventOf(t));
+  const chips = tools.filter((t) => !t.discussion && !t.chart && !t.kpis && !t.table && !t.mails && !t.agenda && !t.weather && !t.passages && !t.reading && !t.search && !t.page && !t.file && !t.choices && !eventOf(t));
   const choices = onPick && !streaming ? tools.findLast((t) => t.choices)?.choices : null;
   const events = tools.map(eventOf).filter(Boolean);
   const people = [agent, ...agents.filter((a) => a.id !== agent.id)];
@@ -408,6 +418,8 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
           {label} <CalendarClock size={13} aria-hidden /> <span className="font-medium text-foreground">{detail}</span>
         </Separator>
       ))}
+      {tools.filter((t) => t.search).map((t, i) => <SearchCard key={`s${i}`} search={t.search} read={new Set(tools.filter((u) => u.page).map((u) => u.page.url))} />)}
+      {tools.filter((t) => t.page).map((t, i) => <PageCard key={`w${i}`} page={t.page} />)}
       {tools.filter((t) => t.passages).map((t, i) => <PassagesCard key={`p${i}`} passages={t.passages} />)}
       {tools.filter((t) => t.reading).map((t, i) => <ReadingCard key={`r${i}`} reading={t.reading} />)}
       {tools.filter((t) => t.weather).map((t, i) => <WeatherCard key={i} weather={t.weather} />)}
@@ -417,9 +429,11 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
       {tools.filter((t) => t.mails).map((t, i) => <MailCard key={i} mails={t.mails} onPick={streaming ? undefined : onAsk} />)}
       {tools.filter((t) => t.agenda).map((t, i) => <AgendaCard key={i} agenda={t.agenda} onPick={streaming ? undefined : onAsk} />)}
       {message.text ? (
+        <LinkTitles.Provider value={titlesOf(tools)}>
         <StreamingText className={tools.some((t) => t.discussion) && "mt-2.5"} text={message.text} sources={message.sources} streaming={streaming} agents={people} joined={chips.length > 0} meta={meta(message)} metaDetail={metaDetail(message)} onRetry={onRetry}>
           {cards}
         </StreamingText>
+        </LinkTitles.Provider>
       ) : (
         cards
       )}

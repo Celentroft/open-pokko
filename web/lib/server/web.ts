@@ -107,10 +107,24 @@ export async function fetchText(address: unknown) {
   throw new Error("Trop de redirections.");
 }
 
+// Ce qu'une page dit d'elle-même : résumé, nom du site et titres de parties (pour la carte de l'utilisateur).
+export function pageMeta(html: string) {
+  const meta = (name: string) => {
+    const tag = html.match(new RegExp(`<meta[^>]+(?:name|property)=["']${name}["'][^>]*>`, "i"))?.[0];
+    return decodeEntities(tag?.match(/content=["']([^"']*)["']/i)?.[1] ?? "").replace(/\s+/g, " ").trim();
+  };
+  const headings = [...html.matchAll(/<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/gi)]
+    .map(([, level, inner]) => ({ level: Number(level), text: decodeEntities(inner.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim() }))
+    .filter((h) => h.text && h.text.length <= 120 && !/^(sommaire|contents|table of contents|navigation|menu)$/i.test(h.text))
+    .slice(0, 12);
+  return { description: (meta("og:description") || meta("description")).slice(0, 300), site: meta("og:site_name").slice(0, 60), headings };
+}
+
 export async function readPage(address) {
   const { url, type, raw } = await fetchText(address);
-  const { title, text } = type.includes("html") ? htmlToText(raw) : { title: "", text: raw };
-  return { url, title, text: text.slice(0, MAX_TEXT), truncated: text.length > MAX_TEXT };
+  const html = type.includes("html");
+  const { title, text } = html ? htmlToText(raw) : { title: "", text: raw };
+  return { url, title, text: text.slice(0, MAX_TEXT), truncated: text.length > MAX_TEXT, length: text.length, ...(html ? pageMeta(raw) : { description: "", site: "", headings: [] }) };
 }
 
 const string = (description) => ({ type: "string", description });
@@ -156,7 +170,10 @@ export const WEB_TOOLS = {
       if (!response.ok) throw new Error(`Le moteur de recherche a répondu ${response.status}.`);
       const { results = [] } = await response.json();
       const data = results.slice(0, 6).map((r) => ({ title: r.title, url: r.url, excerpt: String(r.content ?? "").slice(0, 300) }));
-      return { data, lines: data.length ? data.map((r) => r.title) : ["Aucun résultat"] };
+      if (!data.length) return { data, lines: ["Aucun résultat"] };
+      // L'utilisateur voit les résultats dans une carte (titre, site, extrait, date).
+      const results_ = results.slice(0, 8).map((r) => ({ title: String(r.title ?? ""), url: String(r.url ?? ""), excerpt: String(r.content ?? "").slice(0, 300), date: r.publishedDate ? String(r.publishedDate) : "" }));
+      return { data: { results: data, note: "L'utilisateur voit déjà la liste des résultats : ne la recopie pas, lis les pages utiles et réponds." }, lines: data.map((r) => r.title), view: { search: { query, results: results_ } } };
     },
   },
   read_page: {
@@ -166,8 +183,16 @@ export const WEB_TOOLS = {
     parameters: object({ url: string("Adresse de la page") }, ["url"]),
     chip: (a) => String(a.url ?? "").replace(/^https?:\/\//, ""),
     async run(args) {
-      const page = await readPage(args.url);
-      return { data: page, lines: [page.title || page.url] };
+      const { length, headings, ...page } = await readPage(args.url);
+      const words = page.text.split(/\s+/).filter(Boolean).length;
+      const view = {
+        page: {
+          url: page.url, title: page.title, site: page.site, description: page.description, headings,
+          // Le premier vrai paragraphe, pas les menus du haut de page.
+          excerpt: (page.text.split("\n").find((line) => line.length >= 80 && !/[{}<>|\\]/.test(line)) ?? "").slice(0, 400), words: Math.round(words * (length / Math.max(1, page.text.length))), read: Math.min(1, page.text.length / Math.max(1, length)),
+        },
+      };
+      return { data: page, lines: [page.title || page.url], view };
     },
   },
 };
