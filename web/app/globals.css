@@ -493,6 +493,8 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
 /* Tableaux : la barre derrière un chiffre pousse depuis la gauche. */
 @keyframes table-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .table-bar { transform-origin: left center; animation: table-bar 600ms var(--ease-out) both; }
+@keyframes bar-up { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.bar-up { transform-origin: bottom; animation: bar-up 500ms var(--ease-out) both; }
 
 /* ── Mouvement réduit : partout ────────────────────────── */
 @media (prefers-reduced-motion: reduce) {

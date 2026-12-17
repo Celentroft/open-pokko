@@ -244,8 +244,11 @@ export const DOCUMENT_TOOLS = {
       if (!all.length) throw new Error("Aucun document ne t'a été confié.");
       const documents = args.document ? [wanted(all, args.document)] : all;
       const found = searchPassages(documents, String(args.query ?? ""));
+      const query = String(args.query ?? "");
       return {
         data: found.length ? { passages: found.map((p) => ({ source: label(p.document, p.page), text: p.text })) } : { passages: [], note: "Rien trouvé. Essaie d'autres mots, ou lis un document.", documents: documents.slice(0, 30).map((d) => d.name + size(d)) },
+        // La carte des passages trouvés : l'utilisateur les ouvre à la bonne page.
+        ...(found.length ? { view: { passages: { query, items: found.map((p) => ({ id: p.document.id, name: p.document.name, kind: p.document.kind, paged: !!p.document.paged, pages: p.document.pages, page: p.page, text: p.text.slice(0, 600), share: p.share })) } } } : {}),
         lines: found.length ? [...new Set(found.map((p) => label(p.document, p.page).slice(1, -1)))] : ["Rien trouvé"],
       };
     },
@@ -267,7 +270,12 @@ export const DOCUMENT_TOOLS = {
         text += `\n\n${label(doc, ++to)}\n${next}`;
       }
       const place = doc.pages < 2 ? "" : ` · ${from === to ? from : `${from} à ${to}`} sur ${doc.pages}`;
-      return { data: { name: doc.name, text: text.slice(0, 11_000), ...(to < doc.pages ? { next: to + 1 } : {}), pages: doc.pages }, lines: [`${doc.name}${place}`] };
+      return {
+        data: { name: doc.name, text: text.slice(0, 11_000), ...(to < doc.pages ? { next: to + 1 } : {}), pages: doc.pages },
+        // La frise des pages lues, quand il y en a plusieurs.
+        ...(doc.pages > 1 ? { view: { reading: { id: doc.id, name: doc.name, kind: doc.kind, paged: !!doc.paged, pages: doc.pages, from, to } } } : {}),
+        lines: [`${doc.name}${place}`],
+      };
     },
   },
   add_document: {
