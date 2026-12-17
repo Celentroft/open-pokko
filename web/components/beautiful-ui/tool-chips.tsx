@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePref } from "@/lib/hooks";
 import { Check, ChevronDown, Clock, LoaderCircle, X } from "lucide-react";
 import { Shimmer } from "./shimmer";
 import { ConnectorLogo } from "@/components/app/connector-logo";
@@ -68,7 +69,8 @@ export function ToolChips({ tools, approvals }: { tools?: any; approvals?: any }
   const states = tools.map((tool) => toolState(tool, approvals));
   const failed = states.filter((s) => s === "failed").length;
   const waiting = states.includes("pending");
-  const open = chosen ?? waiting;
+  const [unfold] = usePref("pokko-steps-open", false);
+  const open = chosen ?? (waiting || unfold);
   const names = [...new Set(tools.map((tool) => t(tool.label)))];
   return (
     <div className="bui min-w-0 max-w-full text-ui">

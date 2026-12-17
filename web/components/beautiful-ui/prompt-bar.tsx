@@ -8,6 +8,7 @@ import { MicButton } from "@/components/agents/voice";
 import { MentionMirror } from "@/components/agents/mention";
 import { Button } from "@/components/ui/button";
 import { Menu, type MenuItem } from "@/components/ui/menu";
+import { usePref } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 import { splitMentions } from "@/lib/mentions";
 import { t } from "@/lib/i18n";
@@ -25,6 +26,8 @@ const POP = { animation: "pop-in 160ms var(--ease-out) both" };
 // À droite, le micro quand elle est vide, l'envoi dès qu'on tape.
 // Le brouillon est contrôlé par le parent : il survit à une erreur d'envoi et au changement d'agent.
 export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop, draft, onDraft, autoFocus, files = [], onFiles, onRemoveFile, onVoice, onEditCommands, actions = [] }: { onEditCommands?: () => void; onVoice?: (text: string) => void; actions?: MenuItem[]; files?: any[]; onFiles?: (files: File[]) => void; onRemoveFile?: (index: number) => void; placeholder?: any; sources?: any; commands?: any; busy?: any; onSend?: (...args: any[]) => any; onStop?: (...args: any[]) => any; draft?: any; onDraft?: (...args: any[]) => any; autoFocus?: any }) {
+  // « Entrée » envoie, ou seulement « Ctrl/⌘ + Entrée » (Réglages → Général).
+  const [sendKey] = usePref<"enter" | "mod">("pokko-send-key", "enter");
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef(null);
@@ -85,7 +88,7 @@ export function PromptBar({ placeholder, sources, commands, busy, onSend, onStop
     if (e.key === "Escape") {
       if (menu) e.stopPropagation();
       setDismissed(true);
-    } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (sendKey === "enter" || e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       send();
     }

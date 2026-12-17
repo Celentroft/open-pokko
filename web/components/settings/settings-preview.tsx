@@ -96,8 +96,10 @@ export function sectionSummary(id: string, data: any, version: string, push: Pus
       return { text: `${instance.name} · ${version}`, visual: <Dot on /> };
     case "storage":
       return { text: count(data.documents.length, "Aucun document", "1 document", "{0} documents") };
-    case "usage":
-      return { text: t("Tokens et appels à l’IA") };
+    case "general":
+      return { text: t("Envoi, étapes des Poks, langue") };
+    case "updates":
+      return { text: version };
     default:
       return { text: "" };
   }

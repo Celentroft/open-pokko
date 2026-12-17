@@ -68,3 +68,30 @@ export function useShortcut(key: string, run: () => void) {
     return () => window.removeEventListener("keydown", handler);
   }, [handler]);
 }
+
+// Une préférence de cet appareil, partagée en direct entre les composants qui la lisent.
+const PREF_EVENT = "pokko-pref";
+export function setPref(key: string, value: unknown) {
+  store.set(key, value);
+  window.dispatchEvent(new CustomEvent(PREF_EVENT, { detail: key }));
+}
+export function usePref<T>(key: string, fallback: T): [T, (value: T) => void] {
+  const raw = useSyncExternalStore(
+    (change) => {
+      const on = (e: Event) => (e as CustomEvent).detail === key && change();
+      window.addEventListener(PREF_EVENT, on);
+      window.addEventListener("storage", change);
+      return () => {
+        window.removeEventListener(PREF_EVENT, on);
+        window.removeEventListener("storage", change);
+      };
+    },
+    () => localStorage.getItem(key),
+    () => null,
+  );
+  let value = fallback;
+  try {
+    if (raw !== null) value = JSON.parse(raw);
+  } catch {}
+  return [value, useCallback((next: T) => setPref(key, next), [key])];
+}

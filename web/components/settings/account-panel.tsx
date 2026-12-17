@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import NumberFlow from "@number-flow/react";
-import { Camera, Check, Copy, KeyRound, MonitorSmartphone, Pencil, X } from "lucide-react";
+import { Camera, Check, KeyRound, Pencil, Share, X } from "lucide-react";
+import { AgentAvatar } from "@/components/agents/agent-avatar";
+import { SettingRow, SettingsGroup } from "@/components/settings/rows";
+import { costOf } from "@/lib/pricing";
 import { BadgeIcon, UserBadges } from "@/components/settings/user-badges";
 import { UserAvatar } from "@/components/settings/user-avatar";
 import { BADGES, BADGE_IDS } from "@/lib/badges";
@@ -15,7 +17,7 @@ import { Tip } from "@/components/ui/tip";
 import { useTooltip } from "@/components/ui/chart-tip";
 import { api } from "@/lib/client";
 import { pushEndpoint } from "@/lib/push";
-import { compact, integer, longDate, plural } from "@/lib/format";
+import { compact, integer, longDate, plural, shortDate } from "@/lib/format";
 import { dayKey, tokenLabel, tokenStats } from "@/lib/stats";
 import { t } from "@/lib/i18n";
 
@@ -116,7 +118,7 @@ function PasswordForm({ onDone }: { onDone?: (...args: any[]) => any }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4 rounded-card border border-border p-4">
+    <form onSubmit={submit} className="flex flex-col gap-4 p-4">
       <Field label={t("Mot de passe actuel")}>{(p) => <SecretInput {...p} autoComplete="current-password" required autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} />}</Field>
       <Field label={t("Nouveau mot de passe")} hint={error ? undefined : t("8 caractères minimum.")} error={error}>
         {(p) => <SecretInput {...p} autoComplete="new-password" required value={next} onChange={(e) => setNext(e.target.value)} />}
@@ -150,14 +152,9 @@ function OtherSessions() {
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-card border border-border p-4">
-      <MonitorSmartphone size={18} className="shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 text-ui">
-        {t("Autres appareils connectés")}
-        <span className="block text-caption text-muted-foreground">{others ? plural(others, "session ouverte", "sessions ouvertes") : t("Aucun : seulement celui-ci.")}</span>
-      </span>
+    <SettingRow title={t("Autres appareils connectés")} description={others ? plural(others, "session ouverte", "sessions ouvertes") : t("Aucun : seulement celui-ci.")}>
       {others > 0 && <Button size="sm" onClick={close}>{t("Déconnecter")}</Button>}
-    </div>
+    </SettingRow>
   );
 }
 
@@ -180,6 +177,13 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
     } catch (e) {
       setError(e.message);
     }
+  }
+
+  async function share() {
+    const stats = tokenStats(data.log, user.createdAt);
+    const text = t("Mon activité Open-Pokko : {0}, {1}, pic à {2} par jour.", plural(stats.total, "token"), plural(stats.activeDays, "jour actif", "jours actifs"), integer(stats.peak));
+    if (await copyText(text)) toast(t("Résumé copié"), { detail: text });
+    else toast(t("Copie impossible"), { tone: "error" });
   }
 
   async function upload(event) {
@@ -224,12 +228,13 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
             <div className="flex items-center gap-2">
               <h3 className="truncate text-heading font-semibold">{user.name}</h3>
               <UserBadges ids={user.badges} size={18} max={6} />
-              <Tip label={t("Modifier le nom")}>
-                <Button variant="ghost" icon size="sm" onClick={() => setEditing(true)} aria-label={t("Modifier le nom")}><Pencil size={14} /></Button>
-              </Tip>
+              <span className="ml-auto flex shrink-0 gap-2 max-sm:hidden">
+                <Button size="sm" onClick={share}><Share size={14} /> {t("Partager")}</Button>
+                <Button size="sm" onClick={() => setEditing(true)}><Pencil size={14} /> {t("Modifier le profil")}</Button>
+              </span>
+              <Button variant="ghost" icon size="sm" className="sm:hidden" onClick={() => setEditing(true)} aria-label={t("Modifier le nom")}><Pencil size={14} /></Button>
             </div>
           )}
-          <p className="text-ui text-muted-foreground">{user.email}</p>
           <p className="mt-0.5 text-caption text-ink-3">
             {user.role === "admin" ? t("Administrateur") : t("Membre")} {t("· depuis le")} {longDate(user.createdAt)}
           </p>
@@ -238,108 +243,160 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
         </div>
       </div>
 
-      <div className="mt-6 flex flex-col gap-3">
+      <ProfileStats data={data} />
+
+      <SettingsGroup title={t("Compte")} className="mt-8">
+        <SettingRow title={t("E-mail")} description={t("Celui qui sert à te connecter.")}>
+          <span className="text-ui font-medium">{user.email}</span>
+        </SettingRow>
         {password ? (
           <PasswordForm onDone={() => setPassword(false)} />
         ) : (
-          <div className="flex items-center gap-3 rounded-card border border-border p-4">
-            <KeyRound size={18} className="text-muted-foreground" />
-            <span className="flex-1 text-ui">{t("Mot de passe")}</span>
-            <Button size="sm" onClick={() => setPassword(true)}>{t("Modifier")}</Button>
-          </div>
+          <SettingRow title={t("Mot de passe")} description={t("Le changer déconnecte tes autres appareils.")}>
+            <Button size="sm" onClick={() => setPassword(true)}><KeyRound size={14} /> {t("Modifier")}</Button>
+          </SettingRow>
         )}
         {/* Changer de mot de passe ferme les autres sessions : on recompte ensuite. */}
         <OtherSessions key={String(password)} />
-      </div>
+      </SettingsGroup>
+      <BadgeCollection owned={user.badges ?? []} />
     </div>
   );
 }
 
-// Ce que les Poks ont consommé depuis le début, et les badges.
-export function ActivityPanel({ data }: { data?: any }) {
-  const { user } = data;
-  const stats = tokenStats(data.log, user.createdAt);
-  const toast = useToast();
-  const topAgent = data.agents.toSorted((a, b) => (stats.byAgent[b.id] ?? 0) - (stats.byAgent[a.id] ?? 0))[0];
+const WEEKDAYS = [t("dimanche"), t("lundi"), t("mardi"), t("mercredi"), t("jeudi"), t("vendredi"), t("samedi")];
+const keyDate = (key: string) => {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
 
-  async function share() {
-    const text = t("Mon activité Open-Pokko : {0}, {1}, pic à {2} par jour.", plural(stats.total, "token"), plural(stats.activeDays, "jour actif", "jours actifs"), integer(stats.peak));
-    if (await copyText(text)) toast(t("Résumé copié"), { detail: text });
-    else toast(t("Copie impossible"), { tone: "error" });
+// Séries de jours actifs : la série en cours (aujourd'hui ou hier compris) et la plus longue de l'année.
+function streaks(byDay: Record<string, number>) {
+  const day = new Date();
+  day.setHours(12, 0, 0, 0);
+  const days: boolean[] = [];
+  const dates: Date[] = [];
+  for (let i = 0; i < 366; i++) {
+    const d = new Date(day);
+    d.setDate(d.getDate() - i);
+    days.push(!!byDay[dayKey(d)]);
+    dates.push(d);
   }
+  let current = 0;
+  for (let i = days[0] ? 0 : 1; i < days.length && days[i]; i++) current++;
+  let best = 0;
+  let bestEnd = 0;
+  let run = 0;
+  for (let i = days.length - 1; i >= 0; i--) {
+    run = days[i] ? run + 1 : 0;
+    if (run > best) [best, bestEnd] = [run, i];
+  }
+  return { current, best, since: current ? dates[(days[0] ? 0 : 1) + current - 1] : null, from: best ? dates[bestEnd + best - 1] : null, to: best ? dates[bestEnd] : null };
+}
 
+// Le profil en chiffres : tokens, jour record, messages, séries, l'année d'activité, et qui consomme quoi.
+function ProfileStats({ data }: { data: any }) {
+  const stats = tokenStats(data.log, data.user.createdAt);
+  const tooltip = useTooltip();
+  const messages = data.log.filter((e) => e.kind === "message").length;
+  const record = Object.entries(stats.byDay as Record<string, number>).sort((a, b) => b[1] - a[1])[0];
+  const streak = streaks(stats.byDay);
+  const models = Object.entries(stats.byModel as Record<string, number>).sort((a, b) => b[1] - a[1]);
+  const modelTotal = models.reduce((sum, [, n]) => sum + n, 0) || 1;
+  const providers: Record<string, number> = {};
+  for (const [model, n] of models) {
+    const who = model.includes("/") ? model.split("/")[0] : model.split(/[-:]/)[0];
+    providers[who] = (providers[who] ?? 0) + n;
+  }
+  const provider = Object.entries(providers).sort((a, b) => b[1] - a[1])[0];
+  const weekdays = [0, 0, 0, 0, 0, 0, 0];
+  for (const [key, n] of Object.entries(stats.byDay as Record<string, number>)) weekdays[keyDate(key).getDay()] += n;
+  const busiest = stats.total ? WEEKDAYS[weekdays.indexOf(Math.max(...weekdays))] : "—";
+  const cost = data.log.filter((e) => e.kind === "tokens" && e.tokens).reduce((sum, e) => sum + costOf(e), 0);
+  const agents = [...data.agents, ...(data.shared ?? [])];
+  const top = Object.entries(stats.byAgent as Record<string, number>)
+    .map(([id, n]) => [agents.find((a) => a.id === id), n] as const)
+    .filter(([a]) => a)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4);
+  const short = (d: Date | null) => (d ? shortDate(d.getTime()) : "—");
   const cards = [
-    [t("Tokens totaux"), stats.total],
-    [t("Pic journalier"), stats.peak],
-    [t("Jours actifs"), stats.activeDays],
-    [t("Moyenne par jour"), Math.round(stats.average)],
+    [t("Tokens"), compact(stats.total), t("Sur un an")],
+    [t("Jour record"), record ? compact(record[1]) : "—", record ? short(keyDate(record[0])) : "—"],
+    [t("Messages"), compact(messages), t("Sur un an")],
+    [t("Série actuelle"), plural(streak.current, "jour"), streak.since ? t("Depuis le {0}", short(streak.since)) : t("Pas d’activité aujourd’hui")],
+    [t("Plus longue série"), plural(streak.best, "jour"), streak.from ? `${short(streak.from)} – ${short(streak.to)}` : "—"],
   ];
-  const io = stats.input + stats.output;
+  const PALETTE = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
   return (
-    <div className="flex flex-col">
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-border bg-border sm:grid-cols-4">
-        {cards.map(([label, value]) => (
-          <div key={label} className="bg-background px-4 py-3.5">
-            <div className="text-heading font-semibold tabular-nums">
-              {Number(value) >= 10000 ? <NumberFlow value={Number(value)} locales="fr-FR" format={{ notation: "compact", maximumFractionDigits: 1 }} /> : integer(value)}
-            </div>
-            <div className="mt-0.5 text-caption text-muted-foreground">{label}</div>
+    <div className="mt-6 flex flex-col gap-8">
+      <div className="grid grid-cols-5 gap-2 max-lg:grid-cols-3 max-sm:grid-cols-2">
+        {cards.map(([label, value, hint]) => (
+          <div key={label} className="rounded-[14px] bg-surface px-3.5 py-3 ring-1 ring-border">
+            <div className="text-caption text-muted-foreground">{label}</div>
+            <div className="mt-1 text-heading font-semibold tabular-nums">{value}</div>
+            <div className="mt-0.5 truncate text-micro text-ink-3">{hint}</div>
           </div>
         ))}
       </div>
 
-      <BadgeCollection owned={user.badges ?? []} />
-
-      <section className="mt-8">
-        <SectionTitle action={<Button size="sm" variant="ghost" onClick={share} disabled={!stats.total}><Copy size={14} /> {t("Copier le résumé")}</Button>}>{t("Tokens consommés")}</SectionTitle>
-        <div className="rounded-card border border-border p-4">
-          <p className="mb-3 text-ui font-medium">{stats.total ? t("{0} sur les 12 derniers mois", plural(stats.total, "token")) : t("Aucun token consommé pour l’instant")}</p>
+      <section>
+        <h3 className="text-ui font-semibold">{t("Activité sur {0}", data.instance?.name ?? "Open-Pokko")}</h3>
+        <p className="mb-3 text-caption text-muted-foreground">{plural(stats.activeDays, "jour actif", "jours actifs")} {t("sur un an")}</p>
+        <div className="rounded-[14px] bg-surface p-4 ring-1 ring-border">
           <Heatmap byDay={stats.byDay} />
         </div>
       </section>
 
-      <div className="mt-8 grid gap-8 sm:grid-cols-2">
-        <section>
-          <SectionTitle>{t("En bref")}</SectionTitle>
-          <dl className="divide-y divide-border border-y border-border text-ui">
-            {[
-              [t("Appels à l’IA"), integer(stats.calls)],
-              [t("Pok le plus actif"), stats.byAgent[topAgent?.id] ? topAgent.name : "—"],
-              [t("Total sur la période"), compact(stats.total)],
-            ].map(([k, v]) => (
-              <div key={k} className="flex justify-between py-2.5">
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className="font-medium tabular-nums">{v}</dd>
+      <div className="grid gap-6 md:grid-cols-2">
+        <SettingsGroup title={t("Aperçu")} className="mb-0">
+          {[
+            [t("Fournisseur principal"), provider ? `${provider[0]} · ${Math.round((provider[1] / modelTotal) * 100)} %` : "—"],
+            [t("Modèle principal"), models[0] ? models[0][0].split("/").pop() : "—"],
+            [t("Jour le plus actif"), busiest],
+            [t("Coût estimé"), cost ? `${cost.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: cost < 10 ? 2 : 0 })}` : "—"],
+          ].map(([k, v]) => (
+            <div key={k} className="flex items-center justify-between gap-3 px-4 py-3 text-ui">
+              <span className="shrink-0 text-muted-foreground">{k}</span>
+              <span className="min-w-0 truncate font-medium tabular-nums" title={String(v)}>{v}</span>
+            </div>
+          ))}
+        </SettingsGroup>
+        <SettingsGroup title={t("Poks les plus actifs")} className="mb-0">
+          {top.length ? (
+            top.map(([a, n]) => (
+              <div key={a.id} className="flex items-center gap-3 px-4 py-2.5 text-ui">
+                <AgentAvatar agent={a} size={24} />
+                <span className="min-w-0 flex-1 truncate font-medium">{a.name}</span>
+                <span className="tabular-nums text-muted-foreground">{compact(n)}</span>
               </div>
-            ))}
-          </dl>
-        </section>
-        <section>
-          <SectionTitle>{t("Entrée et sortie")}</SectionTitle>
-          <div className="flex h-2 overflow-hidden rounded-full bg-accent">
-            {io > 0 && (
-              <>
-                <span style={{ width: `${(stats.input / io) * 100}%`, background: "var(--chart-1)" }} />
-                <span style={{ width: `${(stats.output / io) * 100}%`, background: "var(--chart-2)" }} className="border-l-2 border-background" />
-              </>
-            )}
-          </div>
-          <dl className="mt-2 text-ui">
-            {[
-              [t("Entrée (ta question, le contexte)"), stats.input, "var(--chart-1)"],
-              [t("Sortie (les réponses)"), stats.output, "var(--chart-2)"],
-            ].map(([label, value, color]) => (
-              <div key={label} className="flex items-center gap-2 py-1.5">
-                <span className="size-2 rounded-full" style={{ background: color }} />
-                <dt className="flex-1 text-muted-foreground">{label}</dt>
-                <dd className="font-medium tabular-nums">{compact(value)}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+            ))
+          ) : (
+            <p className="px-4 py-3 text-caption text-muted-foreground">{t("Aucun token consommé pour l’instant")}</p>
+          )}
+        </SettingsGroup>
       </div>
 
+      {models.length > 0 && (
+        <SettingsGroup title={t("Utilisation des modèles")} className="mb-0">
+          <div ref={tooltip.box} className="relative flex flex-col gap-3 px-4 py-4">
+            {models.slice(0, 6).map(([model, n], i) => {
+              const share = Math.round((n / modelTotal) * 100);
+              return (
+                <div key={model} className="grid grid-cols-[minmax(0,200px)_1fr_44px] items-center gap-4 text-ui max-sm:grid-cols-[minmax(0,1fr)_44px]">
+                  <span className="truncate font-medium" title={model}>{model.split("/").pop()}</span>
+                  <span className="h-1.5 overflow-hidden rounded-full bg-accent max-sm:hidden" {...tooltip.bind(`${model} · ${plural(n, "token")}`)}>
+                    <span className="block h-full rounded-full" style={{ width: `${Math.max(2, share)}%`, background: PALETTE[i % PALETTE.length] }} />
+                  </span>
+                  <span className="text-right tabular-nums text-muted-foreground">{share} %</span>
+                </div>
+              );
+            })}
+            {tooltip.node}
+          </div>
+        </SettingsGroup>
+      )}
     </div>
   );
 }
@@ -349,7 +406,7 @@ function BadgeCollection({ owned }: { owned?: any }) {
   const have = new Set(owned);
   const ids = [...BADGE_IDS.filter((id) => have.has(id)), ...BADGE_IDS.filter((id) => !have.has(id) && BADGES[id].kind !== "role")];
   return (
-    <section className="mt-8">
+    <section>
       <SectionTitle>{t("Badges ·")} {owned.length} {t("sur")} {BADGE_IDS.length}</SectionTitle>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
         {ids.map((id) => {

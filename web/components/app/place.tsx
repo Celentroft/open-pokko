@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tip } from "@/components/ui/tip";
 import { AGENT_TYPES, offlineReason } from "@/lib/agents";
 import { clock, dayLabel, excerpt } from "@/lib/format";
-import { store } from "@/lib/hooks";
+import { store, usePref } from "@/lib/hooks";
 import { agentStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { t, translateApproval } from "@/lib/i18n";
@@ -45,6 +45,7 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
   const [chosen, setChosen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [tab, setTab] = useState<"todo" | "running" | "recent">("todo");
+  const [sendKey] = usePref<"enter" | "mod">("pokko-send-key", "enter");
   const input = useRef<HTMLTextAreaElement>(null);
   const awake = agents.filter((a) => !offlineReason(a));
   const fixed = awake.find((a) => a.id === chosen) ?? null;
@@ -112,7 +113,7 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
                 rows={2}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (sendKey === "enter" || e.metaKey || e.ctrlKey)) submit(e);
                 }}
                 autoFocus={typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches}
                 aria-label={t("Demande à la bande")}

@@ -48,7 +48,7 @@ function RailButton({ label, active, badge, onClick, children }: { label: string
 
 const ITEM = "flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left text-ui hover:bg-accent";
 
-export function Rail({ data, view, onGo, onSettings, onTheme, onLogout, handsFreeSlot, className }: { data: any; view: string; onGo: (id: string) => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
+export function Rail({ data, view, onGo, onSettings, settingsOpen, onTheme, onLogout, handsFreeSlot, className }: { data: any; view: string; onGo: (id: string) => void; onSettings: (tab?: string) => void; settingsOpen?: boolean; onTheme: (mode: string) => void; onLogout: () => void; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
   const { user } = data;
   const admin = user.role === "admin";
   const [inNest, setInNest] = useState(false);
@@ -69,9 +69,9 @@ export function Rail({ data, view, onGo, onSettings, onTheme, onLogout, handsFre
       <button type="button" onClick={() => onGo("overview")} aria-label={t("Open-Pokko, accueil")} className="mb-2 grid size-9 place-items-center rounded-[10px] hover:bg-accent">
         <LogoMark size={24} />
       </button>
-      <RailButton label={t("Accueil")} active={view === "overview" || view === "band"} onClick={() => onGo("overview")}><House size={19} strokeWidth={1.75} /></RailButton>
+      <RailButton label={t("Accueil")} active={!settingsOpen && (view === "overview" || view === "band")} onClick={() => onGo("overview")}><House size={19} strokeWidth={1.75} /></RailButton>
       {pages.filter((p) => pins.includes(p.id)).map((p) => (
-        <RailButton key={p.id} label={p.label} active={view === p.id} badge={badge(p.id)} onClick={() => onGo(p.id)}><p.icon size={19} strokeWidth={1.75} /></RailButton>
+        <RailButton key={p.id} label={p.label} active={!settingsOpen && view === p.id} badge={badge(p.id)} onClick={() => onGo(p.id)}><p.icon size={19} strokeWidth={1.75} /></RailButton>
       ))}
       <Popover open={more} onOpenChange={setMore}>
         <Tip label={t("Toutes les pages")} side="right">
@@ -103,7 +103,7 @@ export function Rail({ data, view, onGo, onSettings, onTheme, onLogout, handsFre
           <a href="https://nest.pokko.invalid/settings" aria-label={t("Réglages de cet ordinateur")} className="grid size-9 place-items-center rounded-[10px] text-ink-2 hover:bg-accent hover:text-foreground"><Laptop size={19} strokeWidth={1.75} /></a>
         </Tip>
       )}
-      <RailButton label={t("Réglages")} onClick={() => onSettings("account")}><Settings size={19} strokeWidth={1.75} /></RailButton>
+      <RailButton label={t("Réglages")} active={settingsOpen} onClick={() => onSettings()}><Settings size={19} strokeWidth={1.75} /></RailButton>
       <Popover open={profile} onOpenChange={setProfile}>
         <PopoverTrigger asChild>
           <button type="button" aria-label={t("Menu de {0}", user.name)} className="relative mt-1 rounded-full ring-offset-2 ring-offset-sidebar hover:ring-2 hover:ring-border-strong data-[state=open]:ring-2 data-[state=open]:ring-border-strong">
@@ -147,7 +147,7 @@ export function Rail({ data, view, onGo, onSettings, onTheme, onLogout, handsFre
               <span>{t("Réglages de l’instance")}</span>
             </button>
           )}
-          <button type="button" onClick={() => (setProfile(false), onSettings("account"))} className={ITEM}>
+          <button type="button" onClick={() => (setProfile(false), onSettings("general"))} className={ITEM}>
             <Settings size={16} strokeWidth={1.75} className="text-ink-2" />
             <span>{t("Réglages")}</span>
           </button>

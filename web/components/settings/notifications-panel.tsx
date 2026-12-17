@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
-import { SwitchRow } from "@/components/ui/switch";
+import { SettingRow, SettingsGroup, ToggleRow } from "@/components/settings/rows";
 import { api } from "@/lib/client";
 import { disablePush, enablePush, pushState, type PushState } from "@/lib/push";
 import { t } from "@/lib/i18n";
@@ -38,11 +37,10 @@ export function NotificationsPanel() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <SwitchRow
-        icon={<BellRing size={17} className="shrink-0 text-ink-3" />}
+    <SettingsGroup title={t("Sur cet appareil")} badge={state === "on" ? t("Activées") : undefined} hint={t("Un rappel, une mission finie, un accord à donner : même quand l’app est fermée.")}>
+      <ToggleRow
         title={t("Me prévenir sur cet appareil")}
-        description={t("Un rappel, une mission finie, un accord à donner : même quand l’app est fermée.")}
+        description={WHY[state] ?? t("Validations, réponses de mission, rappels et tâches bloquées.")}
         // S’abonner prend quelques secondes : l’interrupteur répond tout de suite.
         checked={busy ? wanted : state === "on"}
         disabled={busy || !["on", "off"].includes(state)}
@@ -51,8 +49,11 @@ export function NotificationsPanel() {
           act(state === "on" ? disablePush : enablePush, t("Réglage non enregistré"));
         }}
       />
-      {WHY[state] && <p className="text-caption text-muted-foreground">{WHY[state]}</p>}
-      {state === "on" && <Button size="sm" busy={busy} className="self-start" onClick={() => (setWanted(true), act(() => api("push", "POST", { test: true }), t("Essai non envoyé")))}>{t("Envoyer un essai")}</Button>}
-    </div>
+      {state === "on" && (
+        <SettingRow title={t("Notification d’essai")} description={t("Pour vérifier qu’elles arrivent bien.")}>
+          <Button size="sm" busy={busy} onClick={() => (setWanted(true), act(() => api("push", "POST", { test: true }), t("Essai non envoyé")))}>{t("Envoyer un essai")}</Button>
+        </SettingRow>
+      )}
+    </SettingsGroup>
   );
 }

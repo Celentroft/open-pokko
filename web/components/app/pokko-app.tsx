@@ -345,7 +345,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
       ...NAV.filter((n) => !n.admin || isAdmin).map((n) => ({ group: t("Aller à"), label: n.label, icon: n.icon, run: () => go(n.id) })),
       { group: t("Actions"), label: t("Nouveau Pok"), icon: Plus, run: () => setCreating(true) },
       ...(data.agents.length > 1 ? [{ group: t("Actions"), label: t("Nouveau groupe"), icon: MessagesSquare, run: () => setGrouping({}) }] : []),
-      { group: t("Actions"), label: t("Réglages"), icon: Settings, run: () => openSettings("account") },
+      { group: t("Actions"), label: t("Réglages"), icon: Settings, run: () => openSettings("general") },
       ...THEME_MODES.map((m) => ({ group: t("Thème"), label: t("Thème {0}", m.label.toLowerCase()), icon: m.icon, run: () => onTheme({ ...data.user.theme, mode: m.id }) })),
       { group: t("Actions"), label: t("Se déconnecter"), icon: LogOut, run: logout },
     ],
@@ -378,8 +378,13 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         <Rail
           data={data}
           view={view}
-          onGo={go}
-          onSettings={openSettings}
+          // Les réglages couvrent la page : aller ailleurs depuis la barre les referme.
+          onGo={(id) => {
+            setSettings(null);
+            go(id);
+          }}
+          settingsOpen={!!settings}
+          onSettings={(tab) => (settings && !tab ? setSettings(null) : openSettings(tab ?? "general"))}
           onTheme={(mode) => onTheme({ ...data.user.theme, mode })}
           onLogout={logout}
           handsFreeSlot={setHandsFreeSlot}
