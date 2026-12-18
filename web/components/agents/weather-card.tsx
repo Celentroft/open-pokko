@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTween } from "@/lib/use-tween";
 import { Droplets, RotateCcw, Sunrise, Sunset, Wind } from "lucide-react";
 import { language, t } from "@/lib/i18n";
@@ -47,9 +47,9 @@ const BACKGROUND: Record<string, string> = {
   "partly-day": "linear-gradient(160deg, #2F6FD6 0%, #5B8FD8 50%, #93B4DC 100%)",
   "partly-night": "linear-gradient(160deg, #0F172A 0%, #1E293B 55%, #334155 100%)",
   cloudy: "linear-gradient(170deg, #46546A 0%, #66778E 55%, #93A3B8 100%)",
-  fog: "linear-gradient(170deg, #5F6876 0%, #868F9D 55%, #B5BCC7 100%)",
+  fog: "linear-gradient(170deg, #525B69 0%, #6F7887 55%, #8D95A3 100%)",
   rain: "linear-gradient(170deg, #1F3550 0%, #36557A 55%, #5F80A6 100%)",
-  snow: "linear-gradient(170deg, #587291 0%, #86A0BE 55%, #BFD0E4 100%)",
+  snow: "linear-gradient(170deg, #4A6483 0%, #6A86A8 55%, #8BA5C4 100%)",
   storm: "linear-gradient(170deg, #17132E 0%, #2D2759 55%, #4E4785 100%)",
 };
 
@@ -85,146 +85,20 @@ function dayLabel(date: string, today: string) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-// ── Les icônes : des formes pleines en dégradé, animées en grand ──
+// ── Les icônes : des images réalistes (public/weather) ; nuages calculés en volume, Lune d'après la NASA ──
 
-const CLOUD = "M13.5 37a8.5 8.5 0 0 1-1-16.9A11.5 11.5 0 0 1 34 17.6 9.7 9.7 0 0 1 35 37z";
-const SMALL_CLOUD = "M17 39a7 7 0 0 1-.8-13.9A9.5 9.5 0 0 1 34.3 23a8 8 0 0 1 .7 16z";
-const BACK_CLOUD = "M30 26a6 6 0 0 1-.6-12A8 8 0 0 1 44 15.7 6.5 6.5 0 0 1 44 26z";
-const DROP = "M0 -4.5C1.4 -2.2 2.6 -0.6 2.6 1a2.6 2.6 0 0 1-5.2 0C-2.6 -0.6 -1.4 -2.2 0 -4.5z";
-
-function Sun({ id, cx, cy, r, live }: { id: string; cx: number; cy: number; r: number; live?: boolean }) {
-  return (
-    <g>
-      <circle cx={cx} cy={cy} r={r * 2} fill={`url(#${id}-glow)`} className={live ? "wx-pulse" : undefined} style={{ transformOrigin: `${cx}px ${cy}px` }} />
-      <g className={live ? "wx-spin" : undefined} style={{ transformOrigin: `${cx}px ${cy}px` }}>
-        {Array.from({ length: 12 }, (_, i) => (
-          <path key={i} d={`M${cx - r * 0.12} ${cy - r * 1.28}L${cx} ${cy - r * (i % 2 ? 1.6 : 1.85)}L${cx + r * 0.12} ${cy - r * 1.28}z`} fill="#FDBA2C" strokeLinejoin="round" stroke="#FDBA2C" strokeWidth={r * 0.1} transform={`rotate(${i * 30} ${cx} ${cy})`} />
-        ))}
-      </g>
-      <circle cx={cx} cy={cy} r={r} fill={`url(#${id}-sun)`} />
-      <circle cx={cx - r * 0.3} cy={cy - r * 0.35} r={r * 0.35} fill="#fff" opacity={0.35} />
-    </g>
-  );
+function iconOf(kind: Kind, day: boolean) {
+  if (kind === "clear") return day ? "clear-day" : "clear-night";
+  if (kind === "partly") return day ? "partly-cloudy-day" : "partly-cloudy-night";
+  if (kind === "cloudy") return "overcast";
+  return kind === "storm" ? "thunderstorms" : kind;
 }
 
-function Moon({ id, cx, cy, r }: { id: string; cx: number; cy: number; r: number }) {
-  return (
-    <g>
-      <circle cx={cx} cy={cy} r={r * 1.7} fill={`url(#${id}-moonglow)`} />
-      <path d={`M${cx + r * 0.35} ${cy - r}a${r} ${r} 0 1 0 ${r * 0.65} ${r * 1.45}A${r * 0.8} ${r * 0.8} 0 0 1 ${cx + r * 0.35} ${cy - r}z`} fill={`url(#${id}-moon)`} />
-      <circle cx={cx - r * 0.35} cy={cy + r * 0.1} r={r * 0.14} fill="#A5B4FC" opacity={0.45} />
-      <circle cx={cx - r * 0.05} cy={cy + r * 0.55} r={r * 0.09} fill="#A5B4FC" opacity={0.4} />
-    </g>
-  );
-}
-
-function Flake({ x, y, r }: { x: number; y: number; r: number }) {
-  return (
-    <g transform={`translate(${x} ${y})`} stroke="#fff" strokeWidth={1.3} strokeLinecap="round">
-      {[0, 60, 120].map((a) => <line key={a} x1={0} y1={-r} x2={0} y2={r} transform={`rotate(${a})`} />)}
-    </g>
-  );
-}
-
+// Elle flotte doucement en grand ou quand on la regarde (`live`).
 export function SkyIcon({ code, day = true, size = 28, live = false }: { code: number; day?: boolean; size?: number; live?: boolean }) {
-  const kind = kindOf(code);
-  const id = useId().replace(/:/g, "");
-  const wet = kind === "drizzle" || kind === "rain" || kind === "snow" || kind === "storm";
-  const cloudFill = kind === "storm" ? `url(#${id}-storm)` : wet ? `url(#${id}-wet)` : `url(#${id}-cloud)`;
-  const cloud = (d = CLOUD) => (
-    <g className={live ? "wx-drift" : undefined}>
-      <path d={d} fill="rgb(15 23 42 / 0.18)" transform="translate(0 1.6)" />
-      <path d={d} fill={cloudFill} />
-    </g>
-  );
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden className="shrink-0 overflow-visible">
-      <defs>
-        <radialGradient id={`${id}-sun`} cx="0.4" cy="0.35" r="0.75">
-          <stop offset="0" stopColor="#FFF4B0" />
-          <stop offset="0.55" stopColor="#FFD43B" />
-          <stop offset="1" stopColor="#FFA41B" />
-        </radialGradient>
-        <radialGradient id={`${id}-glow`}>
-          <stop offset="0.45" stopColor="#FFD43B" stopOpacity="0.45" />
-          <stop offset="1" stopColor="#FFD43B" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`${id}-moon`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="1" stopColor="#C7D2FE" />
-        </linearGradient>
-        <radialGradient id={`${id}-moonglow`}>
-          <stop offset="0.5" stopColor="#C7D2FE" stopOpacity="0.3" />
-          <stop offset="1" stopColor="#C7D2FE" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`${id}-cloud`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="1" stopColor="#D6E2F0" />
-        </linearGradient>
-        <linearGradient id={`${id}-wet`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#F1F5F9" />
-          <stop offset="1" stopColor="#A8B8CC" />
-        </linearGradient>
-        <linearGradient id={`${id}-storm`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#CBD5E1" />
-          <stop offset="1" stopColor="#64748B" />
-        </linearGradient>
-        <linearGradient id={`${id}-drop`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#BAE6FD" />
-          <stop offset="1" stopColor="#3B82F6" />
-        </linearGradient>
-        <linearGradient id={`${id}-bolt`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#FEF08A" />
-          <stop offset="1" stopColor="#F59E0B" />
-        </linearGradient>
-      </defs>
-      {kind === "clear" && (day ? <Sun id={id} cx={24} cy={24} r={9.5} live={live} /> : <Moon id={id} cx={22} cy={24} r={12} />)}
-      {kind === "partly" && (
-        <>
-          {day ? <Sun id={id} cx={18} cy={17} r={7.5} live={live} /> : <Moon id={id} cx={17} cy={16} r={9} />}
-          {cloud(SMALL_CLOUD)}
-        </>
-      )}
-      {kind === "cloudy" && (
-        <>
-          <path d={BACK_CLOUD} fill={`url(#${id}-wet)`} opacity={0.8} className={live ? "wx-drift-back" : undefined} />
-          {cloud()}
-        </>
-      )}
-      {kind === "fog" && (
-        <>
-          <path d={BACK_CLOUD} fill={`url(#${id}-cloud)`} opacity={0.6} transform="translate(-8 -2)" />
-          {[22, 29, 36].map((y, i) => (
-            <rect key={y} x={i === 1 ? 5 : 9} y={y} width={i === 1 ? 38 : 30} height={4} rx={2} fill="#fff" opacity={0.95 - i * 0.22} className={live ? "wx-drift" : undefined} style={{ animationDelay: `${i * -1.5}s` }} />
-          ))}
-        </>
-      )}
-      {(kind === "drizzle" || kind === "rain" || kind === "storm") && (
-        <g>
-          {(kind === "drizzle" ? [17, 27] : [14, 22, 30]).map((x, i) => (
-            <g key={x} transform={`translate(${x} 43)`}>
-              <path d={DROP} fill={`url(#${id}-drop)`} transform={kind === "drizzle" ? "scale(0.75)" : undefined} className={live ? "wx-fall" : undefined} style={{ animationDelay: `${i * 0.3}s` }} />
-            </g>
-          ))}
-        </g>
-      )}
-      {kind === "snow" && (
-        <g>
-          {[[15, 42.5, 2.6], [24, 44, 2.2], [33, 42.5, 2.6]].map(([x, y, r], i) => (
-            <g key={x} className={live ? "wx-snow" : undefined} style={{ animationDelay: `${i * 0.6}s` }}>
-              <Flake x={x} y={y} r={r} />
-            </g>
-          ))}
-        </g>
-      )}
-      {wet && kind !== "storm" && cloud()}
-      {kind === "storm" && (
-        <>
-          {cloud()}
-          <path d="M25 29h-5.5l3.2-8.5h6.3l-3 6h4.5l-8.5 13z" fill={`url(#${id}-bolt)`} stroke="#FFF7CC" strokeWidth={0.6} strokeLinejoin="round" className={live ? "wx-flash" : undefined} />
-        </>
-      )}
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/weather/${iconOf(kindOf(code), day)}.webp`} alt="" width={size} height={size} draggable={false} className={cn("block shrink-0", live && "wx-float")} style={{ width: size, height: size }} />
   );
 }
 
@@ -336,7 +210,7 @@ export function WeatherCard({ weather }: { weather: Weather }) {
         </div>
         <div className="flex flex-col items-end gap-2">
           <span key={`${head.code}${head.day}`} className="wx-in block transition-transform duration-300 hover:-rotate-6 hover:scale-110">
-            <SkyIcon code={head.code} day={head.day} size={84} live />
+            <SkyIcon code={head.code} day={head.day} size={116} live />
           </span>
           {(pinned || picked > 0) && (
             <button
@@ -381,13 +255,13 @@ export function WeatherCard({ weather }: { weather: Weather }) {
                       style={{ width: COLUMN, animationDelay: `${Math.min(i, 12) * 30}ms` }}
                     >
                       <span className="text-caption text-white/80">{i === 0 && picked === 0 ? t("Maint.") : hourLabel(s.hour.time)}</span>
-                      <span className={cn("transition-transform duration-200", focus?.time === s.hour.time && "scale-125")}><SkyIcon code={s.hour.code} day={s.hour.day} size={30} live={focus?.time === s.hour.time} /></span>
+                      <span className={cn("transition-transform duration-200", focus?.time === s.hour.time && "scale-125")}><SkyIcon code={s.hour.code} day={s.hour.day} size={36} live={focus?.time === s.hour.time} /></span>
                       <span className={cn("h-3.5 text-[11px] font-medium leading-none text-sky-200 tabular-nums", (s.hour.rain ?? 0) < 20 && "invisible")}>{s.hour.rain ?? 0} %</span>
                     </button>
                   ) : (
                     <div key={i} className="wx-rise flex flex-col items-center gap-1 pb-1 pt-1.5" style={{ width: COLUMN, animationDelay: `${Math.min(i, 12) * 30}ms` }}>
                       <span className="text-caption text-white/80 tabular-nums">{clockLabel(s.mark.time)}</span>
-                      {s.mark.rise ? <Sunrise size={22} className="my-0.5 text-amber-200" aria-hidden /> : <Sunset size={22} className="my-0.5 text-orange-200" aria-hidden />}
+                      {s.mark.rise ? <Sunrise size={22} className="my-[7px] text-amber-200" aria-hidden /> : <Sunset size={22} className="my-[7px] text-orange-200" aria-hidden />}
                       <span className="h-3.5 text-[11px] leading-none text-white/70">{s.mark.rise ? t("Lever") : t("Coucher")}</span>
                     </div>
                   ),
@@ -437,7 +311,7 @@ export function WeatherCard({ weather }: { weather: Weather }) {
             className={cn("group grid w-full grid-cols-[5.75rem_1.75rem_2.5rem_2rem_1fr_2rem] items-center gap-2 px-3 py-1.5 text-left text-body tabular-nums transition-colors hover:bg-white/10 active:bg-white/20", picked === i && "bg-white/15")}
           >
             <span className="truncate font-medium">{dayLabel(d.date, today)}</span>
-            <span className="transition-transform duration-200 group-hover:scale-125"><SkyIcon code={d.code} size={27} live={picked === i} /></span>
+            <span className="transition-transform duration-200 group-hover:scale-125"><SkyIcon code={d.code} size={32} live={picked === i} /></span>
             <span className={cn("text-[11px] font-medium text-sky-200", (d.rain ?? 0) < 20 && "invisible")}>{d.rain ?? 0} %</span>
             <span className="text-right text-white/65">{deg(d.min)}</span>
             <span className="relative h-1.5 rounded-full bg-black/20">

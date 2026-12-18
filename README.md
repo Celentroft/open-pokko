@@ -143,7 +143,7 @@ npm run build
 npm run smoke
 ```
 
-Chat interface adapted from [Beautiful UI](https://www.beautifului.dev) (MIT, see `web/components/beautiful-ui/LICENSE`), on [shadcn/ui](https://ui.shadcn.com). Service logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT).
+Chat interface adapted from [Beautiful UI](https://www.beautifului.dev) (MIT, see `web/components/beautiful-ui/LICENSE`), on [shadcn/ui](https://ui.shadcn.com). Service logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT). Moon imagery from [NASA's Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4720).
 
 ## License
 
