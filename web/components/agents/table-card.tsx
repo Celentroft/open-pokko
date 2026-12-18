@@ -95,7 +95,7 @@ export function TableCard({ table }: { table: TableData }) {
         </Tip>
       </div>
       {searchable && (
-        <label className="mt-2 flex h-8 items-center gap-2 rounded-control border border-border px-2.5 text-caption text-ink-3 focus-within:border-border-strong">
+        <label className="mt-2 flex h-8 touch:h-10 items-center gap-2 rounded-control border border-border px-2.5 text-caption text-ink-3 focus-within:border-border-strong">
           <Search size={14} aria-hidden />
           <input value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} placeholder={t("Chercher dans le tableau")} aria-label={t("Chercher dans le tableau")} className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-ink-3" />
         </label>
@@ -105,8 +105,8 @@ export function TableCard({ table }: { table: TableData }) {
           <thead>
             <tr>
               {columns.map((name, c) => (
-                <th key={c} onPointerEnter={() => setHoverColumn(c)} onPointerLeave={() => setHoverColumn(null)} aria-sort={sort?.column === c ? (sort.descending ? "descending" : "ascending") : "none"} className={cn("transition-colors", numeric[c] && "text-right", hoverColumn === c && "bg-muted/60")}>
-                  <button type="button" onClick={() => order(c)} className={cn("inline-flex items-center gap-1 rounded-control transition-transform hover:text-foreground active:scale-95", numeric[c] && "flex-row-reverse")}>
+                <th key={c} onPointerEnter={(e) => e.pointerType === "mouse" && setHoverColumn(c)} onPointerLeave={() => setHoverColumn(null)} aria-sort={sort?.column === c ? (sort.descending ? "descending" : "ascending") : "none"} className={cn("transition-colors", numeric[c] && "text-right", hoverColumn === c && "bg-muted/60")}>
+                  <button type="button" onClick={() => order(c)} className={cn("tap inline-flex items-center gap-1 rounded-control transition-transform hover:text-foreground active:scale-95", numeric[c] && "flex-row-reverse")}>
                     {name}
                     {sort?.column === c && <span key={String(sort.descending)} className="wx-in inline-flex">{sort.descending ? <ArrowDown size={12} aria-hidden /> : <ArrowUp size={12} aria-hidden />}</span>}
                   </button>
@@ -122,7 +122,7 @@ export function TableCard({ table }: { table: TableData }) {
                   const color = tone(cell);
                   const amount = peaks[c] ? numberOf(cell) : null;
                   return (
-                    <td key={c} onPointerEnter={() => setHoverColumn(c)} onPointerLeave={() => setHoverColumn(null)} className={cn("relative transition-colors", numeric[c] && "text-right tabular-nums", color ?? undefined, hoverColumn === c && "bg-muted/40")}>
+                    <td key={c} onPointerEnter={(e) => e.pointerType === "mouse" && setHoverColumn(c)} onPointerLeave={() => setHoverColumn(null)} className={cn("relative transition-colors", numeric[c] && "text-right tabular-nums", color ?? undefined, hoverColumn === c && "bg-muted/40")}>
                       {amount !== null && amount > 0 && (
                         <span aria-hidden className="table-bar pointer-events-none absolute bottom-1 left-1 h-[3px] rounded-full bg-[color-mix(in_oklab,var(--chart-1)_70%,transparent)]" style={{ width: `calc(${(amount / peaks[c]) * 100}% - 8px)`, animationDelay: `${120 + r * 28}ms` }} />
                       )}

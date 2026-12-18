@@ -99,7 +99,7 @@ function useCopied() {
 function CopyLink({ url, className }: { url: string; className?: string }) {
   const [copied, copy] = useCopied();
   return (
-    <button type="button" onClick={() => copy(url)} aria-label={copied ? t("Lien copié") : t("Copier le lien")} title={copied ? t("Lien copié") : t("Copier le lien")} className={cn("grid size-7 shrink-0 place-items-center rounded-full text-ink-3 transition-colors hover:bg-hover-2 hover:text-ink", className)}>
+    <button type="button" onClick={() => copy(url)} aria-label={copied ? t("Lien copié") : t("Copier le lien")} title={copied ? t("Lien copié") : t("Copier le lien")} className={cn("tap grid size-7 shrink-0 place-items-center rounded-full text-ink-3 transition-colors hover:bg-hover-2 hover:text-ink", className)}>
       {copied ? <Check size={14} className="wx-in text-success" /> : <Link2 size={14} />}
     </button>
   );
@@ -133,7 +133,7 @@ export function SearchCard({ search, read }: { search: { query: string; results:
                 type="button"
                 aria-pressed={site === h}
                 onClick={() => (setSite(h), setOpened(null))}
-                className={cn("flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2 text-micro transition-colors", site === h ? "border-transparent bg-foreground text-background" : "border-border text-ink-2 hover:bg-accent")}
+                className={cn("tap flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2 text-micro transition-colors", site === h ? "border-transparent bg-foreground text-background" : "border-border text-ink-2 hover:bg-accent")}
               >
                 {h ? <><SiteMark url={`https://${h}`} size={13} />{h}</> : t("Tous")}
               </button>
@@ -165,7 +165,7 @@ export function SearchCard({ search, read }: { search: { query: string; results:
                     <ArrowUpRight size={14} className="mt-0.5 shrink-0 text-ink-3 opacity-0 transition-[opacity,transform] group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5 group-hover/link:opacity-100" aria-hidden />
                   </a>
                   {r.excerpt && (
-                    <button type="button" onClick={() => setOpened(open ? null : i)} aria-expanded={open} className="mt-0.5 block w-full text-left">
+                    <button type="button" onClick={() => setOpened(open ? null : i)} aria-expanded={open} className="mt-0.5 block w-full text-left touch:py-1.5">
                       <span className={cn("block text-caption leading-relaxed text-ink-2", !open && "line-clamp-1")}>{r.excerpt}</span>
                     </button>
                   )}
@@ -237,7 +237,7 @@ export function PageCard({ page }: { page: Page }) {
         </div>
       )}
       <div className="flex items-center gap-1 border-t border-border px-2 py-1.5">
-        <a href={page.url} target="_blank" rel="noreferrer" className="flex h-7 items-center gap-1 rounded-full px-2.5 text-caption font-medium transition-colors hover:bg-accent">
+        <a href={page.url} target="_blank" rel="noreferrer" className="tap flex h-7 items-center gap-1 rounded-full px-2.5 text-caption font-medium transition-colors hover:bg-accent">
           {t("Ouvrir la page")} <ArrowUpRight size={13} className="transition-transform group-hover/page:-translate-y-0.5 group-hover/page:translate-x-0.5" aria-hidden />
         </a>
         <CopyLink url={page.url} className="ml-auto" />

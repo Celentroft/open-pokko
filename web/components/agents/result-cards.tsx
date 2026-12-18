@@ -56,7 +56,7 @@ function Actions({ items }: { items: MenuItem[] }) {
             key={i}
             type="button"
             onClick={a.onSelect}
-            className={cn("card-rise inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-surface px-2.5 py-1 text-caption font-medium transition-[background-color,transform] hover:bg-accent active:scale-95", a.danger && "text-destructive")}
+            className={cn("tap card-rise inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-surface px-2.5 py-1 text-caption font-medium transition-[background-color,transform] hover:bg-accent active:scale-95", a.danger && "text-destructive")}
             style={{ animationDelay: `${i * 40}ms` }}
           >
             {Icon && <Icon size={12} aria-hidden />}
@@ -108,7 +108,7 @@ function Head({ title, detail, chips, active, onChip }: { title: string; detail?
         <div className="flex flex-wrap gap-1.5">
           {chips.map((c, i) => {
             const on = !!c.id && active === c.id;
-            const look = cn("whitespace-nowrap rounded-full px-2 py-0.5 text-micro font-medium transition-[background-color,color,box-shadow,transform]", on ? "bg-foreground text-background" : c.hot ? "bg-accent-tint text-brand-text" : "bg-muted text-ink-2");
+            const look = cn("tap whitespace-nowrap rounded-full px-2 py-0.5 text-micro font-medium transition-[background-color,color,box-shadow,transform]", on ? "bg-foreground text-background" : c.hot ? "bg-accent-tint text-brand-text" : "bg-muted text-ink-2");
             return c.id && onChip ? (
               <button key={i} type="button" aria-pressed={on} onClick={() => onChip(c.id)} className={cn(look, "hover:ring-1 hover:ring-border-strong active:scale-95")}>{c.text}</button>
             ) : (
@@ -126,7 +126,7 @@ function Suggestions({ items, onPick }: { items: string[]; onPick?: (text: strin
   return (
     <div className="flex flex-wrap gap-2 border-t border-border px-4 py-2.5">
       {items.map((text) => (
-        <button key={text} type="button" onClick={() => onPick(text)} className="rounded-full border border-border-strong px-3 py-1 text-caption font-medium transition-transform hover:bg-accent active:scale-95">{text}</button>
+        <button key={text} type="button" onClick={() => onPick(text)} className="tap rounded-full border border-border-strong px-3 py-1 text-caption font-medium transition-transform hover:bg-accent active:scale-95">{text}</button>
       ))}
     </div>
   );
@@ -157,7 +157,7 @@ function Mail({ mail, index, open, onToggle, onMenu, actions }: { mail: MailItem
         <span className="row-span-2 flex flex-col items-end gap-1 whitespace-nowrap text-caption text-ink-3">
           <span className="flex items-center gap-1">
             {when(mail.date)}
-            <ChevronDown size={12} className={cn("transition-transform duration-300", open ? "rotate-180" : "opacity-0 group-hover:opacity-100")} aria-hidden />
+            <ChevronDown size={12} className={cn("transition-transform duration-300", open ? "rotate-180" : "mouse:opacity-0 mouse:group-hover:opacity-100")} aria-hidden />
           </span>
           <span className="flex gap-1">
             {mail.code && <span className="rounded-[6px] bg-[color-mix(in_oklab,var(--chart-1)_28%,transparent)] px-1.5 font-mono text-micro tracking-wider text-foreground">{mail.code}</span>}
@@ -225,7 +225,7 @@ export function MailCard({ mails, onPick }: { mails: Mails; onPick?: (text: stri
         const open = !!filter || !closed[g.id];
         return (
           <section key={`${filter}${g.id}`} className="border-t border-border py-1">
-            <button type="button" onClick={() => setClosed({ ...closed, [g.id]: !closed[g.id] })} aria-expanded={open} className="flex w-full items-center gap-2 px-4 pb-1 pt-2 text-micro font-semibold uppercase tracking-wide text-ink-3 transition-colors hover:text-foreground">
+            <button type="button" onClick={() => setClosed({ ...closed, [g.id]: !closed[g.id] })} aria-expanded={open} className="flex w-full items-center gap-2 px-4 pb-1 pt-2 touch:py-2.5 text-micro font-semibold uppercase tracking-wide text-ink-3 transition-colors hover:text-foreground">
               {g.label} <span className="font-medium normal-case tracking-normal">· {count(g.id, items)}</span>
               <ChevronDown size={13} className={cn("ml-auto transition-transform duration-300", !open && "-rotate-90")} aria-hidden />
             </button>
@@ -359,7 +359,7 @@ function Day({ day, events, full, onMenu, opened, onOpen, actions }: { day: numb
                     className="group my-1 flex w-full items-center rounded-[10px] border border-dashed border-border-strong px-3 py-1.5 text-left text-caption text-ink-3 transition-colors hover:border-solid hover:bg-accent/40"
                   >
                     {t("Libre · {0}", duration(row.to - row.from))}
-                    <span className="ml-auto inline-flex items-center gap-1 font-medium text-foreground opacity-0 transition-opacity group-hover:opacity-100"><Plus size={12} aria-hidden />{t("Bloquer")}</span>
+                    <span className="ml-auto inline-flex items-center gap-1 font-medium text-foreground transition-opacity mouse:opacity-0 mouse:group-hover:opacity-100"><Plus size={12} aria-hidden />{t("Bloquer")}</span>
                   </button>
                   <Expand open={opened === `free${row.from}`}>{opened === `free${row.from}` && <div className="pb-1"><Actions items={actions({ free: { from: row.from, to: row.to } })} /></div>}</Expand>
                 </div>
@@ -400,10 +400,10 @@ function EventRow({ event, now, open, onToggle, onMenu, actions }: { event: Time
         >
           {/* Le temps déjà passé d'un rendez-vous en cours. */}
           {live && <span aria-hidden className="absolute inset-y-0 left-0 bg-[color-mix(in_oklab,var(--c)_14%,transparent)] transition-[width] duration-1000" style={{ width: `${progress}%` }} />}
-          <div className="relative flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate font-semibold">{event.title}</span>
+          <div className="relative flex items-center gap-2 max-sm:flex-wrap max-sm:gap-y-1 max-sm:pr-5">
+            <span className="min-w-0 flex-1 truncate font-semibold max-sm:basis-full">{event.title}</span>
             {live && <span className="shrink-0 rounded-full bg-[var(--c)] px-2 py-0.5 text-micro font-semibold text-black">{t("En cours · reste {0}", duration(event.to - now))}</span>}
-            <ChevronDown size={13} className={cn("shrink-0 text-ink-3 transition-transform duration-300", open ? "rotate-180" : "opacity-0 group-hover:opacity-100")} aria-hidden />
+            <ChevronDown size={13} className={cn("shrink-0 text-ink-3 max-sm:absolute max-sm:right-0 max-sm:top-1 transition-transform duration-300", open ? "rotate-180" : "mouse:opacity-0 mouse:group-hover:opacity-100")} aria-hidden />
           </div>
           <div className="relative text-caption text-ink-2">
             {clock(event.from)} – {clock(event.to)} · {duration(event.to - event.from)}

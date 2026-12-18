@@ -246,7 +246,7 @@ export function WeatherCard({ weather }: { weather: Weather }) {
                       key={i}
                       type="button"
                       onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(s.hour)}
-                      onFocus={() => setHovered(s.hour)}
+                      onFocus={(e) => e.currentTarget.matches(":focus-visible") && setHovered(s.hour)}
                       onBlur={() => setHovered(null)}
                       onClick={() => setPinned(pinned?.time === s.hour.time ? null : s.hour)}
                       aria-pressed={pinned?.time === s.hour.time}
@@ -308,7 +308,7 @@ export function WeatherCard({ weather }: { weather: Weather }) {
             type="button"
             onClick={() => pick(i)}
             aria-pressed={picked === i}
-            className={cn("group grid w-full grid-cols-[5.75rem_1.75rem_2.5rem_2rem_1fr_2rem] items-center gap-2 px-3 py-1.5 text-left text-body tabular-nums transition-colors hover:bg-white/10 active:bg-white/20", picked === i && "bg-white/15")}
+            className={cn("group grid w-full grid-cols-[5.75rem_1.75rem_2.5rem_2rem_1fr_2rem] items-center gap-2 px-3 max-sm:grid-cols-[5.25rem_2rem_2.1rem_1.5rem_1fr_1.6rem] max-sm:gap-1.5 max-sm:py-2 py-1.5 text-left text-body tabular-nums transition-colors hover:bg-white/10 active:bg-white/20", picked === i && "bg-white/15")}
           >
             <span className="truncate font-medium">{dayLabel(d.date, today)}</span>
             <span className="transition-transform duration-200 group-hover:scale-125"><SkyIcon code={d.code} size={32} live={picked === i} /></span>

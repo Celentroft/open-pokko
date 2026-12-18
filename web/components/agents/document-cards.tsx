@@ -65,7 +65,7 @@ export function PassagesCard({ passages }: { passages: { query: string; items: P
               <div className="group flex items-start gap-3 px-4 py-2.5">
                 <DocIcon kind={p.kind} />
                 <div className="min-w-0 flex-1">
-                  <button type="button" onClick={() => openDocument(p.id, p.page, passages.query)} className="flex w-full min-w-0 items-center gap-2 text-left">
+                  <button type="button" onClick={() => openDocument(p.id, p.page, passages.query)} className="tap flex w-full min-w-0 items-center gap-2 text-left">
                     <span className="min-w-0 truncate font-medium group-hover:underline">{p.name}</span>
                     {place && <span className="shrink-0 rounded-full bg-muted px-1.5 text-micro tabular-nums text-ink-2">{place}</span>}
                     <span className="ml-auto shrink-0"><Fit share={p.share} /></span>
@@ -116,7 +116,7 @@ export function ReadingCard({ reading }: { reading: Doc & { from: number; to: nu
         </span>
         <BookOpen size={16} className="shrink-0 text-ink-3 transition-transform group-hover:scale-110" aria-hidden />
       </button>
-      <div className="mt-3 flex h-7 items-end gap-[2px]" onPointerLeave={() => setHover(null)} role="group" aria-label={t("Pages")}>
+      <div className="mt-3 flex h-7 touch:h-10 items-stretch" onPointerLeave={() => setHover(null)} role="group" aria-label={t("Pages")}>
         {Array.from({ length: cells }, (_, i) => (
           <button
             key={i}
@@ -126,9 +126,14 @@ export function ReadingCard({ reading }: { reading: Doc & { from: number; to: nu
             onBlur={() => setHover(null)}
             onClick={() => openDocument(reading.id, pageOf(i))}
             aria-label={placeIn(reading, pageOf(i)) || t("Page {0}", pageOf(i))}
-            className={cn("bar-up min-w-0 flex-1 rounded-[2px] transition-[height,background-color] duration-200", read(i) ? "bg-brand" : "bg-border-strong hover:bg-ink-3", hover === i ? "h-7" : read(i) ? "h-5" : "h-3")}
-            style={{ animationDelay: `${i * 8}ms` }}
-          />
+            className="flex min-w-0 flex-1 items-end px-px"
+          >
+            {/* Toute la hauteur se touche, même sous une petite barre. */}
+            <span
+              className={cn("bar-up w-full rounded-[2px] transition-[height,background-color] duration-200", read(i) ? "bg-brand" : hover === i ? "bg-ink-3" : "bg-border-strong", hover === i ? "h-7" : read(i) ? "h-5" : "h-3")}
+              style={{ animationDelay: `${i * 8}ms` }}
+            />
+          </button>
         ))}
       </div>
       <p className="mt-1.5 h-4 text-micro tabular-nums text-ink-3">{shown !== null ? t("Ouvrir {0}", placeIn(reading, shown) || t("Page {0}", shown)) : t("Touche une page pour l'ouvrir")}</p>

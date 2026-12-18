@@ -169,7 +169,7 @@ export function FileCard({ file }: { file: { id: string; name: string; size: num
             <iframe title={file.name} sandbox="" tabIndex={-1} srcDoc={`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${THUMB_POLICY}">${text}`} className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-[0.25] border-0 bg-white" />
           )}
           <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-surface to-transparent" />
-          <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-micro font-medium text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">
+          <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-micro font-medium text-white backdrop-blur-sm transition-opacity mouse:opacity-0 mouse:group-hover:opacity-100">
             {page ? t("Ouvrir") : t("Aperçu")}
           </span>
         </button>

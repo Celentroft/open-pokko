@@ -76,7 +76,7 @@ export function ChartCard({ chart }: { chart: Chart }) {
                 const name = shape === "bars" ? t("Barres") : shape === "line" ? t("Courbe") : t("Aires");
                 return (
                   <Tip key={shape} label={name}>
-                    <button type="button" role="radio" aria-checked={type === shape} aria-label={name} onClick={() => setType(shape)} className={cn("grid size-7 place-items-center rounded-[7px] transition-[background-color,color,transform] active:scale-90", type === shape ? "bg-surface text-foreground shadow-sm" : "text-ink-3 hover:text-foreground")}>
+                    <button type="button" role="radio" aria-checked={type === shape} aria-label={name} onClick={() => setType(shape)} className={cn("tap grid size-7 touch:w-9 place-items-center rounded-[7px] transition-[background-color,color,transform] active:scale-90", type === shape ? "bg-surface text-foreground shadow-sm" : "text-ink-3 hover:text-foreground")}>
                       <Icon size={15} />
                     </button>
                   </Tip>
@@ -98,7 +98,7 @@ export function ChartCard({ chart }: { chart: Chart }) {
         <ul className="mt-1 flex flex-wrap gap-x-1 gap-y-0.5">
           {series.map((s, i) => (
             <li key={i}>
-              <button type="button" aria-pressed={!hidden.includes(i)} onClick={() => toggle(i)} className={cn("flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-caption transition-opacity hover:bg-muted", hidden.includes(i) ? "text-ink-3 line-through opacity-60" : "text-muted-foreground")}>
+              <button type="button" aria-pressed={!hidden.includes(i)} onClick={() => toggle(i)} className={cn("tap flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-caption transition-opacity hover:bg-muted", hidden.includes(i) ? "text-ink-3 line-through opacity-60" : "text-muted-foreground")}>
                 <span className="size-2.5 rounded-[3px]" style={{ background: COLORS[i] }} aria-hidden /> {s.name}
               </button>
             </li>
@@ -136,6 +136,15 @@ function Plot({ chart, hidden, range, setRange, full }: Shared & { range: [numbe
     watch.observe(box.current);
     return () => watch.disconnect();
   }, []);
+
+  // Au doigt, la valeur reste affichée une fois le doigt levé : toucher ailleurs l'efface.
+  const reading = hover !== null;
+  useEffect(() => {
+    if (!reading) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setAt(null); };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [reading]);
 
   const from = range ? range[0] : 0;
   const labels = chart.labels.slice(from, range ? range[1] + 1 : undefined);
@@ -190,7 +199,7 @@ function Plot({ chart, hidden, range, setRange, full }: Shared & { range: [numbe
   const heroValue = useTween(value);
 
   return (
-    <div ref={box} className="relative mt-2" onPointerLeave={() => { setAt(null); stop(); }}>
+    <div ref={box} className="relative mt-2" onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); stop(); }}>
       {one && line.length > 0 && (
         <div className="mb-1 flex flex-wrap items-baseline gap-x-2.5">
           <span className="text-title font-semibold tabular-nums">{full(Number(heroValue.toPrecision(12)) === value ? value : Math.round(heroValue * 100) / 100)}</span>
@@ -212,7 +221,11 @@ function Plot({ chart, hidden, range, setRange, full }: Shared & { range: [numbe
         aria-label={title}
         className="block select-none"
         style={{ touchAction: "pan-y" }}
-        onPointerDown={zoomable ? (e) => { if (e.button === 0) setDrag([index(e), index(e)]); } : undefined}
+        onPointerDown={(e) => {
+          // Au doigt, glisser lit les valeurs ; à la souris, glisser zoome.
+          if (e.pointerType !== "mouse") setAt(index(e));
+          else if (zoomable && e.button === 0) setDrag([index(e), index(e)]);
+        }}
         onPointerMove={(e) => { const i = index(e); setAt(i); if (drag) setDrag([drag[0], i]); }}
         onPointerUp={finish}
         onPointerCancel={stop}
@@ -270,7 +283,7 @@ function Plot({ chart, hidden, range, setRange, full }: Shared & { range: [numbe
           <rect key={i} x={left + i * band} y={0} width={band} height={HEIGHT} fill="transparent" tabIndex={0} aria-label={`${label} : ${shown.map((s) => `${series[s.color].name} ${full(s.values[i])}`).join(", ")}`} onFocus={() => setAt(i)} onBlur={() => setAt(null)} className="outline-none" />
         ))}
       </svg>
-      {zoomable && !range && <p className="mt-0.5 text-micro text-ink-3">{t("Glisse sur le graphique pour zoomer")}</p>}
+      {zoomable && !range && <p className="mt-0.5 text-micro text-ink-3"><span className="touch:hidden">{t("Glisse sur le graphique pour zoomer")}</span><span className="mouse:hidden">{t("Glisse le doigt pour lire les valeurs")}</span></p>}
       {at !== null && !drag && (
         <div role="presentation" className="pointer-events-none absolute top-0 z-10 rounded-control bg-surface px-3 py-2 text-caption shadow-raised" style={x(at) > width / 2 ? { right: width - x(at) + 14 } : { left: x(at) + 14 }}>
           <p className="max-w-52 text-ink-3">{labels[at]}</p>
@@ -311,7 +324,7 @@ function Donut({ chart, hidden, toggle, full }: Shared & { toggle: (i: number) =
   const gap = visible > 1 ? 0.025 : 0;
 
   return (
-    <div className="mt-2 flex flex-wrap items-center justify-center gap-x-8 gap-y-3" onPointerLeave={() => setAt(null)}>
+    <div className="mt-2 flex flex-wrap items-center justify-center gap-x-8 gap-y-3" onPointerLeave={(e) => e.pointerType === "mouse" && setAt(null)}>
       <div className="relative shrink-0" style={{ width: SIZE, height: SIZE }}>
         <svg width={SIZE} height={SIZE} role="img" aria-label={chart.title} key={hidden.join(",")}>
           {parts.map((p, n) => p && (
@@ -339,7 +352,7 @@ function Donut({ chart, hidden, toggle, full }: Shared & { toggle: (i: number) =
       <ul className="min-w-44 max-w-full flex-1 sm:max-w-72">
         {labels.map((label, i) => (
           <li key={i}>
-            <button type="button" aria-pressed={!hidden.includes(i)} onClick={() => toggle(i)} onPointerEnter={() => !hidden.includes(i) && setAt(i)} className={cn("flex w-full items-center gap-2 rounded-control px-1.5 py-1 text-left text-caption transition-opacity hover:bg-muted", hidden.includes(i) && "line-through opacity-50")}>
+            <button type="button" aria-pressed={!hidden.includes(i)} onClick={() => toggle(i)} onPointerEnter={() => !hidden.includes(i) && setAt(i)} className={cn("flex w-full items-center gap-2 rounded-control px-1.5 py-1 touch:py-2 text-left text-caption transition-opacity hover:bg-muted", hidden.includes(i) && "line-through opacity-50")}>
               <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: COLORS[i % COLORS.length] }} aria-hidden />
               <span className="min-w-0 flex-1 truncate">{label}</span>
               <span className="tabular-nums text-muted-foreground">{hidden.includes(i) ? "" : percent(values[i])}</span>

@@ -3,6 +3,9 @@
 
 /* `dark:` suit la classe posée par lib/theme.ts, pas seulement la préférence système. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* Souris ou doigt : ce qui n'apparaît qu'au survol doit rester visible au doigt. */
+@custom-variant mouse (@media (hover: hover));
+@custom-variant touch (@media (hover: none));
 
 /* ── Couleurs ─────────────────────────────────────────────
  * Interface quasi monochrome : seuls les Poks apportent de la couleur.
@@ -507,6 +510,12 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
 .table-bar { transform-origin: left center; animation: table-bar 600ms var(--ease-out) both; }
 @keyframes bar-up { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .bar-up { transform-origin: bottom; animation: bar-up 500ms var(--ease-out) both; }
+
+/* Un petit bouton garde sa taille, mais se touche plus large au doigt. */
+@media (pointer: coarse) {
+  .tap { position: relative; }
+  .tap::after { content: ""; position: absolute; inset: -8px -4px; }
+}
 
 /* ── Mouvement réduit : partout ────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
