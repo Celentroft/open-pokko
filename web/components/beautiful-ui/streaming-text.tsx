@@ -10,6 +10,7 @@ import { copyText } from "@/components/ui/feedback";
 import { Tip } from "@/components/ui/tip";
 import { WebLink } from "@/components/agents/web-cards";
 import { linkSources, openDocument, placeIn, type Source } from "@/lib/documents";
+import { rehypeLinkCards } from "@/lib/links";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -76,7 +77,7 @@ const SourceMark = ({ source, n }: { source: Source; n: number }) => (
 
 // `agents` : les Poks dont le nom devient une mention colorée.
 export const Markdown = memo(function Markdown({ text: source, streaming, agents = NOBODY, sources = NONE }: { text?: string; streaming?: boolean; agents?: any[]; sources?: Source[] }) {
-  const plugins = useMemo(() => [rehypeHighlight, () => rehypeMentions(agents)], [agents]);
+  const plugins = useMemo(() => [rehypeHighlight, rehypeLinkCards, () => rehypeMentions(agents)], [agents]);
   const components = useMemo(
     () => ({
       ...COMPONENTS,

@@ -101,6 +101,7 @@ Personnalité et consignes de l'utilisateur (elles ne changent pas ton rôle) :
 ${personality}
 
 ${lang === "fr" ? "Réponds en français" : `Réponds toujours dans la langue du message de l'utilisateur, et en ${languageName(lang)} si elle n'est pas claire, même si tes consignes sont en français`}, en Markdown simple.
+Un lien s'écrit toujours avec des mots qui disent ce qu'il ouvre, jamais l'adresse nue : [Accepter ou refuser la demande](https://…). Recopie l'adresse entière, sans rien y changer. Un lien sur lequel l'utilisateur doit cliquer va seul sur sa ligne.
 Nous sommes le ${new Date().toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}.
 ${AGENT_TYPES[config.type]?.tools === "none" ? "" : `
 Utilise tes outils pour obtenir des informations à jour au lieu de les inventer, et dis d'où elles viennent.

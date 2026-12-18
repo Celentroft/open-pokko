@@ -5,7 +5,7 @@ import { HoverCard as HoverCardPrimitive } from "radix-ui";
 import { ArrowUpRight, BookOpenCheck, Check, ChevronDown, Clock, Link2, ListTree } from "lucide-react";
 import { copyText } from "@/components/ui/feedback";
 import { language, t } from "@/lib/i18n";
-import { destination, isBareLink, shortLink } from "@/lib/links";
+import { destination, isBareLink, knownSite, shortLink } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 // Ce que montrent d'eux-mêmes les outils web (lib/server/web.ts) : les résultats de web_search,
@@ -34,9 +34,10 @@ const pathOf = (url: string) => {
 // Le site en pastille : son icône, servie par Open-Pokko (/api/favicon), sinon son initiale
 // sur une couleur tirée de son nom (toujours la même pour un site).
 const HUES = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
-export function SiteMark({ url, size = 30 }: { url: string; size?: number }) {
-  const host = hostOf(url);
-  const [icon, setIcon] = useState<"loading" | "ok" | "none">("loading");
+// `safe` : affichée sans que personne n'ait rien demandé, elle ne charge que l'icône d'un site connu.
+export function SiteMark({ url, size = 30, safe }: { url: string; size?: number; safe?: boolean }) {
+  const host = safe ? (knownSite(url) ?? hostOf(url)) : hostOf(url);
+  const [icon, setIcon] = useState<"loading" | "ok" | "none">(safe && !knownSite(url) ? "none" : "loading");
   const name = host.split(".").at(-2) ?? host;
   let hash = 0;
   for (const c of host) hash = (hash * 31 + c.charCodeAt(0)) | 0;
@@ -250,29 +251,40 @@ export function PageCard({ page }: { page: Page }) {
 // Les titres connus des pages d'une réponse (résultats, pages lues), pour l'aperçu de ses liens.
 export const LinkTitles = createContext<Map<string, string>>(new Map());
 
+const clip = (path: string) => (path.length > 24 ? `${path.slice(0, 23)}…` : path);
+
+// Un lien seul sur sa ligne : ce qu'il ouvre, le site où il mène, et toute la carte se clique.
+function LinkCard({ href, title }: { href: string; title?: string }) {
+  const { host, rest } = shortLink(href);
+  return (
+    <span className="link-card">
+      <a href={href} target="_blank" rel="noreferrer" title={destination(href)}>
+        <SiteMark key={knownSite(href) ?? host} url={destination(href)} size={34} safe />
+        <span className="link-card-text">
+          <span className="link-card-title">{title || host}</span>
+          <span className="link-card-site">{title ? host : rest || t("Ouvrir")}</span>
+        </span>
+        <ArrowUpRight size={16} className="link-card-arrow" aria-hidden />
+      </a>
+      <CopyLink url={href} className="link-card-copy" />
+    </span>
+  );
+}
+
 // Un lien d'une réponse : au survol, une petite fiche (site, titre s'il est connu, chemin, copier).
-export function WebLink({ href, children, ...props }: { href?: string; children?: React.ReactNode; [key: string]: any }) {
+export function WebLink({ href, children, "data-card": card, ...props }: { "data-card"?: string; href?: string; children?: React.ReactNode; [key: string]: any }) {
   const titles = useContext(LinkTitles);
   const [copied, copy] = useCopied();
   if (!href || !/^https?:\/\//i.test(href)) return <a href={href} {...props} target="_blank" rel="noreferrer">{children}</a>;
   const real = destination(href);
   const title = titles.get(href) ?? titles.get(href.replace(/\/$/, "")) ?? titles.get(real);
-  // Une adresse nue devient une pastille d'une ligne. Pas d'icône du site ici : la charger sans que
-  // personne ne survole le lien laisserait une réponse contacter un serveur tiers.
   const label = Array.isArray(children) ? children.join("") : children;
   const short = typeof label === "string" && isBareLink(label) ? shortLink(href) : null;
+  if (card) return <LinkCard href={href} title={card === "auto" ? title : card} />;
   return (
     <HoverCardPrimitive.Root openDelay={250} closeDelay={120}>
       <HoverCardPrimitive.Trigger asChild>
-        {short ? (
-          <a href={href} {...props} target="_blank" rel="noreferrer" className="link-chip">
-            <Link2 size={13} aria-hidden />
-            <span className="link-chip-host">{short.host}</span>
-            {short.rest && <span className="link-chip-rest">{short.rest}</span>}
-          </a>
-        ) : (
-          <a href={href} {...props} target="_blank" rel="noreferrer">{children}</a>
-        )}
+        <a href={href} {...props} target="_blank" rel="noreferrer">{short ? <>{short.host}{clip(short.rest)}</> : children}</a>
       </HoverCardPrimitive.Trigger>
       <HoverCardPrimitive.Portal>
         <HoverCardPrimitive.Content side="top" sideOffset={6} collisionPadding={12} className="z-50 w-72 rounded-card border border-border bg-popover p-3 text-popover-foreground shadow-raised data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">

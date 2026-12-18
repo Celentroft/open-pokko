@@ -418,13 +418,17 @@ input[type="range"].range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 
 .markdown strong { font-weight: 600; }
 .markdown a { color: inherit; text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
 .markdown a:hover { text-decoration-color: currentColor; }
-/* Une adresse écrite telle quelle : une ligne, le site en entier, la suite coupée s'il le faut. */
-.markdown a.link-chip { display: inline-flex; align-items: center; max-width: min(100%, 24rem); height: 24px; padding: 0 9px 0 7px; border-radius: 999px; background: var(--muted); font-size: 13px; line-height: 1; text-decoration: none; vertical-align: middle; transition: background-color 120ms; }
-.markdown a.link-chip:hover { background: var(--active); }
-.link-chip > svg { flex: none; margin-right: 5px; color: var(--ink-3); }
-.link-chip-host, .link-chip-rest { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
-.link-chip-host { flex: 0 1 auto; font-weight: 500; }
-.link-chip-rest { flex: 0 9999 auto; min-width: 0; color: var(--ink-3); }
+/* Un lien seul sur sa ligne : une carte, avec ce qu'il ouvre et le site où il mène. */
+.link-card { position: relative; display: flex; width: 22rem; max-width: 100%; margin: 8px 0 2px; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-hairline); transition: background-color 120ms; }
+.link-card:hover { background: var(--muted); }
+.markdown .link-card > a { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 11px 76px 11px 12px; border-radius: inherit; text-decoration: none; }
+.link-card-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.link-card-title { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; font-weight: 600; }
+.link-card-site { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--ink-3); }
+.link-card-arrow { position: absolute; right: 14px; top: 50%; translate: 0 -50%; color: var(--ink-3); transition: color 120ms; }
+.link-card:hover .link-card-arrow { color: var(--foreground); }
+.link-card > button { position: absolute; right: 40px; top: 50%; translate: 0 -50%; transition: opacity 120ms; }
+@media (hover: hover) { .link-card:not(:hover, :focus-within) > button { opacity: 0; } }
 .source-mark { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; margin: 0 1px; border-radius: 999px; background: var(--muted); color: var(--ink-2); font-size: 11px; font-weight: 500; line-height: 1; vertical-align: 2px; font-variant-numeric: tabular-nums; transition: background-color 120ms; }
 .source-mark:hover { background: var(--foreground); color: var(--background); }
 .bubble-pok .source-mark { background: var(--active); }

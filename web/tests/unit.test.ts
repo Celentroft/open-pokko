@@ -20,7 +20,7 @@ import { contextSize, requestBudget } from "@/lib/server/ai";
 import { listen, removeStt, removeVoice, saveStt, saveVoice } from "@/lib/server/voice";
 import { compact, summaryFor, forgetSummary } from "@/lib/server/summary";
 import { parseWindow } from "@/lib/format";
-import { destination, isBareLink, shortLink } from "@/lib/links";
+import { destination, isBareLink, knownSite, linkTitle, rehypeLinkCards, shortLink } from "@/lib/links";
 import { filterRows, numberOf, numericColumns, sortRows, toCsv } from "@/lib/table";
 import { exportPok, importPok } from "@/lib/server/pok-file";
 import { backups, noteTrouble, moveBackup, recovered, relay, setBackup, troubleKind } from "@/lib/server/relay";
@@ -1230,4 +1230,26 @@ test("une adresse nue s'affiche court, et un lien emballé montre où il mène",
   assert.equal(shortLink("https://example.com/%E2%80%AEabc").rest, "/%E2%80%AEabc");
   assert.ok(isBareLink("https://example.com/a?b=c"));
   assert.ok(!isBareLink("Accepter la demande"));
+});
+
+test("un lien seul sur sa ligne devient une carte, titrée par la ligne qui l'annonce", () => {
+  const text = (value: string) => ({ type: "text", value });
+  const link = (label: string) => ({ type: "element", tagName: "a", properties: { href: "https://example.com/a" } as any, children: [text(label)] });
+  const run = (...children: any[]) => (rehypeLinkCards()({ children: [{ type: "element", tagName: "p", children }] }), children);
+  const url = "https://example.com/a";
+  const [before, a] = run(text("Bonjour.\nLien pour accepter ou refuser :\n"), link(url));
+  assert.equal(before.value, "Bonjour.");
+  assert.equal(a.properties.dataCard, "Accepter ou refuser");
+  assert.equal(run(link("Accepter"))[0].properties.dataCard, "Accepter");
+  assert.equal(run(link(url))[0].properties.dataCard, "auto");
+  assert.equal(run(text("Vois "), link(url), text(" demain"))[1].properties.dataCard, undefined);
+  assert.equal(run(text("Vois : "), link("la doc"))[1].properties.dataCard, undefined);
+  // La ligne commence par du gras : elle reste entière.
+  const bold = run({ type: "element", tagName: "strong", children: [text("Site")] }, text(" officiel : "), link(url));
+  assert.equal(bold[1].value, " officiel : ");
+  assert.equal(bold[2].properties.dataCard, "auto");
+  assert.equal(linkTitle("Le lien de la réunion :"), "Le lien de la réunion");
+  assert.equal(knownSite("https://go.microsoft.com/x"), "microsoft.com");
+  assert.equal(knownSite("https://microsoft.com.evil.example/"), null);
+  assert.equal(knownSite("https://notmicrosoft.com/"), null);
 });
