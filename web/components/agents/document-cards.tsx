@@ -51,7 +51,7 @@ export function PassagesCard({ passages }: { passages: { query: string; items: P
         <div className="min-w-0 flex-1">
           <div className="text-ui font-semibold">{t("Dans tes documents")}</div>
           <div className="truncate text-caption text-ink-3">
-            {passages.query && <>« {passages.query} » · </>}
+            {passages.query && <>{t("« {0} »", passages.query)} · </>}
             {items.length > 1 ? t("{0} passages", items.length) : t("1 passage")} · {docs > 1 ? t("{0} documents", docs) : t("1 document")}
           </div>
         </div>

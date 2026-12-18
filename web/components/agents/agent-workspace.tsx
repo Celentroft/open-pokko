@@ -288,7 +288,7 @@ function ConsultCard({ consult, agents }: { consult?: any; agents?: any }) {
         <AgentAvatar agent={calm(peer)} size={22} className="mt-px shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="text-ui font-medium">{peer.name}</div>
-          <p className="line-clamp-2 text-caption text-ink-3">« {consult.question} »</p>
+          <p className="line-clamp-2 text-caption text-ink-3">{t("« {0} »", consult.question)}</p>
         </div>
       </div>
       <div className={cn("relative px-3.5 pb-3 pt-2 text-ui", !open && "max-h-40 overflow-hidden")}>
