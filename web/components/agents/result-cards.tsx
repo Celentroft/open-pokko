@@ -184,7 +184,7 @@ export function MailCard({ mails, onPick }: { mails: Mails; onPick?: (text: stri
   const toast = useToast();
   // Un clic sur un mail : on demande au Pok de s'en occuper, comme si on l'avait écrit.
   const actions = (mail: MailItem): MenuItem[] => {
-    const about = `${mail.from} « ${mail.subject} »`;
+    const about = t("{0} « {1} »", mail.from, mail.subject);
     const ask = (text: string) => onPick?.(text);
     return [
       ...(mail.code ? [{ label: t("Copier le code {0}", mail.code), icon: Copy, onSelect: async () => (await copyText(mail.code)) && toast(t("Code copié"), { detail: mail.code }) }] : []),

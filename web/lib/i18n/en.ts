@@ -42,6 +42,7 @@ const en: Record<string, string> = {
   "1 non lu": "1 unread",
   "dans {0}": "in {0}",
   "« {0} » {1}": "“{0}” {1}",
+  "{0} « {1} »": "{0} “{1}”",
   "Bloquer": "Block",
   "En cours · reste {0}": "Now · {0} left",
   "Pluie {0} %": "Rain {0}%",

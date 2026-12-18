@@ -183,7 +183,7 @@ export function WeatherCard({ weather }: { weather: Weather }) {
   return (
     <section
       aria-label={t("Météo à {0}", weather.place)}
-      className="relative my-1.5 w-full max-w-[30rem] overflow-hidden rounded-card text-white shadow-[0_10px_30px_-12px_rgb(0_0_0/0.45)]"
+      className="@container relative my-1.5 w-full max-w-[30rem] overflow-hidden rounded-card text-white shadow-[0_10px_30px_-12px_rgb(0_0_0/0.45)]"
       style={{ animation: "fade-up 320ms var(--ease-out) both" }}
     >
       {layers.map((bg) => (
@@ -225,9 +225,9 @@ export function WeatherCard({ weather }: { weather: Weather }) {
         </div>
       </header>
 
-      <div className="relative mx-3 mt-3 flex flex-wrap gap-x-4 gap-y-1 px-2 text-caption text-white/80 tabular-nums">
+      <div className="relative mx-3 mt-3 flex flex-wrap gap-x-4 gap-y-1 @max-md:gap-x-3 px-2 text-caption text-white/80 tabular-nums">
         <span className="inline-flex items-center gap-1"><Wind size={13} aria-hidden />{t("{0} km/h", Math.round(picked > 0 && day.wind != null ? day.wind : now.wind))}</span>
-        {picked === 0 && now.humidity != null && <span className="inline-flex items-center gap-1"><Droplets size={13} aria-hidden />{t("Humidité {0} %", Math.round(now.humidity))}</span>}
+        {picked === 0 && now.humidity != null && <span className="inline-flex items-center gap-1"><Droplets size={13} aria-hidden /><span className="@max-md:hidden">{t("Humidité {0} %", Math.round(now.humidity))}</span><span className="hidden @max-md:inline" title={t("Humidité {0} %", Math.round(now.humidity))}>{Math.round(now.humidity)} %</span></span>}
         {day.sunrise && <span className="inline-flex items-center gap-1"><Sunrise size={13} aria-hidden />{clockLabel(day.sunrise)}</span>}
         {day.sunset && <span className="inline-flex items-center gap-1"><Sunset size={13} aria-hidden />{clockLabel(day.sunset)}</span>}
       </div>
@@ -308,7 +308,7 @@ export function WeatherCard({ weather }: { weather: Weather }) {
             type="button"
             onClick={() => pick(i)}
             aria-pressed={picked === i}
-            className={cn("group grid w-full grid-cols-[5.75rem_1.75rem_2.5rem_2rem_1fr_2rem] items-center gap-2 px-3 max-sm:grid-cols-[5.25rem_2rem_2.1rem_1.5rem_1fr_1.6rem] max-sm:gap-1.5 max-sm:py-2 py-1.5 text-left text-body tabular-nums transition-colors hover:bg-white/10 active:bg-white/20", picked === i && "bg-white/15")}
+            className={cn("group grid w-full grid-cols-[5.75rem_1.75rem_2.5rem_2rem_1fr_2rem] items-center gap-2 px-3 @max-md:grid-cols-[5.25rem_2rem_2.1rem_1.5rem_1fr_1.6rem] @max-md:gap-1.5 @max-md:py-2 py-1.5 text-left text-body tabular-nums transition-colors hover:bg-white/10 active:bg-white/20", picked === i && "bg-white/15")}
           >
             <span className="truncate font-medium">{dayLabel(d.date, today)}</span>
             <span className="transition-transform duration-200 group-hover:scale-125"><SkyIcon code={d.code} size={32} live={picked === i} /></span>
