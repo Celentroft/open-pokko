@@ -5,6 +5,11 @@ import { sanitizeConfig } from "@/lib/agents";
 import { insertProvider } from "@/lib/server/ai";
 import { insertAgent } from "@/lib/server/agents";
 import { db } from "@/lib/server/db";
+import { addHook, listHooks, receive } from "@/lib/server/hooks";
+import { recentMessages } from "@/lib/server/history";
+import { receiveMail } from "@/lib/server/mailbox";
+import { addMission, listMissions, runNow } from "@/lib/server/missions";
+import { createWorkflow, listWorkflows, startRun } from "@/lib/server/workflows";
 import { createGroup, editGroup, findGroup, gate, listGroups, olderGroupMessages, removeGroup, startRound, stopGroup, viewOf } from "@/lib/server/groups";
 
 const account = (name: string): any => db().prepare("SELECT * FROM users WHERE id = ?").get(db().prepare("INSERT INTO users (email, name, salt, hash, created_at, role) VALUES (?, ?, '', '', 0, 'admin')").run(`${name}@example.com`, name).lastInsertRowid);
@@ -120,4 +125,68 @@ test("groupes : la conversation vue par un Pok", () => {
   door.emit({ type: "text", text: "Oui." });
   door.end();
   assert.deepEqual(out, [{ type: "text", text: "Oui." }]);
+});
+
+test("travail seul : sans rien à dire, rien ne s'affiche ; sinon tout arrive", async () => {
+  const user = account("flo-seul");
+  const pip = hire(user, "Flop", { computerId: "terrier-flo" });
+  const chat = () => recentMessages(user.id).map((m) => [m.from, m.text]);
+  const kept = () => (db().prepare("SELECT COUNT(*) AS n FROM activity WHERE agent_id = ? AND kind IN ('message', 'reply')").get(pip) as any).n;
+  const until = async (ready: () => unknown) => { for (let i = 0; i < 200 && !ready(); i++) await new Promise((r) => setTimeout(r, 20)); assert.ok(ready()); };
+  const calls = () => asked.filter((a) => a.name === "Flop").length;
+  const idle = () => !(globalThis as any).__pokkoBusy?.has(pip);
+
+  // Un déclencheur.
+  addHook(user.id, { agentId: pip, name: "Alerte", task: "Dis-moi si c'est grave." });
+  const [{ token }] = listHooks(user.id);
+  lines = { Flop: ["(action)", "RIEN", "Grave : le serveur est tombé."] };
+  assert.equal(await receive(token, "text/plain", "ping"), "");
+  assert.equal(await receive(token, "text/plain", "ping"), "");
+  assert.equal(kept(), 0);
+  assert.match(await receive(token, "text/plain", "boum"), /Grave/);
+  assert.equal(kept(), 2);
+  assert.deepEqual(chat().at(-1), ["agent", "Grave : le serveur est tombé."]);
+
+  // Une mission.
+  addMission(user.id, pip, { title: "Veille", task: "Surveille.", schedule: { every: 1 } });
+  const [mission] = listMissions(user.id);
+  lines = { Flop: ["Je regarde.\n\nRIEN"] };
+  let before = calls();
+  runNow(user.id, mission.id);
+  await until(() => calls() > before && idle());
+  assert.equal(kept(), 2);
+  lines = { Flop: ["Le prix a baissé."] };
+  runNow(user.id, mission.id);
+  await until(() => kept() === 4);
+
+  // Un mail : ce que l'utilisateur écrit pendant ce temps reste.
+  lines = { Flop: ["."] };
+  before = calls();
+  receiveMail({ id: "terrier-flo", user_id: user.id }, { from: "pub@example.com", subject: "Soldes", date: 0, text: "-50 %" });
+  db().prepare("INSERT INTO activity (user_id, agent_id, kind, data, created_at) VALUES (?, ?, 'message', ?, 0)").run(user.id, pip, JSON.stringify({ from: "user", text: "Coucou" }));
+  await until(() => calls() > before && idle());
+  assert.deepEqual([kept(), chat().at(-1)], [5, ["user", "Coucou"]]);
+  lines = { Flop: ["Ton code est 482913."] };
+  receiveMail({ id: "terrier-flo", user_id: user.id }, { from: "banque@example.com", subject: "Code", date: 0, text: "482913" });
+  await until(() => kept() === 6);
+
+  // Un workflow : le message qui ne ferait que transmettre le vide est sauté.
+  const id = createWorkflow(user.id, { name: "Veille", trigger: { kind: "manual" }, options: { enabled: true }, steps: [
+    { id: "a", kind: "pok", agentId: pip, task: "Cherche.", after: [] },
+    { id: "b", kind: "notify", message: "Trouvé : {{précédent}}", after: ["a"] },
+  ] }) as any;
+  const wid = typeof id === "string" ? id : listWorkflows(user.id)[0].id;
+  const last = () => { const r: any = db().prepare("SELECT status, state FROM workflow_runs WHERE workflow_id = ? ORDER BY started_at DESC, rowid DESC LIMIT 1").get(wid); return r?.status === "done" ? JSON.parse(r.state) : null; };
+  lines = { Flop: ["RIEN"] };
+  startRun(user.id, wid);
+  await until(last);
+  assert.deepEqual([last().a.output, last().b.status, kept()], ["", "skipped", 6]);
+
+  // Plus jamais de « (action) » à recopier, et les anciennes lignes vides ne s'affichent plus.
+  assert.ok(!JSON.stringify(asked.filter((a) => a.name === "Flop").map((a) => a.messages)).includes("(action)"));
+  const old = (kind: string, data: any) => db().prepare("INSERT INTO activity (user_id, agent_id, kind, data, created_at) VALUES (?, ?, ?, ?, 0)").run(user.id, pip, kind, JSON.stringify(data));
+  const shown = chat().length;
+  old("message", { from: "user", text: "Surveille.", via: "mission" });
+  old("reply", { from: "agent", text: "(action)", via: "mission", tools: [], approvals: [] });
+  assert.equal(chat().length, shown);
 });

@@ -37,7 +37,8 @@ import { listRecipes, recipeTools } from "@/lib/server/recipes";
 import { finishTeaching, startTeaching, stopTeaching } from "@/lib/server/teach";
 import { approvalCard, checkCall, receive } from "@/lib/server/teams";
 import { approvalBlocks, startSlack, stopSlack } from "@/lib/server/slack";
-import { due, NOTHING } from "@/lib/server/initiative";
+import { due } from "@/lib/server/initiative";
+import { hollow, nothingToSay, quiet } from "@/lib/server/nothing";
 import { toolDefinitions } from "@/lib/server/tools";
 import { addMission, describe, editMission, listMissions, parseSchedule } from "@/lib/server/missions";
 import { addDevice, hasDevice, removeDevice } from "@/lib/server/push";
@@ -544,6 +545,15 @@ test("Claude : la conversation traduite vers l'API Messages, la réflexion sign�
   setBackup(id, false);
 });
 
+test("rien à dire : reconnu sous toutes ses formes, jamais à la place d'un vrai message", () => {
+  for (const text of ["", " . ", "RIEN", "**RIEN**", "Rien à signaler.", "**Rien** à signaler", "RIEN. C'est une newsletter.", "Je regarde tes mails.\n\nRIEN", "(action)", "(réponse vide)", "(Réponse vide)", "(Le modèle n'a rien répondu.)", "(The model didn't answer.)", "Nothing to report.", "NOTHING"])
+    assert.ok(nothingToSay(text), text);
+  for (const text of ["Rien que ce soir, ton train est à 18 h : je m'en occupe ?", "RIEN de neuf, sauf un mail de ta banque.", "Non.", "482913", "Все в порядке", "Il ne reste rien", "Action requise : signe le contrat.", "Fait."]) assert.ok(!nothingToSay(text), text);
+  assert.ok(hollow("(action)") && !hollow("RIEN"));
+  assert.ok(quiet({ text: "RIEN", tools: [{ name: "mail_search" }], approvals: [] }));
+  for (const more of [{ error: "panne" }, { approvals: ["a"] }, { tools: [{ file: {} }] }]) assert.ok(!quiet({ text: "", ...more }));
+});
+
 test("initiative : seulement le jour, toutes les 8 h, et rien qui modifie", () => {
   const at = (h: number, d = 15) => new Date(2026, 11, d, h, 0, 0);
   assert.equal(due(undefined, at(10)), false);
@@ -551,9 +561,6 @@ test("initiative : seulement le jour, toutes les 8 h, et rien qui modifie", () =
   assert.equal(due(at(9).getTime(), at(12)), false);
   assert.equal(due(at(9).getTime(), at(17)), true);
   assert.equal(due(at(9, 14).getTime(), at(23)), false);
-  assert.ok(NOTHING.test("RIEN"));
-  assert.ok(NOTHING.test("**Rien** à signaler"));
-  assert.ok(!NOTHING.test("Rien que ce soir, ton train est à 18 h : je m'en occupe ?"));
   const names = toolDefinitions("initiative").map((x) => x.function.name);
   assert.ok(names.length > 3 && !names.includes("create_mission") && !names.includes("computer_tool_save"));
   assert.ok(toolDefinitions("web").map((x) => x.function.name).includes("create_mission"));

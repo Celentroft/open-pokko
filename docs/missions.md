@@ -14,7 +14,7 @@ You approve the card once, and it takes care of the rest. Missions are in the **
 
 ## When it's done
 
-The report arrives in its conversation, and on Discord or Telegram if the Pok is connected there. In the Agenda, “Let me know when it's done” turns on notifications for this device (also in Settings → Notifications): mission finished, reminder or approval to give, even when the app is closed. Open-Pokko must be opened over HTTPS or on `localhost`; on iPhone, add it to the Home Screen first. The content is encrypted for your device and travels through the browser's push service (Google, Mozilla, Apple or Microsoft).
+When there is nothing new to tell you, nothing shows up and nothing is sent. The report arrives in its conversation, and on Discord or Telegram if the Pok is connected there. In the Agenda, “Let me know when it's done” turns on notifications for this device (also in Settings → Notifications): mission finished, reminder or approval to give, even when the app is closed. Open-Pokko must be opened over HTTPS or on `localhost`; on iPhone, add it to the Home Screen first. The content is encrypted for your device and travels through the browser's push service (Google, Mozilla, Apple or Microsoft).
 
 ## What it can do alone
 

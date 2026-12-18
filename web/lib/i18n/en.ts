@@ -1020,6 +1020,7 @@ const en: Record<string, string> = {
   "Lieu": "Place",
   "En réponse au mail": "In reply to email",
   "Tout lire": "Read it all",
+  "Rien à signaler.": "Nothing to report.",
   "Modifier": "Edit",
   "Laisse tomber": "Never mind",
   "Refuser": "Decline",

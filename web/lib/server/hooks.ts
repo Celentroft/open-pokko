@@ -3,6 +3,7 @@ import { AGENT_TYPES } from "@/lib/agents";
 import { findAgent } from "./agents";
 import { PLATFORMS, sendMessage } from "./bots";
 import { db, logActivity } from "./db";
+import { quiet } from "./nothing";
 import { tell } from "./push";
 import { decrypt, encrypt } from "./secret";
 import { say } from "./lang";
@@ -112,7 +113,9 @@ async function carryOut(hook: any, payload: string) {
   try {
     // Chargé ici : la conversation dépend des outils, qui dépendent des connecteurs.
     const { startConversation } = await import("./conversation");
-    const reply = await (await startConversation({ user, row, text: task, via: "hook", signal: AbortSignal.timeout(10 * 60_000) }))();
+    const reply = await (await startConversation({ user, row, text: task, via: "hook", keep: (r) => (quiet(r) ? "none" : "all"), signal: AbortSignal.timeout(10 * 60_000) }))();
+    // Rien à dire : ni message, ni notification.
+    if (quiet(reply)) return "";
     text = reply.error ? say(user.id, `Je n’ai pas pu finir : ${reply.error}`) : reply.text;
   } catch (error) {
     text = say(user.id, `Je n’ai pas pu le faire : ${error.message}`);

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { hollow } from "./nothing";
 import { AGENT_TYPES } from "@/lib/agents";
 import { escape, mentioned } from "@/lib/mentions";
 import { startConversation } from "./conversation";
@@ -148,9 +149,12 @@ function save(group: Row, agentId: string | null, data: any) {
 export function viewOf(messages: any[], selfId: string, userName: string): { role: string; content: string }[] {
   const view: { role: string; content: string }[] = [];
   messages.forEach((m, i) => {
+    // Ni vide ni « (action) » : un petit modèle recopierait la note.
+    const empty = hollow(m.text);
+    if (empty && m.from !== "user" && !m.tools?.length && !m.files?.length) return;
     const mine = m.agentId === selfId;
     const files = m.files?.length ? `\n(Fichiers joints : ${m.files.map((f) => f.name).join(", ")})` : "";
-    const text = (m.text?.trim() || "(action)").slice(0, i >= messages.length - 6 ? LONG * 3 : LONG) + files;
+    const text = (empty ? (m.from === "user" ? m.text?.trim() || "…" : "Voilà.") : m.text.trim()).slice(0, i >= messages.length - 6 ? LONG * 3 : LONG) + files;
     const role = mine ? "assistant" : "user";
     const content = mine ? text : `${m.from === "user" ? m.name || userName : m.name} : ${text}`;
     // Deux messages de suite du même côté n'en font qu'un : certains fournisseurs l'exigent.

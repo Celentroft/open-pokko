@@ -672,7 +672,7 @@ function Details({ step, st, run, current, agents, approvals, onClose, onChange,
           {step.kind === "delay" && st?.status === "waiting" && (
             <Button size="sm" variant="secondary" className="self-start" onClick={() => onSkip(step.id)}><SkipForward size={14} /> {t("Passer l’attente")}</Button>
           )}
-          {st?.output ? <Markdown text={st.output} agents={agents} /> : !st?.approval && <p className="text-caption text-muted-foreground">{st?.status === "skipped" ? t("Étape sautée.") : st?.status === "running" ? t("En cours…") : t("Pas encore de résultat.")}</p>}
+          {st?.output ? <Markdown text={st.output} agents={agents} /> : !st?.approval && <p className="text-caption text-muted-foreground">{st?.status === "skipped" ? t("Étape sautée.") : st?.status === "running" ? t("En cours…") : st?.status === "done" ? t("Rien à signaler.") : t("Pas encore de résultat.")}</p>}
         </div>
       )}
     </aside>

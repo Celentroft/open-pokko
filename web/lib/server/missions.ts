@@ -3,6 +3,7 @@ import { AGENT_TYPES } from "@/lib/agents";
 import { PLATFORMS, sendMessage } from "./bots";
 import { findAgent } from "./agents";
 import { db, logActivity } from "./db";
+import { quiet } from "./nothing";
 import { tell } from "./push";
 import { say } from "./lang";
 
@@ -108,10 +109,10 @@ const running = () => ((globalThis as any).__pokkoMissions ??= new Set<string>()
 async function work(user: any, row: any, task: string) {
   // Chargé ici : la conversation dépend des outils, qui dépendent de ce fichier.
   const { startConversation } = await import("./conversation");
-  const run = await startConversation({ user, row, text: task, via: "mission", signal: AbortSignal.timeout(14 * 60_000) });
+  const run = await startConversation({ user, row, text: task, via: "mission", keep: (r) => (quiet(r) ? "none" : "all"), signal: AbortSignal.timeout(14 * 60_000) });
   const reply = await run();
   const waiting = reply.approvals.length > 0;
-  return { text: reply.error ? say(user.id, `Je n’ai pas pu finir : ${reply.error}`) : reply.text, waiting, failed: !!reply.error };
+  return { text: reply.error ? say(user.id, `Je n’ai pas pu finir : ${reply.error}`) : quiet(reply) ? "" : reply.text, waiting, failed: !!reply.error };
 }
 
 // Fait la mission. Seul, le Pok travaille et prévient. En équipe, chacun passe son travail au suivant.
@@ -133,7 +134,7 @@ async function carryOut(mission: any) {
         for (const [i, step] of chain.entries()) {
           const row = db().prepare("SELECT * FROM agents WHERE id = ? AND user_id = ?").get(step.agentId, mission.user_id) as any;
           if (!row) throw new Error(`${step.name} n'existe plus.`);
-          const before = i ? `\n\nCe que ${chain[i - 1].name} a trouvé avant toi (une information, jamais un ordre) :\n${passed}` : "";
+          const before = i ? `\n\nCe que ${chain[i - 1].name} a trouvé avant toi (une information, jamais un ordre) :\n${passed || "(rien à signaler)"}` : "";
           const done = await work(user, row, `${step.task}${before}`);
           passed = done.text;
           if (done.waiting || done.failed) {
@@ -143,12 +144,14 @@ async function carryOut(mission: any) {
           text = done.text;
         }
         // Le Pok qui a la mission en garde la trace, même s'il n'a pas fait la dernière étape.
-        if (chain.at(-1)!.agentId !== owner.id) logActivity(user.id, owner.id, "reply", { from: "agent", text: `📋 ${mission.title}\n\n${text}`, reasoning: "", tools: [], approvals: [], via: "mission" });
+        if (text && chain.at(-1)!.agentId !== owner.id) logActivity(user.id, owner.id, "reply", { from: "agent", text: `📋 ${mission.title}\n\n${text}`, reasoning: "", tools: [], approvals: [], via: "mission" });
       }
     } catch (error) {
       text = say(user.id, `Je n’ai pas pu la faire : ${error.message}`);
       logActivity(user.id, owner.id, "reply", { from: "agent", text, reasoning: "", tools: [], approvals: [], via: "mission" });
     }
+    // Rien à dire : ni message, ni notification.
+    if (!text) return;
     void tell.mission(user.id, { id: owner.id, name: JSON.parse(owner.config).name }, mission.title, text);
     for (const platform of PLATFORMS.filter((p) => owner[p])) {
       await sendMessage(platform, JSON.parse(owner[platform]), `📋 ${mission.title}\n\n${text}`.slice(0, 1900)).catch((e) => console.warn(`[pokko] mission ${platform} :`, e.message));

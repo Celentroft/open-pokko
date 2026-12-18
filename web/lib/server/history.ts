@@ -1,4 +1,5 @@
 import { db, logActivity } from "./db";
+import { quiet } from "./nothing";
 
 // L'historique des conversations : ce que l'app charge, ce qu'elle retrouve, ce qu'elle remplace.
 
@@ -12,9 +13,26 @@ const CONTEXT = 8;
 
 const shape = (r: any) => ({ id: r.id, agentId: r.agent_id, time: r.created_at, ...JSON.parse(r.data) });
 
+// Ce qu'un Pok a fait seul sans rien avoir à dire ne s'affiche pas, la consigne non plus. Ces lignes ne s'écrivent
+// plus (voir nothing.ts) : il en reste d'avant. `rows` : de la plus ancienne à la plus récente.
+const ALONE = ["hook", "mission", "workflow", "initiative"];
+function worthShowing(rows: any[]) {
+  const hidden = new Set<number>();
+  const last = new Map<string, any>();
+  for (const m of rows) {
+    if (m.from === "agent" && ALONE.includes(m.via) && quiet(m)) {
+      hidden.add(m.id);
+      const asked = last.get(m.agentId);
+      if (asked?.from === "user" && asked.via === m.via) hidden.add(asked.id);
+    }
+    last.set(m.agentId, m);
+  }
+  return hidden.size ? rows.filter((m) => !hidden.has(m.id)) : rows;
+}
+
 // Les derniers messages, et au moins les derniers de chaque Pok : une conversation calme ne paraît jamais vide.
 export const recentMessages = (userId: number) =>
-  db()
+  worthShowing(db()
     .prepare(
       `SELECT id, agent_id, created_at, data FROM (
         SELECT *, ROW_NUMBER() OVER (ORDER BY id DESC) AS n, ROW_NUMBER() OVER (PARTITION BY agent_id ORDER BY id DESC) AS nth
@@ -22,7 +40,7 @@ export const recentMessages = (userId: number) =>
       ) WHERE n <= ${RECENT} OR nth <= ${PER_POK} ORDER BY id`,
     )
     .all(userId)
-    .map(shape);
+    .map(shape));
 
 // Le tout premier message de chaque conversation : l'app sait s'il en reste à charger.
 export const firstMessages = (userId: number) =>
@@ -31,9 +49,9 @@ export const firstMessages = (userId: number) =>
 // Les messages d'avant `before` : une page, ou tout depuis `from` (avec un peu de contexte).
 export function olderMessages(userId: number, agentId: string, before: number, from?: number) {
   const where = `user_id = ? AND agent_id = ? AND ${SPOKEN} AND id < ?`;
-  if (!from) return db().prepare(`SELECT * FROM activity WHERE ${where} ORDER BY id DESC LIMIT 50`).all(userId, agentId, before).reverse().map(shape);
+  if (!from) return worthShowing(db().prepare(`SELECT * FROM activity WHERE ${where} ORDER BY id DESC LIMIT 50`).all(userId, agentId, before).reverse().map(shape));
   const start: any = db().prepare(`SELECT MIN(id) AS id FROM (SELECT id FROM activity WHERE ${where} ORDER BY id DESC LIMIT ${CONTEXT})`).get(userId, agentId, from);
-  return db().prepare(`SELECT * FROM activity WHERE ${where} AND id >= ? ORDER BY id DESC LIMIT ${MAX_JUMP}`).all(userId, agentId, before, start.id ?? from).reverse().map(shape);
+  return worthShowing(db().prepare(`SELECT * FROM activity WHERE ${where} AND id >= ? ORDER BY id DESC LIMIT ${MAX_JUMP}`).all(userId, agentId, before, start.id ?? from).reverse().map(shape));
 }
 
 // ── Sujets ── Une ligne « topic » dans l'activité : tout ce qui la précède n'est plus envoyé au modèle.

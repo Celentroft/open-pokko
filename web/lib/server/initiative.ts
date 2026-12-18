@@ -1,6 +1,7 @@
 import { PLATFORMS, sendMessage } from "./bots";
 import { db } from "./db";
 import { getSetting, setSetting } from "./db";
+import { nothingToSay } from "./nothing";
 import { tell } from "./push";
 import { say } from "./lang";
 
@@ -12,11 +13,6 @@ const EVERY_MS = 8 * 3_600_000;
 // Le premier coup d'œil arrive vite, pour voir ce que ça donne.
 const FIRST_MS = 10 * 60_000;
 const AWAKE = { from: 8, to: 22 };
-// « RIEN » en majuscules, comme on le lui demande, ou « rien à signaler » seul : « Rien que ce soir… » est une idée.
-// Une réponse vide (ou « (réponse vide) », qu'un petit modèle recopie parfois) ne dit rien non plus : sans ça, le Pok
-// des mails postait « (réponse vide) » à chaque mail reçu.
-export const NOTHING = /^\W*RIEN\b|^\W*[Rr]ien\W*(à signaler|de notable)?\W*$|^\W*$|^\W*([Rr]éponse vide|[Ee]mpty (answer|response|reply))\W*$/;
-
 const TASK =
   "Regarde ce qui arrive pour moi : mon agenda des prochains jours, ma liste de choses à faire, mes rappels et missions, et ce que tu as retenu sur moi, avec les outils de lecture que tu as. " +
   "Si tu repères quelque chose que tu peux prendre en charge (une échéance, un rendez-vous à préparer, un suivi oublié, une tâche répétitive), propose-le en deux ou trois phrases, concrètes, et finis par « Je m'en occupe ? ». " +
@@ -31,19 +27,17 @@ export function due(last: number | undefined, now = new Date()) {
   return now.getTime() - last >= EVERY_MS;
 }
 
+const idea = (reply: any) => !reply.error && !nothingToSay(reply.text);
+
 // Un coup d'œil : le Pok propose quelque chose, ou ne dit rien (et rien ne reste dans la conversation).
+// Notre consigne, elle, n'y reste jamais.
 export async function lookAhead(userId: number, row: any) {
   const user = db().prepare("SELECT * FROM users WHERE id = ?").get(userId) as any;
   if (!user) return null;
-  const before = (db().prepare("SELECT COALESCE(MAX(id), 0) AS n FROM activity WHERE agent_id = ?").get(row.id) as any).n;
   const { startConversation } = await import("./conversation");
-  const run = await startConversation({ user, row, text: TASK, via: "initiative", signal: AbortSignal.timeout(10 * 60_000) });
+  const run = await startConversation({ user, row, text: TASK, via: "initiative", keep: (reply) => (idea(reply) ? "reply" : "none"), signal: AbortSignal.timeout(10 * 60_000) });
   const reply = await run();
-  const mine = db().prepare("SELECT id, kind FROM activity WHERE agent_id = ? AND id > ? AND kind IN ('message', 'reply')").all(row.id, before) as any[];
-  const idea = !reply.error && !NOTHING.test(reply.text.trim());
-  // Notre consigne n'a pas à rester dans le chat ; sans idée, la réponse non plus.
-  for (const { id, kind } of mine) if (kind === "message" || !idea) db().prepare("DELETE FROM activity WHERE id = ?").run(id);
-  return idea ? reply : null;
+  return idea(reply) ? reply : null;
 }
 
 // Appelé régulièrement par le planificateur.
