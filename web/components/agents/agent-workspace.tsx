@@ -869,13 +869,16 @@ export function AgentWorkspace({
             {t("Dépose tes fichiers ici")}
           </div>
         )}
-        <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-border pl-2 pr-2.5 md:pl-5">
+        {/* La place manque selon la largeur de la conversation (liste, panneau ouvert), pas celle de la fenêtre :
+            le rôle se coupe puis s'efface, le modèle aussi, et le nom du Pok reste. */}
+        <header className="@container/head h-14 shrink-0 border-b border-border">
+         <div className="flex h-full items-center gap-2.5 pl-2 pr-2.5 md:pl-5">
           <Button variant="ghost" icon onClick={onBack} aria-label={t("Retour aux Poks")} className="md:hidden"><ArrowLeft size={19} /></Button>
           {/* Le Pok ouvert, comme un onglet : son nom, son rôle, ce qu'il fait. */}
           <div className="flex min-w-0 shrink items-center gap-2 rounded-[9px] md:bg-surface md:py-1 md:pl-1.5 md:pr-3 md:ring-1 md:ring-border">
             <AgentAvatar agent={agent} size={24} mood={status.mood} />
-            <h1 className="min-w-0 shrink-0 truncate text-ui font-semibold tracking-tight">{agent.name}</h1>
-            <p className="min-w-0 truncate text-caption text-ink-3">
+            <h1 className="min-w-0 shrink truncate text-ui font-semibold tracking-tight">{agent.name}</h1>
+            <p className="min-w-0 shrink-[9999] truncate text-caption text-ink-3 md:@max-[560px]/head:hidden">
               <span className={cn(state && "max-sm:hidden")}>· {AGENT_TYPES[agent.type].label}{agent.shared && ` ${of(agent.shared.ownerName)}`}</span>{state && <span className={cn("ml-1", status.mood !== "offline" && "text-warning")}>· {state}</span>}
             </p>
           </div>
@@ -888,7 +891,7 @@ export function AgentWorkspace({
               options={[{ value: "", label: short(ai.defaultModel) || t("Par défaut"), hint: t("par défaut"), lead: <Sparkles size={13} className="shrink-0 text-ink-3" /> }, ...ai.models.filter((m) => m !== ai.defaultModel).map((m) => ({ value: m, label: short(m), hint: m.includes("/") ? m.split("/")[0] : undefined, lead: <Sparkles size={13} className="shrink-0 text-ink-3" /> }))]}
               searchLabel={t("Chercher un modèle…")}
               hideHint
-              className="!h-8 !w-auto max-w-[240px] gap-1.5 rounded-[9px] border-0 bg-transparent px-2.5 text-caption font-medium text-ink-2 shadow-none ring-0 hover:bg-accent hover:text-foreground max-md:hidden"
+              className="!h-8 !w-auto min-w-0 max-w-[240px] shrink-0 gap-1.5 @max-[560px]/head:max-w-[160px] @max-[560px]/head:shrink-[9999] @max-[400px]/head:hidden rounded-[9px] border-0 bg-transparent px-2.5 text-caption font-medium text-ink-2 shadow-none ring-0 hover:bg-accent hover:text-foreground max-md:hidden"
             />
           )}
           <div className="flex shrink-0 items-center gap-0.5">
@@ -896,6 +899,7 @@ export function AgentWorkspace({
             {!agent.shared && toggle("screen", t("Voir son écran"), Monitor)}
             {toggle("notes", t("Ouvrir son carnet"), NotebookText)}
           </div>
+         </div>
         </header>
 
         <div className="relative min-h-0 flex-1">
