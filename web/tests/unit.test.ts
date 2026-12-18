@@ -15,7 +15,7 @@ import { addFile, documentsOf, documentsPrompt, editDocument, keepFile, listDocu
 import { readPages, saveFiles, transcriptText } from "@/lib/server/files";
 import { PDF_TOOLS, pdfName, readAmount, readPdfArgs } from "@/lib/server/pdf-tools";
 import { inkOf, totals } from "@/lib/server/pdf";
-import { HANDY_TOOLS } from "@/lib/server/handy-tools";
+import { HANDY_TOOLS, pickPlace } from "@/lib/server/handy-tools";
 import { contextSize, requestBudget } from "@/lib/server/ai";
 import { listen, removeStt, removeVoice, saveStt, saveVoice } from "@/lib/server/voice";
 import { compact, summaryFor, forgetSummary } from "@/lib/server/summary";
@@ -1193,4 +1193,16 @@ test("un mail a un id court et stable, retraduit pour le terrier", async () => {
   assert.equal(shortId(long), short);
   assert.equal(realId(` ${short.toUpperCase()} `), long);
   assert.equal(realId("<autre@x>"), "<autre@x>");
+});
+
+test("météo : une ville homonyme est celle de son pays, sauf capitale ou pays précisé", () => {
+  const place = (country_code: string, country: string, timezone: string, population: number, feature_code = "PPL", name = "Brest") => ({ name, country_code, country, timezone, population, feature_code });
+  const brest = [place("BY", "Biélorussie", "Europe/Minsk", 347138), place("FR", "France", "Europe/Paris", 144899)];
+  assert.equal(pickPlace(brest, "", "Europe/Paris").country_code, "FR");
+  assert.equal(pickPlace(brest, "", "Asia/Tokyo").country_code, "BY");
+  for (const hint of ["Biélorussie", "bielorussie", "Belarus", "BY"]) assert.equal(pickPlace(brest, hint, "Europe/Paris").country_code, "BY");
+  const vienne = [place("AT", "Autriche", "Europe/Vienna", 1691468, "PPLC", "Vienne"), place("FR", "France", "Europe/Paris", 30000, "PPL", "Vienne")];
+  assert.equal(pickPlace(vienne, "", "Europe/Paris").country_code, "AT");
+  assert.equal(pickPlace([place("ES", "Espagne", "Europe/Madrid", 500000), place("FR", "France", "Europe/Paris", 300)], "", "Europe/Paris").country_code, "ES");
+  assert.equal(pickPlace([], "", "Europe/Paris"), undefined);
 });

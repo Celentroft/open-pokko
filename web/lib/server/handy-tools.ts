@@ -61,6 +61,22 @@ const FILE_NAME = /^[^\\/:*?"<>|\x00-\x1f]{1,80}\.(md|txt|csv|tsv|json|html|css|
 const MAX_CONTENT = 200_000;
 const MAX_FILES_PER_POK = 200;
 
+const plain = (text: unknown) => String(text ?? "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+
+// Plusieurs villes portent le même nom : celle du pays précisé (« Brest, Biélorussie »), sinon celle du fuseau
+// de l'instance (Brest en Bretagne), sauf si ce n'est qu'un village ou si la plus connue est une capitale (Vienne).
+export function pickPlace(places: any[], hint = "", zone = process.env.TZ || "Europe/Paris") {
+  const first = places[0];
+  const same = places.filter((p) => plain(p.name) === plain(first?.name));
+  if (hint) {
+    const english = new Intl.DisplayNames(["en"], { type: "region" });
+    const named = places.find((p) => [p.country, p.country_code, p.admin1, p.admin2, p.country_code && english.of(p.country_code)].some((x) => x && plain(x) === plain(hint)));
+    if (named) return named;
+  }
+  if (!first || first.feature_code === "PPLC") return first;
+  return same.find((p) => p.timezone === zone && (p.population ?? 0) >= 10_000) ?? first;
+}
+
 export const HANDY_TOOLS: Record<string, any> = {
   todo: {
     label: "Choses à faire",
@@ -285,12 +301,15 @@ export const HANDY_TOOLS: Record<string, any> = {
     label: "Météo",
     icon: "read",
     description: "La météo actuelle et les prévisions d'une ville (7 jours au plus).",
-    parameters: object({ city: string("Ville, ex. Lyon"), days: { type: "integer", minimum: 1, maximum: 7 } }, ["city"]),
+    parameters: object({ city: string("Ville, ex. Lyon. Ajoute le pays seulement si l'utilisateur le précise, ex. Brest, Biélorussie"), days: { type: "integer", minimum: 1, maximum: 7 } }, ["city"]),
     chip: (a: any) => String(a.city ?? ""),
     async run(args: any) {
       const city = String(args.city ?? "").trim().slice(0, 80);
       if (!city) throw new Error("Quelle ville ?");
-      const place = (await json(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: city, count: "1", language: "fr" })}`, "La météo")).results?.[0];
+      const [name, ...rest] = city.split(/[,(]/);
+      const hint = (rest.at(-1) ?? "").replace(/\)/g, "").trim();
+      const found = await json(`https://geocoding-api.open-meteo.com/v1/search?${new URLSearchParams({ name: name.trim(), count: "20", language: "fr" })}`, "La météo");
+      const place = pickPlace(found.results ?? [], hint);
       if (!place) throw new Error(`Ville « ${city} » introuvable.`);
       const days = Math.min(7, Math.max(1, Math.round(Number(args.days) || 3)));
       // Toujours 7 jours et le détail heure par heure : la carte montrée à l'utilisateur en a besoin.
