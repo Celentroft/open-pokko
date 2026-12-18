@@ -5,6 +5,7 @@ import { HoverCard as HoverCardPrimitive } from "radix-ui";
 import { ArrowUpRight, BookOpenCheck, Check, ChevronDown, Clock, Link2, ListTree } from "lucide-react";
 import { copyText } from "@/components/ui/feedback";
 import { language, t } from "@/lib/i18n";
+import { destination, isBareLink, shortLink } from "@/lib/links";
 import { cn } from "@/lib/utils";
 
 // Ce que montrent d'eux-mêmes les outils web (lib/server/web.ts) : les résultats de web_search,
@@ -254,18 +255,31 @@ export function WebLink({ href, children, ...props }: { href?: string; children?
   const titles = useContext(LinkTitles);
   const [copied, copy] = useCopied();
   if (!href || !/^https?:\/\//i.test(href)) return <a href={href} {...props} target="_blank" rel="noreferrer">{children}</a>;
-  const title = titles.get(href) ?? titles.get(href.replace(/\/$/, ""));
+  const real = destination(href);
+  const title = titles.get(href) ?? titles.get(href.replace(/\/$/, "")) ?? titles.get(real);
+  // Une adresse nue devient une pastille d'une ligne. Pas d'icône du site ici : la charger sans que
+  // personne ne survole le lien laisserait une réponse contacter un serveur tiers.
+  const label = Array.isArray(children) ? children.join("") : children;
+  const short = typeof label === "string" && isBareLink(label) ? shortLink(href) : null;
   return (
     <HoverCardPrimitive.Root openDelay={250} closeDelay={120}>
       <HoverCardPrimitive.Trigger asChild>
-        <a href={href} {...props} target="_blank" rel="noreferrer">{children}</a>
+        {short ? (
+          <a href={href} {...props} target="_blank" rel="noreferrer" className="link-chip">
+            <Link2 size={13} aria-hidden />
+            <span className="link-chip-host">{short.host}</span>
+            {short.rest && <span className="link-chip-rest">{short.rest}</span>}
+          </a>
+        ) : (
+          <a href={href} {...props} target="_blank" rel="noreferrer">{children}</a>
+        )}
       </HoverCardPrimitive.Trigger>
       <HoverCardPrimitive.Portal>
         <HoverCardPrimitive.Content side="top" sideOffset={6} collisionPadding={12} className="z-50 w-72 rounded-card border border-border bg-popover p-3 text-popover-foreground shadow-raised data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95">
           <div className="flex items-start gap-2.5">
-            <SiteMark url={href} size={28} />
+            <SiteMark url={real} size={28} />
             <div className="min-w-0 flex-1">
-              <Crumbs url={href} />
+              <Crumbs url={real} />
               {title && <div className="mt-0.5 line-clamp-2 text-caption font-medium leading-snug">{title}</div>}
             </div>
           </div>

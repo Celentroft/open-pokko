@@ -20,6 +20,7 @@ import { contextSize, requestBudget } from "@/lib/server/ai";
 import { listen, removeStt, removeVoice, saveStt, saveVoice } from "@/lib/server/voice";
 import { compact, summaryFor, forgetSummary } from "@/lib/server/summary";
 import { parseWindow } from "@/lib/format";
+import { destination, isBareLink, shortLink } from "@/lib/links";
 import { filterRows, numberOf, numericColumns, sortRows, toCsv } from "@/lib/table";
 import { exportPok, importPok } from "@/lib/server/pok-file";
 import { backups, noteTrouble, moveBackup, recovered, relay, setBackup, troubleKind } from "@/lib/server/relay";
@@ -1213,4 +1214,20 @@ test("météo : une ville homonyme est celle de son pays, sauf capitale ou pays 
   assert.equal(pickPlace(vienne, "", "Europe/Paris").country_code, "AT");
   assert.equal(pickPlace([place("ES", "Espagne", "Europe/Madrid", 500000), place("FR", "France", "Europe/Paris", 300)], "", "Europe/Paris").country_code, "ES");
   assert.equal(pickPlace([], "", "Europe/Paris"), undefined);
+});
+
+test("une adresse nue s'affiche court, et un lien emballé montre où il mène", () => {
+  const safe = "https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fgo.microsoft.com%2Ffwlink%2F%3FLinkId%3D521839&data=05%7C02%7Cabc&reserved=0";
+  assert.equal(destination(safe), "https://go.microsoft.com/fwlink/?LinkId=521839");
+  assert.deepEqual(shortLink(safe), { host: "go.microsoft.com", rest: "/fwlink" });
+  assert.equal(destination("https://www.google.com/url?q=https://example.org/a&sa=D"), "https://example.org/a");
+  // Un site quelconque ne peut pas se faire passer pour un autre avec un paramètre « url ».
+  assert.equal(shortLink("https://evil.example/?url=https://bank.com").host, "evil.example");
+  assert.equal(shortLink("https://safelinks.protection.outlook.com.evil.example/?url=https://bank.com").host, "…nks.protection.outlook.com.evil.example");
+  assert.equal(shortLink("https://bank.com@evil.example/").host, "evil.example");
+  assert.equal(destination("https://eur01.safelinks.protection.outlook.com/?url=javascript:alert(1)"), "https://eur01.safelinks.protection.outlook.com/?url=javascript:alert(1)");
+  assert.deepEqual(shortLink("https://www.example.com/"), { host: "example.com", rest: "" });
+  assert.equal(shortLink("https://example.com/%E2%80%AEabc").rest, "/%E2%80%AEabc");
+  assert.ok(isBareLink("https://example.com/a?b=c"));
+  assert.ok(!isBareLink("Accepter la demande"));
 });
