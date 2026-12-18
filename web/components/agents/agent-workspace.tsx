@@ -23,7 +23,7 @@ import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
 import { LoadingState } from "@/components/beautiful-ui/loading-state";
 import { PromptBar } from "@/components/beautiful-ui/prompt-bar";
 import { Markdown, StreamingText } from "@/components/beautiful-ui/streaming-text";
-import { ServiceIcon } from "@/components/brand/services";
+import { ModelIcon, ServiceIcon } from "@/components/brand/services";
 import { Thinking } from "@/components/beautiful-ui/thinking";
 import { ToolChips } from "@/components/beautiful-ui/tool-chips";
 import { Button } from "@/components/ui/button";
@@ -888,7 +888,7 @@ export function AgentWorkspace({
             <Combobox
               value={ai.models.includes(agent.model) ? agent.model : ""}
               onChange={onModel}
-              options={[{ value: "", label: short(ai.defaultModel) || t("Par défaut"), hint: t("par défaut"), lead: <Sparkles size={13} className="shrink-0 text-ink-3" /> }, ...ai.models.filter((m) => m !== ai.defaultModel).map((m) => ({ value: m, label: short(m), hint: m.includes("/") ? m.split("/")[0] : undefined, lead: <Sparkles size={13} className="shrink-0 text-ink-3" /> }))]}
+              options={[{ value: "", label: short(ai.defaultModel) || t("Par défaut"), hint: t("par défaut"), lead: <ModelIcon model={ai.defaultModel} provider={ai} /> }, ...ai.models.filter((m) => m !== ai.defaultModel).map((m) => ({ value: m, label: short(m), hint: m.includes("/") ? m.split("/")[0] : undefined, lead: <ModelIcon model={m} provider={ai} /> }))]}
               searchLabel={t("Chercher un modèle…")}
               hideHint
               className="!h-8 !w-auto min-w-0 max-w-[240px] shrink-0 gap-1.5 @max-[560px]/head:max-w-[160px] @max-[560px]/head:shrink-[9999] @max-[400px]/head:hidden rounded-[9px] border-0 bg-transparent px-2.5 text-caption font-medium text-ink-2 shadow-none ring-0 hover:bg-accent hover:text-foreground max-md:hidden"

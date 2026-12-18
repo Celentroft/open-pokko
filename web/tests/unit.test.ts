@@ -21,6 +21,7 @@ import { listen, removeStt, removeVoice, saveStt, saveVoice } from "@/lib/server
 import { compact, summaryFor, forgetSummary } from "@/lib/server/summary";
 import { parseWindow } from "@/lib/format";
 import { destination, isBareLink, knownSite, linkTitle, rehypeLinkCards, shortLink } from "@/lib/links";
+import { modelBrand } from "@/lib/model-brand";
 import { filterRows, numberOf, numericColumns, sortRows, toCsv } from "@/lib/table";
 import { exportPok, importPok } from "@/lib/server/pok-file";
 import { backups, noteTrouble, moveBackup, recovered, relay, setBackup, troubleKind } from "@/lib/server/relay";
@@ -1252,4 +1253,32 @@ test("un lien seul sur sa ligne devient une carte, titrée par la ligne qui l'an
   assert.equal(knownSite("https://go.microsoft.com/x"), "microsoft.com");
   assert.equal(knownSite("https://microsoft.com.evil.example/"), null);
   assert.equal(knownSite("https://notmicrosoft.com/"), null);
+});
+
+test("la marque d'un modèle se lit dans son nom, quel que soit le relais", () => {
+  const brands: Record<string, string | null> = {
+    "nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b": "nvidia",
+    "nvidia/llama-3.1-nemotron-70b-instruct": "nvidia",
+    "fscli/claude-fs/gpt-6-astra": "openai",
+    "fscli/claude-fs/ministral-14b-latest": "mistral",
+    "no-think/fscli/claude-haiku-5-5": "claude",
+    "featherless/Gryphe/Gemma-4-31B-StyleTune": "gemma",
+    "featherless/OBLITERATUS/Qwen3.8-27B-OBLITERATED": "qwen",
+    "featherless-ai/Amazon-FMR/Ergo": null,
+    "groq/openai/gpt-oss-120b": "openai",
+    "groq/allam-2-7b": null,
+    "groq/meta-llama/llama-prompt-guard-2-22m": "meta",
+    "deepseek-r1-distill-llama-70b": "deepseek",
+    "openrouter/~z-ai/glm-latest:free-high": "zai",
+    "openrouter/meta/muse-ember-1.1:free": "meta",
+    "openrouter/deepgram/nova-3": null,
+    "openrouter/google/chirp-3": "google",
+    "openrouter/x-ai/grok-imagine-video-1.5": "xai",
+    "o3-mini": "openai",
+    "llama3.2:3b": "meta",
+    "auto/kimi": "moonshot",
+    "auto/best-coding": null,
+    "": null,
+  };
+  for (const [model, brand] of Object.entries(brands)) assert.equal(modelBrand(model), brand, model);
 });

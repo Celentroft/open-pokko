@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, ExternalLink, RefreshCw } from "lucide-react";
-import { ServiceIcon, providerService } from "@/components/brand/services";
+import { ModelIcon, ServiceIcon, providerService } from "@/components/brand/services";
 import { Button, Spinner } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Field, SecretInput } from "@/components/ui/field";
@@ -205,7 +205,7 @@ export function ProviderForm({ onSaved, onCancel, choice, submitLabel }: { choic
           </div>
           {models.length > 0 && (
             <Field label={t("Modèle par défaut")} hint={t("Chaque Pok peut en choisir un autre.")}>
-              {(p) => <Combobox id={p.id} value={chosen} onChange={setModel} options={models.map((m) => ({ value: m, label: m, ...(current.contexts?.[m] ? { hint: contextLabel(current.contexts[m]) } : {}) }))} searchLabel={t("Chercher un modèle…")} />}
+              {(p) => <Combobox id={p.id} value={chosen} onChange={setModel} options={models.map((m) => ({ value: m, label: m, lead: <ModelIcon model={m} provider={{ name, baseUrl }} />, ...(current.contexts?.[m] ? { hint: contextLabel(current.contexts[m]) } : {}) }))} searchLabel={t("Chercher un modèle…")} />}
             </Field>
           )}
           {choice && models.length > 0 && (

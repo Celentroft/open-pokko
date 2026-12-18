@@ -5,7 +5,7 @@ import { Check, ChevronDown, Dices, ExternalLink, Pipette, Shuffle } from "lucid
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { SoulIcon } from "@/components/agents/soul-icon";
 import { useVoiceStatus } from "@/components/agents/voice";
-import { SERVICE_COLORS, ServiceIcon } from "@/components/brand/services";
+import { ModelIcon, SERVICE_COLORS, ServiceIcon } from "@/components/brand/services";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Field, SecretInput } from "@/components/ui/field";
@@ -222,7 +222,7 @@ export function IdentityFields({ config, onChange, error, nameRef, taken = [] }:
 export function BehaviourFields({ config, onChange, ai, compact }: { config?: any; onChange?: (...args: any[]) => any; ai?: any; compact?: any }) {
   const set = (patch) => onChange({ ...config, ...patch });
   const [advanced, setAdvanced] = useState(!compact);
-  const models = [{ value: "", label: t("Par défaut"), hint: ai.defaultModel }, ...ai.models.map((m) => ({ value: m, label: m }))];
+  const models = [{ value: "", label: t("Par défaut"), hint: ai.defaultModel, lead: <ModelIcon model={ai.defaultModel} provider={ai} /> }, ...ai.models.map((m) => ({ value: m, label: m, lead: <ModelIcon model={m} provider={ai} /> }))];
 
   const advancedFields = (
     <>

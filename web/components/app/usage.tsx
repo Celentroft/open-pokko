@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import NumberFlow from "@number-flow/react";
-import { ChevronDown, Sparkles } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { ModelIcon } from "@/components/brand/services";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { useTooltip } from "@/components/ui/chart-tip";
 import { Menu } from "@/components/ui/menu";
@@ -89,7 +90,7 @@ export function Usage({ data }: { data: any }) {
                   const [inPrice, outPrice] = priceOf(model);
                   return (
                     <div key={model} className="rounded-[14px] bg-background/60 p-4 ring-1 ring-border">
-                      <p className="flex items-center gap-2 text-ui font-semibold"><Sparkles size={15} className="shrink-0 text-ink-3" /> <span className="truncate">{short(model)}</span></p>
+                      <p className="flex items-center gap-2 text-ui font-semibold"><ModelIcon model={model} provider={providers.find((p) => p.active)} /> <span className="truncate">{short(model)}</span></p>
                       <p className="mt-0.5 truncate text-caption text-ink-3">{model.includes("/") ? model.split("/")[0] : providers.find((p) => p.active)?.name ?? ""}</p>
                       <div className="mt-3 flex items-baseline justify-between gap-2 text-caption">
                         <span className="text-ink-2">{compact(m.tokens)} tokens · {integer(m.calls)} {t("appels")}</span>

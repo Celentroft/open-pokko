@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, KeyRound, LifeBuoy, Plus, RefreshCw, Star, Trash2, TriangleAlert, Zap } from "lucide-react";
-import { ServiceIcon, providerService } from "@/components/brand/services";
+import { ModelIcon, ServiceIcon, providerService } from "@/components/brand/services";
 import { ChatgptSignIn, ProviderForm } from "@/components/settings/provider-form";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
@@ -187,7 +187,7 @@ function ProviderCard({ provider: p, rank, total, covered, busy, run, onDelete, 
                 className="sm:flex-1"
                 value={p.defaultModel}
                 onChange={(m) => run({ defaultModel: m }, t("Modèle par défaut : {0}", m))}
-                options={p.models.map((m) => ({ value: m, label: m, ...(p.contexts[m] ? { hint: contextLabel(p.contexts[m]) } : {}) }))}
+                options={p.models.map((m) => ({ value: m, label: m, lead: <ModelIcon model={m} provider={p} />, ...(p.contexts[m] ? { hint: contextLabel(p.contexts[m]) } : {}) }))}
                 searchLabel={t("Chercher un modèle…")}
               />
             </div>
