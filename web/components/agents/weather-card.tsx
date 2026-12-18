@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTween } from "@/lib/use-tween";
 import { Droplets, RotateCcw, Sunrise, Sunset, Wind } from "lucide-react";
 import { language, t } from "@/lib/i18n";
@@ -46,11 +46,11 @@ const BACKGROUND: Record<string, string> = {
   "clear-night": "linear-gradient(160deg, #0B1026 0%, #1E1B4B 55%, #312E81 100%)",
   "partly-day": "linear-gradient(160deg, #2F6FD6 0%, #5B8FD8 50%, #93B4DC 100%)",
   "partly-night": "linear-gradient(160deg, #0F172A 0%, #1E293B 55%, #334155 100%)",
-  cloudy: "linear-gradient(160deg, #3F4A5A 0%, #56657A 55%, #7A889C 100%)",
-  fog: "linear-gradient(160deg, #4B5563 0%, #6B7280 55%, #9CA3AF 100%)",
-  rain: "linear-gradient(160deg, #1B2433 0%, #2B3A4F 55%, #44546B 100%)",
-  snow: "linear-gradient(160deg, #475A72 0%, #6E829C 55%, #A3B3C7 100%)",
-  storm: "linear-gradient(160deg, #15122B 0%, #2A2156 55%, #4A3A7A 100%)",
+  cloudy: "linear-gradient(170deg, #46546A 0%, #66778E 55%, #93A3B8 100%)",
+  fog: "linear-gradient(170deg, #5F6876 0%, #868F9D 55%, #B5BCC7 100%)",
+  rain: "linear-gradient(170deg, #1F3550 0%, #36557A 55%, #5F80A6 100%)",
+  snow: "linear-gradient(170deg, #587291 0%, #86A0BE 55%, #BFD0E4 100%)",
+  storm: "linear-gradient(170deg, #17132E 0%, #2D2759 55%, #4E4785 100%)",
 };
 
 function backgroundOf(kind: Kind, day: boolean) {
@@ -85,71 +85,143 @@ function dayLabel(date: string, today: string) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-// ── Les icônes : des formes pleines, animées en grand ──
+// ── Les icônes : des formes pleines en dégradé, animées en grand ──
 
 const CLOUD = "M13.5 37a8.5 8.5 0 0 1-1-16.9A11.5 11.5 0 0 1 34 17.6 9.7 9.7 0 0 1 35 37z";
+const SMALL_CLOUD = "M17 39a7 7 0 0 1-.8-13.9A9.5 9.5 0 0 1 34.3 23a8 8 0 0 1 .7 16z";
+const BACK_CLOUD = "M30 26a6 6 0 0 1-.6-12A8 8 0 0 1 44 15.7 6.5 6.5 0 0 1 44 26z";
+const DROP = "M0 -4.5C1.4 -2.2 2.6 -0.6 2.6 1a2.6 2.6 0 0 1-5.2 0C-2.6 -0.6 -1.4 -2.2 0 -4.5z";
 
-function Sun({ cx, cy, r, live }: { cx: number; cy: number; r: number; live?: boolean }) {
+function Sun({ id, cx, cy, r, live }: { id: string; cx: number; cy: number; r: number; live?: boolean }) {
   return (
     <g>
+      <circle cx={cx} cy={cy} r={r * 2} fill={`url(#${id}-glow)`} className={live ? "wx-pulse" : undefined} style={{ transformOrigin: `${cx}px ${cy}px` }} />
       <g className={live ? "wx-spin" : undefined} style={{ transformOrigin: `${cx}px ${cy}px` }}>
-        {Array.from({ length: 8 }, (_, i) => (
-          <rect key={i} x={cx - r * 0.13} y={cy - r * 1.75} width={r * 0.26} height={r * 0.5} rx={r * 0.13} fill="#FDE047" transform={`rotate(${i * 45} ${cx} ${cy})`} />
+        {Array.from({ length: 12 }, (_, i) => (
+          <path key={i} d={`M${cx - r * 0.12} ${cy - r * 1.28}L${cx} ${cy - r * (i % 2 ? 1.6 : 1.85)}L${cx + r * 0.12} ${cy - r * 1.28}z`} fill="#FDBA2C" strokeLinejoin="round" stroke="#FDBA2C" strokeWidth={r * 0.1} transform={`rotate(${i * 30} ${cx} ${cy})`} />
         ))}
       </g>
-      <circle cx={cx} cy={cy} r={r} fill="#FDE047" />
+      <circle cx={cx} cy={cy} r={r} fill={`url(#${id}-sun)`} />
+      <circle cx={cx - r * 0.3} cy={cy - r * 0.35} r={r * 0.35} fill="#fff" opacity={0.35} />
     </g>
   );
 }
 
-const Moon = ({ cx, cy, r }: { cx: number; cy: number; r: number }) => (
-  <path d={`M${cx + r * 0.35} ${cy - r}a${r} ${r} 0 1 0 ${r * 0.65} ${r * 1.45}A${r * 0.8} ${r * 0.8} 0 0 1 ${cx + r * 0.35} ${cy - r}z`} fill="#E0E7FF" />
-);
+function Moon({ id, cx, cy, r }: { id: string; cx: number; cy: number; r: number }) {
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r={r * 1.7} fill={`url(#${id}-moonglow)`} />
+      <path d={`M${cx + r * 0.35} ${cy - r}a${r} ${r} 0 1 0 ${r * 0.65} ${r * 1.45}A${r * 0.8} ${r * 0.8} 0 0 1 ${cx + r * 0.35} ${cy - r}z`} fill={`url(#${id}-moon)`} />
+      <circle cx={cx - r * 0.35} cy={cy + r * 0.1} r={r * 0.14} fill="#A5B4FC" opacity={0.45} />
+      <circle cx={cx - r * 0.05} cy={cy + r * 0.55} r={r * 0.09} fill="#A5B4FC" opacity={0.4} />
+    </g>
+  );
+}
+
+function Flake({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`} stroke="#fff" strokeWidth={1.3} strokeLinecap="round">
+      {[0, 60, 120].map((a) => <line key={a} x1={0} y1={-r} x2={0} y2={r} transform={`rotate(${a})`} />)}
+    </g>
+  );
+}
 
 export function SkyIcon({ code, day = true, size = 28, live = false }: { code: number; day?: boolean; size?: number; live?: boolean }) {
   const kind = kindOf(code);
-  const cloud = (fill = "#fff", opacity = 1) => <path d={CLOUD} fill={fill} opacity={opacity} className={live ? "wx-drift" : undefined} />;
+  const id = useId().replace(/:/g, "");
+  const wet = kind === "drizzle" || kind === "rain" || kind === "snow" || kind === "storm";
+  const cloudFill = kind === "storm" ? `url(#${id}-storm)` : wet ? `url(#${id}-wet)` : `url(#${id}-cloud)`;
+  const cloud = (d = CLOUD) => (
+    <g className={live ? "wx-drift" : undefined}>
+      <path d={d} fill="rgb(15 23 42 / 0.18)" transform="translate(0 1.6)" />
+      <path d={d} fill={cloudFill} />
+    </g>
+  );
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden className="shrink-0 overflow-visible">
-      {kind === "clear" && (day ? <Sun cx={24} cy={24} r={10} live={live} /> : <Moon cx={22} cy={24} r={12} />)}
+      <defs>
+        <radialGradient id={`${id}-sun`} cx="0.4" cy="0.35" r="0.75">
+          <stop offset="0" stopColor="#FFF4B0" />
+          <stop offset="0.55" stopColor="#FFD43B" />
+          <stop offset="1" stopColor="#FFA41B" />
+        </radialGradient>
+        <radialGradient id={`${id}-glow`}>
+          <stop offset="0.45" stopColor="#FFD43B" stopOpacity="0.45" />
+          <stop offset="1" stopColor="#FFD43B" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`${id}-moon`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#FFFFFF" />
+          <stop offset="1" stopColor="#C7D2FE" />
+        </linearGradient>
+        <radialGradient id={`${id}-moonglow`}>
+          <stop offset="0.5" stopColor="#C7D2FE" stopOpacity="0.3" />
+          <stop offset="1" stopColor="#C7D2FE" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`${id}-cloud`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FFFFFF" />
+          <stop offset="1" stopColor="#D6E2F0" />
+        </linearGradient>
+        <linearGradient id={`${id}-wet`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#F1F5F9" />
+          <stop offset="1" stopColor="#A8B8CC" />
+        </linearGradient>
+        <linearGradient id={`${id}-storm`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#CBD5E1" />
+          <stop offset="1" stopColor="#64748B" />
+        </linearGradient>
+        <linearGradient id={`${id}-drop`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#BAE6FD" />
+          <stop offset="1" stopColor="#3B82F6" />
+        </linearGradient>
+        <linearGradient id={`${id}-bolt`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FEF08A" />
+          <stop offset="1" stopColor="#F59E0B" />
+        </linearGradient>
+      </defs>
+      {kind === "clear" && (day ? <Sun id={id} cx={24} cy={24} r={9.5} live={live} /> : <Moon id={id} cx={22} cy={24} r={12} />)}
       {kind === "partly" && (
         <>
-          {day ? <Sun cx={18} cy={17} r={8} live={live} /> : <Moon cx={17} cy={16} r={9} />}
-          <path d="M17 39a7 7 0 0 1-.8-13.9A9.5 9.5 0 0 1 34.3 23a8 8 0 0 1 .7 16z" fill="#fff" className={live ? "wx-drift" : undefined} />
+          {day ? <Sun id={id} cx={18} cy={17} r={7.5} live={live} /> : <Moon id={id} cx={17} cy={16} r={9} />}
+          {cloud(SMALL_CLOUD)}
         </>
       )}
       {kind === "cloudy" && (
         <>
-          <path d="M30 26a6 6 0 0 1-.6-12A8 8 0 0 1 44 15.7 6.5 6.5 0 0 1 44 26z" fill="#fff" opacity={0.55} />
+          <path d={BACK_CLOUD} fill={`url(#${id}-wet)`} opacity={0.8} className={live ? "wx-drift-back" : undefined} />
           {cloud()}
         </>
       )}
       {kind === "fog" && (
-        <g fill="#fff">
-          {[16, 24, 32].map((y, i) => <rect key={y} x={i === 1 ? 6 : 10} y={y} width={i === 1 ? 36 : 30} height={4} rx={2} opacity={0.95 - i * 0.2} className={live ? "wx-drift" : undefined} style={{ animationDelay: `${i * -1.2}s` }} />)}
-        </g>
+        <>
+          <path d={BACK_CLOUD} fill={`url(#${id}-cloud)`} opacity={0.6} transform="translate(-8 -2)" />
+          {[22, 29, 36].map((y, i) => (
+            <rect key={y} x={i === 1 ? 5 : 9} y={y} width={i === 1 ? 38 : 30} height={4} rx={2} fill="#fff" opacity={0.95 - i * 0.22} className={live ? "wx-drift" : undefined} style={{ animationDelay: `${i * -1.5}s` }} />
+          ))}
+        </>
       )}
       {(kind === "drizzle" || kind === "rain" || kind === "storm") && (
-        <g stroke={kind === "storm" ? "#C4B5FD" : "#93C5FD"} strokeWidth={kind === "drizzle" ? 2.4 : 2.6} strokeLinecap="round">
-          {[15, 23, 31].map((x, i) =>
-            kind === "drizzle" ? (
-              <line key={x} x1={x + 1} y1={41} x2={x} y2={42.5} className={live ? "wx-fall" : undefined} style={{ animationDelay: `${i * 0.33}s` }} />
-            ) : (
-              <line key={x} x1={x + 2} y1={39} x2={x - 0.5} y2={45} className={live ? "wx-fall" : undefined} style={{ animationDelay: `${i * 0.33}s` }} />
-            ),
-          )}
+        <g>
+          {(kind === "drizzle" ? [17, 27] : [14, 22, 30]).map((x, i) => (
+            <g key={x} transform={`translate(${x} 43)`}>
+              <path d={DROP} fill={`url(#${id}-drop)`} transform={kind === "drizzle" ? "scale(0.75)" : undefined} className={live ? "wx-fall" : undefined} style={{ animationDelay: `${i * 0.3}s` }} />
+            </g>
+          ))}
         </g>
       )}
       {kind === "snow" && (
-        <g fill="#fff">
-          {[15, 24, 33].map((x, i) => <circle key={x} cx={x} cy={42.5} r={2.8} className={live ? "wx-snow" : undefined} style={{ animationDelay: `${i * 0.6}s` }} />)}
+        <g>
+          {[[15, 42.5, 2.6], [24, 44, 2.2], [33, 42.5, 2.6]].map(([x, y, r], i) => (
+            <g key={x} className={live ? "wx-snow" : undefined} style={{ animationDelay: `${i * 0.6}s` }}>
+              <Flake x={x} y={y} r={r} />
+            </g>
+          ))}
         </g>
       )}
-      {(kind === "drizzle" || kind === "rain" || kind === "snow") && cloud("#fff", 0.95)}
+      {wet && kind !== "storm" && cloud()}
       {kind === "storm" && (
         <>
-          {cloud("#CBD5E1")}
-          <path d="M25 30h-5l3-8h6l-3 6h4l-8 12z" fill="#FDE047" className={live ? "wx-flash" : undefined} />
+          {cloud()}
+          <path d="M25 29h-5.5l3.2-8.5h6.3l-3 6h4.5l-8.5 13z" fill={`url(#${id}-bolt)`} stroke="#FFF7CC" strokeWidth={0.6} strokeLinejoin="round" className={live ? "wx-flash" : undefined} />
         </>
       )}
     </svg>
@@ -243,8 +315,7 @@ export function WeatherCard({ weather }: { weather: Weather }) {
       {layers.map((bg) => (
         <div key={bg} aria-hidden className="absolute inset-0 transition-opacity duration-700" style={{ background: bg, opacity: bg === current ? 1 : 0 }} />
       ))}
-      {kind === "clear" && !head.day && <Stars />}
-      {(kind === "rain" || kind === "drizzle" || kind === "storm") && <Rain heavy={kind !== "drizzle"} />}
+      <Ambience key={`${kind}${head.day}`} kind={kind} day={head.day} />
 
       <header className="relative flex items-start justify-between gap-3 px-5 pt-4">
         <div className="min-w-0">
@@ -310,7 +381,7 @@ export function WeatherCard({ weather }: { weather: Weather }) {
                       style={{ width: COLUMN, animationDelay: `${Math.min(i, 12) * 30}ms` }}
                     >
                       <span className="text-caption text-white/80">{i === 0 && picked === 0 ? t("Maint.") : hourLabel(s.hour.time)}</span>
-                      <span className={cn("transition-transform duration-200", focus?.time === s.hour.time && "scale-125")}><SkyIcon code={s.hour.code} day={s.hour.day} size={26} live={focus?.time === s.hour.time} /></span>
+                      <span className={cn("transition-transform duration-200", focus?.time === s.hour.time && "scale-125")}><SkyIcon code={s.hour.code} day={s.hour.day} size={30} live={focus?.time === s.hour.time} /></span>
                       <span className={cn("h-3.5 text-[11px] font-medium leading-none text-sky-200 tabular-nums", (s.hour.rain ?? 0) < 20 && "invisible")}>{s.hour.rain ?? 0} %</span>
                     </button>
                   ) : (
@@ -366,7 +437,7 @@ export function WeatherCard({ weather }: { weather: Weather }) {
             className={cn("group grid w-full grid-cols-[5.75rem_1.75rem_2.5rem_2rem_1fr_2rem] items-center gap-2 px-3 py-1.5 text-left text-body tabular-nums transition-colors hover:bg-white/10 active:bg-white/20", picked === i && "bg-white/15")}
           >
             <span className="truncate font-medium">{dayLabel(d.date, today)}</span>
-            <span className="transition-transform duration-200 group-hover:scale-125"><SkyIcon code={d.code} size={24} live={picked === i} /></span>
+            <span className="transition-transform duration-200 group-hover:scale-125"><SkyIcon code={d.code} size={27} live={picked === i} /></span>
             <span className={cn("text-[11px] font-medium text-sky-200", (d.rain ?? 0) < 20 && "invisible")}>{d.rain ?? 0} %</span>
             <span className="text-right text-white/65">{deg(d.min)}</span>
             <span className="relative h-1.5 rounded-full bg-black/20">
@@ -390,30 +461,178 @@ export function WeatherCard({ weather }: { weather: Weather }) {
   );
 }
 
-// ── Le décor : des étoiles la nuit, de la pluie quand il pleut ──
+// ── Le décor : l'ambiance du ciel regardé, sur toute la carte ──
 
-function Stars() {
-  const stars = [[8, 12], [22, 6], [38, 18], [55, 9], [70, 4], [62, 22], [84, 14], [93, 7], [47, 30], [15, 28]];
+// Un hasard toujours le même (la carte se redessine sans que la pluie saute).
+const seeded = (n: number) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+function Ambience({ kind, day }: { kind: Kind; day: boolean }) {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-40">
-      {stars.map(([x, top], i) => (
-        <span key={i} className="wx-twinkle absolute size-[3px] rounded-full bg-white" style={{ left: `${x}%`, top: `${top}%`, animationDelay: `${(i % 5) * 0.7}s` }} />
-      ))}
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      {kind === "clear" && day && <Glare />}
+      {(kind === "clear" || kind === "partly") && !day && <Stars />}
+      {kind === "partly" && day && <Glare soft />}
+      {(kind === "partly" || kind === "cloudy" || kind === "rain" || kind === "storm" || kind === "drizzle") && <Clouds dark={kind !== "partly"} />}
+      {kind === "fog" && <Fog />}
+      {(kind === "rain" || kind === "drizzle" || kind === "storm") && <Rain heavy={kind !== "drizzle"} />}
+      {kind === "storm" && <Lightning />}
+      {kind === "snow" && <Snow />}
     </div>
   );
 }
 
-function Rain({ heavy }: { heavy: boolean }) {
-  const drops = Array.from({ length: heavy ? 22 : 12 }, (_, i) => i);
+// Le soleil hors champ : un halo et des rayons qui tournent lentement.
+function Glare({ soft }: { soft?: boolean }) {
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-48 overflow-hidden opacity-25">
-      {drops.map((i) => (
-        <span
+    <>
+      <div className="wx-pulse absolute -right-24 -top-24 size-72 rounded-full" style={{ background: "radial-gradient(circle, rgb(255 230 140 / 0.55), rgb(255 210 90 / 0.15) 45%, transparent 70%)", opacity: soft ? 0.6 : 1 }} />
+      <div
+        className="wx-spin absolute -right-[22rem] -top-[22rem] size-[44rem]"
+        style={{ background: "repeating-conic-gradient(from 0deg, rgb(255 255 255 / 0.09) 0deg 6deg, transparent 6deg 22deg)", maskImage: "radial-gradient(circle, black 8%, transparent 48%)", animationDuration: "90s", opacity: soft ? 0.5 : 1 }}
+      />
+    </>
+  );
+}
+
+function Stars() {
+  return (
+    <div className="absolute inset-x-0 top-0 h-64">
+      {Array.from({ length: 26 }, (_, i) => {
+        const big = seeded(i + 3) > 0.8;
+        return (
+          <span
+            key={i}
+            className="wx-twinkle absolute rounded-full bg-white"
+            style={{ left: `${seeded(i) * 100}%`, top: `${seeded(i + 50) * 100}%`, width: big ? 3 : 2, height: big ? 3 : 2, boxShadow: big ? "0 0 6px 1px rgb(255 255 255 / 0.6)" : undefined, animationDelay: `${(seeded(i + 9) * 4).toFixed(2)}s`, animationDuration: `${2.5 + seeded(i + 7) * 3}s` }}
+          />
+        );
+      })}
+      <span className="wx-shoot absolute left-[70%] top-[8%] h-px w-24 rounded-full" style={{ background: "linear-gradient(90deg, transparent, white)" }} />
+    </div>
+  );
+}
+
+// De gros nuages flous qui passent en haut de la carte.
+function Clouds({ dark }: { dark: boolean }) {
+  const color = dark ? "rgb(15 23 42 / 0.35)" : "rgb(255 255 255 / 0.35)";
+  return (
+    <>
+      {[0, 1, 2].map((i) => (
+        <div
           key={i}
-          className="wx-rain absolute top-0 h-4 w-px rounded-full bg-white"
-          style={{ left: `${(i * 37) % 100}%`, animationDelay: `${((i * 0.29) % 1.4).toFixed(2)}s`, animationDuration: `${heavy ? 0.9 : 1.3}s` }}
+          className="wx-cloud absolute rounded-full blur-2xl"
+          style={{ top: `${-6 + i * 9}%`, width: 260 + i * 60, height: 90 + i * 20, background: color, animationDuration: `${60 + i * 25}s`, animationDelay: `${-i * 23}s` }}
         />
       ))}
-    </div>
+    </>
+  );
+}
+
+function Fog() {
+  return (
+    <>
+      {[0, 1, 2, 3].map((i) => (
+        <div
+          key={i}
+          className="wx-mist absolute -left-1/2 h-24 w-[200%] blur-xl"
+          style={{ top: `${8 + i * 22}%`, background: "linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28) 20%, rgb(255 255 255 / 0.1) 45%, rgb(255 255 255 / 0.3) 70%, transparent)", animationDuration: `${26 + i * 9}s`, animationDirection: i % 2 ? "reverse" : "normal" }}
+        />
+      ))}
+    </>
+  );
+}
+
+// La pluie en trois profondeurs (loin : fine et lente, près : longue et vive) et des gouttes sur la vitre.
+function Rain({ heavy }: { heavy: boolean }) {
+  const layers = heavy
+    ? [{ n: 55, len: 16, width: 1, alpha: 0.3, speed: 0.9 }, { n: 32, len: 28, width: 1.4, alpha: 0.45, speed: 0.65 }, { n: 14, len: 44, width: 2, alpha: 0.6, speed: 0.48 }]
+    : [{ n: 30, len: 10, width: 1, alpha: 0.28, speed: 1.3 }, { n: 14, len: 16, width: 1.3, alpha: 0.4, speed: 1 }];
+  let k = 0;
+  return (
+    <>
+      <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgb(10 20 40 / 0.25), transparent 60%)" }} />
+      {layers.map((layer, depth) =>
+        Array.from({ length: layer.n }, () => {
+          const i = k++;
+          return (
+            <span
+              key={i}
+              className="wx-streak absolute -top-12 rounded-full"
+              style={{
+                left: `${seeded(i) * 125}%`,
+                width: layer.width,
+                height: layer.len,
+                background: `linear-gradient(180deg, transparent, rgb(200 225 255 / ${layer.alpha}))`,
+                animationDuration: `${(layer.speed * (0.85 + seeded(i + 99) * 0.3)).toFixed(2)}s`,
+                animationDelay: `${(-seeded(i + 33) * 2).toFixed(2)}s`,
+                filter: depth === 0 ? "blur(0.4px)" : undefined,
+              }}
+            />
+          );
+        }),
+      )}
+      {/* Des gouttes posées sur la vitre ; certaines finissent par glisser. */}
+      {Array.from({ length: heavy ? 9 : 5 }, (_, i) => {
+        const size = 5 + seeded(i + 200) * 8;
+        return (
+          <span
+            key={`g${i}`}
+            className={cn("absolute rounded-full", i % 3 === 0 && "wx-slide")}
+            style={{
+              left: `${6 + seeded(i + 300) * 88}%`,
+              top: `${4 + seeded(i + 400) * 80}%`,
+              width: size,
+              height: size * 1.1,
+              // Une goutte d'eau : transparente, un reflet en haut, la lumière concentrée en bas.
+              background: "radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.85) 0 14%, transparent 18%), radial-gradient(circle at 50% 75%, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0.06) 55%, transparent 72%)",
+              boxShadow: "inset 0 -1.5px 1px rgb(255 255 255 / 0.3), inset 0 1px 1.5px rgb(10 25 50 / 0.18)",
+              animationDuration: `${9 + seeded(i + 500) * 8}s`,
+              animationDelay: `${(-seeded(i + 600) * 10).toFixed(1)}s`,
+            }}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+function Lightning() {
+  return (
+    <>
+      <div className="wx-strike absolute inset-0 bg-white" />
+      <svg viewBox="0 0 60 200" className="wx-bolt absolute right-[14%] top-0 h-56 w-16" fill="none">
+        <path d="M34 0 L22 70 L34 72 L16 140 L28 142 L10 200" stroke="rgb(255 255 240 / 0.9)" strokeWidth="2.2" strokeLinejoin="round" style={{ filter: "drop-shadow(0 0 6px rgb(200 200 255))" }} />
+      </svg>
+    </>
+  );
+}
+
+function Snow() {
+  return (
+    <>
+      {Array.from({ length: 36 }, (_, i) => {
+        const near = seeded(i + 70) > 0.7;
+        const size = near ? 4 + seeded(i) * 3 : 2 + seeded(i) * 2;
+        return (
+          <span
+            key={i}
+            className="wx-flake absolute -top-3 rounded-full bg-white"
+            style={{
+              left: `${seeded(i + 1) * 100}%`,
+              width: size,
+              height: size,
+              opacity: near ? 0.9 : 0.55,
+              filter: near ? "blur(0.6px)" : undefined,
+              ["--sway" as string]: `${(seeded(i + 2) - 0.5) * 60}px`,
+              animationDuration: `${(near ? 5 : 8) + seeded(i + 3) * 4}s`,
+              animationDelay: `${(-seeded(i + 4) * 12).toFixed(1)}s`,
+            }}
+          />
+        );
+      })}
+    </>
   );
 }
