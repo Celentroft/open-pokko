@@ -122,7 +122,7 @@ export function SearchCard({ search, read }: { search: { query: string; results:
       <div className="px-4 pb-2.5 pt-3.5">
         <div className="text-ui font-semibold">{t("Sur le web")}</div>
         <div className="truncate text-caption text-ink-3">
-          « {search.query} » · {results.length > 1 ? t("{0} résultats", results.length) : t("1 résultat")}
+          {t("« {0} » {1}", search.query, `· ${results.length > 1 ? t("{0} résultats", results.length) : t("1 résultat")}`)}
           {readCount > 0 && <> · {readCount > 1 ? t("{0} pages lues", readCount) : t("1 page lue")}</>}
         </div>
         {hosts.length >= 2 && hosts.length < results.length && (

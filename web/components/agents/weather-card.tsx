@@ -77,7 +77,7 @@ const deg = (v: number) => `${Math.round(v)}°`;
 const locale = () => (language() === "fr" ? "fr-FR" : "en-US");
 const utc = (time: string) => new Date(`${time.length === 10 ? `${time}T12:00` : time}:00Z`);
 const hourLabel = (time: string) => (language() === "fr" ? `${utc(time).getUTCHours()} h` : utc(time).toLocaleTimeString(locale(), { hour: "numeric", timeZone: "UTC" }));
-const clockLabel = (time: string) => utc(time).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+const clockLabel = (time: string) => utc(time).toLocaleTimeString(locale(), { hour: language() === "fr" ? "2-digit" : "numeric", minute: "2-digit", timeZone: "UTC" });
 function dayLabel(date: string, today: string) {
   if (date === today) return t("Aujourd’hui");
   if (utc(date).getTime() - utc(today).getTime() === 86_400_000) return t("Demain");
@@ -260,7 +260,7 @@ export function WeatherCard({ weather }: { weather: Weather }) {
                     </button>
                   ) : (
                     <div key={i} className="wx-rise flex flex-col items-center gap-1 pb-1 pt-1.5" style={{ width: COLUMN, animationDelay: `${Math.min(i, 12) * 30}ms` }}>
-                      <span className="text-caption text-white/80 tabular-nums">{clockLabel(s.mark.time)}</span>
+                      <span className="text-caption whitespace-nowrap text-white/80 tabular-nums">{clockLabel(s.mark.time)}</span>
                       {s.mark.rise ? <Sunrise size={22} className="my-[7px] text-amber-200" aria-hidden /> : <Sunset size={22} className="my-[7px] text-orange-200" aria-hidden />}
                       <span className="h-3.5 text-[11px] leading-none text-white/70">{s.mark.rise ? t("Lever") : t("Coucher")}</span>
                     </div>
