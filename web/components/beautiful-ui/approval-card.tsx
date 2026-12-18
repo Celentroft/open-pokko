@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Pencil, X } from "lucide-react";
+import { createContext, useContext, useState } from "react";
+import { Check, MessageCircle, Pencil, X } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { tint } from "@/components/agents/result-cards";
 import { SiteMark } from "@/components/agents/web-cards";
@@ -57,13 +57,15 @@ function preview(raw: any, details: [string, any][]) {
   return { kind: "other", rest: rest() };
 }
 
-// Un long texte commence replié.
+// Un long texte commence replié, plus court encore sur l'accueil.
+const Compact = createContext(false);
 function Long({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
-  const long = text.length > 420 || text.split("\n").length > 8;
+  const compact = useContext(Compact);
+  const long = compact ? text.length > 140 || text.split("\n").length > 3 : text.length > 420 || text.split("\n").length > 8;
   return (
     <>
-      <p className={cn("whitespace-pre-wrap text-ui [overflow-wrap:anywhere]", long && !open && "line-clamp-6")}>{text}</p>
+      <p className={cn("whitespace-pre-wrap text-ui [overflow-wrap:anywhere]", long && !open && (compact ? "line-clamp-3" : "line-clamp-6"))}>{text}</p>
       {long && <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="tap mt-1 text-caption font-medium text-ink-2 hover:text-foreground">{open ? t("Réduire") : t("Tout lire")}</button>}
     </>
   );
@@ -157,8 +159,12 @@ function Preview({ raw, details, agent }: { raw: any; details: [string, any][]; 
   );
 }
 
+// La place laissée au-dessus de la carte, la même pour tous : celle du Pok aux yeux les plus bas.
+const PEEK = 37;
+
 // Demande de validation : le Pok passe la tête au-dessus de la carte et montre ce qu'il veut faire.
-export function ApprovalCard({ approval: raw, agent, onDecide }: { approval?: any; agent?: any; onDecide?: (...args: any[]) => any }) {
+// `onOpen` : hors de la conversation (sur l'accueil), la carte se resserre et un bouton y mène.
+export function ApprovalCard({ approval: raw, agent, onDecide, onOpen }: { approval?: any; agent?: any; onOpen?: () => void; onDecide?: (...args: any[]) => any }) {
   const approval = translateApproval(raw);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState("");
@@ -205,15 +211,15 @@ export function ApprovalCard({ approval: raw, agent, onDecide }: { approval?: an
     <section
       aria-label={help ? approval.title : t("Validation demandée : {0}", approval.title)}
       className="bui relative isolate w-full max-w-md"
-      style={{ paddingTop: peek, animation: "fade-up 320ms var(--ease-out) both" }}
+      style={{ paddingTop: agent && PEEK, animation: "fade-up 320ms var(--ease-out) both" }}
     >
       {agent && (
-        <span aria-hidden className="ask-peek absolute left-5 top-0 -z-10">
+        <span aria-hidden className="ask-peek absolute left-5 -z-10" style={{ top: PEEK - peek }}>
           <AgentAvatar agent={{ ...agent, paused: false, offline: null }} size={46} mood={busy ? "working" : "waiting"} />
         </span>
       )}
       <div className="rounded-[20px] border border-border bg-surface p-2">
-        {agent && [26, 50].map((left) => <span key={left} aria-hidden className="ask-paw absolute h-[9px] w-[13px] rounded-full" style={{ left, top: peek - 4, background: agent.color }} />)}
+        {agent && [26, 50].map((left) => <span key={left} aria-hidden className="ask-paw absolute h-[9px] w-[13px] rounded-full" style={{ left, top: PEEK - 4, background: agent.color }} />)}
         <div className="flex items-start gap-3 px-3 pb-3 pt-3">
           <div className="min-w-0 flex-1">
             <p className="text-caption text-ink-3">
@@ -222,6 +228,7 @@ export function ApprovalCard({ approval: raw, agent, onDecide }: { approval?: an
             </p>
             <h3 className="mt-0.5 text-title font-semibold [overflow-wrap:anywhere]">{approval.title}{help ? "" : t(" ?")}</h3>
           </div>
+          {onOpen && !draft && <Button variant="ghost" size="sm" icon className={cn(fields && "-mr-2")} aria-label={t("Voir la conversation")} title={t("Voir la conversation")} onClick={onOpen}><MessageCircle size={15} /></Button>}
           {fields && (
             <Button variant="ghost" size="sm" icon={!draft} aria-label={draft ? undefined : t("Modifier")} title={draft ? undefined : t("Modifier")} onClick={() => setDraft(draft ? null : { ...approval.input })} disabled={!!busy}>
               {draft ? t("Annuler") : <Pencil size={15} />}
@@ -242,7 +249,7 @@ export function ApprovalCard({ approval: raw, agent, onDecide }: { approval?: an
             ))}
           </div>
         ) : (
-          approval.details.length > 0 && <Preview raw={raw} details={approval.details} agent={agent} />
+          approval.details.length > 0 && <Compact.Provider value={!!onOpen}><Preview raw={raw} details={approval.details} agent={agent} /></Compact.Provider>
         )}
         {error && <p role="alert" className="px-3 pt-2 text-caption text-red">{error}</p>}
         <div className="mt-2 grid grid-cols-[1fr_1.6fr] gap-2">

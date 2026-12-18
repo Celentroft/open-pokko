@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUp, Hourglass, MessagesSquare, Rocket } from "lucide-react";
+import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { pickPok } from "@/components/app/place";
 import { clock, dayLabel, excerpt } from "@/lib/format";
-import { t, translateApproval } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { agentStatus, lastFailed } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
@@ -79,15 +80,14 @@ function Bubble({ mood, asleep, count }: { mood: Mood; asleep: boolean; count: n
 }
 
 // Ce qui attend maintenant : les accords à donner d'abord, puis les missions finies, puis le prochain rendez-vous.
-export function NowCards({ agents, approvals, messages, agenda, unread, onGo, onDecide }: { agents: any[]; approvals: any[]; messages: any[]; agenda: any; unread: (id: string) => boolean; onGo: (id: string) => void; onDecide: (id: number, approve: boolean) => Promise<void> }) {
-  const [busy, setBusy] = useState<number | null>(null);
+export function NowCards({ agents, approvals, messages, agenda, unread, onGo, onDecide }: { agents: any[]; approvals: any[]; messages: any[]; agenda: any; unread: (id: string) => boolean; onGo: (id: string) => void; onDecide: (id: string, approve: boolean, args?: any) => Promise<void> }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
   const owner = (id: string) => agents.find((a) => a.id === id);
-  const asks = approvals.filter((a) => a.status === "pending" && owner(a.agentId)).slice(0, 3).map((a) => translateApproval(a));
+  const asks = approvals.filter((a) => a.status === "pending" && owner(a.agentId)).slice(0, 3);
   const finished = useMemo(
     () =>
       messages
@@ -105,44 +105,11 @@ export function NowCards({ agents, approvals, messages, agenda, unread, onGo, on
   const meeting = !next && agenda.meetings.find((m) => m.time >= clock(now));
   if (!asks.length && !finished.length && !next && !meeting) return null;
 
-  async function decide(id: number, approve: boolean) {
-    setBusy(id);
-    try {
-      await onDecide(id, approve);
-    } finally {
-      setBusy(null);
-    }
-  }
-
   return (
     <section aria-label={t("Maintenant")} className="flex flex-col gap-2 px-3 pt-8">
-      {asks.map((a, i) => {
-        const pok = owner(a.agentId);
-        const help = a.tool === "computer_web_help";
-        return (
-          <article key={a.id} className="now-card now-warn" style={{ animationDelay: `${i * 70}ms` }}>
-            <header className="flex items-center gap-2">
-              <AgentAvatar agent={pok} size={20} />
-              <span className="text-caption font-semibold">{pok.name}</span>
-              <span className="min-w-0 truncate text-caption text-muted-foreground">{help ? t("a besoin d’un coup de main") : t("attend ton accord")}</span>
-            </header>
-            <p className="mt-2 rounded-[12px] bg-background px-3 py-2 text-caption">{a.title}</p>
-            <div className="mt-2.5 flex gap-1.5">
-              {!help && (
-                <button disabled={busy === a.id} onClick={() => decide(a.id, true)} className="h-8 rounded-full bg-foreground px-3.5 text-caption font-medium text-background disabled:opacity-50">
-                  {t("Valider")}
-                </button>
-              )}
-              <button onClick={() => onGo(a.agentId)} className="h-8 rounded-full bg-accent px-3.5 text-caption font-medium">{t("Voir")}</button>
-              {!help && (
-                <button disabled={busy === a.id} onClick={() => decide(a.id, false)} className="h-8 rounded-full px-3 text-caption text-muted-foreground disabled:opacity-50">
-                  {t("Refuser")}
-                </button>
-              )}
-            </div>
-          </article>
-        );
-      })}
+      {asks.map((a) => (
+        <ApprovalCard key={a.id} approval={a} agent={owner(a.agentId)} onDecide={onDecide} onOpen={() => onGo(a.agentId)} />
+      ))}
       {finished.map((m, i) => {
         const pok = owner(m.agentId);
         return (

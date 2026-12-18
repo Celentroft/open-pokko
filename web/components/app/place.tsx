@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { ArrowUp, CalendarClock, Check, ChevronDown, ChevronRight, Clock3, Globe, Hourglass, Inbox, Loader, MessagesSquare, PenLine, Plus, Sparkles } from "lucide-react";
+import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Today } from "@/components/app/today";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { clock, dayLabel, excerpt } from "@/lib/format";
 import { store, usePref } from "@/lib/hooks";
 import { agentStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
-import { t, translateApproval } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
 // Les suggestions sous le champ. `souls` : les rôles les mieux placés pour répondre, dans l'ordre.
 const IDEAS = [
@@ -40,7 +41,7 @@ export function pickPok(text, agents) {
 
 // L'accueil : « Confie le travail, reviens à une réponse. » Un champ avec le choix du Pok, puis les fils
 // rangés par état : ce qui t'attend, ce qui tourne, ce qui vient d'arriver.
-export function Place({ user, agents, agenda, activity, pendingFor, ready, messages = [], approvals = [], onChange, onAsk, onOpen, onNewAgent, onAgenda, onProviders }: { user: any; agents: any[]; agenda: any; activity: any; pendingFor: (id: string) => number; ready: boolean; messages?: any[]; approvals?: any[]; onChange: () => Promise<void>; onAsk: (agent: any, text: string) => void; onOpen: (id: string) => void; onNewAgent: () => void; onAgenda: () => void; onProviders: (() => void) | null }) {
+export function Place({ user, agents, agenda, activity, pendingFor, ready, messages = [], approvals = [], onChange, onAsk, onOpen, onDecide, onNewAgent, onAgenda, onProviders }: { user: any; agents: any[]; agenda: any; activity: any; pendingFor: (id: string) => number; ready: boolean; messages?: any[]; approvals?: any[]; onChange: () => Promise<void>; onAsk: (agent: any, text: string) => void; onOpen: (id: string) => void; onDecide: (id: string, approve: boolean, args?: any) => Promise<void>; onNewAgent: () => void; onAgenda: () => void; onProviders: (() => void) | null }) {
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -58,24 +59,21 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
 
   const owner = (id: string) => agents.find((a) => a.id === id);
   const seen = useMemo(() => store.get("pokko-seen", {}) as Record<string, number>, [messages]);
+  const asks = approvals.filter((a) => a.status === "pending" && owner(a.agentId));
   const todo = [
-    ...approvals.filter((a) => a.status === "pending" && owner(a.agentId)).map((raw) => {
-      const a = translateApproval(raw);
-      return { key: `a${a.id}`, pok: owner(a.agentId), title: a.title, note: a.tool === "computer_web_help" ? t("a besoin d’un coup de main") : t("attend ton accord"), time: a.createdAt ?? a.time ?? 0, warn: true };
-    }),
     ...agents.flatMap((a) => {
       const last = messages.findLast((m) => m.agentId === a.id && m.from === "agent");
       if (!last || seen[a.id] === undefined || last.id <= seen[a.id]) return [];
-      return [{ key: `m${last.id}`, pok: a, title: excerpt(last.text ?? "", 140) || t("Pièce jointe"), note: last.via === "mission" ? t("a fini sa mission") : t("t’a répondu"), time: last.time, warn: false }];
+      return [{ key: `m${last.id}`, pok: a, title: excerpt(last.text ?? "", 140) || t("Pièce jointe"), note: last.via === "mission" ? t("a fini sa mission") : t("t’a répondu"), time: last.time }];
     }),
   ];
-  const running = agents.filter((a) => activity[a.id] === "thinking" || activity[a.id] === "working" || a.busy).map((a) => ({ key: a.id, pok: a, title: agentStatus(a, { activity: activity[a.id] ?? "thinking", pending: pendingFor(a.id) }).label, note: AGENT_TYPES[a.type]?.label ?? "", time: 0, warn: false }));
+  const running = agents.filter((a) => activity[a.id] === "thinking" || activity[a.id] === "working" || a.busy).map((a) => ({ key: a.id, pok: a, title: agentStatus(a, { activity: activity[a.id] ?? "thinking", pending: pendingFor(a.id) }).label, note: AGENT_TYPES[a.type]?.label ?? "", time: 0 }));
   const recent = agents
     .map((a) => ({ a, last: messages.findLast((m) => m.agentId === a.id) }))
     .filter((x) => x.last)
     .sort((x, y) => y.last.time - x.last.time)
     .slice(0, 8)
-    .map(({ a, last }) => ({ key: `r${a.id}`, pok: a, title: excerpt(last.said ?? last.text ?? "", 140) || t("Pièce jointe"), note: last.from === "user" ? t("Toi") : a.name, time: last.time, warn: false }));
+    .map(({ a, last }) => ({ key: `r${a.id}`, pok: a, title: excerpt(last.said ?? last.text ?? "", 140) || t("Pièce jointe"), note: last.from === "user" ? t("Toi") : a.name, time: last.time }));
   const lists = { todo, running, recent };
   const TABS = [
     ["todo", t("À traiter"), Inbox],
@@ -83,6 +81,7 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
     ["recent", t("Récents"), Clock3],
   ] as const;
   const shown = lists[tab];
+  const count = (id: keyof typeof lists) => lists[id].length + (id === "todo" ? asks.length : 0);
 
   return (
     <div className="animate-page flex h-full flex-col overflow-y-auto px-4 sm:px-8">
@@ -174,11 +173,16 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
                   <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cn("-mb-px flex items-center gap-1.5 border-b-2 px-3 pb-2.5 pt-1 text-caption font-medium transition-colors", tab === id ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
                     <Icon size={14} className={cn(id === "running" && lists.running.length && "animate-spin [animation-duration:2.4s]")} />
                     {label}
-                    {lists[id].length > 0 && <span className={cn("rounded-full px-1.5 text-micro tabular-nums", id === "todo" ? "bg-brand text-brand-foreground" : "bg-accent text-muted-foreground")}>{lists[id].length}</span>}
+                    {count(id) > 0 && <span className={cn("rounded-full px-1.5 text-micro tabular-nums", id === "todo" ? "bg-brand text-brand-foreground" : "bg-accent text-muted-foreground")}>{count(id)}</span>}
                   </button>
                 ))}
                 <button onClick={onAgenda} className="ml-auto flex items-center gap-1.5 pb-2.5 pt-1 text-caption text-muted-foreground hover:text-foreground"><CalendarClock size={14} /> {t("Agenda")}</button>
               </div>
+              {tab === "todo" && asks.length > 0 && (
+                <div className={cn("mt-5 grid items-start gap-x-3 gap-y-4", asks.length > 1 && "sm:grid-cols-2")}>
+                  {asks.map((a) => <ApprovalCard key={a.id} approval={a} agent={owner(a.agentId)} onDecide={onDecide} onOpen={() => onOpen(a.agentId)} />)}
+                </div>
+              )}
               {shown.length ? (
                 <ul className="mt-2 flex flex-col">
                   {shown.map((row, i) => (
@@ -190,9 +194,8 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
                             <span className="font-semibold">{row.pok.name}</span>
                             <span className="truncate text-muted-foreground">{row.note}</span>
                           </span>
-                          <span className={cn("mt-0.5 block truncate text-caption", row.warn ? "text-foreground" : "text-muted-foreground")}>{row.title}</span>
+                          <span className={"mt-0.5 block truncate text-caption text-muted-foreground"}>{row.title}</span>
                         </span>
-                        {row.warn && <span className="size-2 shrink-0 rounded-full bg-[#F59E0B]" aria-label={t("Attend ta validation")} />}
                         {tab === "running" && <span className="flex gap-0.5" aria-hidden>{[0, 1, 2].map((d) => <span key={d} className="size-1 animate-pulse rounded-full bg-ink-3" style={{ animationDelay: `${d * 160}ms` }} />)}</span>}
                         {row.time > 0 && <span className="shrink-0 text-micro tabular-nums text-ink-3">{dayLabel(row.time) === t("Aujourd’hui") ? clock(row.time) : dayLabel(row.time)}</span>}
                         <ChevronRight size={15} className="shrink-0 text-ink-3 opacity-0 transition-opacity group-hover:opacity-100" />
@@ -200,13 +203,13 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
                     </li>
                   ))}
                 </ul>
-              ) : (
+              ) : tab === "todo" && asks.length ? null : (
                 <p className="px-3 py-10 text-center text-caption text-ink-3">
                   {tab === "todo" ? t("Rien ne t’attend. Confie-leur quelque chose.") : tab === "running" ? t("Personne ne travaille en ce moment.") : t("Pas encore de conversation.")}
                 </p>
               )}
             </section>
-            <Today agents={agents} agenda={agenda} pendingFor={pendingFor} onOpen={onOpen} onAgenda={onAgenda} onChange={onChange} />
+            <Today agents={agents} agenda={agenda} onOpen={onOpen} onAgenda={onAgenda} onChange={onChange} />
           </>
         )}
       </div>

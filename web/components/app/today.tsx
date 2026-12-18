@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, Hourglass, ListChecks, MessagesSquare, Rocket, ShieldCheck } from "lucide-react";
+import { Hourglass, ListChecks, MessagesSquare, Rocket } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Tick, dueLabel, todayISO } from "@/components/app/todos";
 import { useToast } from "@/components/ui/feedback";
@@ -12,8 +12,8 @@ import { t } from "@/lib/i18n";
 
 const MAX = 6;
 
-// Ce qui compte aujourd'hui, sous le champ de la bande : les accords à donner, ce qui est à faire, ce qui arrive.
-export function Today({ agents, agenda, pendingFor, onOpen, onAgenda, onChange }: { agents: any[]; agenda: any; pendingFor: (id: string) => number; onOpen: (id: string) => void; onAgenda: () => void; onChange: () => Promise<void> }) {
+// Ce qui compte aujourd'hui, sous le champ de la bande : ce qui est à faire, ce qui arrive.
+export function Today({ agents, agenda, onOpen, onAgenda, onChange }: { agents: any[]; agenda: any; onOpen: (id: string) => void; onAgenda: () => void; onChange: () => Promise<void> }) {
   const [ticked, setTicked] = useState<number[]>([]);
   // Une heure passée quitte la liste d'elle-même.
   const [now, setNow] = useState(() => Date.now());
@@ -25,7 +25,6 @@ export function Today({ agents, agenda, pendingFor, onOpen, onAgenda, onChange }
 
   const owner = (id: string) => agents.find((a) => a.id === id);
   const isToday = (at: number) => dayLabel(at) === t("Aujourd’hui");
-  const waiting = agents.filter((a) => pendingFor(a.id) > 0);
   const todos = agenda.todos.filter((x) => !x.doneAt && x.due && x.due <= todayISO());
   const coming = [
     ...agenda.reminders.filter((r) => isToday(r.at)).map((r) => ({ key: `r${r.id}`, time: clock(r.at), text: r.text, icon: Hourglass, agentId: r.agentId })),
@@ -49,13 +48,6 @@ export function Today({ agents, agenda, pendingFor, onOpen, onAgenda, onChange }
 
   const ROW = "flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left";
   const rows = [
-    ...waiting.map((a) => (
-      <button key={`w${a.id}`} type="button" onClick={() => onOpen(a.id)} className={`${ROW} hover:bg-accent`}>
-        <span className="grid size-5 shrink-0 place-items-center text-warning"><ShieldCheck size={17} /></span>
-        <span className="min-w-0 flex-1 truncate text-ui font-medium">{t("{0} attend ton accord", a.name)}</span>
-        <AgentAvatar agent={a} size={20} /> <ChevronRight size={15} className="shrink-0 text-ink-3" />
-      </button>
-    )),
     ...todos.map((x) => (
       <div key={`t${x.id}`} className={ROW}>
         <Tick done={ticked.includes(x.id)} label={x.text} onClick={() => tick(x.id)} />

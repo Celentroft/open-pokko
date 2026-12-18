@@ -106,7 +106,7 @@ function Row({ active, avatar, name, role, time, preview, live, dot, pinned, onC
 }
 
 // Le roster : la bande, puis chaque Pok avec son état et son dernier message. C'est aussi l'accueil sur mobile.
-export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGroup, onSearch, onSettings, onTheme, onLogout, onAsk, onDecide, handsFreeSlot, className }: { data: any; view: string; activity: Record<string, string | null>; pendingFor: (id: string) => number; onGo: (id: string) => void; onNew: () => void; onNewGroup: () => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void; onAsk: (agent: any, text: string) => void; onDecide: (id: number, approve: boolean) => Promise<void>; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
+export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGroup, onSearch, onSettings, onTheme, onLogout, onAsk, onDecide, handsFreeSlot, className }: { data: any; view: string; activity: Record<string, string | null>; pendingFor: (id: string) => number; onGo: (id: string) => void; onNew: () => void; onNewGroup: () => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void; onAsk: (agent: any, text: string) => void; onDecide: (id: string, approve: boolean, args?: any) => Promise<void>; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
   const [query, setQuery] = useState("");
   const [only, setOnly] = useState<"all" | "unread">("all");
   const [closed, setClosed] = useState<Record<string, boolean>>(() => store.get("pokko-folders", {}));

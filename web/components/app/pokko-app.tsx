@@ -414,7 +414,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         onTheme={(mode) => onTheme({ ...data.user.theme, mode })}
         onLogout={logout}
         onAsk={ask}
-        onDecide={(id, approve) => decide(id, approve, undefined)}
+        onDecide={decide}
         handsFreeSlot={setHandsFreeSlot}
       />
       <HandsFree agents={data.agents} view={view} onOpen={go} slot={handsFreeSlot} />
@@ -535,6 +535,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onChange={reload}
                 onAsk={ask}
                 onOpen={go}
+                onDecide={decide}
                 onNewAgent={() => setCreating(true)}
                 onAgenda={() => go("agenda")}
                 onProviders={isAdmin ? () => openSettings("providers") : null}
