@@ -74,9 +74,14 @@ export const fromServer = (text: string) => translate(text, dictionary);
 export function translateApproval(approval: any, tr = fromServer) {
   const written = new Set(Object.values(approval.input ?? {}).map((v) => String(v).trim()));
   const value = (v: any) => (typeof v !== "string" || written.has(v.trim()) ? v : tr(v));
+  // « Gmail : Envoyer un mail » : le nom du connecteur reste, l'action se traduit.
+  const title = (text: string) => {
+    const [, name, action] = (approval.tool?.includes("__") && /^(.+?) : (.+)$/.exec(text)) || [];
+    return action && tr(action) !== action ? `${name}: ${tr(action)}` : tr(text);
+  };
   return {
     ...approval,
-    title: tr(approval.title),
+    title: title(approval.title),
     action: approval.action && tr(approval.action),
     result: approval.result && tr(approval.result),
     details: (approval.details ?? []).map(([name, v]) => [tr(name), value(v)]),

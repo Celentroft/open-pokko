@@ -246,6 +246,7 @@ test("traductions : les phrases du serveur se traduisent avec leurs noms, sans t
   assert.equal(inLang("fr", "Introuvable."), "Introuvable.");
   const card = translateApproval({ title: "Envoyer un message", action: "Envoyer le message", details: [["Message", "Paul est parti."], ["Attention", "La clé sera envoyée à cette adresse."]], input: { message: "Paul est parti." } }, en);
   assert.deepEqual(card.details, [["Message", "Paul est parti."], ["Careful", "The key will be sent to this address."]]);
+  assert.equal(translateApproval({ tool: "gmail_ab12__send_mail", title: "Gmail : Envoyer un mail" }, en).title, "Gmail: Send an email");
 });
 
 test("traductions : chaque erreur du serveur existe en anglais", async () => {

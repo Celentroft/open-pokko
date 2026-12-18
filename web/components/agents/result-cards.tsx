@@ -24,7 +24,7 @@ const GROUPS = [
 ] as const;
 
 const TINTS = ["#60A5FA", "#4ADE80", "#C084FC", "#FBBF24", "#FB923C", "#2DD4BF", "#F472B6"];
-const tint = (text: string) => TINTS[[...text].reduce((sum, c) => sum + c.charCodeAt(0), 0) % TINTS.length];
+export const tint = (text: string) => TINTS[[...text].reduce((sum, c) => sum + c.charCodeAt(0), 0) % TINTS.length];
 const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0);
 
 // « 9:42 » aujourd'hui, « hier », puis la date.

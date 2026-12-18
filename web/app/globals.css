@@ -599,6 +599,11 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
   .scene-z { animation: scene-float 2.6s ease-in-out infinite; }
   .scene-hop { animation: scene-hop 1.6s ease-in-out infinite; }
   .now-card { animation: fade-up 380ms var(--ease-out) both; }
+  /* Une demande d'accord : le Pok monte derrière la carte, puis pose ses pattes sur le bord. */
+  @keyframes peek { from { transform: translateY(42px); } 65% { transform: translateY(-3px); } to { transform: none; } }
+  @keyframes paw { from { transform: scale(0); } to { transform: none; } }
+  .ask-peek { animation: peek 520ms var(--ease-out) 180ms both; }
+  .ask-paw { animation: paw 200ms var(--ease-out) 520ms both; }
   .ask-pok { animation: pop-in 220ms var(--ease-out) both; }
 }
 

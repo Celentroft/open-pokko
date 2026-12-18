@@ -394,7 +394,7 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
   const cards = message.approvals
     ?.map((id) => approvals.find((a) => a.id === id))
     .filter((a) => a && (a.status === "pending" || !tools.some((t) => t.approvalId === a.id)))
-    .map((approval) => <div key={approval.id} className="mt-1.5 w-full"><ApprovalCard approval={approval} onDecide={onDecide} /></div>);
+    .map((approval) => <div key={approval.id} className="mt-1.5 w-full"><ApprovalCard approval={approval} agent={agent} onDecide={onDecide} /></div>);
   const asking = streaming && message.approvals?.some((id) => approvals.find((a) => a.id === id)?.status === "pending");
   const stopped = message.error === "Réponse arrêtée.";
   // Une discussion ou un collègue consulté ont leur propre affichage : pas besoin de la ligne d'outil en plus.
@@ -443,9 +443,9 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
           {choices.map((choice) => <Button key={choice} size="sm" onClick={() => onPick(choice)}>{choice}</Button>)}
         </div>
       )}
-      {/* La ligne d'outil ou de réflexion parle déjà : l'avatar suffit. */}
-      {streaming && (asking || !message.text) && (
-        <LoadingState agent={inGroup ? undefined : agent} mood={asking ? "waiting" : running ? "working" : "thinking"} label={asking ? t("J’attends ton accord") : running || thinking ? null : t("Réflexion")} />
+      {/* La ligne d'outil ou de réflexion parle déjà : l'avatar suffit. Une demande d'accord a déjà son Pok sur la carte. */}
+      {streaming && !asking && !message.text && (
+        <LoadingState agent={inGroup ? undefined : agent} mood={running ? "working" : "thinking"} label={running || thinking ? null : t("Réflexion")} />
       )}
       {message.relay && <p className="flex items-center gap-1.5 px-1 text-caption text-ink-3"><LifeBuoy size={12} aria-hidden /> {t("Réponse par {0}. {1} : {2}", message.relay.to, message.relay.from, (TROUBLES[message.relay.why] ?? TROUBLES.other).toLowerCase())}</p>}
       {message.notice && <p className="px-1 text-caption text-muted-foreground">{fromServer(message.notice)}</p>}

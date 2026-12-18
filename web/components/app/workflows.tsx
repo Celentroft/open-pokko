@@ -660,6 +660,7 @@ function Details({ step, st, run, current, agents, approvals, onClose, onChange,
           {approval ? (
             <ApprovalCard
               approval={approval}
+              agent={agents.find((a) => a.id === approval.agentId)}
               onDecide={async (id, approve, args) => {
                 await api(`approvals/${id}`, "POST", { approve, args });
                 await onChange();
