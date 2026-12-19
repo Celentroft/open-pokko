@@ -2,8 +2,6 @@ import { Wordmark } from "@/components/brand/pok";
 import { cn } from "@/lib/utils";
 
 // Le Pok : un galet avec une pousse sur la tête.
-export const BRAND = "#0B0B0D";
-
 export function LogoMark({ size = 28, className }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden className={cn("shrink-0", className)}>

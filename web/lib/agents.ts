@@ -129,13 +129,6 @@ export const DEFAULT_CONFIG = {
   paused: false,
 };
 
-// Visages décoratifs de l'écran de connexion (aucun Pok n'est créé d'office).
-export const SHOWCASE_FACES = [
-  { ...DEFAULT_CONFIG, name: "Kaze", color: COLORS[0], shape: "squircle", accessory: "headphones" },
-  { ...DEFAULT_CONFIG, name: "Ao Kitsune", color: COLORS[9], shape: "circle", eyes: "round", mouth: "smile" },
-  { ...DEFAULT_CONFIG, name: "Hoshi", color: COLORS[6], shape: "hexagon", accessory: "crown", mouth: "cat" },
-];
-
 // Tirage au sort d'une apparence complète (« Surprends-moi »).
 export function randomLook() {
   const pick = (list) => list[Math.floor(Math.random() * list.length)];

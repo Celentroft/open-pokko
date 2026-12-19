@@ -1,41 +1,10 @@
-import { integer, plural, shortDate } from "@/lib/format";
+import { plural, shortDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
-
-// Statistiques calculées à partir des actions réellement enregistrées.
-export const KINDS = {
-  message: { label: t("Messages envoyés"), color: "var(--chart-1)" },
-  notification: { label: t("Notifications bots"), color: "var(--chart-2)" },
-  agent: { label: t("Poks créés"), color: "var(--chart-4)" },
-};
 
 export const dayKey = (time) => {
   const d = new Date(time);
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 };
-
-export function computeStats(log, createdAt) {
-  const events = log.filter((e) => e.kind in KINDS);
-  const byDay = {};
-  const byKind = Object.fromEntries(Object.keys(KINDS).map((k) => [k, 0]));
-  const byAgent = {};
-  for (const e of events) {
-    const key = dayKey(e.time);
-    byDay[key] = (byDay[key] ?? 0) + 1;
-    byKind[e.kind] += 1;
-    if (e.agentId) byAgent[e.agentId] = (byAgent[e.agentId] ?? 0) + 1;
-  }
-  const counts = Object.values(byDay);
-  const age = Math.max(1, Math.ceil((Date.now() - createdAt) / 864e5));
-  return {
-    total: events.length,
-    peak: Math.max(0, ...(counts as number[])),
-    activeDays: counts.length,
-    average: events.length / Math.min(age, 365),
-    byDay,
-    byKind,
-    byAgent,
-  };
-}
 
 // Consommation de tokens, telle que renvoyée par le fournisseur IA.
 export function tokenStats(log, createdAt) {
@@ -61,4 +30,3 @@ export function tokenStats(log, createdAt) {
 }
 
 export const tokenLabel = (n, date) => t("{0} le {1}", n ? plural(n, "token") : "Aucun token", shortDate(date));
-export { integer };

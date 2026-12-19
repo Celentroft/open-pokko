@@ -107,9 +107,6 @@ export const BODIES = {
 };
 export const bodyOf = (shape) => BODIES[shape] ?? BODIES.pebble;
 
-// Rétrocompatibilité : contour de la forme (découpages).
-export const shapeOutline = (shape) => `<path d="${bodyOf(shape).d}"/>`;
-
 // ── Visage ───────────────────────────────────────────────
 // Les traits sont des trous : noirs dans le masque, ils laissent voir le fond.
 // Chaque œil porte la classe `pok-eye` (clignement) ; l'humeur peut remplacer le style.
