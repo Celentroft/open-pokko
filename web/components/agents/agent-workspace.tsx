@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, LifeBuoy, Lightbulb, MessageSquarePlus, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, Sparkles, TriangleAlert, Video, Volume2, Vote, Workflow, Zap } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
@@ -38,7 +38,7 @@ import { followChat, stopChat, streamChat } from "@/lib/client";
 import { TROUBLES } from "@/lib/providers";
 import { api } from "@/lib/client";
 import { clock, dayLabel, integer, of, plural, seconds } from "@/lib/format";
-import { togglePin, usePins } from "@/lib/hooks";
+import { togglePin, usePins, useSteady } from "@/lib/hooks";
 import { agentStatus, lastFailed } from "@/lib/status";
 import { GuestStage, Mentioned, type Guest } from "@/components/agents/mention";
 import { cn } from "@/lib/utils";
@@ -201,7 +201,7 @@ const VIA_LABEL = { discord: "Discord", telegram: "Telegram", mission: t("une mi
 // Un message qui contient des blocs ```…``` : le texte reste en bulles, le code prend son cadre.
 const FENCED = /(^```[^\n`]*\n[\s\S]*?^```[ \t]*$)/m;
 
-export function UserMessage({ id, onEdit, onKeep, text, time, via, files, agents = [], above, below }: { id?: number; onKeep?: (file: any) => Promise<void>; onEdit?: () => void; agents?: any[]; files?: any[]; text?: any; time?: any; via?: any; above?: boolean; below?: boolean }) {
+export const UserMessage = memo(function UserMessage({ id, onEdit, onKeep, text, time, via, files, agents = [], above, below }: { id?: number; onKeep?: (file: any) => Promise<void>; onEdit?: () => void; agents?: any[]; files?: any[]; text?: any; time?: any; via?: any; above?: boolean; below?: boolean }) {
   const [copied, setCopied] = useState(false);
   const parts = String(text ?? "").split(FENCED).map((part) => part.trim()).filter(Boolean);
   return (
@@ -245,7 +245,7 @@ export function UserMessage({ id, onEdit, onKeep, text, time, via, files, agents
       )}
     </div>
   );
-}
+});
 
 // Fiche d'un Pok par son id (ou son nom), pour afficher son avatar.
 export const peerOf = (agents, id, name?) => agents.find((a) => a.id === id) ?? agents.find((a) => a.name === name) ?? { name: name ?? "Pok", color: "#8A8A8A", shape: "circle", accessory: "none" };
@@ -388,7 +388,7 @@ function WaitNotice({ wait }: { wait?: any }) {
 }
 
 // inGroup : son avatar et son nom sont déjà affichés à côté.
-export function AgentMessage({ agent, agents = [], message, streaming, approvals, onDecide, onRetry, onScreen, onPick, onAsk, inGroup = false }: { inGroup?: boolean; onPick?: (text: string) => void; onAsk?: (text: string) => void; agent?: any; agents?: any; message?: any; streaming?: any; approvals?: any; onDecide?: (...args: any[]) => any; onRetry?: (...args: any[]) => any; onScreen?: () => void }) {
+export const AgentMessage = memo(function AgentMessage({ agent, agents = [], message, streaming, approvals, onDecide, onRetry, onScreen, onPick, onAsk, inGroup = false }: { inGroup?: boolean; onPick?: (text: string) => void; onAsk?: (text: string) => void; agent?: any; agents?: any; message?: any; streaming?: any; approvals?: any; onDecide?: (...args: any[]) => any; onRetry?: (...args: any[]) => any; onScreen?: () => void }) {
   const tools = message.tools ?? [];
   const running = tools.some((t) => t.running);
   const thinking = streaming && !message.text && !!message.reasoning && !tools.length;
@@ -404,7 +404,8 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
   const chips = tools.filter((t) => !t.discussion && !t.chart && !t.kpis && !t.table && !t.mails && !t.agenda && !t.weather && !t.passages && !t.reading && !t.search && !t.page && !t.file && !t.miniApp && !t.choices && !eventOf(t));
   const choices = onPick && !streaming ? tools.findLast((t) => t.choices)?.choices : null;
   const events = tools.map(eventOf).filter(Boolean);
-  const people = [agent, ...agents.filter((a) => a.id !== agent.id)];
+  const people = useMemo(() => [agent, ...agents.filter((a) => a.id !== agent.id)], [agent, agents]);
+  const titles = useMemo(() => titlesOf(message.tools ?? []), [message.tools]);
   return (
     <div data-message={message.id} className={cn("flex w-full min-w-0 flex-col items-start gap-1", !inGroup && "mt-3")}>
       {streaming && message.wait && <WaitNotice key={message.wait.until} wait={message.wait} />}
@@ -432,7 +433,7 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
       {tools.filter((t) => t.mails).map((t, i) => <MailCard key={i} mails={t.mails} onPick={streaming ? undefined : onAsk} />)}
       {tools.filter((t) => t.agenda).map((t, i) => <AgendaCard key={i} agenda={t.agenda} onPick={streaming ? undefined : onAsk} />)}
       {message.text ? (
-        <LinkTitles.Provider value={titlesOf(tools)}>
+        <LinkTitles.Provider value={titles}>
         <StreamingText className={tools.some((t) => t.discussion) && "mt-2.5"} text={message.text} sources={message.sources} streaming={streaming} agents={people} joined={chips.length > 0} meta={meta(message)} metaDetail={metaDetail(message)} onRetry={onRetry}>
           {cards}
         </StreamingText>
@@ -456,7 +457,7 @@ export function AgentMessage({ agent, agents = [], message, streaming, approvals
       {message.error && (stopped ? <p className="px-1 text-caption text-ink-3">{t("Réponse arrêtée.")}</p> : <ErrorBox message={message.error} onRetry={onRetry} />)}
     </div>
   );
-}
+});
 
 function EmptyChat({ agent, onSend, disabled }: { agent?: any; onSend?: (...args: any[]) => any; disabled?: any }) {
   const ideas = (agent.shared ? SHARED_COMMANDS : COMMANDS).filter((c) => c.short);
@@ -550,7 +551,8 @@ export function AgentWorkspace({
   // Pendant la réponse, on masque ce que le serveur a déjà enregistré pour ne rien afficher en double.
   const shown = pending ? messages.filter((m) => m.id <= pending.after) : messages;
   const status = agentStatus(agent, { activity: activity ?? (agent.busy ? "thinking" : null), pending: pendingCount, failed: !pending && lastFailed(messages) });
-  const known = pending ? [...approvals, ...pending.approvals.filter((p) => !approvals.some((a) => a.id === p.id))] : approvals;
+  const asked = pending?.approvals;
+  const known = useMemo(() => (asked?.length ? [...approvals, ...asked.filter((p) => !approvals.some((a) => a.id === p.id))] : approvals), [approvals, asked]);
 
   // Ne suit la réponse que si l'on est déjà en bas : on peut relire pendant qu'elle s'écrit.
   useLayoutEffect(() => {
@@ -753,7 +755,11 @@ export function AgentWorkspace({
     // La lecture reste où elle était, les anciens messages s'ajoutent au-dessus.
     requestAnimationFrame(() => (el.scrollTop = el.scrollHeight - bottom));
   }
-  const screen = agent.shared ? undefined : () => setPanel("screen");
+  const openScreen = useSteady(() => setPanel("screen"));
+  const screen = agent.shared ? undefined : openScreen;
+  // Toujours les mêmes fonctions : les messages déjà affichés ne se redessinent pas pendant qu'une réponse s'écrit.
+  const reply = useSteady(send);
+  const keepFile = useSteady(keep);
   const items = [];
   // Un nouveau sujet commence ici : le Pok ne tient plus compte de ce qui est au-dessus.
   const fresh = !pending && !!shown.length && topics.some((id) => id > shown.at(-1).id);
@@ -785,7 +791,7 @@ export function AgentWorkspace({
       m.from === "user" && m.agent ? (
         <PeerMessage key={m.id} message={m} agents={agents} />
       ) : m.from === "user" ? (
-        <UserMessage key={m.id} id={m.id} onKeep={agent.shared || !onDocuments ? undefined : keep} onEdit={m.id === editable ? () => edit(m) : undefined} text={m.text} time={m.time} via={m.via} files={m.files} agents={agents} above={follows(before, m)} below={follows(m, next)} />
+        <UserMessage key={m.id} id={m.id} onKeep={agent.shared || !onDocuments ? undefined : keepFile} onEdit={m.id === editable ? () => edit(m) : undefined} text={m.text} time={m.time} via={m.via} files={m.files} agents={agents} above={follows(before, m)} below={follows(m, next)} />
       ) : (
         <AgentMessage
           key={m.id}
@@ -795,8 +801,8 @@ export function AgentWorkspace({
           approvals={known}
           onDecide={onDecide}
           onScreen={screen}
-          onPick={!pending && !offline && i === shown.length - 1 ? send : undefined}
-          onAsk={!pending && !offline ? send : undefined}
+          onPick={!pending && !offline && i === shown.length - 1 ? reply : undefined}
+          onAsk={!pending && !offline ? reply : undefined}
           onRetry={i === shown.length - 1 && before && before.id === editable ? () => send(before.text, [], before.id) : undefined}
         />
       ),

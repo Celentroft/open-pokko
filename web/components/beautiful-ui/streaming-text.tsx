@@ -11,6 +11,7 @@ import { Tip } from "@/components/ui/tip";
 import { WebLink } from "@/components/agents/web-cards";
 import { linkSources, openDocument, placeIn, type Source } from "@/lib/documents";
 import { rehypeLinkCards } from "@/lib/links";
+import { blocksOf } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -75,6 +76,11 @@ const SourceMark = ({ source, n }: { source: Source; n: number }) => (
   </Tip>
 );
 
+const REMARK = [remarkGfm];
+const Block = memo(function Block({ text: source, plugins, components }: { text: string; plugins: any[]; components: any }) {
+  return <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={plugins} components={components}>{source}</ReactMarkdown>;
+});
+
 // `agents` : les Poks dont le nom devient une mention colorée.
 export const Markdown = memo(function Markdown({ text: source, streaming, agents = NOBODY, sources = NONE }: { text?: string; streaming?: boolean; agents?: any[]; sources?: Source[] }) {
   const plugins = useMemo(() => [rehypeHighlight, rehypeLinkCards, () => rehypeMentions(agents)], [agents]);
@@ -95,7 +101,7 @@ export const Markdown = memo(function Markdown({ text: source, streaming, agents
   const linked = useMemo(() => (sources.length ? linkSources(source, sources) : source), [source, sources]);
   return (
     <div className={cn("markdown", streaming && "is-streaming")}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={plugins} components={components as any}>{linked}</ReactMarkdown>
+      {(streaming ? blocksOf(linked) : [linked]).map((block, i) => <Block key={i} text={block} plugins={plugins} components={components} />)}
     </div>
   );
 });

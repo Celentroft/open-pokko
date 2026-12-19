@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ArrowLeft, Bell, BookOpen, Bot, Check, ChevronRight, Copy, Ellipsis, FileUp, GitBranch, List, Loader2, Pause, Pencil, Play, Plus, RotateCcw, SkipForward, Timer, Trash2, UserCheck, Webhook, Workflow, X, Zap } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
@@ -881,11 +881,16 @@ export function Workflows({ workflows, agents, approvals = [], onChange }: { wor
   const current = workflows.find((w) => w.id === open) ?? null;
   const run = current?.runs.find((r) => r.id === runId) ?? current?.runs[0];
   const running = workflows.some((w) => live(w.runs[0]));
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
 
   // Une exécution en cours : on suit l'état de près.
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(() => document.visibilityState === "visible" && void onChange(), 1500);
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void onChange();
+      redraw(); // les durées avancent même quand rien d'autre n'a changé
+    }, 1500);
     return () => clearInterval(timer);
   }, [running]);
   useEffect(() => {

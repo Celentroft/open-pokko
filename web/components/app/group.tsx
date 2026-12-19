@@ -199,7 +199,7 @@ export function GroupWorkspace({ group, me, team = [], agents, approvals, shortc
   const members = group.agents.map((id) => agents.find((a) => a.id === id)).filter(Boolean);
   const ready = members.filter((a) => !offlineReason(a));
   const messages = useMemo(() => [...new Map<number, any>([...extra, ...group.messages].map((m) => [m.id, m])).values()].sort((a, b) => a.id - b.id), [extra, group.messages]);
-  const known = [...approvals, ...fresh.filter((f) => !approvals.some((a) => a.id === f.id))];
+  const known = useMemo(() => (fresh.length ? [...approvals, ...fresh.filter((f) => !approvals.some((a) => a.id === f.id))] : approvals), [approvals, fresh]);
   // Lancé d'ici, d'un autre onglet, ou avant d'avoir quitté la page.
   const busy = talking || group.busy;
 
