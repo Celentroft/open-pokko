@@ -188,6 +188,8 @@ test("mini-apps : une page coupée ou bâclée ne passe pas", async () => {
   assert.match(pageFault(PAGE.replace("|| \"[]\");", "|| \"[]\";"))!, /ligne 5/);
   assert.match(pageFault(PAGE.replace("const seances", "// ... reste du code inchangé\nconst seances"))!, /commentaire/);
   assert.match(pageFault("<p>" + "x".repeat(200_001))!, /trop longue/);
+  // Un gabarit n'est pas encore du JavaScript, et une adresse n'est pas un commentaire.
+  for (const fine of ["<script>const x = {{ data|tojson }};</script>", "<script>var x = <?= $x ?>;</script>", '<a href="https://…exemple.com/a">x</a>']) assert.equal(pageFault(`<p>ok</p>${fine}`), null);
   // Un commentaire honnête passe.
   assert.equal(pageFault(PAGE.replace("const seances", "// les séances, la plus récente d'abord…\nconst seances")), null);
   // Le Pok l'apprend tout de suite, au lieu de donner une page cassée.
@@ -206,6 +208,31 @@ test("mini-apps : la réponse du modèle, par morceaux ou en entier", () => {
   assert.throws(() => applyAnswer(PAGE, "Bien sûr, c'est fait !"), /page entière/);
   assert.equal(applyAnswer(PAGE, `<think>hmm <html></think>Voilà :\n\`\`\`html\n${PAGE}\n\`\`\`\nBonne séance !`), PAGE);
   assert.equal(applyAnswer(PAGE, `${PAGE}\n\nJ'ai ajouté le graphique.`), PAGE);
+  // Des « ===== » dans le code ne coupent pas le bloc.
+  const styled = PAGE.replace("</head>", "<style>\n/* ===== Liste ===== */\nli { color: red }\n</style></head>");
+  assert.equal(applyAnswer(styled, block("/* ===== Liste ===== */\nli { color: red }", "/* ===== Liste ===== */\nli { color: blue }")), styled.replace("red", "blue"));
+  assert.match(applyAnswer(PAGE, "<<<<<<< SEARCH\n<h1>Séances</h1>\n======= REPLACE\n<h1>Sport</h1>\n>>>>>>>"), /<h1>Sport<\/h1>/);
+  // Coupée au deuxième bloc : rien n'est appliqué, plutôt que la moitié.
+  const half = `${block("<h1>Séances</h1>", "<h1>Sport</h1>")}\n<<<<<<< AVANT\n<ul id="list"></ul>\n=======\n<ul id=`;
+  assert.throws(() => applyAnswer(PAGE, half), /coupée/);
+  assert.throws(() => applyAnswer(PAGE, `${half}\n${block("a", "b")}`), /coupée/);
+});
+
+test("mini-apps : un texte piégé ne bloque pas le serveur", () => {
+  const fill = (piece: string) => piece.repeat(Math.floor(199_000 / piece.length));
+  const quick = (what: string, run: () => unknown) => {
+    const start = performance.now();
+    try {
+      run();
+    } catch {}
+    const ms = performance.now() - start;
+    assert.ok(ms < 1000, `${what} : ${Math.round(ms)} ms`);
+  };
+  for (const piece of ["<script>", "<script ", "//… 1", "//...", "<!--"]) quick(`page ${piece}`, () => pageFault(`<p>${fill(piece)}`));
+  for (const piece of ["<title ", "<h1 ", "<h1>"]) quick(`nom ${piece}`, () => nameOf(fill(piece), "x.html"));
+  // Un petit modèle qui se répète, aussi. (Plus court : l'ancienne version ne finissait jamais.)
+  for (const piece of ["<", "<<<<<\n", "=====\n", "<think>", "```"]) quick(`réponse ${JSON.stringify(piece)}`, () => applyAnswer(PAGE, piece.repeat(1500)));
+  for (const piece of ["<<<<<\n", "=====\n", "<think>", "```"]) quick(`longue réponse ${JSON.stringify(piece)}`, () => applyAnswer(PAGE, `<<<<<<<\n${fill(piece)}`));
 });
 
 test("mini-apps : réécrire, en renvoyant chaque faute, sans jamais abîmer l'app", async () => {

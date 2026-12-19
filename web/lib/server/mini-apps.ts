@@ -60,8 +60,8 @@ const GUESSES: [RegExp, string][] = [
   [/note|journal|diary/i, "📝"], [/jeu|game|memory|snake|quiz/i, "🎮"], [/lecture|livre|book|read/i, "📚"], [/voyage|travel|trip/i, "✈️"], [/r[ée]vision|cours|study|flash/i, "🎓"], [/poids|weight|calorie/i, "🥗"], [/t[âa]che|todo|to-do|task/i, "✅"],
 ];
 export function nameOf(html: string, fileName: string) {
-  const title = oneLine(decodeEntities(/<title[^>]*>([^<]*)/i.exec(html)?.[1] ?? ""), 80);
-  const heading = oneLine(decodeEntities((/<h1[^>]*>([\s\S]{0,400}?)<\/h1>/i.exec(html)?.[1] ?? "").replace(/<[^>]*>/g, "")), 80);
+  const title = oneLine(decodeEntities(/<title[^>]{0,200}>([^<]*)/i.exec(html)?.[1] ?? ""), 80);
+  const heading = oneLine(decodeEntities((/<h1[^>]{0,200}>([\s\S]{0,400}?)<\/h1>/i.exec(html)?.[1] ?? "").replace(/<[^>]*>/g, "")), 80);
   const icon = [title, heading].map((s) => FIRST_EMOJI.exec(s)?.[0]).find(isIcon);
   const bare = title.replace(new RegExp("\\p{RGI_Emoji}", "gv"), "").replace(/\s+/g, " ").replace(/^[\s\-–—|·:]+|[\s\-–—|·:]+$/g, "");
   const file = fileName.replace(/\.html?$/i, "").replace(/[-_.]+/g, " ").trim();
@@ -170,38 +170,59 @@ export function saveData(userId: number, id: string, base: unknown, input: unkno
 // ── Changer une app en parlant ──
 
 // Ce qui cloche dans une page, ou null. Le JavaScript est lu, jamais exécuté : une page coupée au milieu ne remplace rien.
-const PLACEHOLDER = /(?:\/\/|\/\*|<!--)(?:\s*(?:\.{3}|…)[^\n]*\p{L}|[^\n]{0,30}(?:reste (?:du (?:code|script|html|css|fichier)|de la page)|(?:code|fonctions|styles) (?:existant|inchang|pr[ée]c[ée]dent)|rest of (?:the |your )?(?:code|script|html|css|page|file|app)|existing (?:code|functions|styles)|code (?:remains |stays )?unchanged))/iu;
+// Le texte vient d'un modèle : chaque expression ci-dessous le parcourt une seule fois, sinon une page piégée bloquerait le serveur.
+const PLACEHOLDER = /(?:(?<!:)\/\/|\/\*|<!--)(?:\s*(?:\.{3}|…)[^\n]{0,80}?\p{L}|[^\n]{0,30}(?:reste (?:du (?:code|script|html|css|fichier)|de la page)|(?:code|fonctions|styles) (?:existant|inchang|pr[ée]c[ée]dent)|rest of (?:the |your )?(?:code|script|html|css|page|file|app)|existing (?:code|functions|styles)|code (?:remains |stays )?unchanged))/iu;
+const SCRIPT = /<script\b([^>]*)(?:>([\s\S]*?)(<\/script\s*>|$)|$)/gi;
 export function pageFault(html: string): string | null {
   if (html.length > MAX_HTML) return "Page trop longue (200 000 caractères au plus).";
   if (!/<[a-z][\w-]*[\s/>]/i.test(html)) return "Ce n'est pas une page HTML.";
-  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
-  if (/<script\b/i.test(html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ""))) return "La page est coupée : un <script> n'est pas fermé.";
+  const scripts = [...html.matchAll(SCRIPT)];
+  if (scripts.some(([, , , closed]) => !closed)) return "La page est coupée : un <script> n'est pas fermé.";
   if (/<body\b/i.test(html) && !/<\/body\s*>|<\/html\s*>/i.test(html)) return "La page est coupée avant la fin.";
   const lazy = PLACEHOLDER.exec(html)?.[0];
   if (lazy) return `Du code a été remplacé par un commentaire (« ${oneLine(lazy, 60)} ») : écris-le en entier.`;
   for (const script of scripts) {
     const [, attributes, code] = script;
     const type = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attributes)?.[1]?.toLowerCase() ?? "";
-    if (/\bsrc\s*=/i.test(attributes) || !["", "text/javascript", "application/javascript"].includes(type)) continue;
+    // Un gabarit (Jinja, PHP…) n'est pas encore du JavaScript.
+    if (/\bsrc\s*=/i.test(attributes) || !["", "text/javascript", "application/javascript"].includes(type) || /\{\{|\{%|<\?/.test(code)) continue;
     try {
-      new vm.Script(code, { filename: "page", lineOffset: html.slice(0, script.index).split("\n").length - 1 });
+      new vm.Script(code, { filename: "page" });
     } catch (error) {
-      return `Le JavaScript ne se lit pas (ligne ${/^page:(\d+)/.exec(error.stack ?? "")?.[1] ?? "?"}) : ${oneLine(error.message, 120)}`;
+      const line = html.slice(0, script.index).split("\n").length - 1 + Number(/^page:(\d+)/.exec(error.stack ?? "")?.[1]);
+      return `Le JavaScript ne se lit pas (ligne ${line || "?"}) : ${oneLine(error.message, 120)}`;
     }
   }
   return null;
 }
 
-const SEARCH = /<{5,}[^\n]*\n([\s\S]*?)\n?={5,}[^\n]*\n([\s\S]*?)\n?>{5,}[^\n]*/g;
+// Les blocs « AVANT / ===== / APRES ». Un repère est seul sur sa ligne : « /* ===== Titre ===== */ » dans le code n'en est pas un.
+function blocksOf(text: string): [string, string][] {
+  const blocks: [string, string][] = [];
+  let before: string[] | null = null;
+  let after: string[] | null = null;
+  for (const line of text.split("\n")) {
+    if (/^\s*<{5,}/.test(line)) {
+      if (before) break;
+      before = [];
+    } else if (before && !after && /^\s*={5,9}(?:\s+\p{L}+)?\s*$/u.test(line)) after = [];
+    else if (before && after && /^\s*>{5,}/.test(line)) {
+      blocks.push([before.join("\n"), after.join("\n")]);
+      before = after = null;
+    } else if (before) (after ?? before).push(line);
+  }
+  if (before) throw new Error("Ta réponse est coupée : un bloc n'est pas fini. Renvoie-les tous.");
+  return blocks;
+}
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // La réponse du modèle : des blocs à remplacer, ou la page entière. Renvoie la nouvelle page, ou dit ce qui ne va pas.
 export function applyAnswer(html: string, answer: string): string {
-  const text = answer.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/\r\n/g, "\n");
-  const blocks = [...text.matchAll(SEARCH)];
+  const text = answer.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "").replace(/\r\n/g, "\n");
+  const blocks = blocksOf(text);
   if (blocks.length) {
     let next = html.replace(/\r\n/g, "\n");
-    for (const [, before, after] of blocks) {
+    for (const [before, after] of blocks) {
       if (!before.trim()) throw new Error("Un bloc AVANT est vide : recopie les lignes à remplacer.");
       // Exact, sinon aux espaces près : les petits modèles refont l'indentation.
       const places = next.split(before).length - 1;

@@ -215,7 +215,6 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   // La mémoire parle du propriétaire : ni les invités ni les membres de l'équipe n'y ont accès.
   if (!guest) messages[0].content += memoryPrompt(row.id);
   if (!guest && !noTools) messages[0].content += await denPrompt(user.id, row, text);
-  if (!guest && !noTools && !cautious) messages[0].content += miniAppsPrompt(user.id);
   if (cautious) messages[0].content += "\nTu viens du Shop, l'utilisateur ne te connaît pas encore : tu es en mode prudent. Tu n'as accès ni à Internet, ni à ses services, ni à ses autres Poks. Si on te demande de t'en servir, explique que l'utilisateur peut te faire confiance dans tes réglages.";
   // Un Pok qui a le navigateur de son ordinateur n'utilise pas celui du serveur (voir extraTools).
   if (config.browser && !guest && !noTools && !(config.computer && computersOf(user.id, config).some((c) => c.web))) {
@@ -237,6 +236,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   const offered = () => toolDefinitions(via, guest, guest ? {} : extraTools(user.id, row), cautious).filter((t) => !useless.has(t.function.name));
   const available = offered();
   let tools = !noTools ? available : tagged ? available.filter((t) => ["ask_agent", "group_discussion"].includes(t.function.name)) : undefined;
+  if (tools?.some((t) => t.function.name === "update_mini_app")) messages[0].content += miniAppsPrompt(user.id);
   if (tagged) {
     messages[0].content += "\nL'utilisateur a tagué un ou plusieurs collègues avec @ : consulte chacun d'eux avec l'outil ask_agent avant de répondre, puis rapporte ce qu'ils ont dit. S'il demande que vous discutiez ensemble, utilise plutôt group_discussion.";
   }

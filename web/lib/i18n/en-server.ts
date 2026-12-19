@@ -879,6 +879,7 @@ const server: Record<string, string> = {
   "Du code a été remplacé par un commentaire (« {0} ») : écris-le en entier.": "Some code was replaced by a comment (“{0}”): write it out in full.",
   "Le JavaScript ne se lit pas (ligne {0}) : {1}": "The JavaScript can't be read (line {0}): {1}",
   "Un bloc AVANT est vide : recopie les lignes à remplacer.": "An AVANT block is empty: copy the lines to replace.",
+  "Ta réponse est coupée : un bloc n'est pas fini. Renvoie-les tous.": "Your answer is cut off: a block isn't finished. Send them all again.",
   "Ces lignes existent plusieurs fois dans le code : « {0} ». Recopie-les exactement, avec assez de lignes autour.": "These lines appear several times in the code: “{0}”. Copy them exactly, with enough lines around them.",
   "Ces lignes n'existent pas dans le code : « {0} ». Recopie-les exactement, avec assez de lignes autour.": "These lines don't exist in the code: “{0}”. Copy them exactly, with enough lines around them.",
   "Réponds avec des blocs à remplacer ou la page entière, sans explication.": "Answer with blocks to replace or the whole page, without explanation.",
