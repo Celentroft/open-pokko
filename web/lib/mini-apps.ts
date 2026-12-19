@@ -5,15 +5,10 @@ export type Values = Record<string, string>;
 export type Changes = Record<string, string | null>;
 
 // Les mêmes limites que dans la cage (public/mini-app.html).
-export const MAX_DATA = 1_000_000;
-export const MAX_KEYS = 500;
-export const MAX_KEY = 200;
+export { glyphOf, isIcon, MAX_DATA, MAX_KEY, MAX_KEYS } from "@/lib/pokapp";
+import { MAX_DATA, MAX_KEY, MAX_KEYS } from "@/lib/pokapp";
 
 export const ICONS = ["🏋️", "🏃", "🧘", "⚽", "💧", "😴", "🥗", "🍳", "🛒", "💰", "📈", "🧾", "✅", "📅", "⏱️", "🍅", "📝", "📚", "🎓", "🌍", "✈️", "🏡", "🧹", "🪴", "🐶", "👶", "🎂", "🎁", "🎮", "🎲", "🎵", "🎬", "📷", "🚗", "🚲", "🔧", "💡", "❤️", "🌦️", "🧩"];
-
-// Une seule émoji, quelle qu'elle soit (drapeaux et couleurs de peau compris).
-const EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v");
-export const isIcon = (text: unknown): text is string => typeof text === "string" && EMOJI.test(text);
 
 // Ce qu'une app veut écrire, tel qu'il arrive : il vient d'un code hostile. null si ce n'est pas ce qu'on attend.
 // Deux fois MAX_KEYS : une app pleine peut effacer toutes ses clés et en écrire autant d'autres.

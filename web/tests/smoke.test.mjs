@@ -6,6 +6,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { digest, newKeys, pack, seal } from "../lib/pokapp-node.ts";
 
 const WEB = path.resolve(import.meta.dirname, "..");
 const data = mkdtempSync(path.join(os.tmpdir(), "pokko-smoke-"));
@@ -88,6 +89,19 @@ async function until(find) {
   assert.fail("rien n'est arrivé");
 }
 
+// Un catalogue de mini-apps signé par une clé jetable. Le fichier de « truquee » n'est pas celui qu'il annonce.
+const key = newKeys();
+const shelf = { "/shot.png": Buffer.from("\x89PNG\r\n\x1a\n", "latin1") };
+const entry = (id) => {
+  const app = { format: "pokapp", version: 1, id, release: 1, name: "Arrosage", icon: "#22C55E M4 9h2v6H4z", description: "Les plantes à arroser.", author: "Léa", lang: "fr", html: "<!doctype html><title>Arrosage</title><h1>Arrosage</h1>" };
+  const file = pack(app);
+  shelf[`/${id}.pokapp`] = id === "truquee" ? pack({ ...app, html: "<!doctype html><title>Autre</title>" }) : file;
+  const { format, version, html, ...card } = app;
+  return { ...card, category: "home", file: `${id}.pokapp`, sha256: digest(file), bytes: file.length, reviewed: true, shots: [{ file: "shot.png", sha256: digest(shelf["/shot.png"]) }] };
+};
+shelf["/catalog.json"] = seal({ format: "pokapp-catalog", version: 1, issued: Date.now(), expires: Date.now() + 864e5, apps: [entry("arrosage"), entry("truquee")], withdrawn: [] }, [key.secret]);
+const shop = http.createServer((request, response) => (shelf[request.url] ? response.end(shelf[request.url]) : response.writeHead(404).end()));
+
 const listen = (server) => new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)));
 async function freePort() {
   const probe = http.createServer();
@@ -112,9 +126,10 @@ const json = async (...args) => {
 before(async () => {
   ai = http.createServer(answer);
   const telegramPort = await listen(telegram);
+  const shopPort = await listen(shop);
   const port = await freePort();
   origin = `http://127.0.0.1:${port}`;
-  app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], { cwd: WEB, env: { ...process.env, POKKO_DATA_DIR: data, POKKO_TELEGRAM_API: `http://127.0.0.1:${telegramPort}` }, stdio: ["ignore", "ignore", "inherit"] });
+  app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], { cwd: WEB, env: { ...process.env, POKKO_DATA_DIR: data, POKKO_TELEGRAM_API: `http://127.0.0.1:${telegramPort}`, POKKO_APPS_URL: `http://127.0.0.1:${shopPort}/catalog.json`, POKKO_APPS_KEY: key.public }, stdio: ["ignore", "ignore", "inherit"] });
   const aiPort = await listen(ai);
   for (let i = 0; i < 100; i++) {
     if (await fetch(`${origin}/api/setup`).then((r) => r.ok, () => false)) break;
@@ -130,6 +145,8 @@ after(() => {
   ai?.closeAllConnections();
   telegram.close();
   telegram.closeAllConnections();
+  shop.close();
+  shop.closeAllConnections();
   rmSync(data, { recursive: true, force: true });
 });
 
@@ -468,4 +485,28 @@ test("une mini-app : créée dans le chat, gardée avec ses données, changée e
 
   await json(`api/mini-apps/${app}`, "DELETE");
   assert.equal((await call(`api/mini-apps/${app}`)).status, 404);
+});
+
+test("une mini-app du catalogue : vérifiée, installée, exportée sans données, réimportée", async () => {
+  const { signer, apps } = await json("api/mini-apps/shop");
+  // Ce catalogue n'est pas le nôtre : son badge « Relue » ne compte pas.
+  assert.deepEqual([signer, apps.map((a) => [a.id, a.reviewed])], ["admin", [["arrosage", false], ["truquee", false]]]);
+  assert.match((await json("api/mini-apps/shop/arrosage")).html, /Arrosage/);
+  assert.equal((await call("api/mini-apps/shop/arrosage/shot/0")).headers.get("content-type"), "image/png");
+  const { id } = await json("api/mini-apps/shop/arrosage", "POST", {});
+  const fake = await call("api/mini-apps/shop/truquee", "POST", {});
+  assert.equal(fake.status, 502);
+  assert.match((await fake.json()).error, /empreinte/);
+  assert.equal((await call("api/mini-apps/shop", "GET", undefined, { cookie: "" })).status, 401);
+  assert.equal((await call("api/mini-apps/shop/arrosage", "POST", {}, { origin: "https://ailleurs.example" })).status, 403);
+
+  await json(`api/mini-apps/${id}/save`, "POST", { base: 0, changes: { plantes: "ficus" } });
+  const take = async (query) => Buffer.from(await (await call(`api/mini-apps/${id}/export${query}`)).arrayBuffer()).toString("base64");
+  const [bare, full] = [await take(""), await take("?data=1")];
+  assert.equal((await json("api/mini-apps/import", "POST", { file: bare, preview: true })).notes, 0);
+  assert.equal((await json("api/mini-apps/import", "POST", { file: full, preview: true })).notes, 1);
+  const copy = (await json("api/mini-apps/import", "POST", { file: full, data: true })).id;
+  assert.deepEqual((await json(`api/mini-apps/${copy}`)).data, { plantes: "ficus" });
+  assert.equal((await call("api/mini-apps/import", "POST", { file: bare.slice(0, 200) })).status, 400);
+  for (const app of [id, copy]) await json(`api/mini-apps/${app}`, "DELETE");
 });

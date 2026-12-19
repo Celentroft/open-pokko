@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import vm from "node:vm";
 import { isIcon, MAX_DATA, MAX_KEY, MAX_KEYS, readChanges, type Values } from "@/lib/mini-apps";
+import { MAX_HTML, type Words } from "@/lib/pokapp";
 import { db, logActivity } from "./db";
 import { findFile } from "./files";
 import { ask } from "./relay";
@@ -12,7 +13,6 @@ import { decodeEntities } from "./web";
 
 const MAX_APPS = 60;
 const KEEP_VERSIONS = 10;
-const MAX_HTML = 200_000;
 const SAVES_PER_MINUTE = 60;
 
 export class MiniAppError extends Error {
@@ -24,8 +24,12 @@ export class MiniAppError extends Error {
   }
 }
 
-const mine = (userId: number, id: string): any => db().prepare("SELECT * FROM mini_apps WHERE id = ? AND user_id = ?").get(String(id), userId);
-const version = (appId: string, n?: number): any =>
+// D'où vient une app installée : un fichier reçu, ou un catalogue (« official », ou son adresse). `release` : la dernière version
+// publiée qu'on a installée. Une app faite ici par un Pok n'a pas d'origine.
+export type Origin = Words & { id: string; release: number; from: "file" | "shop"; shop?: string; author: string; lang: string; translations?: Record<string, Words> };
+
+export const mine = (userId: number, id: string): any => db().prepare("SELECT * FROM mini_apps WHERE id = ? AND user_id = ?").get(String(id), userId);
+export const version = (appId: string, n?: number): any =>
   n === undefined
     ? db().prepare("SELECT * FROM mini_app_versions WHERE app_id = ? ORDER BY n DESC LIMIT 1").get(appId)
     : db().prepare("SELECT * FROM mini_app_versions WHERE app_id = ? AND n = ?").get(appId, n);
@@ -33,13 +37,14 @@ const version = (appId: string, n?: number): any =>
 export const listMiniApps = (userId: number) =>
   db()
     .prepare(
-      `SELECT id, agent_id AS agentId, maker, name, icon, file_name AS fileName, rev, created_at AS createdAt, updated_at AS updatedAt,
+      `SELECT id, agent_id AS agentId, maker, name, icon, file_name AS fileName, origin, rev, created_at AS createdAt, updated_at AS updatedAt,
         (SELECT MAX(n) FROM mini_app_versions WHERE app_id = mini_apps.id) AS version,
+        (SELECT release FROM mini_app_versions WHERE app_id = mini_apps.id ORDER BY n DESC LIMIT 1) AS release,
         (SELECT json_group_array(file_id) FROM mini_app_versions WHERE app_id = mini_apps.id AND file_id IS NOT NULL) AS files
        FROM mini_apps WHERE user_id = ? ORDER BY created_at, rowid`,
     )
     .all(userId)
-    .map((a: any) => ({ ...a, maker: JSON.parse(a.maker), files: JSON.parse(a.files) as string[] }));
+    .map((a: any) => ({ ...a, maker: JSON.parse(a.maker), origin: JSON.parse(a.origin) as Origin | null, files: JSON.parse(a.files) as string[] }));
 
 export function openMiniApp(userId: number, id: string) {
   const app = mine(userId, id);
@@ -50,7 +55,7 @@ export function openMiniApp(userId: number, id: string) {
 
 // ── Garder, changer, revenir en arrière ──
 
-const oneLine = (text: unknown, max: number) => String(text ?? "").replace(/[\p{Cc}\p{Cf}«»"<>]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
+export const oneLine = (text: unknown, max: number) => String(text ?? "").replace(/[\p{Cc}\p{Cf}«»"<>]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
 
 // Le nom et l'icône, devinés dans la page : son titre, ou le nom du fichier.
 const FIRST_EMOJI = new RegExp("\\p{RGI_Emoji}", "v");
@@ -69,23 +74,52 @@ export function nameOf(html: string, fileName: string) {
   return { name, icon: icon ?? GUESSES.find(([match]) => match.test(`${name} ${file}`))?.[1] ?? "🧩" };
 }
 
-// Chaque version garde une copie des données telles qu'elles étaient à son arrivée : si elle les abîme, on les retrouve.
-function addVersion(app: any, html: string, note: string, { fileId = null, data }: { fileId?: string | null; data?: string } = {}) {
-  const n = (version(app.id)?.n ?? 0) + 1;
-  const now = Date.now();
+// Tout, ou rien.
+function together<T>(work: () => T): T {
   db().exec("BEGIN");
   try {
-    db().prepare("INSERT INTO mini_app_versions (app_id, n, html, note, file_id, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(app.id, n, html, oneLine(note, 200), fileId, app.data, now);
-    db().prepare("DELETE FROM mini_app_versions WHERE app_id = ? AND n <= ?").run(app.id, n - KEEP_VERSIONS);
-    db().prepare("UPDATE mini_apps SET updated_at = ? WHERE id = ?").run(now, app.id);
-    if (data !== undefined) db().prepare("UPDATE mini_apps SET data = ?, rev = rev + 1 WHERE id = ?").run(data, app.id);
+    const done = work();
     db().exec("COMMIT");
+    return done;
   } catch (error) {
     db().exec("ROLLBACK");
     throw error;
   }
+}
+
+// Chaque version garde une copie des données telles qu'elles étaient à son arrivée : si elle les abîme, on les retrouve.
+type Extra = { fileId?: string | null; data?: string; release?: number | null };
+function put(app: any, html: string, note: string, { fileId = null, data, release = null }: Extra) {
+  const n = (version(app.id)?.n ?? 0) + 1;
+  const now = Date.now();
+  db().prepare("INSERT INTO mini_app_versions (app_id, n, html, note, file_id, release, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(app.id, n, html, oneLine(note, 200), fileId, release, app.data, now);
+  db().prepare("DELETE FROM mini_app_versions WHERE app_id = ? AND n <= ?").run(app.id, n - KEEP_VERSIONS);
+  db().prepare("UPDATE mini_apps SET updated_at = ? WHERE id = ?").run(now, app.id);
+  if (data !== undefined) db().prepare("UPDATE mini_apps SET data = ?, rev = rev + 1 WHERE id = ?").run(data, app.id);
   return n;
 }
+const addVersion = (app: any, html: string, note: string, extra: Extra = {}) => together(() => put(app, html, note, extra));
+
+// Une app de plus. Son numéro est toujours neuf : jamais celui qu'annonce un fichier.
+export function addApp(userId: number, app: { agentId?: string | null; maker: any; name: string; icon: string; fileName: string; origin?: Origin; data?: Values }, html: string, extra: Extra = {}) {
+  if ((db().prepare("SELECT COUNT(*) AS n FROM mini_apps WHERE user_id = ?").get(userId) as any).n >= MAX_APPS) throw new MiniAppError("Tu as déjà 60 mini-apps : supprimes-en une.");
+  const row = { id: randomUUID() as string, data: JSON.stringify(app.data ?? {}) };
+  const now = Date.now();
+  return together(() => {
+    db()
+      .prepare("INSERT INTO mini_apps (id, user_id, agent_id, maker, name, icon, file_name, rev, origin, created_at, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)")
+      .run(row.id, userId, app.agentId ?? null, JSON.stringify(app.maker), app.name, app.icon, app.fileName, app.origin ? JSON.stringify(app.origin) : null, now, now, row.data);
+    put(row, html, "", extra);
+    return row.id;
+  });
+}
+
+// Une nouvelle version publiée d'une app installée. `data` : celles du fichier, si la personne les a demandées.
+export const upgradeApp = (app: any, html: string, origin: Origin, data?: Values) =>
+  together(() => {
+    db().prepare("UPDATE mini_apps SET origin = ? WHERE id = ?").run(JSON.stringify(origin), app.id);
+    return put(app, html, `Mise à jour ${origin.release}`, { release: origin.release, ...(data && { data: JSON.stringify(data) }) });
+  });
 
 function pageFile(userId: number, fileId: unknown) {
   const file = findFile(userId, String(fileId));
@@ -96,20 +130,13 @@ function pageFile(userId: number, fileId: unknown) {
 // Garde une page du chat. Déjà gardée : on rend la même app.
 export function keepMiniApp(userId: number, fileId: unknown) {
   const file = pageFile(userId, fileId);
-  const known = listMiniApps(userId);
-  const already = known.find((a) => a.files.includes(file.id));
+  const already = listMiniApps(userId).find((a) => a.files.includes(file.id));
   if (already) return already.id as string;
-  if (known.length >= MAX_APPS) throw new MiniAppError("Tu as déjà 60 mini-apps : supprimes-en une.");
   const row: any = db().prepare("SELECT config FROM agents WHERE id = ?").get(file.agent_id);
   const config = row ? JSON.parse(row.config) : { name: "Pok" };
   // Son nom et son visage, pour le jour où il ne sera plus là.
   const maker = Object.fromEntries(["name", "type", "color", "shape", "eyes", "mouth", "pattern", "accessory"].map((k) => [k, config[k]]));
-  const { name, icon } = nameOf(file.text, file.name);
-  const app = { id: randomUUID(), data: "{}" };
-  const now = Date.now();
-  db().prepare("INSERT INTO mini_apps (id, user_id, agent_id, maker, name, icon, file_name, rev, created_at, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, '{}')").run(app.id, userId, file.agent_id, JSON.stringify(maker), name, icon, file.name, now, now);
-  addVersion(app, file.text, "", { fileId: file.id });
-  return app.id;
+  return addApp(userId, { agentId: file.agent_id, maker, fileName: file.name, ...nameOf(file.text, file.name) }, file.text, { fileId: file.id });
 }
 
 // Une nouvelle page du chat remplace le code d'une app ; ses données restent.
@@ -138,7 +165,7 @@ export function restoreMiniApp(userId: number, id: string, n: number, withData: 
   if (!old) return null;
   const after = withData ? version(id, n + 1) : null;
   if (withData && !after) throw new MiniAppError("C’est déjà la version en service.");
-  return { version: addVersion(app, old.html, `Retour à la version ${n}`, after ? { data: after.data } : {}) };
+  return { version: addVersion(app, old.html, `Retour à la version ${n}`, { release: old.release, ...(after && { data: after.data }) }) };
 }
 
 export const removeMiniApp = (userId: number, id: string) => db().prepare("DELETE FROM mini_apps WHERE id = ? AND user_id = ?").run(String(id), userId).changes > 0;

@@ -142,6 +142,7 @@ function open() {
       icon TEXT NOT NULL,
       file_name TEXT NOT NULL,
       rev INTEGER NOT NULL,
+      origin TEXT,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
       data TEXT NOT NULL
@@ -152,6 +153,7 @@ function open() {
       n INTEGER NOT NULL,
       note TEXT NOT NULL,
       file_id TEXT,
+      release INTEGER,
       created_at INTEGER NOT NULL,
       html TEXT NOT NULL,
       data TEXT NOT NULL,
@@ -288,6 +290,9 @@ function migrate(db) {
   // La fenêtre de contexte de chaque modèle, quand le fournisseur l'indique : { modèle: tokens }.
   if (!db.prepare("PRAGMA table_info(providers)").all().some((c) => c.name === "contexts")) db.exec("ALTER TABLE providers ADD COLUMN contexts TEXT NOT NULL DEFAULT '{}'");
   if (!db.prepare("PRAGMA table_info(providers)").all().some((c) => c.name === "kind")) db.exec("ALTER TABLE providers ADD COLUMN kind TEXT NOT NULL DEFAULT 'openai'");
+  // Mini-apps : d'où vient une app installée, et la version publiée que chacune de ses versions contient (aucune : son code a été changé ici).
+  if (!db.prepare("PRAGMA table_info(mini_apps)").all().some((c) => c.name === "origin")) db.exec("ALTER TABLE mini_apps ADD COLUMN origin TEXT");
+  if (!db.prepare("PRAGMA table_info(mini_app_versions)").all().some((c) => c.name === "release")) db.exec("ALTER TABLE mini_app_versions ADD COLUMN release INTEGER");
   // Missions en équipe : la chaîne de Poks, dans l'ordre (vide : le Pok seul).
   if (!db.prepare("PRAGMA table_info(missions)").all().some((c) => c.name === "steps")) db.exec("ALTER TABLE missions ADD COLUMN steps TEXT");
   const columns = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);

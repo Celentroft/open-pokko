@@ -16,6 +16,8 @@ services:
       POKKO_SECRET: ${POKKO_SECRET:-}
       POKKO_PUBLIC_URL: ${POKKO_PUBLIC_URL:-}
       POKKO_GIT_TOKEN: ${POKKO_GIT_TOKEN:-}
+      POKKO_APPS_URL: ${POKKO_APPS_URL:-}
+      POKKO_APPS_KEY: ${POKKO_APPS_KEY:-}
       # 1 : se met à jour tout seul (toutes les 6 h, sans coupure). Sinon : Réglages → Mises à jour.
       POKKO_AUTO_UPDATE: ${POKKO_AUTO_UPDATE:-}
       POKKO_SEARXNG_URL: ${POKKO_SEARXNG_URL:-http://searxng:8080}
