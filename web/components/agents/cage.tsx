@@ -6,7 +6,7 @@ import { RotateCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { readChanges, type Changes, type Values } from "@/lib/mini-apps";
 import { cn } from "@/lib/utils";
-import { t } from "@/lib/i18n";
+import { language, t } from "@/lib/i18n";
 
 // Pourquoi une app a été arrêtée.
 const STOPPED = {
@@ -26,7 +26,7 @@ try {
 // Une page écrite par un Pok, vivante mais enfermée : sans accès à l'app, au compte ni à Internet. Son code est hostile, et
 // public/mini-app.html décrit les murs. Le seul passage vers nous est ici : on n'écoute que ce cadre-là, et il ne peut
 // demander qu'une chose, enregistrer ses propres données. Sans `values` (page ouverte dans le chat), rien n'est enregistré.
-export function Cage({ html, title, values, onSave, onFull, onTyping, id, className }: { html: string; title: string; values?: () => Values; onSave?: (changes: Changes) => void; onFull?: () => void; onTyping?: () => void; id?: string; className?: string }) {
+export function Cage({ html, title, values, onSave, onFull, onTyping, id, focus, className }: { focus?: boolean; html: string; title: string; values?: () => Values; onSave?: (changes: Changes) => void; onFull?: () => void; onTyping?: () => void; id?: string; className?: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [stopped, setStopped] = useState<keyof typeof STOPPED | null>(() => (values && !(window as any).trustedTypes ? "old" : id && stuck === id ? "frozen" : null));
   const latest = useRef({ html, values, onSave, onFull, onTyping });
@@ -72,7 +72,9 @@ export function Cage({ html, title, values, onSave, onFull, onTyping, id, classN
       pipe = port1;
       pipe.onmessage = obey;
       const { html, values } = latest.current;
-      cage.postMessage({ html, data: values?.(), dark: document.documentElement.classList.contains("dark"), words: { ok: t("OK"), cancel: t("Annuler") } }, "*", [port2]);
+      cage.postMessage({ html, data: values?.(), dark: document.documentElement.classList.contains("dark"), lang: language(), words: { ok: t("OK"), cancel: t("Annuler") } }, "*", [port2]);
+      // Le clavier va à l'app sans cliquer dedans : seulement à l'ouverture, jamais pendant qu'on écrit ailleurs.
+      if (focus && starts.length === 1) frame.current?.focus();
     };
     const obey = (e: MessageEvent) => {
       const data = read(e);
@@ -104,7 +106,7 @@ export function Cage({ html, title, values, onSave, onFull, onTyping, id, classN
         pipe?.close();
       }, 1000);
     };
-  }, [stopped, id]);
+  }, [stopped, id, focus]);
 
   if (stopped) {
     return (
@@ -117,5 +119,5 @@ export function Cage({ html, title, values, onSave, onFull, onTyping, id, classN
       </div>
     );
   }
-  return <iframe ref={frame} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer" className={className} />;
+  return <iframe ref={frame} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer" className={cn("outline-none", className)} />;
 }

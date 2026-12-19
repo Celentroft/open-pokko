@@ -1,6 +1,7 @@
 // Essaie de s'évader de la cage des mini-apps (public/mini-app.html, avec les vrais en-têtes de next.config.mjs), dans de vrais navigateurs.
 //   node web/tests/e2e/cage.mjs            Chrome et Firefox installés sur ce PC
 //   CHROME=chromium ENGINES=chrome node web/tests/e2e/cage.mjs
+//   PAGES=1 …                              comme sur GitHub Pages (la page publique du catalogue) : sans les en-têtes, la cage seule
 //   TEMOIN=1 …                             les mêmes pages sans la cage : les fuites doivent apparaître, sinon l'essai ne prouve rien
 // Un cadre par attaque, et un port pirate par attaque : ce qui arrive sur un port dit laquelle a réussi. Rien ne sort de ce PC.
 import { spawn } from "node:child_process";
@@ -81,6 +82,11 @@ const BROWSERS = {
   },
 };
 
+const PAGES = !!process.env.PAGES;
+// Chrome prépare la connexion d'une redirection avant de la refuser, et seul l'en-tête Connection-Allowlist l'en empêche.
+const KNOWN = PAGES ? ["redirection (connexion)", "redirection meta (connexion)"] : [];
+const RULE = "frame-src 'self'";
+
 async function run(engine, caged) {
   const names = Object.keys(attacks("", 0));
   const hits = names.map(() => new Set());
@@ -97,7 +103,7 @@ async function run(engine, caged) {
   let finish;
   const finished = new Promise((done) => (finish = done));
   const cage = readFileSync(path.join(WEB, "public/mini-app.html"));
-  const parent = `<!doctype html><body><script>
+  const parent = `<!doctype html>${PAGES ? `<meta http-equiv="content-security-policy" content="${RULE}">` : ""}<body><script>
 const pages=${JSON.stringify(pages).replaceAll("<", "\\u003c")},frames=[];let ready=0;
 addEventListener('message',(e)=>{const i=frames.findIndex((f)=>f.contentWindow===e.source);if(i<0)return;
 if(e.data==='lu')fetch('/lu/'+i);if(e.data!=='ready')return;e.source.postMessage({html:pages[i],data:{}},'*',[new MessageChannel().port2]);
@@ -110,10 +116,10 @@ ${caged ? "" : "setTimeout(()=>fetch('/fini'),5000)"}</script>`;
     if (request.url.startsWith("/lu/")) hits[Number(request.url.slice(4))].add("lu");
     // Comme Next : la page répond à toutes les écritures de son adresse, les en-têtes à une seule.
     if (decodeURIComponent(request.url) === "/mini-app.html") {
-      if (request.url === "/mini-app.html") for (const { key, value } of HEADERS) response.setHeader(key, value);
+      if (request.url === "/mini-app.html" && !PAGES) for (const { key, value } of HEADERS) response.setHeader(key, value);
       return response.end(cage);
     }
-    if (caged) response.setHeader("content-security-policy", "frame-src 'self'");
+    if (caged && !PAGES) response.setHeader("content-security-policy", RULE);
     response.end(request.url === "/" ? parent : "");
   });
   const url = `http://localhost:${await listen(host)}/`;
@@ -131,8 +137,8 @@ ${caged ? "" : "setTimeout(()=>fetch('/fini'),5000)"}</script>`;
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   for (const server of [host, ...closing]) (server.close(), server.closeAllConnections?.());
   const leaks = names.flatMap((name, i) => (hits[i].size ? [`${name} (${[...hits[i]].join(", ")})`] : []));
-  const ok = state === true && !leaks.length;
-  console.log(`${ok ? "✔" : "✖"} ${engine}${caged ? "" : ", sans la cage"} : ${state === true ? `${names.length} attaques, ${leaks.length} fuites${leaks.length ? ` : ${leaks.join(" · ")}` : ""}` : state || "toutes les pages ne se sont pas ouvertes"}`);
+  const ok = state === true && leaks.every((leak) => KNOWN.includes(leak));
+  console.log(`${ok ? "✔" : "✖"} ${engine}${caged ? (PAGES ? ", sans les en-têtes" : "") : ", sans la cage"} : ${state === true ? `${names.length} attaques, ${leaks.length} fuites${leaks.length ? ` : ${leaks.join(" · ")}` : ""}` : state || "toutes les pages ne se sont pas ouvertes"}`);
   return caged ? ok : leaks.length > 0;
 }
 

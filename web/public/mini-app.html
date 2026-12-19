@@ -1,17 +1,20 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types default">
+<meta name="referrer" content="no-referrer">
 <title>Mini-app</title>
 <script>
 // La cage des pages écrites par un Pok (components/agents/cage.tsx). Cette page est vide : Open-Pokko la met dans un cadre
 // enfermé, lui envoie le code de l'app, et elle se réécrit avec. Le code peut venir d'un site piégé : il est hostile.
 //
-// Trois murs. Le cadre (« sandbox ») : ni compte, ni cookies, ni popup. Les en-têtes de next.config.mjs : aucune requête,
-// et dans Chrome aucune connexion (Connection-Allowlist). Puis les verrous ci-dessous, pour ce que les autres navigateurs
-// laissent passer : WebRTC, et les <link> qui ouvrent une connexion (preconnect, dns-prefetch).
+// Trois murs. Le cadre (« sandbox ») : ni compte, ni cookies, ni popup. Les en-têtes (lib/cage-headers.mjs) : aucune requête,
+// et dans Chrome aucune connexion (Connection-Allowlist). Les règles sont répétées ci-dessus : là où l'on ne choisit pas les
+// en-têtes (la page publique du catalogue, sur GitHub Pages), elles tiennent encore. Puis les verrous ci-dessous, pour ce que les
+// autres navigateurs laissent passer : WebRTC, et les <link> qui ouvrent une connexion (preconnect, dns-prefetch).
+// Ce fichier existe à l'identique dans github.com/open-pokko/mini-apps (shared/mini-app.html).
 (() => {
   if (window === parent) return;
-  // Sans les en-têtes, pas de murs : la même page sous une autre écriture de son adresse (« /%6dini-app.html »), ou un proxy
-  // qui les retire. Eux seuls interdisent de fabriquer du code à partir d'un texte : si ça marche, on ne demande pas l'app.
+  // Les murs sont-ils là ? Eux seuls interdisent de fabriquer du code à partir d'un texte : si ça marche, on ne demande pas l'app.
   try {
     Function("");
     return;
@@ -221,6 +224,8 @@
     removeEventListener("message", start);
     pipe = ports[0];
     words = given.words ?? {};
+    // La langue d'Open-Pokko, pas celle du navigateur : c'est là que les apps la cherchent.
+    if (/^[a-z]{2}$/.test(given.lang)) for (const [key, value] of [["language", given.lang], ["languages", Object.freeze([given.lang])]]) define(Navigator.prototype, key, { get: () => value, configurable: false });
     const kept = given.data;
     let html = given.html;
     // Clair ou sombre comme Open-Pokko. Safari ne connaît que le thème du téléphone : on répond à sa place, dans le code.
