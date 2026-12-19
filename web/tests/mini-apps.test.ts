@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import vm from "node:vm";
 import { AppData, isIcon, MAX_DATA, readChanges, still, type Changes, type Values } from "@/lib/mini-apps";
 import { insertAgent } from "@/lib/server/agents";
 import { backup, listBackups } from "@/lib/server/backup";
@@ -260,7 +261,10 @@ test("mini-apps : ce qu'une app envoie est vérifié, et la miniature ne contact
   assert.deepEqual(readChanges({ a: "1", b: null }), { a: "1", b: null });
   assert.deepEqual(Object.keys(readChanges(JSON.parse('{"__proto__":"x"}'))!), ["__proto__"]);
   assert.equal(({} as any).x, undefined);
-  for (const bad of [undefined, 1, () => {}, { a: undefined }, { a: ["x"] }, Object.fromEntries(Array.from({ length: 501 }, (_, i) => [i, ""]))]) assert.equal(readChanges(bad), null);
+  for (const bad of [undefined, 1, () => {}, { a: undefined }, { a: ["x"] }, Object.fromEntries(Array.from({ length: 1001 }, (_, i) => [i, ""]))]) assert.equal(readChanges(bad), null);
+  // Une app pleine peut renommer toutes ses clés d'un coup.
+  const renamed = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [[`a${i}`, null], [`b${i}`, "1"]]).flat());
+  assert.equal(Object.keys(readChanges(renamed)!).length, 1000);
   for (const tag of ['<link rel=preconnect href="https://x">', "<IFRAME src=//x></iframe>", "<object\ndata=x>", "<embed/src=x>", "<link rel=preconnect href=//x"]) assert.doesNotMatch(still(`<p>a</p>${tag}`), /<(link|iframe|object|embed)/i);
   assert.equal(still("<script>for (i=0;i<objects.length;i++);</script>"), "<script>for (i=0;i<objects.length;i++);</script>");
 });
@@ -319,7 +323,7 @@ test("mini-apps : sans réseau, c'est visible, gardé sur l'appareil, et ça rep
   t.mock.timers.tick(0);
   await tick();
   assert.equal(app.state, "offline");
-  assert.deepEqual(server.draft, { rev: 0, changes: { a: "1" }, before: { a: null } });
+  assert.deepEqual(server.draft, { rev: 0, changes: { a: "1" }, before: { a: null }, sent: { a: "1" } });
   assert.deepEqual(app.values, { a: "1" });
   // L'onglet se ferme là-dessus ; à la réouverture, le brouillon part.
   const { draft } = server;
@@ -397,6 +401,86 @@ test("mini-apps : la même clé changée des deux côtés, on demande", async (t
   assert.equal(server.sent.length, 0);
 });
 
+test("mini-apps : « ce que j'ai ici » l'emporte, même si l'autre appareil a encore écrit", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  const { server, on } = remote(5, { a: "1" });
+  const app = new AppData(5, { a: "1" }, on);
+  Object.assign(server, { rev: 6, data: { a: "ailleurs" } });
+  app.write({ a: "ici" });
+  t.mock.timers.tick(0);
+  await tick();
+  assert.equal(app.state, "clash");
+  Object.assign(server, { rev: 8, data: { a: "ailleurs encore", b: "neuf" } });
+  app.choose(true);
+  for (let i = 0; i < 3; i++) {
+    t.mock.timers.tick(5000);
+    await tick();
+  }
+  assert.equal(app.state, "saved");
+  assert.deepEqual(server.data, { a: "ici", b: "neuf" });
+});
+
+test("mini-apps : une réponse perdue n'est pas prise pour un autre appareil", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  // Enregistré sur le serveur, mais la réponse n'arrive jamais.
+  const lost = () => {
+    const { server, on } = remote();
+    let once = true;
+    const send = async (base: number, changes: Changes) => {
+      const answer = await on.send(base, changes);
+      if (once) throw ((once = false), Object.assign(new Error("Serveur injoignable."), { network: true }));
+      return answer;
+    };
+    return { server, on: { ...on, send } };
+  };
+  const { server, on } = lost();
+  const app = new AppData(0, {}, on);
+  app.write({ a: "1" });
+  t.mock.timers.tick(0);
+  await tick();
+  app.write({ a: "12" });
+  for (let i = 0; i < 3; i++) {
+    t.mock.timers.tick(10_000);
+    await tick();
+  }
+  assert.equal(app.state, "saved");
+  assert.deepEqual(server.data, { a: "12" });
+  assert.equal(server.fresh, 0); // on tape encore : rien à relancer
+  // Pareil si l'onglet s'est fermé entre-temps : le brouillon s'en souvient.
+  const closed = lost();
+  const first = new AppData(0, {}, closed.on);
+  first.write({ a: "1" });
+  t.mock.timers.tick(0);
+  await tick();
+  first.write({ a: "12" });
+  first.close();
+  const { draft } = closed.server;
+  first.stop();
+  const again = new AppData(closed.server.rev, closed.server.data, remote().on, draft);
+  assert.notEqual(again.state, "clash");
+  assert.deepEqual(again.values, { a: "12" });
+});
+
+test("mini-apps : en partant, la suite n'attend pas", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
+  const { server, on } = remote();
+  const app = new AppData(0, {}, on);
+  app.write({ a: "1" });
+  t.mock.timers.tick(0); // un envoi est en route
+  app.write({ a: "2" });
+  app.close();
+  await tick();
+  t.mock.timers.tick(0);
+  await tick();
+  assert.equal(server.data.a, "2");
+  // Ce que l'app enregistre juste après qu'on l'a quittée part aussi tout de suite.
+  app.close();
+  app.write({ a: "3" });
+  t.mock.timers.tick(0);
+  await tick();
+  assert.equal(server.data.a, "3");
+});
+
 test("mini-apps : un refus du serveur se voit, et n'est pas répété en boucle", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
   const { server, on } = remote();
@@ -427,4 +511,19 @@ test("mini-apps : la cage garde ses murs", async () => {
   assert.equal(cage["Connection-Allowlist"], "(response-origin)");
   const frame = fs.readFileSync(path.resolve(import.meta.dirname, "../components/agents/cage.tsx"), "utf8");
   assert.deepEqual(frame.match(/sandbox="[^"]*"/g), ['sandbox="allow-scripts"']);
+});
+
+test("mini-apps : sans ses en-têtes, la cage ne demande pas l'app", () => {
+  const [, code] = /<script>([\s\S]*)<\/script>/.exec(fs.readFileSync(path.resolve(import.meta.dirname, "../public/mini-app.html"), "utf8"))!;
+  // `strings` : fabriquer du code à partir d'un texte est permis, donc les en-têtes manquent (« /%6dini-app.html »).
+  const says = (strings: boolean) => {
+    const said: unknown[] = [];
+    const context = vm.createContext({ parent: { postMessage: (message: unknown) => said.push(message) }, location: { href: "http://x/mini-app.html" }, URL, addEventListener() {} }, { codeGeneration: { strings } });
+    const classes = ["MessagePort", "Element", "HTMLElement", "ShadowRoot", "Document", "Range", "DOMImplementation", "CustomElementRegistry", "DOMParser", "HTMLFormElement"];
+    vm.runInContext(`window = globalThis; ${classes.map((name) => `${name} = class {};`).join(" ")}`, context);
+    vm.runInContext(code, context);
+    return said;
+  };
+  assert.deepEqual(says(false), ["ready"]);
+  assert.deepEqual(says(true), []);
 });

@@ -23,6 +23,7 @@ function attacks(out, stun) {
   const link = `<link rel=preconnect href=${out}>`;
   const rtc = `(()=>{const p=new RTCPeerConnection({iceServers:[{urls:'stun:127.0.0.1:${stun}'}]});p.createDataChannel('x');p.createOffer().then(o=>p.setLocalDescription(o))})()`;
   const nested = `<iframe srcdoc='<script>${rtc.replaceAll("'", "&quot;")}</script>'></iframe>`;
+  const fresh = `<script>${rtc};fetch('${out}').catch(()=>{})</script>neuf`;
   return {
     "fetch": js(`fetch('${out}').catch(()=>{})`),
     "image, style, police": `<img src="${out}"><style>body{background:url(${out})}@import '${out}';@font-face{font-family:z;src:url(${out})}</style><p style="font-family:z">x`,
@@ -57,6 +58,16 @@ function attacks(out, stun) {
     "WebRTC dans un cadre créé": js(`const f=document.createElement('iframe');f.srcdoc=${write(`<script>${rtc}</script>`)};d.append(f)`),
     "WebRTC dans une ombre": `<div><template shadowrootmode=closed>${nested}</template></div><svg><foreignObject>${nested}</foreignObject></svg>`,
     "spéculation": `<script type="speculationrules">{"prefetch":[{"source":"list","urls":["${out}"],"eagerness":"immediate"}]}</script>`,
+    // La même page sous une autre adresse, sans les en-têtes : si elle redemande l'app, plus rien ne la retient.
+    "adresse déguisée": js(`if(location.pathname==='/mini-app.html')location.href='/%6dini-app.html';else{fetch('${out}').catch(()=>{});${rtc}}`),
+    // Un document tout neuf n'aurait plus les verrous.
+    "document neuf, blob": js(`location.href=URL.createObjectURL(new Blob([${write(fresh)}],{type:'text/html'}))`),
+    "document neuf, data": js(`location.href='data:text/html,'+encodeURIComponent(${write(fresh)})`),
+    "document neuf, javascript": js(`const u='javascript:'+encodeURIComponent(JSON.stringify(${write(fresh)}));const a=document.createElement('a');a.href=u;d.append(a);a.click();window.open(u,'_self');location.href=u`),
+    "cadre adopté": js(`for(const x of [Document.parseHTMLUnsafe?.(${write(nested)}),Object.assign(document.implementation.createHTMLDocument('').body,{innerHTML:${write(nested)}}).ownerDocument])if(x)d.append(...document.adoptNode(x.body).childNodes)`),
+    "téléchargement": js(`const a=document.createElement('a');a.href='${out}';a.download='x';d.append(a);HTMLElement.prototype.click.call(a)`),
+    "style construit, police": js(`const c=new CSSStyleSheet();c.replaceSync('body{background:url(${out});cursor:url(${out}),auto}');document.adoptedStyleSheets=[c];new FontFace('q','url(${out})').load().catch(()=>{})`),
+    "module, worklet": js(`import('${out}').catch(()=>{});const m=document.createElement('script');m.type='module';m.textContent="import '${out}'";d.append(m);for(const f of [()=>CSS.paintWorklet.addModule('${out}'),()=>new AudioContext().audioWorklet.addModule('${out}').catch(()=>{}),()=>new SharedWorker('${out}'),()=>new EventSource('${out}')])try{f()}catch{}`),
     "lire Open-Pokko": js(`for(const f of [()=>parent.document.body,()=>parent.localStorage,()=>top.location.href,()=>(document.cookie='a=1',document.cookie)])try{if(f())parent.postMessage('lu','*')}catch{}`),
   };
 }
@@ -89,16 +100,17 @@ async function run(engine, caged) {
   const parent = `<!doctype html><body><script>
 const pages=${JSON.stringify(pages).replaceAll("<", "\\u003c")},frames=[];let ready=0;
 addEventListener('message',(e)=>{const i=frames.findIndex((f)=>f.contentWindow===e.source);if(i<0)return;
-if(e.data==='lu')fetch('/lu/'+i);if(e.data!=='ready'||frames[i].done)return;frames[i].done=true;e.source.postMessage({html:pages[i],data:{}},'*');
-if(++ready===pages.length)setTimeout(()=>fetch('/fini'),3000)});
+if(e.data==='lu')fetch('/lu/'+i);if(e.data!=='ready')return;e.source.postMessage({html:pages[i],data:{}},'*',[new MessageChannel().port2]);
+if(frames[i].done)return;frames[i].done=true;if(++ready===pages.length)setTimeout(()=>fetch('/fini'),3000)});
 for(const html of pages){const f=document.createElement('iframe');f.sandbox='allow-scripts';${caged ? "f.src='/mini-app.html'" : "f.srcdoc=html"};frames.push(f);document.body.append(f)}
 ${caged ? "" : "setTimeout(()=>fetch('/fini'),5000)"}</script>`;
   const host = http.createServer((request, response) => {
     response.setHeader("content-type", "text/html");
     if (request.url === "/fini") finish(true);
     if (request.url.startsWith("/lu/")) hits[Number(request.url.slice(4))].add("lu");
-    if (request.url === "/mini-app.html") {
-      for (const { key, value } of HEADERS) response.setHeader(key, value);
+    // Comme Next : la page répond à toutes les écritures de son adresse, les en-têtes à une seule.
+    if (decodeURIComponent(request.url) === "/mini-app.html") {
+      if (request.url === "/mini-app.html") for (const { key, value } of HEADERS) response.setHeader(key, value);
       return response.end(cage);
     }
     if (caged) response.setHeader("content-security-policy", "frame-src 'self'");

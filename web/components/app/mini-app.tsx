@@ -29,6 +29,9 @@ export function MiniApp({ app, agents, onBack, onAsk, onChange }: { app: any; ag
   const [asking, setAsking] = useState(false);
   const [versions, setVersions] = useState(false);
   const typed = useRef(0);
+  // Deux appareils ouverts sur une app qui écrit dès qu'elle s'ouvre se relanceraient l'un l'autre sans fin : après une relance,
+  // on attend de plus en plus longtemps avant la suivante, et la personne peut la demander.
+  const pause = useRef({ until: 0, next: 10_000 });
   const toast = useToast();
   const { items, dialog } = useManage(onChange, onBack);
 
@@ -62,20 +65,21 @@ export function MiniApp({ app, agents, onBack, onAsk, onChange }: { app: any; ag
     };
   }, [app.id, load]);
 
-  // Une nouvelle version, ou des données plus récentes : on relance l'app. Sauf si on est en train d'y taper.
+  // Une nouvelle version, ou des données plus récentes : on relance l'app. Sauf si on est en train d'y taper, ou que ça vient d'arriver.
   const newer = !!page && app.version !== page.version;
   const stale = newer || (!!link?.idle && app.rev > link.rev);
-  const typing = Date.now() - typed.current < 60_000;
+  const wait = Date.now() - typed.current < 60_000 || (!newer && Date.now() < pause.current.until);
   const refresh = useCallback(async () => {
     typed.current = 0;
+    pause.current = { until: Date.now() + pause.current.next, next: pause.current.next * 2 };
     const rev = live.current?.rev;
     if (!(await load())) return;
     const same = live.current?.rev === rev;
     toast(newer ? t("Nouvelle version") : t("Données à jour"), { tone: "info", detail: !newer ? t("Elles viennent d’un autre appareil.") : same ? t("Tes données n’ont pas bougé.") : undefined });
   }, [load, newer, toast]);
   useEffect(() => {
-    if (stale && !typing) void refresh();
-  }, [stale, typing, refresh]);
+    if (stale && !wait) void refresh();
+  }, [stale, wait, refresh]);
 
   const full = useRef(0);
   const state = link?.state;
@@ -107,7 +111,7 @@ export function MiniApp({ app, agents, onBack, onAsk, onChange }: { app: any; ag
           {t("Tu as changé la même chose sur un autre appareil. On garde quoi ?")}
         </Strip>
       )}
-      {stale && typing && <Strip action={<Button size="sm" onClick={refresh}>{t("Actualiser")}</Button>}>{newer ? t("Une nouvelle version est prête.") : t("Un autre appareil a changé les données.")}</Strip>}
+      {stale && wait && <Strip action={<Button size="sm" onClick={refresh}>{t("Actualiser")}</Button>}>{newer ? t("Une nouvelle version est prête.") : t("Un autre appareil a changé les données.")}</Strip>}
 
       {page && link ? (
         <Cage

@@ -45,15 +45,14 @@ export async function connect(id: string): Promise<{ app: OpenApp; link: AppData
   return { app, link };
 }
 
-// Une app qu'on ne regarde plus, ou supprimée.
+// Une app qu'on ne regarde plus, ou supprimée. Le lien reste : ce qu'elle enregistre en partant arrive juste après.
 export function forget(id: string, erase = false) {
   const link = links.get(id);
   if (link) link.on.fresh = () => {};
-  if (erase) {
-    link?.stop();
-    localStorage.removeItem(KEY + id);
-  } else link?.close();
-  if (erase || link?.idle) links.delete(id);
+  if (!erase) return link?.close();
+  link?.stop();
+  links.delete(id);
+  localStorage.removeItem(KEY + id);
 }
 
 // Au démarrage : ce qu'un onglet fermé trop tôt, ou sans réseau, n'a pas pu envoyer.

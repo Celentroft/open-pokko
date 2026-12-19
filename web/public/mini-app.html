@@ -10,9 +10,18 @@
 // laissent passer : WebRTC, et les <link> qui ouvrent une connexion (preconnect, dns-prefetch).
 (() => {
   if (window === parent) return;
+  // Sans les en-têtes, pas de murs : la même page sous une autre écriture de son adresse (« /%6dini-app.html »), ou un proxy
+  // qui les retire. Eux seuls interdisent de fabriquer du code à partir d'un texte : si ça marche, on ne demande pas l'app.
+  try {
+    Function("");
+    return;
+  } catch {}
   const { apply, ownKeys, defineProperty: define, getOwnPropertyDescriptor: read } = Reflect;
-  const home = new URL(location.href).origin;
-  const tell = parent.postMessage.bind(parent);
+  // Ce qu'on dit à Open-Pokko passe par un tuyau à nous deux, reçu avec l'app. Contrairement aux messages de fenêtre,
+  // il transmet encore pendant que le cadre disparaît : c'est là que beaucoup d'apps enregistrent.
+  const { postMessage } = MessagePort.prototype;
+  let pipe;
+  const tell = (message) => apply(postMessage, pipe, [message]);
 
   // ── Verrous ──
   // L'app ne peut ni les défaire, ni retrouver les fonctions d'origine : on fige aussi ce dont ils se servent.
@@ -104,23 +113,25 @@
   };
   const provide = (key, value) => define(window, key, { value, configurable: false, enumerable: true });
 
-  // Les écritures partent tout de suite, puis au plus dix fois par seconde : une app qui boucle ne noie personne.
+  // Les écritures partent tout de suite. Une app qui boucle est freinée après dix en une seconde : elle ne noie personne.
   let queue = null;
   let timer = 0;
-  let last = 0;
+  let sent = []; // l'heure des derniers envois
+  let leaving = false;
   const send = () => {
     clearTimeout(timer);
     timer = 0;
     if (!queue) return;
-    last = Date.now();
-    tell({ save: queue }, home);
+    sent.push(Date.now());
+    tell({ save: queue });
     queue = null;
   };
   const changed = (key, value) => {
     (queue ??= Object.create(null))[key] = value;
+    if (leaving) return send();
     if (timer) return;
-    const wait = last + 100 - Date.now();
-    if (wait > 0) timer = setTimeout(send, wait);
+    sent = sent.filter((at) => Date.now() - at < 1000);
+    if (sent.length >= 10) timer = setTimeout(send, 100);
     else {
       timer = -1;
       queueMicrotask(send);
@@ -130,7 +141,7 @@
   // Dit à Open-Pokko, au plus une fois par seconde.
   const seldom = (text) => {
     let at = 0;
-    return () => Date.now() - at > 1000 && ((at = Date.now()), tell(text, home));
+    return () => Date.now() - at > 1000 && ((at = Date.now()), tell(text));
   };
 
   // Le cadre bloque l'envoi des formulaires avant même l'événement « submit » : on le rend à l'app, sans rien envoyer.
@@ -205,15 +216,16 @@
 
   // ── Départ : l'app arrive, la page se réécrit avec elle ──
   // `data` : les données gardées sur le serveur. Absent (page ouverte dans le chat) : tout reste en mémoire, rien ne sort d'ici.
-  addEventListener("message", function start({ source, data: sent }) {
-    if (source !== parent || typeof sent?.html !== "string") return;
+  addEventListener("message", function start({ source, data: given, ports }) {
+    if (source !== parent || typeof given?.html !== "string") return;
     removeEventListener("message", start);
-    words = sent.words ?? {};
-    const kept = sent.data;
-    let html = sent.html;
+    pipe = ports[0];
+    words = given.words ?? {};
+    const kept = given.data;
+    let html = given.html;
     // Clair ou sombre comme Open-Pokko. Safari ne connaît que le thème du téléphone : on répond à sa place, dans le code.
-    if (matchMedia("(prefers-color-scheme: dark)").matches !== sent.dark) {
-      const theme = sent.dark ? "dark" : "light";
+    if (matchMedia("(prefers-color-scheme: dark)").matches !== given.dark) {
+      const theme = given.dark ? "dark" : "light";
       html = html
         .replace(/\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)/gi, (_, asked) => (asked.toLowerCase() === theme ? "(min-width: 0px)" : "(max-width: 0px)"))
         .replace(/(\bcolor-scheme["']?\s*(?::|content=)\s*["']?)(?:light\s+dark|dark\s+light)/gi, `$1${theme}`);
@@ -231,10 +243,24 @@
       if (bare(document.documentElement) && bare(document.body)) document.documentElement.style.background = "Canvas";
     });
     addEventListener("visibilitychange", () => document.hidden && send(), true);
-    addEventListener("pagehide", () => (send(), tell("leaving", home)));
+    // On quitte l'app. Un champ encore en cours de saisie n'a pas prévenu l'app (« change »), et un cadre retiré n'envoie pas
+    // « beforeunload » : on le fait, pour que tout ce qu'elle enregistre en partant arrive.
+    let typing = null;
+    let warned = false;
+    addEventListener("input", (e) => (typing = e.target), true);
+    addEventListener("change", () => (typing = null), true);
+    addEventListener("beforeunload", () => (warned = true), true);
+    addEventListener("pagehide", () => {
+      leaving = true;
+      document.activeElement?.blur?.();
+      typing?.dispatchEvent(new Event("change", { bubbles: true }));
+      if (!warned) dispatchEvent(new Event("beforeunload", { cancelable: true }));
+      send();
+      tell("leaving");
+    });
     apply(write, document, [`<!doctype html>${clean(html)}`]);
     apply(close, document, []);
   });
-  tell("ready", home);
+  parent.postMessage("ready", new URL(location.href).origin);
 })();
 </script>

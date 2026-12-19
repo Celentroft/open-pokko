@@ -34,39 +34,58 @@ export function Cage({ html, title, values, onSave, onFull, onTyping, id, classN
 
   useEffect(() => {
     if (stopped) return;
-    let heard: number[] = []; // les derniers messages
+    let heard: { at: number; took: number }[] = []; // les derniers messages, et le temps passé à les lire
     let starts: number[] = [];
+    let pipe: MessagePort | undefined;
     let gone: ReturnType<typeof setTimeout> | undefined;
     let alive: ReturnType<typeof setTimeout> | undefined;
     const started = () => sessionStorage.removeItem(STARTING);
     // Retirée sur-le-champ : dans Safari, l'app partage notre fil, et un flot de messages passerait devant la mise à jour de React.
-    const halt = () => flushSync(() => setStopped("busy"));
+    const halt = () => {
+      pipe?.close();
+      flushSync(() => setStopped("busy"));
+    };
+    // Trop de messages, ou trop lourds : le navigateur les déballe ici, quand on lit `data`.
+    const read = (e: MessageEvent) => {
+      const now = Date.now();
+      const start = performance.now();
+      const { data } = e;
+      heard = [...heard.filter((m) => now - m.at < 1000), { at: now, took: performance.now() - start }];
+      if (heard.length <= 60 && heard.reduce((ms, m) => ms + m.took, 0) < 300) return data;
+      halt();
+    };
+    // Vide et prête, au départ ou après un location.reload() : on lui donne l'app, avec ses données d'aujourd'hui, et un tuyau
+    // neuf. Le code de l'app ne voit pas ce tuyau, et personne d'autre ne l'a.
     const listen = (e: MessageEvent) => {
       const cage = frame.current?.contentWindow;
-      // Une page qui s'en va n'a déjà plus de fenêtre : c'est le seul message qu'on écoute alors, et il ne sait qu'arrêter l'app.
-      if (!cage || e.origin !== "null" || (e.source !== cage && !(e.source === null && e.data === "leaving"))) return;
+      if (!cage || e.source !== cage || e.origin !== "null" || read(e) !== "ready") return;
+      clearTimeout(gone);
       const now = Date.now();
-      heard = [...heard.filter((at) => now - at < 1000), now];
-      if (heard.length > 60) return halt();
-      const { html, values, onSave, onFull, onTyping } = latest.current;
-      if (e.data === "ready") {
-        // Vide et prête, au départ ou après un location.reload() : on lui donne l'app, avec ses données d'aujourd'hui.
-        clearTimeout(gone);
-        starts = [...starts.filter((at) => now - at < 10_000), now];
-        if (starts.length > 10) return halt();
-        if (id) {
-          sessionStorage.setItem(STARTING, id);
-          clearTimeout(alive);
-          alive = setTimeout(started, 3000);
-        }
-        cage.postMessage({ html, data: values?.(), dark: document.documentElement.classList.contains("dark"), words: { ok: t("OK"), cancel: t("Annuler") } }, "*");
-      } else if (e.data === "leaving") {
+      starts = [...starts.filter((at) => now - at < 10_000), now];
+      if (starts.length > 10) return halt();
+      if (id) {
+        sessionStorage.setItem(STARTING, id);
+        clearTimeout(alive);
+        alive = setTimeout(started, 3000);
+      }
+      const { port1, port2 } = new MessageChannel();
+      pipe = port1;
+      pipe.onmessage = obey;
+      const { html, values } = latest.current;
+      cage.postMessage({ html, data: values?.(), dark: document.documentElement.classList.contains("dark"), words: { ok: t("OK"), cancel: t("Annuler") } }, "*", [port2]);
+    };
+    const obey = (e: MessageEvent) => {
+      const data = read(e);
+      const { onSave, onFull, onTyping } = latest.current;
+      if (data === "leaving") {
+        // Elle est déjà revenue (location.reload()) : c'est l'adieu de la page d'avant.
+        if (e.target !== pipe) return;
         clearTimeout(gone);
         gone = setTimeout(() => setStopped("left"), 2000);
-      } else if (e.data === "full") onFull?.();
-      else if (e.data === "typing") onTyping?.();
+      } else if (data === "full") onFull?.();
+      else if (data === "typing") onTyping?.();
       else {
-        const changes = readChanges(e.data?.save);
+        const changes = readChanges(data?.save);
         if (changes) onSave?.(changes);
       }
     };
@@ -75,11 +94,15 @@ export function Cage({ html, title, values, onSave, onFull, onTyping, id, classN
     // La cage a pu se charger avant qu'on écoute : on la relance.
     if (frame.current) frame.current.src = "/mini-app.html";
     return () => {
-      clearTimeout(gone);
       clearTimeout(alive);
       started();
       window.removeEventListener("message", listen);
       window.removeEventListener("pagehide", started);
+      // Ce que l'app enregistre en partant arrive juste après.
+      setTimeout(() => {
+        clearTimeout(gone);
+        pipe?.close();
+      }, 1000);
     };
   }, [stopped, id]);
 
