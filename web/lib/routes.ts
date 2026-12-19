@@ -37,3 +37,6 @@ export function useRoute(): [string, (next: string) => void] {
 
 // Lien d'invitation ouvert : #/join/<jeton>.
 export const joinFromHash = () => (typeof window === "undefined" ? null : (window.location.hash.match(/^#\/join\/([\w-]+)/)?.[1] ?? null));
+
+// Ouvre le bureau d'un terrier dans un nouvel onglet, pour le piloter soi-même.
+export const openScreen = (id: string) => window.open(`${location.pathname}#/screen/${id}`, `pokko-screen-${id}`);

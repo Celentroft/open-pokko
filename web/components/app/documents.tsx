@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, Clock3, Ellipsis, LayoutGrid, List, ExternalLink, FileText, Globe, Library, NotebookPen, Pencil, Plus, RefreshCw, Search, Trash2, Users, UsersRound, X } from "lucide-react";
+import { ChevronDown, Clock3, Ellipsis, LayoutGrid, List, ExternalLink, FileText, Library, Pencil, Plus, RefreshCw, Search, Trash2, Users, UsersRound, X } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
-import { AddDocuments, Uploads, useDocuments } from "@/components/app/document-upload";
+import { AddDocuments, KIND_ICONS, Uploads, lengthOf, useDocuments } from "@/components/app/document-upload";
 import { Marked } from "@/components/app/document-viewer";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
@@ -17,8 +17,6 @@ import { plural, shortDate } from "@/lib/format";
 import { store } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
-
-export const KIND_ICONS = { file: FileText, page: Globe, note: NotebookPen };
 
 const EXT = {
   docs: /^(pdf|docx?|odt|rtf|txt|md|pptx?|odp|epub)$/,
@@ -35,7 +33,6 @@ export function typeOf(d: any) {
 const TYPE_TINT = { docs: "#FFB4A2", sheets: "#9FE0B4", code: "#B9C4FF", pages: "#9ED8F0", notes: "#F7D774", other: "#D4D4D8" };
 const DAY = 86_400_000;
 
-export const lengthOf = (d: any) => (d.paged ? plural(d.pages, "page") : plural(Math.max(1, Math.round(d.chars / 6)), t("mot")));
 
 // Qui peut lire ce document : toute la bande, ou seulement certains Poks.
 function AccessMenu({ doc, agents, onEdit }: { doc: any; agents: any[]; onEdit: (changes: any) => void }) {

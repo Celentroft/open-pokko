@@ -10,6 +10,7 @@ import { useConfirm, useToast } from "@/components/ui/feedback";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Page, SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
+import { openScreen } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -102,9 +103,6 @@ function Recipes({ computers }: { computers: any[] }) {
     </section>
   );
 }
-
-// Ouvre le bureau d'un terrier dans un nouvel onglet, pour le piloter soi-même.
-export const openScreen = (id: string) => window.open(`${location.pathname}#/screen/${id}`, `pokko-screen-${id}`);
 
 function Computer({ computer: c, onChange }: { computer: any; onChange: () => Promise<void> }) {
   const [screen, setScreen] = useState("");

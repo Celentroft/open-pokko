@@ -5,10 +5,9 @@ import { Camera, Check, Globe, Laptop, Lightbulb, Monitor, MousePointerClick, Pe
 import { BrowserView } from "@/components/agents/browser-view";
 import { FileCard } from "@/components/agents/file-card";
 import { CreateDesk, useBurrows } from "@/components/app/desk";
-import { AddDocuments, Uploads, useDocuments } from "@/components/app/document-upload";
-import { KIND_ICONS, lengthOf } from "@/components/app/documents";
+import { AddDocuments, KIND_ICONS, Uploads, lengthOf, useDocuments } from "@/components/app/document-upload";
 import { LiveScreen } from "@/components/app/live-screen";
-import { openScreen } from "@/components/app/computers";
+import { openScreen } from "@/lib/routes";
 import { TaskRows } from "@/components/beautiful-ui/task-rows";
 import { toolState } from "@/components/beautiful-ui/tool-chips";
 import { Button } from "@/components/ui/button";

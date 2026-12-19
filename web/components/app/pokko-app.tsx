@@ -1,29 +1,15 @@
 "use client";
 
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Home, LayoutGrid, LogOut, MessagesSquare, Plus, Settings, Smartphone, UsersRound, WifiOff } from "lucide-react";
 import { AgentWorkspace } from "@/components/agents/agent-workspace";
-import { Hatch } from "@/components/agents/hatch";
-import { CommandPalette } from "@/components/app/command-palette";
-import { Agenda } from "@/components/app/agenda";
-import { Computers } from "@/components/app/computers";
-import { Documents } from "@/components/app/documents";
-import { Marketplace } from "@/components/app/marketplace";
-import { ScreenPage } from "@/components/app/screen-page";
 import { DocumentViewer } from "@/components/app/document-viewer";
-import { GroupDialog, GroupWorkspace } from "@/components/app/group";
 import { MiniAppsContext } from "@/components/agents/mini-app-cards";
-import { MiniApp } from "@/components/app/mini-app";
-import { MiniApps } from "@/components/app/mini-apps";
 import { Place, pickPok } from "@/components/app/place";
 import { QUICK, Roster, THEME_MODES } from "@/components/app/roster";
 import { ShareSheet } from "@/components/app/share-sheet";
 import { Rail } from "@/components/app/rail";
-import { Usage } from "@/components/app/usage";
-import { Workflows } from "@/components/app/workflows";
-import { AuthScreen } from "@/components/auth/auth-screen";
 import { LogoMark } from "@/components/brand/logo";
-import { Onboarding } from "@/components/onboarding/onboarding";
 import { Invitation, TeamView, useInvitations } from "@/components/team/team-view";
 import { Button } from "@/components/ui/button";
 import { HandsFree } from "@/components/agents/hands-free";
@@ -35,6 +21,7 @@ import { api, loadState } from "@/lib/client";
 import { scheduleLabel } from "@/lib/format";
 import { disablePush, pushState } from "@/lib/push";
 import { useMedia, useShortcut, useSteady } from "@/lib/hooks";
+import { later, warmUp } from "@/lib/later";
 import { appView, groupView, isPage, joinFromHash, useRoute } from "@/lib/routes";
 import { sendDrafts } from "@/lib/mini-app-link";
 import "@/lib/install"; // écoute dès le chargement la proposition d’installation de Chrome
@@ -43,7 +30,23 @@ import { cn } from "@/lib/utils";
 import { fromServer, language, t } from "@/lib/i18n";
 import { READY } from "@/components/splash";
 
-const SettingsDialog = lazy(() => import("@/components/settings/settings-dialog").then((m) => ({ default: m.SettingsDialog })));
+// Ce qui ne se voit pas tout de suite se charge à part.
+const Agenda = later(() => import("@/components/app/agenda").then((m) => m.Agenda));
+const AuthScreen = later(() => import("@/components/auth/auth-screen").then((m) => m.AuthScreen));
+const CommandPalette = later(() => import("@/components/app/command-palette").then((m) => m.CommandPalette));
+const Computers = later(() => import("@/components/app/computers").then((m) => m.Computers));
+const Documents = later(() => import("@/components/app/documents").then((m) => m.Documents));
+const GroupDialog = later(() => import("@/components/app/group").then((m) => m.GroupDialog));
+const GroupWorkspace = later(() => import("@/components/app/group").then((m) => m.GroupWorkspace));
+const Hatch = later(() => import("@/components/agents/hatch").then((m) => m.Hatch));
+const Marketplace = later(() => import("@/components/app/marketplace").then((m) => m.Marketplace));
+const MiniApp = later(() => import("@/components/app/mini-app").then((m) => m.MiniApp));
+const MiniApps = later(() => import("@/components/app/mini-apps").then((m) => m.MiniApps));
+const Onboarding = later(() => import("@/components/onboarding/onboarding").then((m) => m.Onboarding));
+const ScreenPage = later(() => import("@/components/app/screen-page").then((m) => m.ScreenPage));
+const SettingsDialog = later(() => import("@/components/settings/settings-dialog").then((m) => m.SettingsDialog));
+const Usage = later(() => import("@/components/app/usage").then((m) => m.Usage));
+const Workflows = later(() => import("@/components/app/workflows").then((m) => m.Workflows));
 
 const NAV: { id: string; label: string; icon: any; admin?: boolean }[] = [
   { id: "band", label: t("La bande"), icon: Home },
@@ -103,7 +106,9 @@ export default function PokkoApp() {
     <IconDefaults>
       <TooltipProvider>
         <FeedbackProvider>
-          <App />
+          <Suspense fallback={null}>
+            <App />
+          </Suspense>
         </FeedbackProvider>
       </TooltipProvider>
     </IconDefaults>
@@ -118,6 +123,10 @@ function App() {
   useEffect(() => {
     if (data !== undefined || error) window.dispatchEvent(new Event(READY));
   }, [data === undefined, error]);
+  const open = !!data;
+  useEffect(() => {
+    if (open) warmUp();
+  }, [open]);
   const [lost, setLost] = useState(false);
   // Les heures affichées (« il y a 3 min ») avancent même quand l'état n'a pas changé.
   const [, setMinute] = useState(0);
@@ -460,117 +469,119 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         )}
         <main id="contenu" tabIndex={-1} key={page ?? "agent"} className="min-h-0 flex-1 outline-none">
           <MiniAppsContext value={miniApps}>
-            {miniApp ? (
-              <MiniApp key={miniApp.id} app={miniApp} agents={data.agents} onBack={() => go("mini-apps")} onAsk={ask} onChange={reload} />
-            ) : agent ? (
-              <AgentWorkspace
-                key={agent.id}
-                agent={agent}
-                memories={data.memories.filter((m) => m.agentId === agent.id)}
-                reminders={data.agenda.reminders.filter((r) => r.agentId === agent.id)}
-                routines={[
-                  ...data.agenda.missions.filter((m) => m.agentId === agent.id).map((m) => ({ key: m.id, title: m.title, detail: scheduleLabel(m.schedule) })),
-                  ...data.agenda.meetings.filter((m) => m.agentId === agent.id).map((m) => ({ key: "meeting", title: t("Réunion de la bande"), detail: t("Tous les jours à {0}", m.time) })),
-                ]}
-                documents={data.documents.filter((d) => d.everyone || d.agents.includes(agent.id))}
-                onDocuments={() => go("documents")}
-                onAgenda={() => go("agenda")}
-                onBack={() => go("overview")}
-                initial={outbox?.agentId === agent.id ? outbox.text : null}
-                onInitialSent={() => setOutbox(null)}
-                incoming={incoming?.agentId === agent.id ? incoming.files : null}
-                onIncoming={() => setIncoming(null)}
-                focus={focus?.agentId === agent.id ? focus.id : null}
-                onFocused={() => setFocus(null)}
-                firstMessage={data.firstMessages[agent.id]}
-                // Pok partagé : ses collègues sont ceux du même propriétaire.
-                agents={crew}
-                messages={data.messages.filter((m) => m.agentId === agent.id)}
-                approvals={data.approvals}
-                pending={pendingFor(agent.id)}
-                activity={activity[agent.id]}
-                draft={drafts[agent.id] ?? ""}
-                onDraft={(text) => setDrafts((d) => ({ ...d, [agent.id]: text }))}
-                onActivity={(state) => {
-                  setActivity((m) => (m[agent.id] === state ? m : { ...m, [agent.id]: state }));
-                  if (state === "done") setTimeout(() => setActivity((m) => (m[agent.id] === "done" ? { ...m, [agent.id]: null } : m)), 1500);
-                }}
-                onDecide={decide}
-                onSent={reload}
-                topics={data.topics.filter((x) => x.agentId === agent.id).map((x) => x.id)}
-                shortcuts={data.user.shortcuts}
-                onShortcuts={() => openSettings("shortcuts")}
-                isAdmin={isAdmin}
-                onChange={reload}
-                onConfigure={() => openSettings("agents", agent.id)}
-                onPause={agent.shared ? null : () => togglePause(agent)}
-                onClear={() => clearConversation(agent)}
-                computers={data.computers}
-                onPickComputer={(computerId) => patchAgent(agent, { computerId }, computerId ? t("{0} n’utilise plus que cet ordinateur", agent.name) : t("{0} peut utiliser tous tes ordinateurs", agent.name))}
-                onComputer={data.computers.length ? () => patchAgent(agent, { computer: !agent.computer }, agent.computer ? t("{0} n’a plus accès à tes ordinateurs", agent.name) : t("{0} peut travailler sur tes ordinateurs", agent.name)) : undefined}
-                onBrowser={() => patchAgent(agent, { browser: !agent.browser }, agent.browser ? t("{0} n’a plus de navigateur", agent.name) : t("{0} a un navigateur", agent.name))}
-                onInitiative={() => patchAgent(agent, { initiative: !agent.initiative }, agent.initiative ? t("{0} n’a plus d’initiative", agent.name) : t("{0} proposera ce qu’il peut prendre en charge", agent.name))}
-                onProviders={isAdmin ? () => openSettings("providers") : null}
-                ai={data.ai}
-                onModel={(model) => patchAgent(agent, { model }, t("{0} utilise maintenant {1}", agent.name, model || data.ai.defaultModel || t("le modèle par défaut")))}
-              />
-            ) : group ? (
-              <GroupWorkspace
-                key={group.id}
-                group={group}
-                me={data.user}
-                team={data.team.members}
-                agents={group.mine === false ? [...data.agents, ...(data.shared ?? [])] : data.agents}
-                approvals={data.approvals}
-                shortcuts={data.user.shortcuts}
-                draft={drafts[view] ?? ""}
-                onDraft={(text) => setDrafts((d) => ({ ...d, [view]: text }))}
-                onActivity={(state) => setActivity((m) => ({ ...m, [view]: state }))}
-                onDecide={decide}
-                onChange={reload}
-                onEdit={() => setGrouping({ group })}
-                onTeam={() => go("team")}
-                onBack={() => go("overview")}
-                onDeleted={() => {
-                  go("overview");
-                  reload();
-                }}
-              />
-            ) : view === "team" ? (
-              <TeamView data={data} joinToken={joinToken} onJoinDone={joinDone} onChange={reload} />
-            ) : view === "documents" ? (
-              <Documents documents={data.documents} agents={data.agents} onChange={reload} onNewAgent={() => setCreating(true)} />
-            ) : ["shop", "app-shop"].includes(view) || (view === "connectors" && isAdmin) ? (
-              <Marketplace key={view} admin={isAdmin} start={view === "shop" ? "poks" : view === "app-shop" ? "mini-apps" : "apps"} miniApps={data.miniApps} onOpenApp={miniApps.open} onChange={reload} agents={data.agents} computers={data.computers} email={data.user.email} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onInstalled={async (id) => { await reload(); go(id); }} />
-            ) : view === "mini-apps" ? (
-              <MiniApps apps={data.miniApps} agents={data.agents} onOpen={(id) => go(appView(id))} onAsk={ask} onChange={reload} onNewAgent={() => setCreating(true)} onShop={() => go("app-shop")} />
-            ) : view === "usage" ? (
-              <Usage data={data} />
-            ) : view === "workflows" ? (
-              <Workflows workflows={data.workflows ?? []} agents={data.agents} approvals={data.approvals ?? []} onChange={reload} />
-            ) : view === "computers" ? (
-              <Computers computers={data.computers} onChange={reload} />
-            ) : view === "agenda" ? (
-              <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} computers={data.computers} email={data.user.email} isAdmin={isAdmin} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onComputers={() => go("computers")} onOpen={go} onNewAgent={() => setCreating(true)} onMission={addMission} />
-            ) : (
-              <Place
-                user={data.user}
-                agents={everyone}
-                agenda={data.agenda}
-                activity={activity}
-                pendingFor={pendingFor}
-                ready={data.ai.ready}
-                messages={data.messages}
-                approvals={data.approvals}
-                onChange={reload}
-                onAsk={ask}
-                onOpen={go}
-                onDecide={decide}
-                onNewAgent={() => setCreating(true)}
-                onAgenda={() => go("agenda")}
-                onProviders={isAdmin ? () => openSettings("providers") : null}
-              />
-            )}
+            <Suspense fallback={null}>
+              {miniApp ? (
+                <MiniApp key={miniApp.id} app={miniApp} agents={data.agents} onBack={() => go("mini-apps")} onAsk={ask} onChange={reload} />
+              ) : agent ? (
+                <AgentWorkspace
+                  key={agent.id}
+                  agent={agent}
+                  memories={data.memories.filter((m) => m.agentId === agent.id)}
+                  reminders={data.agenda.reminders.filter((r) => r.agentId === agent.id)}
+                  routines={[
+                    ...data.agenda.missions.filter((m) => m.agentId === agent.id).map((m) => ({ key: m.id, title: m.title, detail: scheduleLabel(m.schedule) })),
+                    ...data.agenda.meetings.filter((m) => m.agentId === agent.id).map((m) => ({ key: "meeting", title: t("Réunion de la bande"), detail: t("Tous les jours à {0}", m.time) })),
+                  ]}
+                  documents={data.documents.filter((d) => d.everyone || d.agents.includes(agent.id))}
+                  onDocuments={() => go("documents")}
+                  onAgenda={() => go("agenda")}
+                  onBack={() => go("overview")}
+                  initial={outbox?.agentId === agent.id ? outbox.text : null}
+                  onInitialSent={() => setOutbox(null)}
+                  incoming={incoming?.agentId === agent.id ? incoming.files : null}
+                  onIncoming={() => setIncoming(null)}
+                  focus={focus?.agentId === agent.id ? focus.id : null}
+                  onFocused={() => setFocus(null)}
+                  firstMessage={data.firstMessages[agent.id]}
+                  // Pok partagé : ses collègues sont ceux du même propriétaire.
+                  agents={crew}
+                  messages={data.messages.filter((m) => m.agentId === agent.id)}
+                  approvals={data.approvals}
+                  pending={pendingFor(agent.id)}
+                  activity={activity[agent.id]}
+                  draft={drafts[agent.id] ?? ""}
+                  onDraft={(text) => setDrafts((d) => ({ ...d, [agent.id]: text }))}
+                  onActivity={(state) => {
+                    setActivity((m) => (m[agent.id] === state ? m : { ...m, [agent.id]: state }));
+                    if (state === "done") setTimeout(() => setActivity((m) => (m[agent.id] === "done" ? { ...m, [agent.id]: null } : m)), 1500);
+                  }}
+                  onDecide={decide}
+                  onSent={reload}
+                  topics={data.topics.filter((x) => x.agentId === agent.id).map((x) => x.id)}
+                  shortcuts={data.user.shortcuts}
+                  onShortcuts={() => openSettings("shortcuts")}
+                  isAdmin={isAdmin}
+                  onChange={reload}
+                  onConfigure={() => openSettings("agents", agent.id)}
+                  onPause={agent.shared ? null : () => togglePause(agent)}
+                  onClear={() => clearConversation(agent)}
+                  computers={data.computers}
+                  onPickComputer={(computerId) => patchAgent(agent, { computerId }, computerId ? t("{0} n’utilise plus que cet ordinateur", agent.name) : t("{0} peut utiliser tous tes ordinateurs", agent.name))}
+                  onComputer={data.computers.length ? () => patchAgent(agent, { computer: !agent.computer }, agent.computer ? t("{0} n’a plus accès à tes ordinateurs", agent.name) : t("{0} peut travailler sur tes ordinateurs", agent.name)) : undefined}
+                  onBrowser={() => patchAgent(agent, { browser: !agent.browser }, agent.browser ? t("{0} n’a plus de navigateur", agent.name) : t("{0} a un navigateur", agent.name))}
+                  onInitiative={() => patchAgent(agent, { initiative: !agent.initiative }, agent.initiative ? t("{0} n’a plus d’initiative", agent.name) : t("{0} proposera ce qu’il peut prendre en charge", agent.name))}
+                  onProviders={isAdmin ? () => openSettings("providers") : null}
+                  ai={data.ai}
+                  onModel={(model) => patchAgent(agent, { model }, t("{0} utilise maintenant {1}", agent.name, model || data.ai.defaultModel || t("le modèle par défaut")))}
+                />
+              ) : group ? (
+                <GroupWorkspace
+                  key={group.id}
+                  group={group}
+                  me={data.user}
+                  team={data.team.members}
+                  agents={group.mine === false ? [...data.agents, ...(data.shared ?? [])] : data.agents}
+                  approvals={data.approvals}
+                  shortcuts={data.user.shortcuts}
+                  draft={drafts[view] ?? ""}
+                  onDraft={(text) => setDrafts((d) => ({ ...d, [view]: text }))}
+                  onActivity={(state) => setActivity((m) => ({ ...m, [view]: state }))}
+                  onDecide={decide}
+                  onChange={reload}
+                  onEdit={() => setGrouping({ group })}
+                  onTeam={() => go("team")}
+                  onBack={() => go("overview")}
+                  onDeleted={() => {
+                    go("overview");
+                    reload();
+                  }}
+                />
+              ) : view === "team" ? (
+                <TeamView data={data} joinToken={joinToken} onJoinDone={joinDone} onChange={reload} />
+              ) : view === "documents" ? (
+                <Documents documents={data.documents} agents={data.agents} onChange={reload} onNewAgent={() => setCreating(true)} />
+              ) : ["shop", "app-shop"].includes(view) || (view === "connectors" && isAdmin) ? (
+                <Marketplace key={view} admin={isAdmin} start={view === "shop" ? "poks" : view === "app-shop" ? "mini-apps" : "apps"} miniApps={data.miniApps} onOpenApp={miniApps.open} onChange={reload} agents={data.agents} computers={data.computers} email={data.user.email} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onInstalled={async (id) => { await reload(); go(id); }} />
+              ) : view === "mini-apps" ? (
+                <MiniApps apps={data.miniApps} agents={data.agents} onOpen={(id) => go(appView(id))} onAsk={ask} onChange={reload} onNewAgent={() => setCreating(true)} onShop={() => go("app-shop")} />
+              ) : view === "usage" ? (
+                <Usage data={data} />
+              ) : view === "workflows" ? (
+                <Workflows workflows={data.workflows ?? []} agents={data.agents} approvals={data.approvals ?? []} onChange={reload} />
+              ) : view === "computers" ? (
+                <Computers computers={data.computers} onChange={reload} />
+              ) : view === "agenda" ? (
+                <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} computers={data.computers} email={data.user.email} isAdmin={isAdmin} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onComputers={() => go("computers")} onOpen={go} onNewAgent={() => setCreating(true)} onMission={addMission} />
+              ) : (
+                <Place
+                  user={data.user}
+                  agents={everyone}
+                  agenda={data.agenda}
+                  activity={activity}
+                  pendingFor={pendingFor}
+                  ready={data.ai.ready}
+                  messages={data.messages}
+                  approvals={data.approvals}
+                  onChange={reload}
+                  onAsk={ask}
+                  onOpen={go}
+                  onDecide={decide}
+                  onNewAgent={() => setCreating(true)}
+                  onAgenda={() => go("agenda")}
+                  onProviders={isAdmin ? () => openSettings("providers") : null}
+                />
+              )}
+            </Suspense>
           </MiniAppsContext>
         </main>
       </div>
@@ -584,8 +595,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
           go(target.id);
         }}
       />
-      {settings && (
-        <Suspense fallback={null}>
+      <Suspense fallback={null}>
+        {settings && (
           <SettingsDialog
             tab={settings.tab}
             initialId={settings.agentId}
@@ -603,35 +614,35 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               onRestartSetup();
             }}
           />
-        </Suspense>
-      )}
-      {creating && (
-        <Hatch
-          agents={data.agents}
-          onClose={() => setCreating(false)}
-          onCreated={async (id) => {
-            await reload();
-            setCreating(false);
-            go(id);
-          }}
-        />
-      )}
-      {grouping && (
-        <GroupDialog
-          group={grouping.group}
-          agents={data.agents}
-          onClose={() => setGrouping(null)}
-          onSaved={async (id) => {
-            await reload();
-            setGrouping(null);
-            go(groupView(id));
-          }}
-        />
-      )}
-      {palette && <CommandPalette commands={commands} agents={everyone} onMessage={(hit) => {
-        setFocus({ agentId: hit.agentId, id: hit.id });
-        go(hit.agentId);
-      }} onClose={() => setPalette(false)} />}
+        )}
+        {creating && (
+          <Hatch
+            agents={data.agents}
+            onClose={() => setCreating(false)}
+            onCreated={async (id) => {
+              await reload();
+              setCreating(false);
+              go(id);
+            }}
+          />
+        )}
+        {grouping && (
+          <GroupDialog
+            group={grouping.group}
+            agents={data.agents}
+            onClose={() => setGrouping(null)}
+            onSaved={async (id) => {
+              await reload();
+              setGrouping(null);
+              go(groupView(id));
+            }}
+          />
+        )}
+        {palette && <CommandPalette commands={commands} agents={everyone} onMessage={(hit) => {
+          setFocus({ agentId: hit.agentId, id: hit.id });
+          go(hit.agentId);
+        }} onClose={() => setPalette(false)} />}
+      </Suspense>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, FilePlus2, FolderPlus, Globe, NotebookPen, TriangleAlert, X } from "lucide-react";
+import { Check, FilePlus2, FileText, FolderPlus, Globe, NotebookPen, TriangleAlert, X } from "lucide-react";
 import { Button, Spinner } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
@@ -16,6 +16,9 @@ import { fromServer, t } from "@/lib/i18n";
 
 type Item = { key: number; name: string; state: "waiting" | "reading" | "done" | "failed"; detail?: string };
 export type Access = { agents?: string[]; everyone?: boolean };
+
+export const KIND_ICONS = { file: FileText, page: Globe, note: NotebookPen };
+export const lengthOf = (d: any) => (d.paged ? plural(d.pages, "page") : plural(Math.max(1, Math.round(d.chars / 6)), t("mot")));
 
 const MAX_AT_ONCE = 200;
 let keys = 0;

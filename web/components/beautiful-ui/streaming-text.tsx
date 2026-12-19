@@ -1,8 +1,7 @@
 "use client";
 
-import { Children, memo, useMemo, useState } from "react";
+import { Children, memo, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
-import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import { Check, Copy, RotateCcw } from "lucide-react";
 import { Mention, rehypeMentions } from "@/components/agents/mention";
@@ -76,6 +75,24 @@ const SourceMark = ({ source, n }: { source: Source; n: number }) => (
   </Tip>
 );
 
+// La coloration du code pèse plus lourd que tout le reste de la page : elle n'arrive qu'avec le premier bloc de code.
+const CODE = /^\s*(```|~~~)/m;
+let highlighter: any = null;
+function useHighlight(source: string) {
+  const [plugin, setPlugin] = useState(() => highlighter);
+  const wanted = !plugin && CODE.test(source);
+  useEffect(() => {
+    if (!wanted) return;
+    let left = false;
+    import("rehype-highlight").then((m) => {
+      highlighter = m.default;
+      if (!left) setPlugin(() => highlighter);
+    }, () => {});
+    return () => void (left = true);
+  }, [wanted]);
+  return plugin;
+}
+
 const REMARK = [remarkGfm];
 const Block = memo(function Block({ text: source, plugins, components }: { text: string; plugins: any[]; components: any }) {
   return <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={plugins} components={components}>{source}</ReactMarkdown>;
@@ -83,7 +100,8 @@ const Block = memo(function Block({ text: source, plugins, components }: { text:
 
 // `agents` : les Poks dont le nom devient une mention colorée.
 export const Markdown = memo(function Markdown({ text: source, streaming, agents = NOBODY, sources = NONE }: { text?: string; streaming?: boolean; agents?: any[]; sources?: Source[] }) {
-  const plugins = useMemo(() => [rehypeHighlight, rehypeLinkCards, () => rehypeMentions(agents)], [agents]);
+  const highlight = useHighlight(source);
+  const plugins = useMemo(() => [...(highlight ? [highlight] : []), rehypeLinkCards, () => rehypeMentions(agents)], [agents, highlight]);
   const components = useMemo(
     () => ({
       ...COMPONENTS,
