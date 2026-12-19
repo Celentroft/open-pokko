@@ -135,7 +135,7 @@ the `Origin` header.
 |---|---|
 | `POST /api/auth` | Sign in, sign up, sign out |
 | `GET /api/setup` | State of the instance before signing in |
-| `GET /api/state` | The user's whole state (agents, recent messages, approvals, providers…). Sends an `ETag`: an unchanged state answers `304`, without a body |
+| `GET /api/state` | The user's whole state (agents, recent messages, approvals, providers…). Sends an `ETag`: an unchanged state answers `304`, without a body. `?log=0` leaves out the year of activity, which has its own route |
 | `POST /api/chat` | Message to a Pok, answer as an NDJSON stream |
 | `POST /api/agents`, `PATCH`/`DELETE /api/agents/[id]` | Agents and their bots |
 | `POST /api/agents/[id]/test` | Test message on a bot |

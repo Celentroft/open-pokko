@@ -8,7 +8,7 @@ import { listDocuments } from "@/lib/server/documents";
 import { listGroups } from "@/lib/server/groups";
 import { listWorkflows } from "@/lib/server/workflows";
 import { listTodos } from "@/lib/server/handy-tools";
-import { firstMessages, listTopics, recentMessages } from "@/lib/server/history";
+import { firstMessages, listTopics, recentMessages, yearLog } from "@/lib/server/history";
 import { withNews } from "@/lib/server/mini-app-shop";
 import { listMiniApps } from "@/lib/server/mini-apps";
 import { listMissions } from "@/lib/server/missions";
@@ -82,5 +82,7 @@ export const GET = authed(({ user, request }) => {
       .prepare("SELECT * FROM approvals WHERE user_id = ? ORDER BY created_at DESC LIMIT 100")
       .all(user.id)
       .map(publicApproval),
+    // Une page ouverte avant la mise à jour ne dit pas log=0 : elle attend encore le journal ici.
+    ...(new URL(request.url).searchParams.get("log") !== "0" && { log: yearLog(user.id) }),
   });
 });

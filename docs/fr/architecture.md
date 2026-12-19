@@ -127,7 +127,7 @@ l'en-tête `Origin`.
 |---|---|
 | `POST /api/auth` | Connexion, inscription, déconnexion |
 | `GET /api/setup` | État de l'instance avant connexion |
-| `GET /api/state` | Tout l'état de l'utilisateur (agents, derniers messages, validations, fournisseurs…). Envoie un `ETag` : un état inchangé répond `304`, sans contenu |
+| `GET /api/state` | Tout l'état de l'utilisateur (agents, derniers messages, validations, fournisseurs…). Envoie un `ETag` : un état inchangé répond `304`, sans contenu. `?log=0` laisse de côté le journal d'un an, qui a sa route |
 | `POST /api/chat` | Message à un Pok, réponse en flux NDJSON |
 | `POST /api/agents`, `PATCH`/`DELETE /api/agents/[id]` | Agents et leurs bots |
 | `POST /api/agents/[id]/test` | Message de test sur un bot |

@@ -178,14 +178,16 @@ test("une conversation, retrouvée et exportée", async () => {
 });
 
 test("l'état ne repart que s'il a changé, et le journal d'un an se demande à part", async () => {
-  const first = await call("api/state");
+  const first = await call("api/state?log=0");
   const tag = first.headers.get("etag");
   assert.ok(tag);
   assert.equal((await first.json()).log, undefined);
-  assert.equal((await call("api/state", "GET", undefined, { "if-none-match": tag })).status, 304);
+  assert.equal((await call("api/state?log=0", "GET", undefined, { "if-none-match": tag })).status, 304);
   await chat(await hire("Kumo"), "Bonjour Kumo");
-  assert.equal((await call("api/state", "GET", undefined, { "if-none-match": tag })).status, 200);
+  assert.equal((await call("api/state?log=0", "GET", undefined, { "if-none-match": tag })).status, 200);
   const { log } = await json("api/activity");
+  // Une page d'avant la mise à jour le trouve encore dans l'état.
+  assert.deepEqual((await json("api/state")).log, log);
   assert.ok(log.some((e) => e.kind === "message") && log.every((e) => e.time));
 });
 

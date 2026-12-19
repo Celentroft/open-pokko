@@ -37,12 +37,13 @@ async function answer(response: Response) {
 }
 
 // L'état du compte, redemandé toutes les 5 secondes : le serveur répond « rien de neuf » (304) tant qu'il n'a pas changé.
+// log=0 : sans le journal d'un an, demandé à part (voir lib/use-log.ts).
 let known = { tag: "", state: undefined as any };
 export async function loadState() {
   // La première demande est partie avant que l'app soit chargée (voir components/i18n-gate.tsx).
   const early = globalThis.__pokkoState;
   globalThis.__pokkoState = undefined;
-  const response = (await early?.catch(() => null)) ?? (await request("/api/state", { headers: known.tag ? { "If-None-Match": known.tag } : undefined }));
+  const response = (await early?.catch(() => null)) ?? (await request("/api/state?log=0", { headers: known.tag ? { "If-None-Match": known.tag } : undefined }));
   if (response.status !== 304) {
     // Compte fermé, ou un autre : rien de l'ancien ne doit rester.
     if (response.status === 401) known = { tag: "", state: undefined };
