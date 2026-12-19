@@ -390,3 +390,14 @@ test("mini-apps : un refus du serveur se voit, et n'est pas répété en boucle"
   await tick();
   assert.equal(app.state, "saved");
 });
+
+test("mini-apps : la cage garde ses murs", async () => {
+  const { default: config } = await import("../next.config.mjs");
+  const rules = await (config as any).headers();
+  const cage = Object.fromEntries(rules.findLast((r: any) => r.source === "/mini-app.html").headers.map((h: any) => [h.key, h.value]));
+  for (const wall of ["sandbox allow-scripts;", "default-src 'none'", "form-action 'none'", "webrtc 'block'", "require-trusted-types-for 'script'", "trusted-types default"]) assert.ok(cage["Content-Security-Policy"].includes(wall), wall);
+  assert.doesNotMatch(cage["Content-Security-Policy"], /allow-same-origin|connect-src|https?:|media-src/);
+  assert.equal(cage["Connection-Allowlist"], "(response-origin)");
+  const frame = fs.readFileSync(path.resolve(import.meta.dirname, "../components/agents/cage.tsx"), "utf8");
+  assert.deepEqual(frame.match(/sandbox="[^"]*"/g), ['sandbox="allow-scripts"']);
+});

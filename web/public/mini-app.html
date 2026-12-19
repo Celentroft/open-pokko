@@ -1,0 +1,240 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Mini-app</title>
+<script>
+// La cage des pages écrites par un Pok (components/agents/cage.tsx). Cette page est vide : Open-Pokko la met dans un cadre
+// enfermé, lui envoie le code de l'app, et elle se réécrit avec. Le code peut venir d'un site piégé : il est hostile.
+//
+// Trois murs. Le cadre (« sandbox ») : ni compte, ni cookies, ni popup. Les en-têtes de next.config.mjs : aucune requête,
+// et dans Chrome aucune connexion (Connection-Allowlist). Puis les verrous ci-dessous, pour ce que les autres navigateurs
+// laissent passer : WebRTC, et les <link> qui ouvrent une connexion (preconnect, dns-prefetch).
+(() => {
+  if (window === parent) return;
+  const { apply, ownKeys, defineProperty: define, getOwnPropertyDescriptor: read } = Reflect;
+  const home = new URL(location.href).origin;
+  const tell = parent.postMessage.bind(parent);
+
+  // ── Verrous ──
+  // L'app ne peut ni les défaire, ni retrouver les fonctions d'origine : on fige aussi ce dont ils se servent.
+  const freeze = (target, names = ownKeys(target)) => {
+    for (const name of names) {
+      const found = read(target, name);
+      if (found?.configurable) define(target, name, "value" in found ? { ...found, writable: false, configurable: false } : { ...found, configurable: false });
+    }
+  };
+  const replace = (target, name, make) => {
+    const found = target && read(target, name);
+    if (found?.value) define(target, name, { ...found, value: make(found.value), writable: false, configurable: false });
+  };
+  const { replace: swap } = String.prototype;
+  const { test } = RegExp.prototype;
+  freeze(RegExp.prototype);
+
+  // Un cadre dans le cadre aurait son WebRTC tout neuf ; un <link> ouvre une connexion dès qu'il est posé.
+  const BANNED = "iframe|frame|object|embed|link|portal|fencedframe|webview";
+  const name = new RegExp(`^(?:[^]*:)?(?:${BANNED})$`, "i");
+  const markup = new RegExp(`<(?:[^\\s<>/:]*:)?(?:${BANNED})(?=[\\s/>]|$)[^>]*>?`, "gi");
+  // Remplacé par un commentaire, pas effacé : deux morceaux ne peuvent pas se recoller en balise.
+  const clean = (html) => apply(swap, `${html}`, [markup, "<!---->"]);
+  const allowed = (tag) => (apply(test, name, [tag]) ? "x-blocked" : tag);
+
+  for (const key of Object.getOwnPropertyNames(window)) if (/^(webkit|moz)?RTC|^(XSLTProcessor|Sanitizer)$/.test(key)) delete window[key];
+  // Tout texte qui devient du HTML passe par ici : c'est le navigateur qui l'impose (Trusted Types).
+  window.trustedTypes?.createPolicy("default", { createHTML: clean, createScript: (s) => s, createScriptURL: (s) => s });
+  // Ce qui crée une balise sans passer par là.
+  const guarded = ["innerHTML", "outerHTML", "insertAdjacentHTML", "getHTML", "setHTMLUnsafe", "parseHTMLUnsafe"];
+  for (const target of [Element.prototype, HTMLElement.prototype, ShadowRoot.prototype, Document, Document.prototype, Range.prototype])
+    for (const key of Object.getOwnPropertyNames(target)) if (/HTML/.test(key) && !guarded.includes(key)) delete target[key];
+  replace(Document.prototype, "createElement", (make) => function createElement(tag, options) { return apply(make, this, [allowed(`${tag}`), options]); });
+  replace(Document.prototype, "createElementNS", (make) => function createElementNS(space, tag, options) { return apply(make, this, [space, allowed(`${tag}`), options]); });
+  replace(DOMImplementation.prototype, "createDocument", (make) => function createDocument(space, tag, type = null) { return apply(make, this, [space, allowed(`${tag ?? ""}`), type]); });
+  replace(CustomElementRegistry.prototype, "define", (make) => function define(tag, type) { return apply(make, this, [tag, type]); });
+  replace(DOMParser.prototype, "parseFromString", (make) => function parseFromString(html) { return apply(make, this, [html, "text/html"]); });
+  replace(Document.prototype, "execCommand", (make) => function execCommand(command, ui, value) { return (command = `${command}`.toLowerCase()) !== "inserthtml" && apply(make, this, [command, ui, value]); });
+  const { open, write, close } = Document.prototype;
+  // Par morceaux, « <li » puis « nk » passerait : chaque texte est lu en entier, à sa place.
+  const print = () => function write(...parts) { (document.currentScript ?? document.body)?.insertAdjacentHTML(document.currentScript ? "beforebegin" : "beforeend", parts.join("")); };
+  replace(Document.prototype, "write", print);
+  replace(Document.prototype, "writeln", print);
+
+  // ── Ce qu'une app attend d'un navigateur, et que le cadre lui refuse ──
+  // Un localStorage complet, en mémoire. `changed` reçoit chaque écriture.
+  const MAX = 1_000_000;
+  const MAX_KEYS = 500;
+  const storage = (start, changed, full) => {
+    const values = new Map(Object.entries(start));
+    let size = 0;
+    for (const [k, v] of values) size += k.length + v.length;
+    const put = (key, value) => {
+      const old = values.get(key);
+      if (old === value) return;
+      const next = size + (old === undefined ? key.length : 0) - (old?.length ?? 0) + value.length;
+      if (next > MAX || key.length > 200 || (old === undefined && values.size >= MAX_KEYS)) {
+        full();
+        throw new DOMException("localStorage is full", "QuotaExceededError");
+      }
+      size = next;
+      values.set(key, value);
+      changed(key, value);
+    };
+    const drop = (key) => {
+      const old = values.get(key);
+      if (old === undefined) return;
+      size -= key.length + old.length;
+      values.delete(key);
+      changed(key, null);
+    };
+    const methods = {
+      getItem: (key) => values.get(`${key}`) ?? null,
+      setItem: (key, value) => put(`${key}`, `${value}`),
+      removeItem: (key) => drop(`${key}`),
+      clear: () => [...values.keys()].forEach(drop),
+      key: (i) => [...values.keys()][i] ?? null,
+      get length() { return values.size; },
+      [Symbol.toStringTag]: "Storage",
+    };
+    return new Proxy(Object.create(methods), {
+      get: (target, key) => (key in target ? target[key] : values.get(key)),
+      set: (target, key, value) => (put(`${key}`, `${value}`), true),
+      has: (target, key) => key in target || values.has(key),
+      deleteProperty: (target, key) => (drop(`${key}`), true),
+      ownKeys: () => [...values.keys()],
+      getOwnPropertyDescriptor: (target, key) => (values.has(key) ? { value: values.get(key), writable: true, enumerable: true, configurable: true } : undefined),
+    });
+  };
+  const provide = (key, value) => define(window, key, { value, configurable: false, enumerable: true });
+
+  // Les écritures partent tout de suite, puis au plus dix fois par seconde : une app qui boucle ne noie personne.
+  let queue = null;
+  let timer = 0;
+  let last = 0;
+  const send = () => {
+    clearTimeout(timer);
+    timer = 0;
+    if (!queue) return;
+    last = Date.now();
+    tell({ save: queue }, home);
+    queue = null;
+  };
+  const changed = (key, value) => {
+    (queue ??= Object.create(null))[key] = value;
+    if (timer) return;
+    const wait = last + 100 - Date.now();
+    if (wait > 0) timer = setTimeout(send, wait);
+    else {
+      timer = -1;
+      queueMicrotask(send);
+    }
+  };
+
+  // Dit à Open-Pokko, au plus une fois par seconde.
+  const seldom = (text) => {
+    let at = 0;
+    return () => Date.now() - at > 1000 && ((at = Date.now()), tell(text, home));
+  };
+
+  // Le cadre bloque l'envoi des formulaires avant même l'événement « submit » : on le rend à l'app, sans rien envoyer.
+  let turn = null; // le clic en cours, pour les questions plus bas
+  const submit = (form, button, given = []) => {
+    if (!form?.isConnected || !(form.noValidate || button?.formNoValidate || form.reportValidity())) return;
+    turn = { again: (answers) => submit(form, button, answers), given, at: 0 };
+    const sent = form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: button ?? null }));
+    turn = null;
+    if (sent && form.getAttribute("method")?.toLowerCase() === "dialog") form.closest("dialog")?.close(button?.value);
+  };
+  HTMLFormElement.prototype.requestSubmit = function (button) { submit(this, button); };
+  let replayed = null;
+  const clicked = (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    const link = target?.closest("a[href], area[href]");
+    // Un lien ne mène nulle part depuis la cage : sans ça, il remplacerait l'app par une page d'erreur.
+    if (link && !/^\s*(#|javascript:)/i.test(link.getAttribute("href"))) e.preventDefault();
+    const mine = (turn = { again: (answers) => ((replayed = answers), target?.click?.(), (replayed = null)), given: replayed ?? [], at: 0 });
+    const button = target?.closest("button, input");
+    setTimeout(() => {
+      if (turn === mine) turn = null;
+      if (button?.form && (button.type === "submit" || button.type === "image") && !button.disabled && !e.defaultPrevented) submit(button.form, button);
+    });
+  };
+  // Entrée dans un formulaire sans bouton d'envoi.
+  const typed = (e) => {
+    const form = e.key === "Enter" && !e.isComposing && e.target instanceof HTMLInputElement && e.target.form;
+    if (form && !form.querySelector("button:not([type]), [type=submit], [type=image]")) setTimeout(() => e.defaultPrevented || submit(form));
+  };
+
+  // alert, confirm et prompt ne marchent pas dans un cadre, et les modèles s'en servent tout le temps. On pose la question
+  // dans la page ; une fois la réponse donnée, on rejoue le clic, et cette fois l'app reçoit la réponse tout de suite.
+  let words = {};
+  const ask = (kind) => (text = "", value = "") => {
+    const now = turn;
+    if (kind !== "alert" && now && now.at < now.given.length) return now.given[now.at++];
+    if (kind === "alert" || now) {
+      const box = document.createElement("dialog");
+      box.style.cssText = "all:revert;border:0;border-radius:16px;padding:20px;width:min(320px,84vw);box-sizing:border-box;font:15px/1.45 system-ui,sans-serif;color:CanvasText;background:Canvas;box-shadow:0 12px 48px #0006";
+      const said = document.createElement("p");
+      said.style.cssText = "all:revert;margin:0 0 16px;white-space:pre-wrap;overflow-wrap:anywhere";
+      said.textContent = `${text}`;
+      const field = kind === "prompt" && document.createElement("input");
+      if (field) {
+        field.value = `${value}`;
+        field.style.cssText = "all:revert;display:block;width:100%;box-sizing:border-box;margin:0 0 16px;padding:10px 12px;font:inherit;border:1px solid #8886;border-radius:10px";
+        field.onkeydown = (e) => e.key === "Enter" && (e.preventDefault(), answer(true));
+      }
+      const answer = (yes) => {
+        box.close();
+        box.remove();
+        if (yes && kind !== "alert") now.again([...now.given, field ? field.value : true]);
+      };
+      const row = document.createElement("div");
+      row.style.cssText = "all:revert;display:flex;justify-content:flex-end;gap:8px";
+      for (const yes of kind === "alert" ? [true] : [false, true]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = (yes ? words.ok : words.cancel) ?? (yes ? "OK" : "✕");
+        button.style.cssText = `all:revert;font:inherit;font-weight:600;padding:9px 16px;border:0;border-radius:99px;cursor:pointer;background:${yes ? "CanvasText" : "#8883"};color:${yes ? "Canvas" : "inherit"}`;
+        button.onclick = (e) => (e.stopPropagation(), answer(yes));
+        row.append(button);
+      }
+      box.append(said, ...(field ? [field] : []), row);
+      document.documentElement.append(box);
+      box.showModal();
+    }
+    return { confirm: false, prompt: null }[kind];
+  };
+  for (const kind of ["alert", "confirm", "prompt"]) window[kind] = ask(kind);
+
+  // ── Départ : l'app arrive, la page se réécrit avec elle ──
+  // `data` : les données gardées sur le serveur. Absent (page ouverte dans le chat) : tout reste en mémoire, rien ne sort d'ici.
+  addEventListener("message", function start({ source, data: sent }) {
+    if (source !== parent || typeof sent?.html !== "string") return;
+    removeEventListener("message", start);
+    words = sent.words ?? {};
+    const kept = sent.data;
+    let html = sent.html;
+    // Clair ou sombre comme Open-Pokko. Safari ne connaît que le thème du téléphone : on répond à sa place, dans le code.
+    if (matchMedia("(prefers-color-scheme: dark)").matches !== sent.dark) {
+      const theme = sent.dark ? "dark" : "light";
+      html = html
+        .replace(/\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)/gi, (_, asked) => (asked.toLowerCase() === theme ? "(min-width: 0px)" : "(max-width: 0px)"))
+        .replace(/(\bcolor-scheme["']?\s*(?::|content=)\s*["']?)(?:light\s+dark|dark\s+light)/gi, `$1${theme}`);
+    }
+    provide("localStorage", storage(kept ?? {}, kept ? changed : () => {}, kept ? seldom("full") : () => {}));
+    provide("sessionStorage", storage({}, () => {}, () => {}));
+    apply(open, document, []); // efface les écouteurs : on pose les nôtres après, avant ceux de l'app
+    addEventListener("click", clicked, true);
+    addEventListener("keydown", typed, true);
+    // On est en train de taper : ce n'est pas le moment de relancer l'app.
+    if (kept) addEventListener("input", seldom("typing"), true);
+    // Une page sans fond laisserait voir celui d'Open-Pokko : du noir sur du noir. Elle a le blanc, ou le sombre si elle le gère.
+    addEventListener("DOMContentLoaded", () => {
+      const bare = (el) => !el || /^(rgba\(0, 0, 0, 0\)|transparent) none$/.test(`${getComputedStyle(el).backgroundColor} ${getComputedStyle(el).backgroundImage}`);
+      if (bare(document.documentElement) && bare(document.body)) document.documentElement.style.background = "Canvas";
+    });
+    addEventListener("visibilitychange", () => document.hidden && send(), true);
+    addEventListener("pagehide", () => (send(), tell("leaving", home)));
+    apply(write, document, [`<!doctype html>${clean(html)}`]);
+    apply(close, document, []);
+  });
+  tell("ready", home);
+})();
+</script>
