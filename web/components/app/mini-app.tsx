@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { Check, ChevronLeft, CloudOff, Ellipsis, History, LoaderCircle, WandSparkles } from "lucide-react";
+import { Check, ChevronLeft, CloudOff, Ellipsis, History, LoaderCircle, ShieldAlert, WandSparkles } from "lucide-react";
 import { Cage } from "@/components/agents/cage";
 import { MiniAppIcon } from "@/components/agents/mini-app-cards";
 import { AskApp, useManage } from "@/components/app/mini-apps";
@@ -29,11 +29,29 @@ export function MiniApp({ app, agents, onBack, onAsk, onChange }: { app: any; ag
   const [asking, setAsking] = useState(false);
   const [versions, setVersions] = useState(false);
   const typed = useRef(0);
+  const asked = useRef(false); // la nouvelle version vient d’un clic : il a déjà sa réponse
   // Deux appareils ouverts sur une app qui écrit dès qu'elle s'ouvre se relanceraient l'un l'autre sans fin : après une relance,
   // on attend de plus en plus longtemps avant la suivante, et la personne peut la demander.
   const pause = useRef({ until: 0, next: 10_000 });
   const toast = useToast();
-  const { items, dialog } = useManage(onChange, onBack);
+  const { items, remove, dialog } = useManage(onChange, onBack);
+  const [accepted, accept] = useState(false); // retirée du catalogue pour danger, et ouverte quand même
+  const [updating, setUpdating] = useState(false);
+  // Sa mise à jour, depuis le catalogue. Changée ici, elle n'est jamais écrasée : la nouvelle arrive à côté.
+  async function update() {
+    setUpdating(true);
+    try {
+      live.current?.close();
+      await api(`mini-apps/shop/${app.origin.id}`, "POST", app.release ? { into: app.id } : {});
+      // Demandée : elle s'ouvre tout de suite, même si on vient d'écrire.
+      if (app.release) (asked.current = true), (typed.current = 0);
+      await onChange();
+      toast(app.release ? t("« {0} » est à jour", app.name) : t("La nouvelle version est à côté, dans tes mini-apps"), { detail: app.release ? t("Tes données n’ont pas bougé. Tu peux revenir à la version d’avant.") : undefined });
+    } catch (e) {
+      toast(t("Mise à jour impossible"), { tone: "error", detail: e.message });
+    }
+    setUpdating(false);
+  }
 
   const load = useCallback(async () => {
     try {
@@ -75,6 +93,7 @@ export function MiniApp({ app, agents, onBack, onAsk, onChange }: { app: any; ag
     const rev = live.current?.rev;
     if (!(await load())) return;
     const same = live.current?.rev === rev;
+    if (asked.current) return void (asked.current = false);
     toast(newer ? t("Nouvelle version") : t("Données à jour"), { tone: "info", detail: !newer ? t("Elles viennent d’un autre appareil.") : same ? t("Tes données n’ont pas bougé.") : undefined });
   }, [load, newer, toast]);
   useEffect(() => {
@@ -111,10 +130,31 @@ export function MiniApp({ app, agents, onBack, onAsk, onChange }: { app: any; ag
           {t("Tu as changé la même chose sur un autre appareil. On garde quoi ?")}
         </Strip>
       )}
+      {app.update && (!app.withdrawn || accepted) && (
+        <Strip action={<Button size="sm" busy={updating} onClick={update}>{app.release ? t("Mettre à jour") : t("Installer à côté")}</Button>}>
+          {app.release ? t("Une mise à jour est prête.") : t("Une nouvelle version est au catalogue. Tu as changé la tienne : elle ne bougera pas.")} {app.update.changes && <span className="font-normal">{app.update.changes}</span>}
+        </Strip>
+      )}
+      {app.withdrawn && accepted && <Strip tone="danger">{t("Cette app a été retirée du catalogue :")} {app.withdrawn}</Strip>}
       {stale && wait && <Strip action={<Button size="sm" onClick={refresh}>{t("Actualiser")}</Button>}>{newer ? t("Une nouvelle version est prête.") : t("Un autre appareil a changé les données.")}</Strip>}
 
-      {page && link ? (
+      {app.withdrawn && !accepted ? (
+        <div className="grid flex-1 place-items-center overflow-y-auto p-6">
+          <div role="alert" className="flex max-w-sm flex-col items-center text-center">
+            <ShieldAlert size={30} strokeWidth={1.5} className="text-destructive" aria-hidden />
+            <h2 className="mt-3 text-title font-semibold">{t("Cette app a été retirée du catalogue")}</h2>
+            <p className="mt-1.5 text-ui">{app.withdrawn}</p>
+            <p className="mt-3 text-caption text-muted-foreground">{t("Rien n’est effacé : l’app et tes données sont toujours là. C’est toi qui choisis.")}</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {app.update && app.release && <Button variant="primary" busy={updating} onClick={update}>{t("Installer la version réparée")}</Button>}
+              <Button onClick={() => accept(true)}>{t("L’ouvrir quand même")}</Button>
+              <Button variant="danger" onClick={() => void remove(app)}>{t("Supprimer")}</Button>
+            </div>
+          </div>
+        </div>
+      ) : page && link ? (
         <Cage
+          focus
           key={`${page.version}-${run}`}
           id={app.id}
           html={page.html}

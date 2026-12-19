@@ -95,7 +95,7 @@ function Boot({ error, onRetry }: { error?: any; onRetry?: (...args: any[]) => a
 }
 
 // Ces pages ont leur propre colonne : sur grand écran, la liste des conversations s'efface.
-const FULL_PAGES = ["documents", "mini-apps", "usage", "workflows", "shop", "connectors"];
+const FULL_PAGES = ["documents", "mini-apps", "usage", "workflows", "shop", "app-shop", "connectors"];
 
 // Charge les données du compte, puis affiche la connexion, l'onboarding ou l'app.
 export default function PokkoApp() {
@@ -283,7 +283,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
 
   // Ce qu'une mini-app fermée trop vite n'a pas pu enregistrer part maintenant.
   useEffect(() => sendDrafts(data.miniApps.map((a) => a.id)), [data.miniApps]);
-  const miniApps = useMemo(() => ({ apps: data.miniApps, open: (id: string) => go(appView(id)), changed: reload }), [data.miniApps, go, reload]);
+  const miniApps = useMemo(() => ({ apps: data.miniApps, me: data.user.name as string, open: (id: string) => go(appView(id)), changed: reload }), [data.miniApps, data.user.name, go, reload]);
 
   useEffect(() => {
     sessionStorage.setItem("pokko-drafts", JSON.stringify(drafts));
@@ -301,7 +301,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
 
   // Titre de l'onglet : page courante.
   useEffect(() => {
-    const page = agent?.name ?? group?.name ?? miniApp?.name ?? NAV.find((n) => n.id === view)?.label ?? "Open-Pokko";
+    const page = agent?.name ?? group?.name ?? miniApp?.name ?? NAV.find((n) => n.id === (view === "app-shop" ? "shop" : view))?.label ?? "Open-Pokko";
     const instance = data.instance.name !== "Open-Pokko" ? ` · ${data.instance.name}` : "";
     // Ce qui attend un accord se voit dans l'onglet, et sur l'icône de l'app installée.
     const waiting = data.approvals.filter((a) => a.status === "pending").length;
@@ -402,7 +402,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
       {wide && (
         <Rail
           data={data}
-          view={miniApp ? "mini-apps" : view}
+          view={miniApp ? "mini-apps" : view === "app-shop" ? "shop" : view}
           // Les réglages couvrent la page : aller ailleurs depuis la barre les referme.
           onGo={(id) => {
             setSettings(null);
@@ -450,7 +450,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         {!agent && !group && !miniApp && (
           <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-2 md:hidden">
             <Button variant="ghost" icon onClick={() => go("overview")} aria-label={t("Retour aux Poks")}><ArrowLeft size={19} /></Button>
-            <span className="font-medium">{NAV.find((n) => n.id === view)?.label}</span>
+            <span className="font-medium">{NAV.find((n) => n.id === (view === "app-shop" ? "shop" : view))?.label}</span>
           </header>
         )}
         <main id="contenu" tabIndex={-1} key={page ?? "agent"} className="min-h-0 flex-1 outline-none">
@@ -535,10 +535,10 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               <TeamView data={data} joinToken={joinToken} onJoinDone={joinDone} onChange={reload} />
             ) : view === "documents" ? (
               <Documents documents={data.documents} agents={data.agents} onChange={reload} onNewAgent={() => setCreating(true)} />
-            ) : view === "shop" || (view === "connectors" && isAdmin) ? (
-              <Marketplace key={view} admin={isAdmin} start={view === "shop" ? "poks" : "apps"} agents={data.agents} computers={data.computers} email={data.user.email} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onInstalled={async (id) => { await reload(); go(id); }} />
+            ) : ["shop", "app-shop"].includes(view) || (view === "connectors" && isAdmin) ? (
+              <Marketplace key={view} admin={isAdmin} start={view === "shop" ? "poks" : view === "app-shop" ? "mini-apps" : "apps"} miniApps={data.miniApps} onOpenApp={miniApps.open} onChange={reload} agents={data.agents} computers={data.computers} email={data.user.email} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onInstalled={async (id) => { await reload(); go(id); }} />
             ) : view === "mini-apps" ? (
-              <MiniApps apps={data.miniApps} agents={data.agents} onOpen={(id) => go(appView(id))} onAsk={ask} onChange={reload} onNewAgent={() => setCreating(true)} />
+              <MiniApps apps={data.miniApps} agents={data.agents} onOpen={(id) => go(appView(id))} onAsk={ask} onChange={reload} onNewAgent={() => setCreating(true)} onShop={() => go("app-shop")} />
             ) : view === "usage" ? (
               <Usage data={data} />
             ) : view === "workflows" ? (

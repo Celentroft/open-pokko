@@ -1,23 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plug, Server, Store, Zap } from "lucide-react";
+import { LayoutGrid, Plug, Server, Store, Zap } from "lucide-react";
 import { ConnectorLogo } from "@/components/app/connector-logo";
 import { Connectors } from "@/components/app/connectors";
+import { MiniAppShop } from "@/components/app/mini-app-shop";
 import { Shop } from "@/components/app/shop";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
-// Le Marketplace : à gauche les rayons (Apps, Poks, Serveurs, Déclencheurs) et tes apps branchées,
+// Le Marketplace : à gauche les rayons (Apps, Poks, Mini-apps, Serveurs, Déclencheurs) et tes apps branchées,
 // à droite le rayon choisi. Les apps sont réservées à l'admin de l'instance.
-export function Marketplace({ admin, start, agents, computers, email, onAsk, onAllow, onInstalled }: { admin: boolean; start: "apps" | "poks"; agents: any[]; computers: any[]; email?: string; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onInstalled: (agentId: string) => Promise<void> | void }) {
-  const [shelf, setShelf] = useState<string>(admin ? start : "poks");
+export function Marketplace({ admin, start, agents, computers, email, onAsk, onAllow, onInstalled, miniApps, onOpenApp, onChange }: { admin: boolean; start: "apps" | "poks" | "mini-apps"; agents: any[]; miniApps: any[]; onOpenApp: (id: string) => void; onChange: () => Promise<void>; computers: any[]; email?: string; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onInstalled: (agentId: string) => Promise<void> | void }) {
+  const [shelf, setShelf] = useState<string>(admin || start !== "apps" ? start : "poks");
   const [mine, setMine] = useState<any[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const SHELVES = [
     ...(admin ? [{ id: "apps", label: t("Apps"), icon: Plug }] : []),
     { id: "poks", label: t("Poks"), icon: Store },
+    { id: "mini-apps", label: t("Mini-apps"), icon: LayoutGrid },
     ...(admin
       ? [
           { id: "servers", label: t("Serveurs"), icon: Server },
@@ -67,6 +69,8 @@ export function Marketplace({ admin, start, agents, computers, email, onAsk, onA
           )}
           {shelf === "poks" ? (
             <Shop bare onInstalled={onInstalled} />
+          ) : shelf === "mini-apps" ? (
+            <MiniAppShop mine={miniApps} onOpen={onOpenApp} onChange={onChange} />
           ) : (
             <Connectors agents={agents} computers={computers} email={email} onAsk={onAsk} onAllow={onAllow} market={{ tab, openId, onOpen: setOpenId, onList: setMine, onTab: (id) => setShelf(id === "services" ? "apps" : id) }} />
           )}

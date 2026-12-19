@@ -5,14 +5,23 @@ import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
 import { api } from "@/lib/client";
+import { glyphOf } from "@/lib/mini-apps";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
 // Les mini-apps gardées, pour les cartes du chat. Fourni par l'espace de travail (pokko-app.tsx).
-export const MiniAppsContext = createContext<{ apps: any[]; open: (id: string) => void; changed: () => Promise<void> } | null>(null);
+export const MiniAppsContext = createContext<{ apps: any[]; me: string; open: (id: string) => void; changed: () => Promise<void> } | null>(null);
 
-// L'icône d'une app : son émoji, sur la couleur du Pok qui l'a faite.
+// L'icône d'une app : son émoji, sur la couleur du Pok qui l'a faite. Celles du catalogue ont un dessin sombre sur un fond uni, comme
+// les yeux des Poks sur leur corps.
 export function MiniAppIcon({ icon, color = "#71717A", size, className }: { icon: string; color?: string; size: number; className?: string }) {
+  const glyph = glyphOf(icon);
+  if (glyph)
+    return (
+      <svg aria-hidden viewBox="0 0 24 24" width={size} height={size} className={cn("shrink-0 select-none", className)} style={{ borderRadius: size * 0.26, background: glyph.color }}>
+        <path d={glyph.path} fill="#0B0B0D" />
+      </svg>
+    );
   return (
     <span
       aria-hidden
