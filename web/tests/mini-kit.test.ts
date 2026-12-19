@@ -6,7 +6,7 @@ import { applyAnswer, nameOf, pageFault } from "@/lib/server/mini-apps";
 import { BUDGET, DOCS, MEMORY, WRITE } from "@/lib/server/mini-kit/guide";
 import { ICONS } from "@/lib/server/mini-kit/icons";
 import { KIT, WORDS } from "@/lib/server/mini-kit/kit";
-import { changeApp, makeApp } from "@/lib/server/mini-kit/make";
+import { changeApp, makeApp, wrongLanguage } from "@/lib/server/mini-kit/make";
 import { assemble, codeFaults, codeIn, codeOf, strangers } from "@/lib/server/mini-kit/page";
 import { tryApp } from "@/lib/server/mini-kit/trial";
 
@@ -95,6 +95,16 @@ test("kit : chaque faute est renvoyée au modèle, et un détail ne bloque pas t
   await makeApp("Notes", "x", wide.ask, async () => ({ errors: [], faults: ["trop large"], still: "" }));
   assert.equal(wide.heard.length, 3);
   await assert.rejects(makeApp("Notes", "x", model(fenced(SMALL)).ask, async () => ({ errors: ["boum"], faults: [], still: "" })), /boum/);
+});
+
+test("kit : une app demandée en anglais n'arrive pas en français", async () => {
+  const goal = "tick my daily habits and see how many days in a row I have kept going";
+  assert.ok(wrongLanguage(goal, BUDGET));
+  assert.ok(!wrongLanguage("suivre mon budget et voir ce qu'il me reste ce mois-ci", BUDGET));
+  assert.ok(!wrongLanguage(goal, 'app({ title: "Daily habits", note: "Add one for today, then tick it in the list" })'));
+  const heard = model(fenced(BUDGET), fenced(SMALL));
+  assert.equal(codeOf(await makeApp("Habits", goal, heard.ask, fine)), SMALL);
+  assert.match(heard.heard[1], /not in French/);
 });
 
 test("kit : changer une app garde ses données", async () => {

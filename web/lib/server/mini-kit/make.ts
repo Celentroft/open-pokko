@@ -24,6 +24,15 @@ const guideFor = (goal: string) => {
   return `${WRITE.slice(0, WRITE.lastIndexOf("# Exemple", at))}${WRITE.slice(at + spare.length).replace(/^\n```\s*/, "")}`.trim();
 };
 
+// Les exemples du mode d'emploi sont en français, et un petit modèle les imite jusque dans la langue.
+const FRENCH = /(?<!\p{L})(?:le|les|une|des|pour|avec|dans|ton|ta|tes|mon|mes|aujourd|ajouter?|aucune?|jours?|et)(?!\p{L})/giu;
+export function wrongLanguage(goal: string, code: string) {
+  const texts = [...code.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? m[3]).filter((text) => /\s/.test(text)).join(" ");
+  const said = goal.match(FRENCH)?.length ?? 0;
+  return goal.split(/\s+/).length > 4 && !said && (texts.match(FRENCH)?.length ?? 0) > 5;
+}
+const LANGUAGE = "The request is not in French, but the texts of your app are. Translate every text shown on screen into the language of the request.";
+
 type Judged = { html: string; faults: string[]; works: boolean; seen?: string };
 async function judge(code: string, name: string, run: Runner, data?: Record<string, string>): Promise<Judged> {
   const read = codeFaults(code);
@@ -57,7 +66,7 @@ async function review(wanted: string, system: string, code: string, done: Judged
 }
 
 export async function makeApp(name: string, goal: string, ask: Ask, run: Runner = tryApp, onStep: (step: Step) => void = () => {}): Promise<string> {
-  const wanted = `L'app à écrire : ${name}\nCe que la personne veut : ${goal}\n\nÉcris tous les textes de l'app dans la langue de cette demande.`;
+  const wanted = `L'app à écrire : ${name}\nCe que la personne veut : ${goal}\n\nÉcris tous les textes de l'app dans la langue de cette demande, même si les exemples sont en français. (Write every text of the app in the language of this request.)`;
   const system = guideFor(`${name} ${goal}`);
   let text = `${wanted}\n\n${ONLY_CODE}`;
   let spare = "";
@@ -69,6 +78,7 @@ export async function makeApp(name: string, goal: string, ask: Ask, run: Runner 
     const code = codeIn(answer);
     onStep("try");
     const done = await judge(code, name, run);
+    if (done.works && wrongLanguage(`${name} ${goal}`, code)) done.faults = [LANGUAGE, ...done.faults];
     if (done.works && !done.faults.length) {
       if (!done.seen || Date.now() - began > 2 * REVIEW_MS) return done.html;
       onStep("review");
