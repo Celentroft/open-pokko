@@ -105,6 +105,8 @@ export function toMessages(body) {
       input_schema: t.function?.parameters ?? t.parameters ?? { type: "object", properties: {} },
       eager_input_streaming: true,
     }));
+    // Les outils pèsent plus que tout le reste et ne changent presque jamais : gardés en cache à part des consignes, qui donnent l'heure.
+    out.tools.at(-1).cache_control = { type: "ephemeral" };
   }
   return out;
 }

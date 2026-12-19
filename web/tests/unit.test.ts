@@ -513,6 +513,7 @@ test("Claude : la conversation traduite vers l'API Messages, la r√©flexion sign√
     { role: "user", content: [{ type: "tool_result", tool_use_id: "c1", content: "midi" }, { type: "text", text: "Et alors ?" }] },
   ]);
   assert.equal(body.tools[0].input_schema.type, "object");
+  assert.deepEqual(body.tools.at(-1).cache_control, { type: "ephemeral" });
 
   const id = insertProvider({ name: "Claude", baseUrl: "https://api.anthropic.com/v1", kind: "anthropic", backup: true, models: ["claude-opus-5-5"], defaultModel: "claude-opus-5-5", apiKey: "sk-ant-test" });
   const sent: any[] = [];
