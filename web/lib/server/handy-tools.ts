@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { dates, evaluate } from "./calc";
 import { db } from "./db";
 import { searchMessages } from "./history";
+import { pageFault } from "./mini-apps";
 import { decodeEntities, fetchText } from "./web";
 
 // Les outils du quotidien : calculs, dates, météo, devises, flux, graphiques, fichiers, choses à faire.
@@ -117,7 +118,7 @@ export const HANDY_TOOLS: Record<string, any> = {
   create_file: {
     label: "Écrire un fichier",
     icon: "write",
-    description: "Donne à l'utilisateur un fichier à télécharger : document (.md, .txt), tableau (.csv), page (.html), code, agenda (.ics), données (.json)… À utiliser pour tout ce qu'il voudra garder ou ouvrir ailleurs, plutôt qu'un long texte dans la réponse. Reprendre le même nom crée une nouvelle version. Une page .html s'ouvre directement dans le chat : parfait pour un mini-jeu, un outil, une maquette. Elle doit tenir en un seul fichier (CSS et JS dedans), sans rien charger d'Internet, sans formulaire envoyé ni localStorage. Ne recopie pas le contenu dans ta réponse. Pour un PDF (facture, devis, récapitulatif…) : create_pdf.",
+    description: "Donne à l'utilisateur un fichier à télécharger : document (.md, .txt), tableau (.csv), page (.html), code, agenda (.ics), données (.json)… À utiliser pour tout ce qu'il voudra garder ou ouvrir ailleurs, plutôt qu'un long texte dans la réponse. Reprendre le même nom crée une nouvelle version. Une page .html est une MINI-APP : suivi de sport, budget, minuteur, mini-jeu, maquette… Elle s'ouvre dans le chat, et l'utilisateur la garde avec le bouton « Garder ». Elle doit tenir en un seul fichier (CSS et JS dedans), avec un <title> court, sans rien charger d'Internet (dessine les graphiques en SVG), lisible sur un téléphone, en clair et en sombre (prefers-color-scheme). Range ce que l'utilisateur écrit dans localStorage : c'est gardé sur son serveur et il le retrouve partout. Pour changer une mini-app déjà gardée : update_mini_app. Ne recopie pas le contenu dans ta réponse. Pour un PDF (facture, devis, récapitulatif…) : create_pdf.",
     parameters: object({ name: string("Nom avec extension, ex. budget.csv"), content: string("Contenu complet") }, ["name", "content"]),
     chip: (a: any) => String(a.name ?? ""),
     async run(args: any, { user, row }: any) {
@@ -126,11 +127,14 @@ export const HANDY_TOOLS: Record<string, any> = {
       const text = String(args.content ?? "");
       if (!text.trim()) throw new Error("Le fichier est vide.");
       if (text.length > MAX_CONTENT) throw new Error("Fichier trop long (200 000 caractères au plus) : découpe-le.");
+      // Une page coupée ou qui ne se lit pas : il la réécrit tout de suite, au lieu de donner une app qui ne s'ouvre pas.
+      const fault = /\.html?$/i.test(name) && pageFault(text);
+      if (fault) throw new Error(fault);
       if (db().prepare("SELECT COUNT(*) AS n FROM files WHERE user_id = ? AND agent_id = ?").get(user.id, row.id).n >= MAX_FILES_PER_POK) throw new Error("Trop de fichiers dans cette conversation : l'utilisateur doit l'effacer d'abord.");
       const id = randomUUID();
       db().prepare("INSERT INTO files (id, user_id, agent_id, name, kind, mime, text, data, created_at) VALUES (?, ?, ?, ?, 'text', 'text/plain', ?, NULL, ?)").run(id, user.id, row.id, name, text, Date.now());
       const size = Buffer.byteLength(text);
-      return { data: { created: name, bytes: size, note: "L'utilisateur voit le fichier sous ta réponse, avec un bouton pour le télécharger." }, view: { file: { id, name, size } }, lines: [`${name} · ${number(Math.ceil(size / 102.4) / 10)} Ko`] };
+      return { data: { created: name, bytes: size, note: `L'utilisateur voit le fichier sous ta réponse, avec un bouton pour ${/\.html?$/i.test(name) ? "l'ouvrir et un autre, « Garder », pour l'avoir dans ses mini-apps. Dis-le-lui en une phrase" : "le télécharger"}.` }, view: { file: { id, name, size } }, lines: [`${name} · ${number(Math.ceil(size / 102.4) / 10)} Ko`] };
     },
   },
   list_files: {

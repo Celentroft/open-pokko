@@ -9,6 +9,7 @@ import { listGroups } from "@/lib/server/groups";
 import { listWorkflows } from "@/lib/server/workflows";
 import { listTodos } from "@/lib/server/handy-tools";
 import { firstMessages, listTopics, recentMessages } from "@/lib/server/history";
+import { listMiniApps } from "@/lib/server/mini-apps";
 import { listMissions } from "@/lib/server/missions";
 import { dataDir } from "@/lib/server/secret";
 import { sharedAgents, teamState } from "@/lib/server/team";
@@ -77,6 +78,7 @@ export const GET = authed(({ user }) => {
         .all(user.id)
         .map((r) => ({ ...r })),
     },
+    miniApps: listMiniApps(user.id),
     documents: listDocuments(user.id),
     // Ce que chaque Pok a retenu, pour son carnet.
     memories: db()

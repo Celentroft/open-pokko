@@ -132,6 +132,31 @@ function open() {
       data BLOB,
       created_at INTEGER NOT NULL
     );
+    -- Les apps gardées. Pas de lien vers le Pok : le supprimer n'y touche pas. « data » en dernier : long, rarement lu.
+    CREATE TABLE IF NOT EXISTS mini_apps (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      agent_id TEXT,
+      maker TEXT NOT NULL,
+      name TEXT NOT NULL,
+      icon TEXT NOT NULL,
+      file_name TEXT NOT NULL,
+      rev INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      data TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS mini_apps_user ON mini_apps(user_id);
+    CREATE TABLE IF NOT EXISTS mini_app_versions (
+      app_id TEXT NOT NULL REFERENCES mini_apps(id) ON DELETE CASCADE,
+      n INTEGER NOT NULL,
+      note TEXT NOT NULL,
+      file_id TEXT,
+      created_at INTEGER NOT NULL,
+      html TEXT NOT NULL,
+      data TEXT NOT NULL,
+      PRIMARY KEY (app_id, n)
+    );
     CREATE TABLE IF NOT EXISTS documents (
       id TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

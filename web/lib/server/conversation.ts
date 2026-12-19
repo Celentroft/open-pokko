@@ -14,6 +14,7 @@ import { forgetFrom, topicStart } from "./history";
 import { compact, summaryFor } from "./summary";
 import { denPrompt } from "./den";
 import { documentsOf, documentsPrompt, sourcesOf } from "./documents";
+import { hasMiniApps, miniAppsPrompt } from "./mini-apps";
 import { memoryPrompt } from "./pok-tools";
 import { hollow, QUIET_HINT } from "./nothing";
 import { relay } from "./relay";
@@ -106,7 +107,8 @@ Nous sommes le ${new Date().toLocaleString("fr-FR", { dateStyle: "full", timeSty
 ${AGENT_TYPES[config.type]?.tools === "none" ? "" : `
 Utilise tes outils pour obtenir des informations à jour au lieu de les inventer, et dis d'où elles viennent.
 Les outils qui modifient ou envoient quelque chose attendent la validation de l'utilisateur : ne dis jamais que c'est fait avant.
-Pour un PDF (facture, devis, reçu, récapitulatif d'une facture reçue, compte rendu) : create_pdf, à tes couleurs ; ne calcule pas les totaux, l'outil le fait.${["web", "agent"].includes(via) ? `
+Pour un PDF (facture, devis, reçu, récapitulatif d'une facture reçue, compte rendu) : create_pdf, à tes couleurs ; ne calcule pas les totaux, l'outil le fait.
+Pour une app, un suivi (sport, budget, habitudes…), un outil ou un mini-jeu : create_file avec un fichier .html. L'utilisateur la garde d'un clic sur « Garder », et elle retient ce qu'il y écrit.${["web", "agent"].includes(via) ? `
 Dans le chat de l'app, tu sais afficher de vrais graphiques animés (show_chart : barres, courbes, aires, anneau), des chiffres clés (show_kpi) et des tableaux interactifs (show_table). Pour des chiffres à montrer, utilise-les plutôt que du texte, des graphiques ASCII ou un fichier HTML ; ne dis jamais que tu ne sais pas faire de graphiques.
 Mails, agenda, emploi du temps : rappelle TOUJOURS l'outil, même si la réponse est déjà plus haut dans la conversation. Il affiche lui-même une carte que l'utilisateur veut voir ; ne recopie jamais la liste en texte ou en tableau.` : ""}`}${team.length ? `\nTes collègues, à consulter avec l'outil ask_agent quand on te le demande ou quand leur avis compte : ${team.join(", ")}.\nSi on veut que vous discutiez, débattiez ou vous parliez entre vous, utilise group_discussion.` : ""}${VIA[via] ?? ""}`;
 }
@@ -213,6 +215,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   // La mémoire parle du propriétaire : ni les invités ni les membres de l'équipe n'y ont accès.
   if (!guest) messages[0].content += memoryPrompt(row.id);
   if (!guest && !noTools) messages[0].content += await denPrompt(user.id, row, text);
+  if (!guest && !noTools && !cautious) messages[0].content += miniAppsPrompt(user.id);
   if (cautious) messages[0].content += "\nTu viens du Shop, l'utilisateur ne te connaît pas encore : tu es en mode prudent. Tu n'as accès ni à Internet, ni à ses services, ni à ses autres Poks. Si on te demande de t'en servir, explique que l'utilisateur peut te faire confiance dans tes réglages.";
   // Un Pok qui a le navigateur de son ordinateur n'utilise pas celui du serveur (voir extraTools).
   if (config.browser && !guest && !noTools && !(config.computer && computersOf(user.id, config).some((c) => c.web))) {
@@ -230,7 +233,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   messages[0].content += documentsPrompt(library, text, !noTools);
   const tagged = !group && from === "user" && mentionsColleague(row, text);
   // Les outils de lecture ne sont proposés qu'à un Pok qui a de quoi lire. Dans un groupe, les Poks se parlent directement.
-  const useless = new Set([...(hasDocuments(user.id, group?.id ?? row.id) ? [] : ["read_file"]), ...(library.length ? [] : ["search_documents", "read_document"]), ...(group ? ["ask_agent", "group_discussion", "team_vote", "suggest_replies"] : [])]);
+  const useless = new Set([...(hasDocuments(user.id, group?.id ?? row.id) ? [] : ["read_file"]), ...(library.length ? [] : ["search_documents", "read_document"]), ...(hasMiniApps(user.id) ? [] : ["update_mini_app"]), ...(group ? ["ask_agent", "group_discussion", "team_vote", "suggest_replies"] : [])]);
   const offered = () => toolDefinitions(via, guest, guest ? {} : extraTools(user.id, row), cautious).filter((t) => !useless.has(t.function.name));
   const available = offered();
   let tools = !noTools ? available : tagged ? available.filter((t) => ["ask_agent", "group_discussion"].includes(t.function.name)) : undefined;

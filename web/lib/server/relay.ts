@@ -117,7 +117,8 @@ export function relay() {
 }
 
 // Une question courte, sans outils : discussions, votes, pilotage. Passe aussi d'un fournisseur à l'autre.
-export async function ask(wanted: string, { messages, signal }: { messages: any[]; signal?: AbortSignal }): Promise<{ text: string; usage?: TokenUsage | null; model: string }> {
+// `whole` : le texte part en entier ou pas du tout (du code à réécrire, par exemple).
+export async function ask(wanted: string, { messages, signal, whole }: { messages: any[]; signal?: AbortSignal; whole?: boolean }): Promise<{ text: string; usage?: TokenUsage | null; model: string }> {
   const line = relay();
   if (!line.provider) throw new Error("Aucun fournisseur IA n'est configuré.");
   for (let shrinks = 0; ; ) {
@@ -125,7 +126,7 @@ export async function ask(wanted: string, { messages, signal }: { messages: any[
     const model = modelFor(provider, wanted);
     let stream;
     try {
-      stream = await openStream(provider, { model, messages, signal, patience: line.patience });
+      stream = await openStream(provider, { model, messages, signal, whole, patience: line.patience });
       const out: StreamResult = {};
       let text = "";
       for await (const part of readStream(stream.response, out)) if (part.type === "text") text += part.text;

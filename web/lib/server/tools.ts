@@ -8,6 +8,7 @@ import { DOCUMENT_TOOLS } from "./documents";
 import { extraTools } from "./extra-tools";
 import { FILE_TOOLS } from "./files";
 import { HANDY_TOOLS } from "./handy-tools";
+import { MINI_APP_TOOLS } from "./mini-apps";
 import { PDF_TOOLS } from "./pdf-tools";
 import { MISSION_TOOLS } from "./missions";
 import { POK_TOOLS } from "./pok-tools";
@@ -34,6 +35,7 @@ export const TOOLS: Record<string, any> = {
   ...POK_TOOLS,
   ...CREW_TOOLS,
   ...HANDY_TOOLS,
+  ...MINI_APP_TOOLS,
   ...PDF_TOOLS,
   discord_components: {
     label: "Mise en forme Discord",
@@ -227,7 +229,7 @@ const usable = (tool, via) => (!tool.only || tool.only === via) && (tool.availab
 // Il ne touche pas non plus à la bande, ni à ce que les autres Poks liront (la liste de choses à faire).
 const CAUTIOUS_BLOCKED = new Set([
   "web_search", "read_page", "ask_agent", "group_discussion", "team_vote", "discord_components",
-  "weather", "convert_currency", "read_feed", "search_chats", "todo", "list_poks", "create_pok", "update_pok", "delete_pok", "add_document",
+  "weather", "convert_currency", "read_feed", "search_chats", "todo", "list_poks", "create_pok", "update_pok", "delete_pok", "add_document", "update_mini_app",
 ]);
 export const toolDefinitions = (via = "web", guest = false, extra: Record<string, any> = {}, cautious = false) =>
   Object.entries({ ...TOOLS, ...(guest || cautious ? {} : extra) } as Record<string, any>)

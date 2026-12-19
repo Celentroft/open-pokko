@@ -299,6 +299,8 @@ export async function openStream(provider, options) {
   for (let attempt = 0; ; attempt++) {
     const sized = fit(options.messages, options.tools, requestBudget(provider, options.model));
     const sent = estimateTokens(sized.messages, sized.tools);
+    // Un refus de notre part, pas une panne : le fournisseur n'est ni mis au repos, ni jugé plus petit qu'il n'est.
+    if (options.whole && sized.messages !== options.messages) throw Object.assign(new Error("C'est trop long pour ce modèle : choisis-en un avec une plus grande fenêtre de contexte."), { status: 400 });
     try {
       const { cut, ...request } = sized;
       return { ...(await openSized(provider, { ...options, ...request })), sent, cut };
@@ -308,7 +310,7 @@ export async function openStream(provider, options) {
   }
 }
 
-async function openSized(provider, { model, messages, tools, signal, onWait, patience }: { patience?: number; model?: any; messages?: any; tools?: any; signal?: any; onWait?: (...args: any[]) => any }) {
+async function openSized(provider, { model, messages, tools, signal, onWait, patience }: { whole?: boolean; patience?: number; model?: any; messages?: any; tools?: any; signal?: any; onWait?: (...args: any[]) => any }) {
   const base = { model, messages, stream: true };
   const attempts: Record<string, any>[] = [
     { ...base, tools, stream_options: { include_usage: true } },
