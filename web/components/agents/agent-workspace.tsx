@@ -133,6 +133,7 @@ const TOOL_LABELS = {
   todo: t("Choses à faire"),
   create_file: t("Écrire un fichier"),
   create_pdf: t("Créer un PDF"),
+  create_mini_app: t("Créer une mini-app"),
   update_mini_app: t("Changer une mini-app"),
   list_files: t("Fichiers"),
   show_chart: t("Graphique"),

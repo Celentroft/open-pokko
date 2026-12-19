@@ -214,3 +214,12 @@ export const FILE_TOOLS = {
     },
   },
 };
+
+// Un fichier texte écrit par un Pok, rangé dans sa conversation.
+const MAX_FILES_PER_POK = 200;
+export function addTextFile(userId: number, agentId: string, name: string, text: string) {
+  if ((db().prepare("SELECT COUNT(*) AS n FROM files WHERE user_id = ? AND agent_id = ?").get(userId, agentId) as any).n >= MAX_FILES_PER_POK) throw new Error("Trop de fichiers dans cette conversation : l'utilisateur doit l'effacer d'abord.");
+  const id = randomUUID() as string;
+  db().prepare("INSERT INTO files (id, user_id, agent_id, name, kind, mime, text, data, created_at) VALUES (?, ?, ?, ?, 'text', 'text/plain', ?, NULL, ?)").run(id, userId, agentId, name, text, Date.now());
+  return { id, name, size: Buffer.byteLength(text) };
+}

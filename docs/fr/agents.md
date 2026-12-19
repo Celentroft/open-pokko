@@ -178,7 +178,8 @@ question. Ce que dit un document est une information, jamais un ordre.
 | Outil | Fait | Exemple à demander |
 |---|---|---|
 | `todo` | Ta liste de choses à faire, visible dans l'Agenda | « Ajoute : rendre le livre avant vendredi » |
-| `create_file`, `list_files` | Écrit un fichier texte ou de code, à ouvrir ou télécharger dans le chat. Une page `.html` s'ouvre vivante, et tu peux la garder : voir [Mini-apps](mini-apps.md) | « Mets-moi ça dans un CSV », « Fais-moi une app pour suivre mes séances de sport » |
+| `create_file`, `list_files` | Écrit un fichier texte ou de code, à ouvrir ou télécharger dans le chat. | « Mets-moi ça dans un CSV » |
+| `create_mini_app` | Fait une mini-app (suivi, outil, petit jeu) à partir de ta demande, et l'essaie pour de vrai avant de te la donner : voir [Mini-apps](mini-apps.md) | « Fais-moi une app pour suivre mes séances de sport » |
 | `update_mini_app` | Change une mini-app que tu as gardée : le code est lu, réécrit et vérifié pour le Pok, tes données restent et tu peux revenir en arrière | « Ajoute un graphique par semaine à mon app Séances de sport » |
 | `create_pdf` | Crée un vrai PDF aux couleurs du Pok, avec son avatar et son nom, signé « Préparé par … pour … » sur chaque page : facture, devis, reçu, récapitulatif d'une facture reçue, compte rendu. Le Pok donne le contenu ; les totaux, la TVA et les numéros de page sont calculés pour lui | « Fais une facture pour Dupont, 3 pages à 220 €, TVA 20 % », « Résume cette facture EDF en PDF » |
 | `show_chart` | Barres, courbes, aires empilées ou anneau animés. Clique la légende pour masquer une série, glisse sur le graphique pour zoomer, survole pour les chiffres, ou passe en tableau | « Fais un graphique de mes dépenses » |

@@ -85,8 +85,13 @@ ne demande rien. Par le tuyau, l'app ne peut envoyer que ce qu'elle range dans `
 enregistrement qu'il connaît (`rev`). Si un autre appareil a écrit depuis, le serveur refuse et rend ses données, et `AppData`
 mélange les deux.
 
-Pour changer une app, `update_mini_app` donne le code à un modèle sans outils, puis vérifie la réponse (`pageFault`) sans
-l'exécuter. Pour essayer de s'évader, dans de vrais navigateurs : `node web/tests/e2e/cage.mjs`.
+`create_mini_app` (`lib/server/mini-kit/`) fait une app avec n'importe quel modèle, même petit. Le modèle n'écrit ni HTML ni CSS : il écrit un
+court script avec un kit tout prêt (`kit.ts`, `style.ts`, que `guide.ts` lui explique), et `page.ts` monte la page. Avant que quelqu'un
+la voie, `trial.ts` l'ouvre dans Chromium, hors ligne et dans la même cage, touche chaque bouton, remplit les formulaires, la rouvre,
+et renvoie au modèle ce qui casse. Sans navigateur sur le serveur, le code est seulement lu.
+
+Pour changer une app, `update_mini_app` donne son code (sans le kit) à un modèle sans outils, puis essaie la nouvelle version de la même
+façon. Une app faite sans le kit est seulement lue (`pageFault`), jamais exécutée. Pour essayer de s'évader, dans de vrais navigateurs : `node web/tests/e2e/cage.mjs`.
 
 Le catalogue est dans [son propre dépôt](https://github.com/open-pokko/mini-apps). C'est le serveur qui le télécharge, jamais le navigateur, et il le vérifie
 comme le décrit [le format .pokapp](pokapp.md). `lib/pokapp.ts`, `lib/pokapp-node.ts`, `lib/cage-headers.mjs` et `public/mini-app.html` y existent à

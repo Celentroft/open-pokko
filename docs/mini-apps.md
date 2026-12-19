@@ -7,14 +7,14 @@
 ## Make one, keep it
 
 1. Ask any Pok in its conversation, or open **Mini-apps** in the menu: pick an idea, or click **Make a mini-app**.
-2. The page arrives in the chat. Try it. As long as you haven't kept it, what you write in it is erased when you close it.
+2. The Pok writes it, tries every button for real and fixes what breaks: count one to three minutes. Small models can do it too. The app then arrives in the chat. Try it. As long as you haven't kept it, what you write in it is erased when you close it.
 3. Click **Keep**. It joins your mini-apps, and starts remembering.
 
 Change its name and icon from its **⋯** menu. It is yours, not the Pok's: deleting the Pok or clearing the conversation doesn't touch it.
 
 ## Change it by talking
 
-Click **Edit** in the app, or ask in any conversation: “add a weekly chart to my Workouts app”. The Pok reads the code, rewrites it and checks it. If the new version can't be read or drops a piece, nothing is replaced.
+Click **Edit** in the app, or ask in any conversation: “add a weekly chart to my Workouts app”. The Pok reads the code, rewrites it and tries it. If the new version can't be read or drops a piece, nothing is replaced.
 
 Your data stays. If you don't like the result: **⋯ → Versions**, and go back. You choose whether the data from that time comes back too. Going back adds a version, so you can always change your mind. The last 10 are kept.
 

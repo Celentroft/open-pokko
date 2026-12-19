@@ -7,14 +7,14 @@
 ## En faire une, la garder
 
 1. Demande à n’importe quel Pok dans sa conversation, ou ouvre **Mini-apps** dans le menu : choisis une idée, ou clique sur **Faire une mini-app**.
-2. La page arrive dans le chat. Essaie-la. Tant que tu ne l’as pas gardée, ce que tu y écris s’efface en la fermant.
+2. Le Pok l’écrit, essaie chaque bouton pour de vrai et corrige ce qui casse : compte une à trois minutes. Les petits modèles y arrivent aussi. L’app arrive ensuite dans le chat. Essaie-la. Tant que tu ne l’as pas gardée, ce que tu y écris s’efface en la fermant.
 3. Clique sur **Garder**. Elle rejoint tes mini-apps, et commence à se souvenir.
 
 Son nom et son icône se changent dans son menu **⋯**. Elle est à toi, pas au Pok : supprimer le Pok ou effacer la conversation n’y touche pas.
 
 ## La changer en parlant
 
-Clique sur **Modifier** dans l’app, ou demande dans une conversation : « ajoute un graphique par semaine à mon app Séances de sport ». Le Pok lit le code, le réécrit et le vérifie. Si la nouvelle version ne se lit pas ou perd un morceau, rien n’est remplacé.
+Clique sur **Modifier** dans l’app, ou demande dans une conversation : « ajoute un graphique par semaine à mon app Séances de sport ». Le Pok lit le code, le réécrit et l’essaie. Si la nouvelle version ne se lit pas ou perd un morceau, rien n’est remplacé.
 
 Tes données restent. Le résultat ne te plaît pas ? **⋯ → Versions**, et reviens en arrière. Tu choisis si les données de l’époque reviennent aussi. Revenir ajoute une version : tu peux toujours changer d’avis. Les 10 dernières sont gardées.
 

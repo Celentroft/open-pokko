@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { dates, evaluate } from "./calc";
 import { db } from "./db";
+import { addTextFile } from "./files";
 import { searchMessages } from "./history";
 import { pageFault } from "./mini-apps";
 import { decodeEntities, fetchText } from "./web";
@@ -60,7 +60,8 @@ export const removeTodo = (userId: number, id: number) => db().prepare("DELETE F
 // ── Fichiers écrits par un Pok ──
 const FILE_NAME = /^[^\\/:*?"<>|\x00-\x1f]{1,80}\.(md|txt|csv|tsv|json|html|css|js|ts|tsx|jsx|py|sh|sql|xml|yaml|yml|toml|ini|svg|ics|vcf|srt|tex|rs|go|java|c|cpp|h|php|rb|log)$/i;
 const MAX_CONTENT = 200_000;
-const MAX_FILES_PER_POK = 200;
+
+const insisted = (): Set<string> => ((globalThis as any).__pokkoOwnPages ??= new Set());
 
 const plain = (text: unknown) => String(text ?? "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
 
@@ -118,10 +119,10 @@ export const HANDY_TOOLS: Record<string, any> = {
   create_file: {
     label: "Écrire un fichier",
     icon: "write",
-    description: "Donne à l'utilisateur un fichier à télécharger : document (.md, .txt), tableau (.csv), page (.html), code, agenda (.ics), données (.json)… À utiliser pour tout ce qu'il voudra garder ou ouvrir ailleurs, plutôt qu'un long texte dans la réponse. Reprendre le même nom crée une nouvelle version. Une page .html est une MINI-APP : suivi de sport, budget, minuteur, mini-jeu, maquette… Elle s'ouvre dans le chat, et l'utilisateur la garde avec le bouton « Garder ». Elle doit tenir en un seul fichier (CSS et JS dedans), avec un <title> court, sans rien charger d'Internet (dessine les graphiques en SVG), lisible sur un téléphone, en clair et en sombre (prefers-color-scheme). Range ce que l'utilisateur écrit dans localStorage : c'est gardé sur son serveur et il le retrouve partout. Pour changer une mini-app déjà gardée : update_mini_app. Ne recopie pas le contenu dans ta réponse. Pour un PDF (facture, devis, récapitulatif…) : create_pdf.",
+    description: "Donne à l'utilisateur un fichier à télécharger : document (.md, .txt), tableau (.csv), page (.html), code, agenda (.ics), données (.json)… À utiliser pour tout ce qu'il voudra garder ou ouvrir ailleurs, plutôt qu'un long texte dans la réponse. Reprendre le même nom crée une nouvelle version. Une page .html (maquette, page de site) s'ouvre dans le chat : un seul fichier (CSS et JS dedans), sans rien charger d'Internet, lisible sur un téléphone, en clair et en sombre. Pour une app, un suivi, un outil, un minuteur ou un jeu : JAMAIS cet outil, appelle create_mini_app. Ne recopie pas le contenu dans ta réponse. Pour un PDF (facture, devis, récapitulatif…) : create_pdf.",
     parameters: object({ name: string("Nom avec extension, ex. budget.csv"), content: string("Contenu complet") }, ["name", "content"]),
     chip: (a: any) => String(a.name ?? ""),
-    async run(args: any, { user, row }: any) {
+    async run(args: any, { user, row, via }: any) {
       const name = String(args.name ?? "").trim();
       if (!FILE_NAME.test(name)) throw new Error(/\.pdf$/i.test(name) ? "Pour un PDF, utilise create_pdf." : "Nom invalide : un nom simple avec une extension de texte ou de code, ex. notes.md.");
       const text = String(args.content ?? "");
@@ -130,10 +131,12 @@ export const HANDY_TOOLS: Record<string, any> = {
       // Une page coupée ou qui ne se lit pas : il la réécrit tout de suite, au lieu de donner une app qui ne s'ouvre pas.
       const fault = /\.html?$/i.test(name) && pageFault(text);
       if (fault) throw new Error(fault);
-      if (db().prepare("SELECT COUNT(*) AS n FROM files WHERE user_id = ? AND agent_id = ?").get(user.id, row.id).n >= MAX_FILES_PER_POK) throw new Error("Trop de fichiers dans cette conversation : l'utilisateur doit l'effacer d'abord.");
-      const id = randomUUID();
-      db().prepare("INSERT INTO files (id, user_id, agent_id, name, kind, mime, text, data, created_at) VALUES (?, ?, ?, ?, 'text', 'text/plain', ?, NULL, ?)").run(id, user.id, row.id, name, text, Date.now());
-      const size = Buffer.byteLength(text);
+      // Un petit modèle code l'app lui-même, par habitude. On le lui dit une fois ; s'il insiste, c'est qu'on voulait vraiment ce fichier.
+      if (via && /\.html?$/i.test(name) && /\blocalStorage\b/.test(text) && !insisted().has(`${row.id}/${name}`)) {
+        insisted().add(`${row.id}/${name}`);
+        throw new Error("C'est une mini-app : appelle create_mini_app avec name et goal, sans écrire de code, elle sera bien plus belle. Seulement si l'utilisateur veut le code source de cette page, rappelle create_file.");
+      }
+      const { id, size } = addTextFile(user.id, row.id, name, text);
       return { data: { created: name, bytes: size, note: `L'utilisateur voit le fichier sous ta réponse, avec un bouton pour ${/\.html?$/i.test(name) ? "l'ouvrir et un autre, « Garder », pour l'avoir dans ses mini-apps. Dis-le-lui en une phrase" : "le télécharger"}.` }, view: { file: { id, name, size } }, lines: [`${name} · ${number(Math.ceil(size / 102.4) / 10)} Ko`] };
     },
   },

@@ -2457,6 +2457,7 @@ const en: Record<string, string> = {
   "Décris ce que tu veux suivre, un Pok te la fait. Tu la gardes ici, et tu la retrouves sur ton téléphone avec tout ce que tu y as noté.": "Describe what you want to track and a Pok makes it. You keep it here, and you find it on your phone with everything you wrote in it.",
   "Faire une mini-app": "Make a mini-app",
   "Pour commencer": "To get started",
+  "Créer une mini-app": "Make a mini-app",
   "Changer une mini-app": "Change a mini-app",
   "Dans tes mini-apps": "In your mini-apps",
   "C’est un essai : ce que tu y écris s’efface en fermant.": "Just a trial: it forgets everything when you close it.",

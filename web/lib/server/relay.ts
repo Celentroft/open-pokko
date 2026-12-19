@@ -118,19 +118,26 @@ export function relay() {
 
 // Une question courte, sans outils : discussions, votes, pilotage. Passe aussi d'un fournisseur à l'autre.
 // `whole` : le texte part en entier ou pas du tout (du code à réécrire, par exemple).
-export async function ask(wanted: string, { messages, signal, whole }: { messages: any[]; signal?: AbortSignal; whole?: boolean }): Promise<{ text: string; usage?: TokenUsage | null; model: string }> {
+// `careful` : pour du code. Peu de fantaisie ; et un modèle qui a tout dépensé à réfléchir, sans rien répondre, réfléchit moins.
+export async function ask(wanted: string, { messages, signal, whole, careful }: { messages: any[]; signal?: AbortSignal; whole?: boolean; careful?: boolean }): Promise<{ text: string; usage?: TokenUsage | null; model: string }> {
   const line = relay();
   if (!line.provider) throw new Error("Aucun fournisseur IA n'est configuré.");
+  let brief = false;
   for (let shrinks = 0; ; ) {
     const { provider } = line;
     const model = modelFor(provider, wanted);
     let stream;
     try {
-      stream = await openStream(provider, { model, messages, signal, whole, patience: line.patience });
+      const tuning = careful ? { temperature: 0.3, ...(brief && { reasoning_effort: "low" }) } : undefined;
+      stream = await openStream(provider, { model, messages, signal, whole, patience: line.patience, tuning });
       const out: StreamResult = {};
       let text = "";
       for await (const part of readStream(stream.response, out)) if (part.type === "text") text += part.text;
       line.ok();
+      if (careful && !brief && !text.replace(/<think>[\s\S]*/, "").trim()) {
+        brief = true;
+        continue;
+      }
       return { text, usage: out.usage, model };
     } catch (error) {
       if (signal?.aborted || isBadToolCall(error)) throw error;

@@ -61,7 +61,7 @@ const OPTIONAL = [
   "convert_currency", "date_calc", "read_feed", "weather", "suggest_replies", "list_files", "add_document", "delete_pok", "update_pok", "list_poks", "search_chats", "calculate", "todo",
   "get_pok_card", "team_vote", "cancel_reminder", "list_reminders", "forget", "list_memories", "set_reminder", "remember", "suggest_improvement",
   "discord_components", "set_random_chat", "set_daily_meeting", "send_notification", "read_page", "web_search",
-  "show_table", "show_kpi", "show_chart", "update_mini_app", "create_file", "create_pdf", "create_pok",
+  "show_table", "show_kpi", "show_chart", "update_mini_app", "create_mini_app", "create_file", "create_pdf", "create_pok",
 ];
 
 // Renvoie { messages, tools } réduits jusqu'à tenir dans `budget`, sans toucher aux originaux.

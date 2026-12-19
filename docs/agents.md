@@ -178,7 +178,8 @@ question. What a document says is information, never an order.
 | Tool | What it does | Try asking |
 |---|---|---|
 | `todo` | Your to-do list, visible in the Agenda | “Add: return the book before Friday” |
-| `create_file`, `list_files` | Writes a text or code file, to open or download in the chat. An `.html` page opens live, and you can keep it: see [Mini-apps](mini-apps.md) | “Put that in a CSV”, “Make me an app to track my workouts” |
+| `create_file`, `list_files` | Writes a text or code file, to open or download in the chat. | “Put that in a CSV” |
+| `create_mini_app` | Makes a mini-app (tracker, tool, small game) from what you ask, and tries it for real before giving it to you: see [Mini-apps](mini-apps.md) | “Make me an app to track my workouts” |
 | `update_mini_app` | Changes a mini-app you kept: the code is read, rewritten and checked for the Pok, your data stays and you can go back | “Add a weekly chart to my Workouts app” |
 | `create_pdf` | Makes a real PDF in the Pok's colours, with its avatar and name, signed “Prepared by … for …” on every page: invoice, quote, receipt, summary of a bill it received, report. The Pok gives the content; totals, VAT and page numbers are computed for it | “Make an invoice for Dupont, 3 pages at €220, 20% VAT”, “Sum up this EDF bill in a PDF” |
 | `show_chart` | Animated bars, lines, stacked areas or a donut. Click the legend to hide a series, drag across the chart to zoom, hover for the figures, or switch to a table | “Make a chart of my spending” |

@@ -93,8 +93,13 @@ the data and a private pipe (`MessagePort`); it sets its locks, then rewrites it
 for nothing. Through the pipe, the app can only send what it writes to `localStorage`: `AppData` (`lib/mini-apps.ts`) groups it and posts it with the number of the last save it
 knows (`rev`). If another device has written since, the server refuses and returns its data, and `AppData` merges.
 
-To change an app, `update_mini_app` gives the code to a model that has no tools, then checks the answer (`pageFault`) without
-running it. To try to break out, in real browsers: `node web/tests/e2e/cage.mjs`.
+`create_mini_app` (`lib/server/mini-kit/`) makes an app with any model, even a small one. The model never writes HTML or CSS: it writes a
+short script against a ready-made kit (`kit.ts`, `style.ts`, explained to it in `guide.ts`), and `page.ts` puts the page together.
+Before anyone sees it, `trial.ts` opens it in Chromium, offline and in the same cage, taps every button, fills the forms, reopens it,
+and sends what breaks back to the model. Without a browser on the server, the code is only read.
+
+To change an app, `update_mini_app` gives its code (without the kit) to a model that has no tools, then tries the new version the same
+way. An app made without the kit is only read (`pageFault`), never run. To try to break out, in real browsers: `node web/tests/e2e/cage.mjs`.
 
 The catalog is in [its own repository](https://github.com/open-pokko/mini-apps). The server downloads it, never the browser, and checks it as
 described in [the .pokapp format](pokapp.md). `lib/pokapp.ts`, `lib/pokapp-node.ts`, `lib/cage-headers.mjs` and `public/mini-app.html` exist there byte for

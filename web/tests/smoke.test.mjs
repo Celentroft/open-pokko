@@ -43,6 +43,10 @@ async function answer(request, response) {
     send({ content: rewritten(asked) }, "stop");
     return response.end("data: [DONE]\n\n");
   }
+  if (asked.startsWith("L'app à écrire :")) {
+    send({ content: `\`\`\`js\nconst s = remember({ notes: [] });\napp({ title: "Mes idées", emoji: "💡", color: "yellow", show: () => [form({ fields: ["idee"], onSave: (v) => { s.notes.push(v); } }), list({ items: s.notes, remove: true, show: (n) => ({ title: n.idee }) })] });\n\`\`\`` }, "stop");
+    return response.end("data: [DONE]\n\n");
+  }
   const call = asked.match(/outil (\w+) (\{.*\})/);
   if (/coupe/.test(asked) && cuts++ < 2) return response.end('data: {"error":{"message":"Stream ended before producing a non-ping SSE event"}}\n\n');
   if (call && messages.at(-1).role !== "tool") {
@@ -441,11 +445,25 @@ test("un groupe qui discute : fermer la page ne coupe rien, on retrouve la discu
   assert.deepEqual((await (await call(`api/groups/${id}/chat`)).text()).trim().split("\n").map((l) => JSON.parse(l)), [{ type: "none" }]);
 });
 
+test("une mini-app écrite avec le kit : essayée, gardée, à son nom", async () => {
+  const id = await hire("Mina");
+  const events = await chat(id, `outil create_mini_app ${JSON.stringify({ name: "Mes idées", goal: "noter mes idées" })}`);
+  const { file } = events.find((e) => e.type === "tool_end" && e.tool?.name === "create_mini_app").tool;
+  assert.equal(file.name, "mes-idees.html");
+  const app = (await json("api/mini-apps", "POST", { fileId: file.id })).id;
+  const { name, icon } = (await json("api/state")).miniApps.find((a) => a.id === app);
+  assert.deepEqual([name, icon], ["Mes idées", "💡"]);
+  assert.match((await json(`api/mini-apps/${app}`)).html, /remember\(\{ notes/);
+});
+
 test("une mini-app : créée dans le chat, gardée avec ses données, changée en parlant, remise comme avant", async () => {
   const id = await hire("Léo");
   const page = '<!doctype html><html><head><title>Séances de sport</title></head><body><h1>Séances</h1><script>document.title = localStorage.getItem("seances") ?? "";</script></body></html>';
   const tool = (events, name) => events.find((e) => e.type === "tool_end" && e.tool?.name === name)?.tool;
-  const { file } = tool(await chat(id, `outil create_file ${JSON.stringify({ name: "sport.html", content: page })}`), "create_file");
+  const write = async () => tool(await chat(id, `outil create_file ${JSON.stringify({ name: "sport.html", content: page })}`), "create_file");
+  // Une app codée à la main : on le renvoie une fois vers create_mini_app, puis on le laisse faire.
+  assert.match((await write()).lines[0], /create_mini_app/);
+  const { file } = await write();
   const app = (await json("api/mini-apps", "POST", { fileId: file.id })).id;
   const mine = async () => (await json("api/state")).miniApps.find((a) => a.id === app);
   assert.equal((await mine()).name, "Séances de sport");

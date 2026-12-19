@@ -23,7 +23,7 @@ type Session = { context: BrowserContext; page: Page; elements: Element[]; used:
 const state = (): { browser?: Promise<Browser>; sessions: Map<string, Promise<Session>>; timer?: NodeJS.Timeout } =>
   ((globalThis as any).__pokkoBrowser ??= { sessions: new Map() });
 
-function executable() {
+export function executable() {
   const paths = [
     process.env.POKKO_BROWSER_PATH,
     "/usr/bin/chromium",

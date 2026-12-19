@@ -310,9 +310,11 @@ export async function openStream(provider, options) {
   }
 }
 
-async function openSized(provider, { model, messages, tools, signal, onWait, patience }: { whole?: boolean; patience?: number; model?: any; messages?: any; tools?: any; signal?: any; onWait?: (...args: any[]) => any }) {
+async function openSized(provider, { model, messages, tools, signal, onWait, patience, tuning }: { whole?: boolean; tuning?: Record<string, unknown>; patience?: number; model?: any; messages?: any; tools?: any; signal?: any; onWait?: (...args: any[]) => any }) {
   const base = { model, messages, stream: true };
   const attempts: Record<string, any>[] = [
+    // Des réglages que certains modèles refusent : sans eux ensuite.
+    ...(tuning ? [{ ...base, tools, stream_options: { include_usage: true }, ...tuning }] : []),
     { ...base, tools, stream_options: { include_usage: true } },
     { ...base, tools },
     { ...base, stream_options: { include_usage: true } },

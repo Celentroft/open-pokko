@@ -177,7 +177,7 @@ test("mini-apps : retrouver une app par le nom qu'on dit", async () => {
   keepMiniApp(user, await write(user, agent, PAGE.replace("<title>Séances de sport", "<title>Sport du dimanche"), "b.html"));
   assert.throws(() => findMiniApp(user, "sport"), /Plusieurs/);
   assert.match(miniAppsPrompt(user), /« Séances de sport », « Sport du dimanche »/);
-  assert.throws(() => findMiniApp(account("vide"), "sport"), /create_file/);
+  assert.throws(() => findMiniApp(account("vide"), "sport"), /create_mini_app/);
 });
 
 test("mini-apps : une page coupée ou bâclée ne passe pas", async () => {
