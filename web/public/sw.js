@@ -1,6 +1,26 @@
-// Affiche les notifications des Poks, même quand l'app est fermée. Rien n'est mis en cache ici.
+// Affiche les notifications des Poks, même quand l'app est fermée, et reçoit ce qu'on partage depuis une autre app.
+// L'app elle-même n'est pas mise en cache.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+// Un partage reste sur l'appareil, le temps de choisir à qui l'envoyer (voir lib/share.ts).
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "POST" || new URL(event.request.url).pathname !== "/share") return;
+  event.respondWith(
+    (async () => {
+      try {
+        const form = await event.request.formData();
+        const files = form.getAll("files").filter((f) => typeof f !== "string" && f.size);
+        await caches.delete("pokko-share");
+        const cache = await caches.open("pokko-share");
+        await Promise.all(files.map((f, i) => cache.put(`/share/${i}`, new Response(f))));
+        const said = ["title", "text", "url"].map((k) => String(form.get(k) ?? "").trim());
+        await cache.put("/share/about", Response.json({ at: Date.now(), said, files: files.map((f) => ({ name: f.name, type: f.type })) }));
+      } catch {}
+      return Response.redirect("/#/share", 303);
+    })(),
+  );
+});
 
 self.addEventListener("push", (event) => {
   const note = event.data?.json() ?? {};

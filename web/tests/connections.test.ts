@@ -10,14 +10,14 @@ import { insertAgent } from "@/lib/server/agents";
 import { db, setSetting } from "@/lib/server/db";
 import { backup } from "@/lib/server/backup";
 import { chooseCopy, copyDue, copyNow, copyState } from "@/lib/server/backup-copy";
-import { addHook, editHook, HookError, listHooks, readPayload, receive } from "@/lib/server/hooks";
+import { addHook, editHook, HookError, listHooks, readCall, readPayload, receive } from "@/lib/server/hooks";
 import { encrypt } from "@/lib/server/secret";
 import { addConnector, addHost, callTool, connectorTools, finishLogin, listConnectors, learnSystems, listHosts, removeHost } from "@/lib/server/mcp";
 import { authorizeCommand, KeyNeeded, readHost, readOs, sshKey, validKey } from "@/lib/server/servers";
 import { SERVICES } from "@/lib/server/services";
 import { readCalendar } from "@/lib/server/services/ical";
 import { guessServers } from "@/lib/server/services/mail";
-import { dial, readStatus } from "@/lib/server/tailnet";
+import { closeSecure, dial, joinTailnet, openSecure, readStatus, secureAddress } from "@/lib/server/tailnet";
 import { parts, toHtml } from "@/lib/server/telegram";
 
 const account = (name: string) => Number(db().prepare("INSERT INTO users (email, name, salt, hash, created_at, role) VALUES (?, ?, '', '', 0, 'admin')").run(`${name}@example.com`, name).lastInsertRowid);
@@ -284,6 +284,55 @@ test("Tailscale : état lu, et passage par le proxy", async () => {
   }
 });
 
+test("Tailscale : l'adresse sécurisée ferme les autres ports avant d'ouvrir, et rien ne s'ouvre sans certificat", async () => {
+  const state = { prefs: { ShieldsUp: true } as any, serve: null as any, certs: [] as string[], broken: false, calls: [] as string[] };
+  const daemon = http.createServer(async (request, response) => {
+    const route = `${request.method} ${request.url!.replace("/localapi/v0/", "")}`;
+    const sent = JSON.parse((await body(request)) || "null");
+    const json = (value: any, code = 200) => void response.writeHead(code).end(JSON.stringify(value));
+    if (request.method !== "GET" || route.includes("cert/")) state.calls.push(route);
+    if (route === "GET status") return json({ BackendState: "Running", Self: { DNSName: "pokko.reseau.ts.net." }, CertDomains: state.certs, Peer: {} });
+    if (route === "GET serve-config") return json(state.serve);
+    if (route === "POST serve-config") return json((state.serve = sent) && null);
+    if (route === "GET prefs") return json(state.prefs);
+    if (route === "PATCH prefs") return json(Object.assign(state.prefs, sent));
+    return state.broken ? json("non", 500) : json(null);
+  });
+  const file = `${process.env.POKKO_DATA_DIR}/ts2.sock`;
+  await new Promise<void>((done) => daemon.listen(file, () => (opened.push(daemon), done())));
+  process.env.POKKO_TAILSCALE_SOCKET = file;
+  try {
+    // Le Tailscale de la machine : on n'y touche pas.
+    await assert.rejects(openSecure, /celui de la machine/);
+    assert.equal(await secureAddress(), "");
+    process.env.POKKO_TAILSCALE_PROXY = "http://tailscale:1055";
+    await assert.rejects(openSecure, /HTTPS est coupé/);
+    state.certs = ["pokko.reseau.ts.net"];
+    state.broken = true;
+    await assert.rejects(openSecure);
+    assert.equal(state.prefs.ShieldsUp, true);
+    assert.equal(state.serve, null);
+
+    state.broken = false;
+    state.calls = [];
+    assert.equal(await openSecure(), "https://pokko.reseau.ts.net");
+    assert.deepEqual(state.calls, ["GET cert/pokko.reseau.ts.net?type=crt", "POST serve-config", "PATCH prefs"]);
+    assert.equal(state.serve.TCP["1055"].TCPForward, "127.0.0.1:9");
+    assert.equal(state.serve.AllowFunnel, undefined);
+    assert.equal(await secureAddress(), "https://pokko.reseau.ts.net");
+
+    await closeSecure();
+    assert.equal(state.prefs.ShieldsUp, true);
+    assert.equal(await secureAddress(), "");
+    await openSecure();
+    await joinTailnet();
+    assert.equal(await secureAddress(), "");
+  } finally {
+    delete process.env.POKKO_TAILSCALE_SOCKET;
+    delete process.env.POKKO_TAILSCALE_PROXY;
+  }
+});
+
 test("agenda par lien : répétitions, exceptions, journées entières", () => {
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0",
     "BEGIN:VEVENT", "UID:cours", "DTSTART:20260302T080000Z", "DTEND:20260302T090000Z", "RRULE:FREQ=WEEKLY;COUNT=4", "EXDATE:20260309T080000Z", "SUMMARY:Maths", "LOCATION:B12", "END:VEVENT",
@@ -310,6 +359,36 @@ test("catalogue : chaque fiche se tient", () => {
     assert.equal(c.transport === "service", c.id in SERVICES, c.id);
     if (c.login) assert.match(c.url, /^https:\/\//, c.id);
   }
+});
+
+test("déclencheurs : fichiers d'un raccourci iPhone, et limites", async () => {
+  const user = account("hooks-fichiers");
+  const agent = insertAgent(user, sanitizeConfig({ name: "Lune", type: "assistant" }));
+  addHook(user, { agentId: agent, name: "Partage", task: "Regarde." });
+  const [{ token }] = listHooks(user);
+  const call = (body: any, headers = {}) => new Request("http://pokko/api/hook/x", { method: "POST", body, headers });
+  const form = new FormData();
+  form.append("texte", "https://exemple.fr");
+  form.append("fichier", new File(["Bonjour"], "note.txt", { type: "text/plain" }));
+  form.append("vide", new File([], "rien.txt"));
+  const read = await readCall(token, call(form));
+  assert.equal(read.body, "texte : https://exemple.fr");
+  assert.deepEqual(read.files.map((f) => [f.name, Buffer.from(f.data, "base64").toString()]), [["note.txt", "Bonjour"]]);
+  // Une photo HEIC ne bloque pas le reste.
+  await receive(token, read.type, read.body, [{ name: "IMG_1.HEIC", type: "image/heic", data: Buffer.from([0, 1, 2, 0, 255]).toString("base64") }, ...read.files]);
+  const kept: any[] = db().prepare("SELECT name FROM files WHERE user_id = ?").all(user);
+  assert.deepEqual(kept.map((f) => f.name), ["note.txt"]);
+
+  const raw = await readCall(token, call(Buffer.from("%PDF-"), { "content-type": "application/pdf" }));
+  assert.equal(raw.files[0].name, "partage.pdf");
+  assert.equal((await readCall(token, call("{}", { "content-type": "application/json" }))).body, "{}");
+  const refused = (status: number) => (error: any) => error instanceof HookError && error.status === status;
+  await assert.rejects(readCall(token, call("x".repeat(64_001))), refused(413));
+  await assert.rejects(readCall("inconnu", call(form)), refused(404));
+  await assert.rejects(readCall(token, call("abîmé", { "content-type": "multipart/form-data" })), refused(400));
+  const many = new FormData();
+  for (let i = 0; i < 5; i++) many.append("f", new File(["x"], `${i}.txt`));
+  await assert.rejects(readCall(token, call(many)), refused(413));
 });
 
 test("déclencheurs : adresse secrète, pause, données lisibles", async () => {

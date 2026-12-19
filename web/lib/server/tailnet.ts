@@ -14,10 +14,10 @@ const proxy = () => process.env.POKKO_TAILSCALE_PROXY || "";
 export type Machine = { name: string; dns: string; ip: string; os: string; online: boolean; ssh: boolean };
 export type Tailnet = { state: "absent" | "off" | "login" | "approval" | "on"; managed: boolean; authUrl: string; network: string; machines: Machine[] };
 
-function local(method: string, route: string, body?: unknown): Promise<any> {
+function local(method: string, route: string, body?: unknown, timeout = 8000): Promise<any> {
   return new Promise((resolve, reject) => {
     const request = http.request(
-      { socketPath: socket(), method, path: `/localapi/v0/${route}`, headers: { Host: "local-tailscaled.sock", "Content-Type": "application/json" }, timeout: 8000 },
+      { socketPath: socket(), method, path: `/localapi/v0/${route}`, headers: { Host: "local-tailscaled.sock", "Content-Type": "application/json" }, timeout },
       (response) => {
         let text = "";
         response.on("data", (chunk) => (text += chunk));
@@ -66,7 +66,7 @@ const ours = () => {
 // Demande à entrer dans le réseau : Tailscale donne une adresse où l'utilisateur se connecte lui-même.
 export async function joinTailnet(): Promise<Tailnet> {
   ours();
-  // ShieldsUp : on sort vers les machines, rien n'entre.
+  // ShieldsUp : on sort vers les machines, rien n'entre (sauf l'adresse sécurisée, voir openSecure).
   await local("PATCH", "prefs", { WantRunning: true, WantRunningSet: true, ShieldsUp: true, ShieldsUpSet: true, Hostname: "pokko", HostnameSet: true });
   let now = await tailnet();
   if (now.state === "login" && !now.authUrl) await local("POST", "login-interactive");
@@ -78,8 +78,51 @@ export async function joinTailnet(): Promise<Tailnet> {
 }
 
 export async function leaveTailnet() {
-  ours();
+  await closeSecure();
   await local("POST", "logout");
+}
+
+// ── L'adresse sécurisée : https://pokko.<réseau>.ts.net, pour ouvrir Open-Pokko depuis un téléphone ──
+// Elle n'existe que dans le réseau privé de l'utilisateur : jamais sur Internet (pas de Funnel).
+
+// Le service « pokko » de docker-compose.yml, vu du conteneur Tailscale.
+const APP = "http://pokko:3000";
+const dnsName = (status: any) => String(status?.Self?.DNSName ?? "").replace(/\.$/, "");
+
+export async function secureAddress(): Promise<string> {
+  if (!proxy()) return "";
+  try {
+    const [status, config, prefs] = await Promise.all([local("GET", "status"), local("GET", "serve-config"), local("GET", "prefs")]);
+    const name = dnsName(status);
+    return status.BackendState === "Running" && !prefs.ShieldsUp && config?.Web?.[`${name}:443`] ? `https://${name}` : "";
+  } catch {
+    return "";
+  }
+}
+
+export async function openSecure(): Promise<string> {
+  ours();
+  const status = await local("GET", "status");
+  const name = dnsName(status);
+  if (status.BackendState !== "Running" || !name) throw new Error("Relie d’abord Open-Pokko à Tailscale.");
+  if (!status.CertDomains?.includes(name)) throw new Error("Le HTTPS est coupé dans ton Tailscale. Active « HTTPS Certificates » ici, puis réessaie : https://login.tailscale.com/admin/dns");
+  // Le certificat d'abord (la première fois, jusqu'à une minute) : s'il échoue, rien ne s'est ouvert.
+  await local("GET", `cert/${name}?type=crt`, undefined, 120_000);
+  // Ouvrir l'appareil ouvre tous ses ports : celui de notre proxy mènerait au réseau interne. On le bouche avant.
+  const inside = new URL(proxy()).port || "80";
+  await local("POST", "serve-config", {
+    TCP: { 443: { HTTPS: true }, [inside]: { TCPForward: "127.0.0.1:9" } },
+    Web: { [`${name}:443`]: { Handlers: { "/": { Proxy: APP } } } },
+  });
+  await local("PATCH", "prefs", { ShieldsUp: false, ShieldsUpSet: true });
+  return `https://${name}`;
+}
+
+export async function closeSecure() {
+  ours();
+  // On referme d'abord, on range ensuite.
+  await local("PATCH", "prefs", { ShieldsUp: true, ShieldsUpSet: true });
+  await local("POST", "serve-config", {});
 }
 
 const tailscaleIp = (host: string) => {

@@ -855,7 +855,12 @@ const server: Record<string, string> = {
 function days() {
   const names = { lundi: "Monday", mardi: "Tuesday", mercredi: "Wednesday", jeudi: "Thursday", vendredi: "Friday", samedi: "Saturday", dimanche: "Sunday" };
   const all = Object.keys(names);
-  const out: Record<string, string> = {};
+  const out: Record<string, string> = {  // Téléphone
+  "Relie d’abord Open-Pokko à Tailscale.": "Connect Open-Pokko to Tailscale first.",
+  "Le HTTPS est coupé dans ton Tailscale. Active « HTTPS Certificates » ici, puis réessaie : https://login.tailscale.com/admin/dns": "HTTPS is off in your Tailscale. Turn on “HTTPS Certificates” here, then try again: https://login.tailscale.com/admin/dns",
+  "Trop de données : 4 fichiers de 8 Mo au maximum.": "Too much data: 4 files of 8 MB at most.",
+  "Formulaire illisible.": "Unreadable form.",
+};
   for (const day of all) out[`Tous les jours sauf le ${day} à {0}`] = `Every day except ${names[day]} at {0}`;
   for (let mask = 1; mask < 127; mask++) {
     const some = all.filter((_, i) => mask & (1 << i));

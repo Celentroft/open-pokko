@@ -25,7 +25,9 @@ const IDEAS = [
   { name: t("Nouvelle commande"), task: t("Note cette commande et préviens-moi si elle sort de l’ordinaire.") },
 ];
 
-const addressOf = (token: string) => `${location.origin}/api/hook/${token}`;
+// Partager depuis un iPhone (voir aussi Réglages → Téléphone).
+export const SHARE_IDEA = { name: t("Partage iPhone"), task: t("Regarde ce que je viens de partager depuis mon téléphone. Un lien : ouvre-le et résume-le. Un document ou une photo : dis-moi l’essentiel. Trois phrases au plus.") };
+
 const PRIVATE = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|\[)|\.(local|ts\.net)$/;
 
 // Les déclencheurs : une adresse secrète qu'un autre service appelle, et un Pok s'y met.
@@ -116,20 +118,22 @@ export function Hooks({ agents }: { agents: any[] }) {
 }
 
 const EXAMPLES = [
-  { id: "iphone", label: t("iPhone") },
+  { id: "iphone", label: t("iPhone : dicter") },
+  { id: "share", label: t("iPhone : partager") },
   { id: "app", label: t("Zapier, Make, n8n") },
   { id: "curl", label: t("Commande") },
 ];
 
-function HookEditor({ hook, idea, agents, onClose, onChange }: { hook: any; idea?: any; agents: any[]; onClose: () => void; onChange: (id?: string) => Promise<void> }) {
+// origin : l'adresse d'Open-Pokko à donner, si ce n'est pas celle de la page. start : le mode d'emploi montré d'abord.
+export function HookEditor({ hook, idea, agents, origin, start, onClose, onChange }: { hook: any; idea?: any; agents: any[]; origin?: string; start?: string; onClose: () => void; onChange: (id?: string) => Promise<void> }) {
   const toast = useToast();
   const confirm = useConfirm();
   const able = agents.filter((a) => !a.offline && !a.shared);
   const [form, setForm] = useState({ name: hook?.name ?? idea?.name ?? "", task: hook?.task ?? idea?.task ?? "", agentId: hook?.agentId ?? able[0]?.id ?? "" });
   const [busy, setBusy] = useState("");
-  const [example, setExample] = useState("iphone");
+  const [example, setExample] = useState(start ?? (hook?.name === SHARE_IDEA.name ? "share" : "iphone"));
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
-  const url = hook ? addressOf(hook.token) : "";
+  const url = hook ? `${origin ?? location.origin}/api/hook/${hook.token}` : "";
 
   async function run(kind: string, work: () => Promise<any>, done: string, id?: string | ((result: any) => string)) {
     setBusy(kind);
@@ -156,7 +160,7 @@ function HookEditor({ hook, idea, agents, onClose, onChange }: { hook: any; idea
               <Button variant="primary" onClick={() => copy(url)}><Copy size={14} /> {t("Copier")}</Button>
             </div>
             <p className="text-caption text-muted-foreground">{t("Garde-la pour toi : qui la connaît peut faire travailler ce Pok. 30 appels par heure au plus.")}</p>
-            <Segmented size="sm" label={t("Comment s’en servir")} options={EXAMPLES} value={example} onChange={setExample} className="self-start" />
+            <Segmented size="sm" label={t("Comment s’en servir")} options={EXAMPLES} value={example} onChange={setExample} className="max-w-full self-start overflow-x-auto" />
             {example === "iphone" && (
               <ol className="flex list-decimal flex-col gap-1 pl-5 text-caption text-muted-foreground">
                 <li>{t("Dans l’app Raccourcis : ajoute « Dicter du texte », puis « Obtenir le contenu de l’URL ».")}</li>
@@ -164,9 +168,17 @@ function HookEditor({ hook, idea, agents, onClose, onChange }: { hook: any; idea
                 <li>{t("Termine par « Énoncer le texte » : ton Pok te répond à voix haute, même depuis Siri.")}</li>
               </ol>
             )}
+            {example === "share" && (
+              <ol className="flex list-decimal flex-col gap-1 pl-5 text-caption text-muted-foreground">
+                <li>{t("Copie l’adresse sur ton iPhone. Dans l’app Raccourcis, crée un raccourci, touche ⓘ et active « Afficher dans la feuille de partage ».")}</li>
+                <li>{t("Ajoute « Obtenir le contenu de l’URL » et colle l’adresse. Méthode : POST. Corps : Formulaire.")}</li>
+                <li>{t("Ajoute deux champs : un Texte nommé « texte » et un Fichier nommé « fichier ». Dans les deux, mets « Entrée de raccourci ».")}</li>
+                <li>{t("C’est prêt : Partager → ton raccourci. La réponse arrive en notification et dans la conversation.")}</li>
+              </ol>
+            )}
             {example === "app" && <p className="text-caption text-muted-foreground">{t("Choisis l’action « Webhook » (ou « HTTP »), méthode POST, et colle l’adresse. Envoie ce que tu veux, en JSON ou en formulaire : le Pok lit tout.")}</p>}
             {example === "curl" && <code className="rounded-control bg-muted p-3 font-mono text-caption [overflow-wrap:anywhere]">{`curl -d '${t("Le disque est presque plein")}' ${url}`}</code>}
-            {PRIVATE.test(location.hostname) && <p className="rounded-control bg-warning-tint px-3 py-2 text-caption text-warning">{t("Cette adresse ne marche que sur ton réseau. Pour un service sur Internet (Zapier…), ouvre Open-Pokko par une adresse publique en https.")}</p>}
+            {example !== "share" && PRIVATE.test(location.hostname) && <p className="rounded-control bg-warning-tint px-3 py-2 text-caption text-warning">{t("Cette adresse ne marche que sur ton réseau. Pour un service sur Internet (Zapier…), ouvre Open-Pokko par une adresse publique en https.")}</p>}
           </section>
         )}
         <form

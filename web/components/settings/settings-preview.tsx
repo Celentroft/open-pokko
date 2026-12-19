@@ -64,6 +64,8 @@ export function sectionSummary(id: string, data: any, version: string, push: Pus
           </span>
         ),
       };
+    case "phone":
+      return { text: push === "insecure" ? t("Il faut une adresse en https") : t("Installer l’app, partager vers un Pok") };
     case "agents":
       return {
         text: count(data.agents.length, "Aucun Pok pour l’instant", "1 Pok", "{0} Poks"),

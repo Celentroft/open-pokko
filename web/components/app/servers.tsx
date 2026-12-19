@@ -121,7 +121,7 @@ export function Servers({ onTools, onChange }: { onTools: () => void; onChange: 
   );
 }
 
-function Tailscale({ status, onStatus }: { status: any; onStatus: (status: any) => void }) {
+export function Tailscale({ status, onStatus }: { status: any; onStatus: (status: any) => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);

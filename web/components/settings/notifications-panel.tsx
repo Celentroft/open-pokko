@@ -15,7 +15,7 @@ const WHY: Partial<Record<PushState, string>> = {
   unsupported: t("Ce navigateur ne sait pas recevoir de notifications."),
 };
 
-export function NotificationsPanel() {
+export function NotificationsPanel({ onTab }: { onTab?: (id: string) => void }) {
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
   const [wanted, setWanted] = useState(false);
@@ -49,6 +49,11 @@ export function NotificationsPanel() {
           act(state === "on" ? disablePush : enablePush, t("Réglage non enregistré"));
         }}
       />
+      {["insecure", "install"].includes(state) && onTab && (
+        <SettingRow title={t("Open-Pokko sur ton téléphone")} description={t("L’adresse sécurisée, l’installation et les notifications, étape par étape.")}>
+          <Button size="sm" onClick={() => onTab("phone")}>{t("Voir comment")}</Button>
+        </SettingRow>
+      )}
       {state === "on" && (
         <SettingRow title={t("Notification d’essai")} description={t("Pour vérifier qu’elles arrivent bien.")}>
           <Button size="sm" busy={busy} onClick={() => (setWanted(true), act(() => api("push", "POST", { test: true }), t("Essai non envoyé")))}>{t("Envoyer un essai")}</Button>

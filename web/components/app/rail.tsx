@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ChevronRight, Ellipsis, House, Laptop, LogOut, Pin, Plus, Settings, Server, UsersRound } from "lucide-react";
+import { Check, ChevronRight, Ellipsis, House, Laptop, LogOut, Pin, Plus, Server, Settings, Smartphone, UsersRound } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 import { QUICK, THEME_MODES } from "@/components/app/roster";
 import { UserAvatar } from "@/components/settings/user-avatar";
@@ -147,6 +147,10 @@ export function Rail({ data, view, onGo, onSettings, settingsOpen, onTheme, onLo
               <span>{t("Réglages de l’instance")}</span>
             </button>
           )}
+          <button type="button" onClick={() => (setProfile(false), onSettings("phone"))} className={ITEM}>
+            <Smartphone size={16} strokeWidth={1.75} className="text-ink-2" />
+            <span>{t("Mettre sur mon téléphone")}</span>
+          </button>
           <button type="button" onClick={() => (setProfile(false), onSettings("general"))} className={ITEM}>
             <Settings size={16} strokeWidth={1.75} className="text-ink-2" />
             <span>{t("Réglages")}</span>

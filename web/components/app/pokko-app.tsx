@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Home, LogOut, MessagesSquare, Plus, Settings, UsersRound, WifiOff } from "lucide-react";
+import { ArrowLeft, Home, LogOut, MessagesSquare, Plus, Settings, Smartphone, UsersRound, WifiOff } from "lucide-react";
 import { AgentWorkspace } from "@/components/agents/agent-workspace";
 import { Hatch } from "@/components/agents/hatch";
 import { CommandPalette } from "@/components/app/command-palette";
@@ -14,6 +14,7 @@ import { DocumentViewer } from "@/components/app/document-viewer";
 import { GroupDialog, GroupWorkspace } from "@/components/app/group";
 import { Place, pickPok } from "@/components/app/place";
 import { QUICK, Roster, THEME_MODES } from "@/components/app/roster";
+import { ShareSheet } from "@/components/app/share-sheet";
 import { Rail } from "@/components/app/rail";
 import { Usage } from "@/components/app/usage";
 import { Workflows } from "@/components/app/workflows";
@@ -32,6 +33,7 @@ import { scheduleLabel } from "@/lib/format";
 import { disablePush, pushState } from "@/lib/push";
 import { useMedia, useShortcut } from "@/lib/hooks";
 import { groupView, isPage, joinFromHash, useRoute } from "@/lib/routes";
+import "@/lib/install"; // écoute dès le chargement la proposition d’installation de Chrome
 import { applyTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { fromServer, language, t } from "@/lib/i18n";
@@ -215,6 +217,8 @@ function useMissionAlerts(data: any) {
   useEffect(() => {
     pushState().then((s) => (pushed.current = s === "on"), () => {});
     // Un clic sur une notification ouvre la bonne conversation.
+    // Prêt avant qu'on en ait besoin : c'est lui qui reçoit ce qu'une autre app partage.
+    if (window.isSecureContext) navigator.serviceWorker?.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
     const open = (e: MessageEvent) => e.data?.go && (window.location.hash = e.data.go.replace(/^\//, ""));
     navigator.serviceWorker?.addEventListener("message", open);
     return () => navigator.serviceWorker?.removeEventListener("message", open);
@@ -250,6 +254,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   const [drafts, setDrafts] = useState(() => (typeof window === "undefined" ? {} : JSON.parse(sessionStorage.getItem("pokko-drafts") ?? "{}")));
   const [activity, setActivity] = useState({}); // agentId → thinking | working | done
   const [outbox, setOutbox] = useState(null); // message tapé à la bande, envoyé à l'ouverture du chat
+  const [incoming, setIncoming] = useState<{ agentId: string; files: File[] } | null>(null); // fichiers partagés depuis une autre app
   const [focus, setFocus] = useState<{ agentId: string; id: number } | null>(null); // message retrouvé, à montrer
   const toast = useToast();
   const confirm = useConfirm();
@@ -348,6 +353,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
       { group: t("Actions"), label: t("Nouveau Pok"), icon: Plus, run: () => setCreating(true) },
       ...(data.agents.length > 1 ? [{ group: t("Actions"), label: t("Nouveau groupe"), icon: MessagesSquare, run: () => setGrouping({}) }] : []),
       { group: t("Actions"), label: t("Réglages"), icon: Settings, run: () => openSettings("general") },
+      { group: t("Actions"), label: t("Mettre sur mon téléphone"), icon: Smartphone, run: () => openSettings("phone") },
       ...THEME_MODES.map((m) => ({ group: t("Thème"), label: t("Thème {0}", m.label.toLowerCase()), icon: m.icon, run: () => onTheme({ ...data.user.theme, mode: m.id }) })),
       { group: t("Actions"), label: t("Se déconnecter"), icon: LogOut, run: logout },
     ],
@@ -452,6 +458,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onBack={() => go("overview")}
                 initial={outbox?.agentId === agent.id ? outbox.text : null}
                 onInitialSent={() => setOutbox(null)}
+                incoming={incoming?.agentId === agent.id ? incoming.files : null}
+                onIncoming={() => setIncoming(null)}
                 focus={focus?.agentId === agent.id ? focus.id : null}
                 onFocused={() => setFocus(null)}
                 firstMessage={data.firstMessages[agent.id]}
@@ -545,6 +553,14 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
       </div>
 
       <DocumentViewer />
+      <ShareSheet
+        agents={everyone}
+        onPick={(target, shared) => {
+          if (shared.text) setDrafts((d) => ({ ...d, [target.id]: [d[target.id], shared.text].filter(Boolean).join("\n") }));
+          if (shared.files.length) setIncoming({ agentId: target.id, files: shared.files });
+          go(target.id);
+        }}
+      />
       {settings && (
         <Suspense fallback={null}>
           <SettingsDialog

@@ -260,8 +260,25 @@ test("un déclencheur : une adresse secrète met un Pok au travail", async () =>
   assert.equal(await response.text(), "Bien reçu.");
   assert.match(JSON.stringify(seen), /Disque plein/);
   assert.equal((await outside(token, "{}")).status, 202);
+  // Un raccourci iPhone partage un fichier : le Pok le lit.
+  const form = new FormData();
+  form.append("texte", "pour toi");
+  form.append("fichier", new File(["Le code est 4821"], "note.txt", { type: "text/plain" }));
+  assert.equal(await (await outside(`${token}?wait=1`, form)).text(), "Bien reçu.");
+  assert.match(JSON.stringify(seen), /pour toi.*Le code est 4821/s);
   assert.equal((await outside("faux", "")).status, 404);
   assert.equal((await fetch(`${origin}/api/hooks`)).status, 401);
+});
+
+test("téléphone : une adresse pour chacun, et le partage ouvre l'app", async () => {
+  const phone = await json("api/phone");
+  assert.equal(phone.address, "");
+  assert.equal((await fetch(`${origin}/api/phone`)).status, 401);
+  const shared = await fetch(`${origin}/share`, { method: "POST", body: new FormData(), redirect: "manual" });
+  assert.equal(shared.status, 303);
+  assert.equal(shared.headers.get("location"), "/#/share");
+  const manifest = await (await fetch(`${origin}/manifest.webmanifest`)).json();
+  assert.equal(manifest.share_target.action, "/share");
 });
 
 test("changer de mot de passe ferme les autres appareils", async () => {

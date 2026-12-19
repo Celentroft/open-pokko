@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AudioLines, BellRing, Plug, Bot, ChevronLeft, ChevronRight, CircleArrowDown, Database, LogOut, Palette, Search, Server, Settings2, Sparkles, UserRound, Users, X, Zap } from "lucide-react";
+import { AudioLines, BellRing, Plug, Bot, ChevronLeft, ChevronRight, CircleArrowDown, Database, LogOut, Palette, Search, Server, Settings2, Smartphone, Sparkles, UserRound, Users, X, Zap } from "lucide-react";
 import { AccountPanel } from "@/components/settings/account-panel";
 import { GeneralPanel } from "@/components/settings/general-panel";
 import { AgentsPanel } from "@/components/settings/agents-panel";
@@ -9,6 +9,7 @@ import { AppearancePanel } from "@/components/settings/appearance-panel";
 import { ApplicationsPanel } from "@/components/settings/applications-panel";
 import { InstancePanel } from "@/components/settings/instance-panel";
 import { NotificationsPanel } from "@/components/settings/notifications-panel";
+import { PhonePanel } from "@/components/settings/phone-panel";
 import { ProvidersPanel } from "@/components/settings/providers-panel";
 import { ShortcutsPanel } from "@/components/settings/shortcuts-panel";
 import { StoragePanel } from "@/components/settings/storage-panel";
@@ -29,6 +30,7 @@ const SECTIONS = [
   { id: "general", group: "", label: t("Général"), icon: Settings2, words: t("envoi entrée raccourci étapes outils langue"), panels: [{ id: "general", Panel: GeneralPanel }] },
   { id: "appearance", group: "", label: t("Apparence"), icon: Palette, words: t("thème sombre clair couleur accent fond charbon"), panels: [{ id: "appearance", Panel: AppearancePanel }] },
   { id: "notifications", group: "", label: t("Notifications"), icon: BellRing, words: t("alertes prévenir push"), panels: [{ id: "notifications", Panel: NotificationsPanel }] },
+  { id: "phone", group: "", label: t("Téléphone"), icon: Smartphone, words: t("iphone android mobile installer app https qr partager tailscale"), panels: [{ id: "phone", Panel: PhonePanel }] },
   { id: "account", group: t("Compte"), label: t("Profil"), icon: UserRound, words: t("nom photo mot de passe e-mail sessions badges activité tokens"), panels: [{ id: "account", Panel: AccountPanel }] },
   { id: "storage", group: t("Compte"), label: t("Données"), icon: Database, words: t("sauvegarde export copie stockage"), panels: [{ id: "storage", Panel: StoragePanel }] },
   { id: "agents", group: t("Tes Poks"), label: t("Poks"), icon: Bot, words: t("personnalité modèle outils discord telegram"), panels: [{ id: "agents", Panel: AgentsPanel }] },

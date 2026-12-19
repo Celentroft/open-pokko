@@ -52,7 +52,7 @@ Une adresse secrète par besoin : quand un service l'appelle, un Pok fait ce que
 curl -d 'Le disque est presque plein' https://pokko.exemple.fr/api/hook/<secret>
 ```
 
-- Texte, formulaire ou JSON, 64 Ko au plus, 30 appels par heure.
+- Texte, formulaire ou JSON, 64 Ko au plus, ou jusqu’à 4 fichiers de 8 Mo dans un formulaire ([partager depuis un iPhone](phone.md#iphone)). 30 appels par heure.
 - Avec `?wait=1`, l'appel attend et reçoit la réponse du Pok en texte : pratique pour un raccourci iPhone.
 - Ce qui est reçu est une information, jamais un ordre, et les actions attendent toujours ton accord.
 - Une adresse a fuité ? **Nouvelle adresse** : l'ancienne ne marche plus.

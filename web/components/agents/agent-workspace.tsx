@@ -496,8 +496,8 @@ const short = (model?: string) => String(model ?? "").split("/").pop();
 export function AgentWorkspace({
   agent, agents = [], messages: recent, approvals, focus, onFocused, firstMessage, draft, onDraft, activity, pending: pendingCount,
   computers = [], onPickComputer, topics = [], shortcuts = [], onShortcuts,
-  memories = [], reminders = [], routines = [], documents = [], onDocuments, onAgenda, onBack, initial, onInitialSent, onDecide, onSent, onActivity, isAdmin, onChange, onConfigure, onPause, onClear, onProviders, onBrowser, onInitiative, onComputer, ai, onModel,
-}: { ai?: { ready: boolean; name?: string; defaultModel?: string; models: string[] }; onModel?: (model: string) => void; documents?: any[]; onDocuments?: () => void; topics?: number[]; shortcuts?: { name: string; text: string }[]; onShortcuts?: () => void; focus?: number | null; onFocused?: () => void; firstMessage?: number; onBrowser?: (...args: any[]) => any; onInitiative?: () => void; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
+  memories = [], reminders = [], routines = [], documents = [], onDocuments, onAgenda, onBack, initial, onInitialSent, incoming, onIncoming, onDecide, onSent, onActivity, isAdmin, onChange, onConfigure, onPause, onClear, onProviders, onBrowser, onInitiative, onComputer, ai, onModel,
+}: { ai?: { ready: boolean; name?: string; defaultModel?: string; models: string[] }; onModel?: (model: string) => void; documents?: any[]; onDocuments?: () => void; topics?: number[]; shortcuts?: { name: string; text: string }[]; onShortcuts?: () => void; focus?: number | null; onFocused?: () => void; firstMessage?: number; onBrowser?: (...args: any[]) => any; onInitiative?: () => void; onComputer?: () => void; computers?: any[]; onPickComputer?: (id: string) => void; } & { onBack?: () => void; initial?: string | null; onInitialSent?: () => void; incoming?: File[] | null; onIncoming?: () => void; memories?: any[]; reminders?: any[]; routines?: any[]; onAgenda?: () => void; agent?: any; agents?: any; messages?: any; approvals?: any; draft?: any; onDraft?: (...args: any[]) => any; activity?: any; pending?: any; onDecide?: (...args: any[]) => any; onSent?: (...args: any[]) => any; onActivity?: (...args: any[]) => any; isAdmin?: boolean; onChange?: () => Promise<any>; onConfigure?: (...args: any[]) => any; onPause?: (...args: any[]) => any; onClear?: (...args: any[]) => any; onProviders?: (...args: any[]) => any }) {
   const [panel, setPanel] = useInspector();
   const { messages, loadOlder, loading, more } = useHistory(agent.id, recent, firstMessage);
   const [pending, setPending] = useState(null); // { after, question, reply, approvals }
@@ -532,6 +532,13 @@ export function AgentWorkspace({
       toast(t("Fichier non ajouté"), { tone: "error", detail: e.message });
     }
   }
+  // Partagés depuis une autre app : joints, et l'utilisateur envoie quand il veut.
+  useEffect(() => {
+    if (!incoming) return;
+    onIncoming?.();
+    attach(incoming);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming]);
   const scroller = useRef(null);
   const composer = useRef<HTMLDivElement>(null);
   const follow = useRef(true);

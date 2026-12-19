@@ -52,7 +52,7 @@ One secret address per need: when a service calls it, a Pok does what you asked 
 curl -d 'The disk is almost full' https://pokko.example.com/api/hook/<secret>
 ```
 
-- Text, form or JSON, up to 64 KB, 30 calls per hour.
+- Text, form or JSON, up to 64 KB, or up to 4 files of 8 MB in a form ([share from an iPhone](phone.md#iphone)). 30 calls per hour.
 - With `?wait=1`, the call waits and receives the Pok's answer as text: handy for an iPhone shortcut.
 - What is received is information, never an order, and actions always wait for your approval.
 - An address leaked? **New address**: the old one stops working.

@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { strToU8, zipSync } from "fflate";
 import { t, translateApproval } from "@/lib/i18n";
+import { joinShared } from "@/lib/share";
 import { inLang } from "@/lib/server/lang";
 import { sanitizeConfig } from "@/lib/agents";
 import { insertAgent } from "@/lib/server/agents";
@@ -222,6 +223,12 @@ test("notifications : seulement vers les services des navigateurs", () => {
   assert.ok(!hasDevice(mia, endpoint) && hasDevice(tom, endpoint));
   for (let i = 0; i < 15; i++) addDevice(tom, { endpoint: `${endpoint}${i}`, keys });
   assert.equal((db().prepare("SELECT COUNT(*) AS n FROM push_devices WHERE user_id = ?").get(tom) as any).n, 10);
+});
+
+test("partage : un lien donné deux fois n'est gardé qu'une fois", () => {
+  assert.equal(joinShared(["Un titre", "À lire https://a.fr/x", "https://a.fr/x"]), "Un titre\nÀ lire https://a.fr/x");
+  assert.equal(joinShared(["pareil", "pareil", ""]), "pareil");
+  assert.equal(joinShared(["", "", ""]), "");
 });
 
 test("Shop : l'exemplaire livré est intact et sert de secours", async (context) => {
