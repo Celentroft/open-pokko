@@ -22,7 +22,7 @@ const MAX_HELD = 24 * 1024 * 1024;
 
 type Signer = "official" | "admin" | null;
 type Shelf = { url: string; at: number; signer: Signer; catalog: Catalog };
-type Kept = { url: string; at: number; text: string; seen: Record<string, number> };
+type Kept = { url: string; at: number; signer: Signer; text: string; seen: Record<string, number> };
 type Memory = { url: string; shelf: Shelf | null; asked: number; tried: number; files: Map<string, Buffer> };
 const memory = (): Memory => ((globalThis as any).__pokkoAppShop ??= { url: "", shelf: null, asked: 0, tried: 0, files: new Map() });
 
@@ -109,13 +109,16 @@ async function refresh(): Promise<Shelf> {
   const text = (await download(new URL(url), MAX_CATALOG)).toString("utf8");
   const { signer, seen: who, catalog } = check(text, url);
   const now = Date.now();
+  const kept: Kept | null = getSetting("miniAppShop", null);
+  // Une copie du nôtre, à l'adresse choisie par l'admin, a pu être changée : sans signature, rien d'autre ne le dirait.
+  if (!signer && kept?.url === url && kept.signer === "official") throw new MiniAppError("Ce catalogue était signé par Open-Pokko, il ne l’est plus : refusé.", 502);
   // Une vieille version garde une signature valable : seule sa date la trahit.
-  const seen = getSetting("miniAppShop", null)?.seen ?? {};
+  const seen = kept?.seen ?? {};
   if (who && catalog.issued < (seen[who] ?? 0)) throw new MiniAppError("Ce catalogue est plus ancien que celui déjà reçu : refusé.", 502);
   if (catalog.expires < now) throw new MiniAppError("Ce catalogue est périmé : refusé. Si ça dure, vérifie la date du serveur.", 502);
   // Daté du futur, il ferait refuser tous les suivants.
   if (catalog.issued > now + DAY) throw new MiniAppError("Ce catalogue vient du futur : refusé. Vérifie la date du serveur.", 502);
-  setSetting("miniAppShop", { url, at: now, text, seen: who ? { ...seen, [who]: catalog.issued } : seen } satisfies Kept);
+  setSetting("miniAppShop", { url, at: now, signer, text, seen: who ? { ...seen, [who]: catalog.issued } : seen } satisfies Kept);
   Object.assign(m, { url, asked: now, shelf: { url, at: now, signer, catalog } });
   return m.shelf!;
 }

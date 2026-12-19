@@ -875,6 +875,7 @@ const server: Record<string, string> = {
   "Ce fichier n’est pas celui que le catalogue annonce (empreinte différente) : refusé.": "This file isn’t the one the catalogue announces (different fingerprint): refused.",
   "Le catalogue est illisible : refusé.": "The catalogue can’t be read: refused.",
   "La signature du catalogue n’est pas la bonne : refusé.": "The catalogue’s signature is wrong: refused.",
+  "Ce catalogue était signé par Open-Pokko, il ne l’est plus : refusé.": "This catalogue used to be signed by Open-Pokko, and no longer is: refused.",
   "Ce catalogue est plus ancien que celui déjà reçu : refusé.": "This catalogue is older than the one already received: refused.",
   "Ce catalogue est périmé : refusé. Si ça dure, vérifie la date du serveur.": "This catalogue has expired: refused. If this lasts, check the server’s date.",
   "Ce catalogue vient du futur : refusé. Vérifie la date du serveur.": "This catalogue comes from the future: refused. Check the server’s date.",

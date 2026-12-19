@@ -2498,6 +2498,8 @@ const en: Record<string, string> = {
   "Elle essaie d’ouvrir une autre page.": "It tries to open another page.",
   "Elle fabrique du code à partir d’un texte.": "It builds code out of text.",
   "Une partie du code est écrite pour ne pas être lue.": "Part of the code is written so that nobody can read it.",
+  "Du code est caché là où personne ne fait défiler : très loin à droite, ou après des pages vides.": "Code is hidden where nobody scrolls: far to the right, or after empty pages.",
+  "Un mot mélange deux alphabets qui se ressemblent.": "A word mixes two alphabets that look alike.",
   "Un long bloc de données illisible est caché dans le code.": "A long unreadable block of data is hidden in the code.",
   "Une partie du code est compressée : personne ne peut la relire.": "Part of the code is minified: nobody can review it.",
   "Elle parle de mot de passe, de clé ou de carte bancaire. Ne lui en donne jamais.": "It mentions a password, a key or a bank card. Never give it one.",

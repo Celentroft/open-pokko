@@ -26,6 +26,8 @@ const WHY: Record<string, string> = {
   leave: t("Elle essaie d’ouvrir une autre page."),
   code: t("Elle fabrique du code à partir d’un texte."),
   escaped: t("Une partie du code est écrite pour ne pas être lue."),
+  buried: t("Du code est caché là où personne ne fait défiler : très loin à droite, ou après des pages vides."),
+  lookalike: t("Un mot mélange deux alphabets qui se ressemblent."),
   blob: t("Un long bloc de données illisible est caché dans le code."),
   minified: t("Une partie du code est compressée : personne ne peut la relire."),
   password: t("Elle parle de mot de passe, de clé ou de carte bancaire. Ne lui en donne jamais."),

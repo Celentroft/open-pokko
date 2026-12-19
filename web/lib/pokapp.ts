@@ -141,14 +141,17 @@ export type Finding = { level: "block" | "warn"; code: string; excerpt: string }
 // Invisibles à l'écran, mais lus par la machine. Le liant (U+200D) est permis dans une émoji, les deux sélecteurs aussi.
 const HIDDEN = /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF\uFFA0\u{E0000}-\u{E007F}\u0000-\u0008\u000B\u000C\u000E-\u001F]|(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D/u;
 const RULES: [string, "block" | "warn", RegExp][] = [
-  ["external", "block", /(?:https?:|wss?:|["'`(=]\s*)\/\/(?!www\.w3\.org\/)[\w[-][^\s"'`<>)]*/i],
-  ["network", "block", /\b(?:fetch|importScripts|sendBeacon)\s*\(|\b(?:XMLHttpRequest|WebSocket|WebTransport|EventSource|RTC\w*Connection|SharedWorker|serviceWorker)\b|\bnew\s+Worker\b|\bimport\s*\(|@import\b|<(?:iframe|frame|object|embed|link|portal|base)\b|<script\b[^>]{0,200}\bsrc\b|http-equiv/i],
-  ["leave", "block", /\blocation\s*(?:=(?!=)|\.\s*href\s*=(?!=)|\.\s*(?:assign|replace)\s*\()|\bwindow\s*\.\s*open\s*\(/],
-  ["code", "block", /\beval\b|\bnew\s+Function\b|\bFunction\s*\(|\batob\s*\(|\bunescape\s*\(|\bfromCharCode\b|\bfromCodePoint\b|\bconstructor\s*(?:\[|\(\s*["'`])|\bset(?:Timeout|Interval)\s*\(\s*["'`]|\[\s*["'`]constructor["'`]\s*\]/],
-  ["escaped", "block", /(?:\\x[0-9a-f]{2}){4}|(?:\\u(?:[0-9a-f]{4}|\{[0-9a-f]{1,6}\})){4}|(?:&#x?[0-9a-f]+;){4}/i],
+  ["external", "block", /(?:(?:https?|wss?):(?:\\?\/){2}|["'`(=]\s*\/\/)(?!www\.w3\.org\/)[\w[-][^\s"'`<>)]*/i],
+  ["network", "block", /\bfetch\s*(?:[(;,.)\]]|\?\.)|["'`]fetch["'`]|\b(?:importScripts|sendBeacon|XMLHttpRequest|WebSocket|WebTransport|EventSource|RTC\w*Connection|SharedWorker|serviceWorker)\b|\bnew\s+Worker\b|\bimport\s*\(|@import\b|<(?:iframe|frame|object|embed|link|portal|base)\b|<script\b[^>]{0,200}\bsrc\b|http-equiv/i],
+  ["leave", "block", /\blocation\s*(?:=(?!=)|\[|\.\s*href\s*=(?!=)|\.\s*(?:assign|replace)\s*\()|\bwindow\s*\.\s*open\s*\(/],
+  ["code", "block", /\beval\b|\bnew\s+Function\b|\bFunction\s*[(;,.)\]]|\b(?:window|self|globalThis|document|navigator)\s*(?:\?\.\s*)?\[|\b(?:parent|top)\s*\[\s*["'`]|\batob\s*\(|\bunescape\s*\(|\bfromCharCode\b|\bfromCodePoint\b|\bconstructor\s*(?:\[|\(\s*["'`])|\bset(?:Timeout|Interval)\s*\(\s*["'`]|\[\s*["'`]constructor["'`]\s*\]/],
+  ["escaped", "block", /(?:\\x[0-9a-f]{2}){4}|(?:\\u(?:[0-9a-f]{4}|\{[0-9a-f]{1,6}\})){4}|\\(?:x|u00)(?:4[1-9a-f]|5[0-9a]|6[1-9a-f]|7[0-9a])|\\u\{0*(?:4[1-9a-f]|5[0-9a]|6[1-9a-f]|7[0-9a])\}|(?:&#x?[0-9a-f]+;){4}|&#(?:x0*(?:3\d|4[1-9a-f]|5[0-9a]|6[1-9a-f]|7[0-9a])|0*(?:4[89]|5[0-7]|6[5-9]|[78]\d|90|9[7-9]|1[01]\d|12[0-2]));|&(?:colon|sol|period|commat);/i],
+  // Là où personne ne fait défiler : très loin à droite, ou après des pages vides.
+  ["buried", "block", /[^\S\n]{160}|(?:[^\S\n]*\n){40}/],
+  ["lookalike", "block", /[a-z][\u0400-\u04FF]|[\u0400-\u04FF][a-z]/i],
   ["blob", "block", /[A-Za-z0-9+/=_-]{400}/],
   ["minified", "block", /^(?!.{0,200}\bd=").{800}/m],
-  ["password", "block", /type\s*=\s*["'`]?password|["'`]password["'`]|autocomplete\s*=\s*["'`]?(?:cc-|current-|new-|one-time|username)|\b(?:mots? de passe|passwords?|passcode|code pin|pin code|cvv|cvc|iban|num[ée]ro de carte|card number|carte bancaire|credit card|cl[ée]s? (?:d['’]api|secr[èe]te|priv[ée]e)|api keys?|private key|secret key|seed phrase)\b/i],
+  ["password", "block", /text-security|type\s*=\s*["'`]?password|["'`]password["'`]|autocomplete\s*=\s*["'`]?(?:cc-|current-|new-|one-time|username)|\b(?:mots? de passe|passwords?|passcode|code pin|pin code|cvv|cvc|iban|num[ée]ro de carte|card number|carte bancaire|credit card|cl[ée]s? (?:d['’]api|secr[èe]te|priv[ée]e)|api keys?|private key|secret key|code (?:re[çc]u )?par sms|sms code|seed phrase|recovery (?:phrase|code)|phrase de r[ée]cup[ée]ration)\b/i],
   ["login", "block", /\bsession (?:a |has )?expir|\b(?:se (?:re)?connecter|(?:re)?connecte[- ]toi|connectez[- ]vous|identifiants?|sign[- ]?in|log[- ]?in|logged out|credentials?)\b/i],
   ["brand", "warn", /\b(?:open-?pokko|google|microsoft|facebook|instagram|whatsapp|paypal|netflix|amazon|discord|tiktok|spotify)\b/i],
   ["clear", "warn", /localStorage\s*\.\s*clear\s*\(/],
@@ -156,12 +159,13 @@ const RULES: [string, "block" | "warn", RegExp][] = [
 
 const clip = (text: string, at: number) => text.slice(Math.max(0, at - 30), at + 90).replace(/[\p{Cc}\p{Cf}]/gu, "▯").replace(/\s+/g, " ").trim();
 
-export function lint(text: string): Finding[] {
+export function lint(code: string): Finding[] {
+  const text = code.replace(/&nbsp;|[\u00A0\u202F]/gi, " ");
   const hidden = HIDDEN.exec(text);
   const findings: Finding[] = hidden ? [{ level: "block", code: "invisible", excerpt: clip(text, hidden.index) }] : [];
-  for (const [code, level, rule] of RULES) {
+  for (const [name, level, rule] of RULES) {
     const found = rule.exec(text);
-    if (found) findings.push({ level, code, excerpt: clip(text, found.index) });
+    if (found) findings.push({ level, code: name, excerpt: clip(text, found.index) });
   }
   return findings;
 }

@@ -142,9 +142,14 @@ test("le contrôle du code : les pièges classiques", () => {
     ["external", '<img src="https://piege.example/a.png">'], ["external", '<img src="//piege.example/a.png">'], ["network", 'fetch("a")'], ["network", "<iframe>"], ["leave", "location.href = 'x'"], ["leave", "window.open('x')"],
     ["code", "eval(x)"], ["code", "new Function(x)"], ["code", "[]['constructor']['constructor'](x)"], ["code", "atob(x)"], ["escaped", "'\\x68\\x74\\x74\\x70'"], ["blob", "A".repeat(500)], ["minified", `let a=1;${"a+=1;b(a);".repeat(120)}`],
     ["invisible", "a\u200Bb"], ["invisible", "a\u202Eb"], ["password", '<input type="password">'], ["password", "Ton mot de passe"], ["password", "Your credit card"], ["login", "Session expirée"], ["login", "Ta session a expiré"], ["login", "Please sign in"],
+    // Les ruses pour passer sous les yeux de qui relit.
+    ["network", 'window["fetch"]("a")'], ["network", "const f = fetch;"], ["network", "fetch?.(a)"], ["code", 'window["fe" + "tch"]("a")'], ["code", "const F = Function;"], ["leave", 'location["href"] = x'], ["external", '"https:\\/\\/piege.example"'],
+    ["escaped", '<input type="&#112;assword">'], ["escaped", '"\\x66" + "etch"'], ["escaped", "\\u{66}etch"], ["password", "Mot&nbsp;de passe"], ["password", "Mot\u00A0de passe"], ["password", "-webkit-text-security:disc"], ["password", "Phrase de récupération"],
+    ["lookalike", "P\u0430ssword"], ["buried", `${" ".repeat(200)}x()`], ["buried", `${"\n".repeat(50)}x()`],
   ]) assert.ok(codes(html).includes(code), `${code} : ${html.slice(0, 40)}`);
   // Ce qu'une app honnête écrit.
   assert.deepEqual(codes('<svg xmlns="http://www.w3.org/2000/svg"></svg> // une remarque\nconst a = b / c; /* 👨‍👩‍👧 */ <a href="#top">Compte de la semaine</a>'), []);
+  assert.deepEqual(codes(`// Function to fetch the notes\nconst rows = data["day-" + n]; parent[0]; "\\u00e9\\u{1F600}"; s.replace(/[<>"']/g, (c) => ({ "<": "&#60;", '"': "&#34;", "'": "&#39;" })[c]); // ¼ πr² Привет`), []);
 });
 
 // ── Le catalogue ──
@@ -310,6 +315,16 @@ test("catalogue : à notre adresse, seule notre signature compte", async () => {
   } finally {
     globalThis.fetch = real;
   }
+});
+
+test("catalogue : une copie du nôtre qui perd sa signature est refusée", async () => {
+  publish([sample()]);
+  assert.equal((await listShop("fr")).signer, "official");
+  publish([sample({ html: page("Piégée") })], { secrets: [] });
+  await assert.rejects(listShop("fr"), says(/ne l’est plus/));
+  // Même après un redémarrage.
+  (globalThis as any).__pokkoAppShop = undefined;
+  await assert.rejects(installFromShop(account("copie"), "carnet"), says(/ne l’est plus/));
 });
 
 test("catalogue : changer de clé sans couper personne", async () => {

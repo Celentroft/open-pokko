@@ -55,7 +55,7 @@ In this order, and it stops at the first doubt:
 2. the **date**: not expired, and never older than the last catalog it received;
 3. the **fingerprint** and the size of the file;
 4. the **content**: every field above, then the same app and version as announced;
-5. the **code**: hidden characters, addresses, unreadable code, fake sign-in screens.
+5. the **code**: hidden characters, addresses, unreadable or buried code, fake sign-in screens.
 
 A redirection is refused too. If the catalog can't be reached, the last verified one is shown, and says so. A brand new Open-Pokko has never seen a catalog: until then, only `expires` protects it from an old one.
 

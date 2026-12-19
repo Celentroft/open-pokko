@@ -55,7 +55,7 @@ Dans cet ordre, et il s’arrête au premier doute :
 2. la **date** : pas périmé, et jamais plus ancien que le dernier catalogue reçu ;
 3. l’**empreinte** et la taille du fichier ;
 4. le **contenu** : tous les champs ci-dessus, puis la même app et la même version qu’annoncé ;
-5. le **code** : caractères cachés, adresses, code illisible, faux écrans de connexion.
+5. le **code** : caractères cachés, adresses, code illisible ou enfoui, faux écrans de connexion.
 
 Une redirection est refusée aussi. Si le catalogue est injoignable, le dernier vérifié s’affiche, et le dit. Un Open-Pokko tout neuf n’a encore vu aucun catalogue : d’ici là, seul `expires` le protège d’un ancien.
 
