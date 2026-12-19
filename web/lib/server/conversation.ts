@@ -463,7 +463,7 @@ export async function startConversation({ user, row, text: order, received = "",
           emit({ type: "tool_start", id: call.id, name: call.name });
           // progress : un outil long (discussion entre Poks) s'affiche au fur et à mesure.
           const progress = (view) => emit({ type: "tool_progress", id: call.id, view });
-          const done: any = await runTool(call, { user, row, config, via, signal, progress, ...extra });
+          const done: any = await runTool(call, { user, row, config, via, signal, progress, ...extra, asked: !!forced && undo });
           shown &&= !!done.last;
           reply.tools.push(done.view);
           if (call.name.startsWith("computer_web_") || call.name.startsWith("outil_") || call.name === "connector_connect") {

@@ -211,8 +211,8 @@ export const TOOLS: Record<string, any> = {
 
 // Ce que le navigateur reçoit d'une demande de validation.
 export function publicApproval(row) {
-  const { title, details, action, input } = JSON.parse(row.args);
-  return { id: row.id, tool: row.tool, agentId: row.agent_id, title, details, action, input: input ?? {}, status: row.status, result: row.result, createdAt: row.created_at };
+  const { title, details, action, input, trial } = JSON.parse(row.args);
+  return { ...(trial ? { trial } : {}), id: row.id, tool: row.tool, agentId: row.agent_id, title, details, action, input: input ?? {}, status: row.status, result: row.result, createdAt: row.created_at };
 }
 
 // Invité (membre d'une équipe sur le site, ou sur Discord toute personne qui n'est pas le propriétaire
@@ -250,6 +250,7 @@ export async function runTool(call, context) {
     view: { ...base, ok: false, lines: [message], ms: Date.now() - started },
     result: JSON.stringify({ error: message }),
   });
+  const note = (text: string, undo: any[]) => recordDeed({ userId: context.user.id, agentId: context.row.id, tool: call.name, label: base.label, text, undo });
   if (!tool) return failed("Outil inconnu.");
   if (cautious && CAUTIOUS_BLOCKED.has(call.name)) return failed("Ce Pok est en mode prudent : il n'a pas accès à cet outil.");
   // Vérifié ici aussi : le modèle peut appeler un outil qu'on ne lui a pas proposé.
@@ -286,11 +287,14 @@ export async function runTool(call, context) {
     // `image` : une capture d'écran que le modèle doit voir.
     // `last` : l'affichage est la réponse, le Pok ne parle pas après (« check mes mails »).
     // `undo` : comment revenir en arrière. L'action s'écrit alors dans le journal (deeds.ts).
-    const { data, lines, view, image, last, undo } = await tool.run(args, context);
+    // `did` : ce qui a été fait, quand la première ligne ne le dit pas (la sortie d'une commande).
+    const { data, lines, view, image, last, undo, did } = await tool.run(args, context);
     const more = lines?.length > 1 ? ` (+${lines.length - 1})` : "";
-    const deed = undo?.length ? { deed: recordDeed({ userId: context.user.id, agentId: context.row.id, tool: call.name, label: base.label, text: `${lines[0]}${more}`, undo }) } : {};
+    const deed = undo?.length ? { deed: note(did ?? `${lines[0]}${more}`, undo) } : {};
     return { view: { ...base, ...view, ...deed, ok: true, lines, ms: Date.now() - started }, result: JSON.stringify(data), image, last: !!last };
   } catch (error) {
-    return failed(error.message);
+    const { view, result } = failed(error.message);
+    // Arrêtée en route, elle a pu changer des fichiers.
+    return { view: { ...view, ...(error.undo ? { deed: note(error.did, error.undo) } : {}) }, result };
   }
 }

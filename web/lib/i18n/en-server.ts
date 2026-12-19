@@ -957,6 +957,27 @@ const server: Record<string, string> = {
   "Rien n'a changé.": "Nothing changed.",
   "Plus de la moitié du code a disparu : garde tout ce qui existait.": "More than half of the code is gone: keep everything that existed.",
   "La clé localStorage « {0} » a disparu, et elle contient les données de la personne : garde-la.": "The localStorage key “{0}” is gone, and it holds the person's data: keep it.",
+  "Essai": "Trial",
+  "Supprime 1 fichier : {0}": "Deletes 1 file: {0}",
+  "Déplace 1 élément : {0}": "Moves 1 item: {0}",
+  "Modifie 1 fichier : {0}": "Changes 1 file: {0}",
+  "Crée 1 fichier : {0}": "Creates 1 file: {0}",
+  "Supprime {0} fichiers : {1}": "Deletes {0} files: {1}",
+  "Déplace {0} éléments : {1}": "Moves {0} items: {1}",
+  "Modifie {0} fichiers : {1}": "Changes {0} files: {1}",
+  "Crée {0} fichiers : {1}": "Creates {0} files: {1}",
+  "L’essai n’a pas pu tout voir : pour de vrai, elle peut en faire plus.": "The trial couldn’t see everything: for real, it can do more.",
+  "Touche aussi à un endroit que l’essai ne voit pas : {0}": "Also touches a place the trial can’t see: {0}",
+  "Fichiers : {0}": "Files: {0}",
+  "Ne défait que les fichiers vus pendant l’essai : il y a peut-être eu autre chose.": "Only undoes the files seen during the trial: there may have been something else.",
+  "Modifié depuis, donc laissé tel quel : {0}": "Changed since then, so left as is: {0}",
+  "Cet ordinateur n'est plus relié à Open-Pokko.": "This computer is no longer connected to Open-Pokko.",
+  "Pokko Nest est en mode Plan : rien ne change sur cet ordinateur. Défais-le depuis Pokko Nest, ou change de mode.": "Pokko Nest is in Plan mode: nothing changes on this computer. Undo it from Pokko Nest, or change the mode.",
+  "Pokko Nest n'a plus de quoi défaire ça : c'est gardé 7 jours.": "Pokko Nest can no longer undo this: it is kept for 7 days.",
+  "Tout a changé depuis : je n'ai touché à rien.": "Everything changed since then: nothing was touched.",
+  "Défaire cette action": "Undo this action",
+  "Défaire": "Undo",
+  "Action": "Action",
 };
 
 // « Tous les jours sauf le lundi à 08:00 », « Chaque lundi, jeudi à 08:00 » (describe, lib/server/missions.ts).
@@ -976,5 +997,19 @@ function days() {
   }
   return out;
 }
+
+// « Fichiers : 2 supprimés, 7 déplacés » (didText, lib/trial.ts).
+function did() {
+  const words = { supprimé: "deleted", déplacé: "moved", modifié: "changed", créé: "created" };
+  const all = Object.keys(words);
+  const out: Record<string, string> = {};
+  // Chaque mot : absent, au singulier ou au pluriel.
+  for (let n = 1; n < 3 ** all.length; n++) {
+    const some = all.map((w, i) => [w, Math.floor(n / 3 ** i) % 3] as const).filter(([, k]) => k);
+    out[some.map(([w, k], i) => `{${i}} ${w}${k === 2 ? "s" : ""}`).join(", ")] = some.map(([w], i) => `{${i}} ${words[w]}`).join(", ");
+  }
+  return out;
+}
+Object.assign(server, did());
 
 export default server;

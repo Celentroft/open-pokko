@@ -48,6 +48,14 @@ Même avec un modèle qui ne lit pas les images, le Pok se sert du bureau de son
 
 La page **Ordinateurs** permet de voir l'écran et, si tu l'actives dans l'application, de taper des commandes à distance.
 
+### Savoir avant, défaire après
+
+Quand une commande demande ton accord, Pokko Nest (sur Linux, avec bubblewrap 0.11 ou plus) l'essaie d'abord à l'écart de tes fichiers. La carte dit alors ce qu'elle supprimerait, déplacerait, modifierait ou créerait, et si tu pourras le défaire. Ce n'est pas une promesse : pour de vrai, la commande a Internet, et peut en faire plus.
+
+Ensuite, **Défaire** remet tes fichiers comme avant, pendant 7 jours : sous la réponse, dans le **Journal**, ou en disant « annule ça ». Ceux que tu as modifiés depuis restent tels quels, et il te dit lesquels. Un mail parti ou un paquet installé ne revient pas.
+
+Toi seul vois l'essai : le modèle n'en reçoit jamais les noms de fichiers. Un Pok qui veut défaire quelque chose de lui-même te demande ton accord, sauf en *Sans limite*.
+
 ### Navigateur
 
 L'interrupteur **Navigateur** de Pokko Nest ouvre une fenêtre Chrome (ou Chromium, Brave, Edge) que tes Poks pilotent sous tes yeux. Ils lisent la page en texte, avec les boutons numérotés : n'importe quel modèle qui gère les outils suffit.

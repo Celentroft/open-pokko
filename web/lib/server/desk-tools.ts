@@ -1,5 +1,6 @@
 import { saveShot } from "./browser";
 import { computersOf, cursorAfter, perform, pick, settings, showCursor, supports } from "./computer";
+import { keptFiles } from "./deeds";
 import { send } from "./devices";
 import { findFile, saveFiles } from "./files";
 import { ELEMENT } from "./web-memory";
@@ -92,8 +93,8 @@ const tool = ({ go, ask, ...definition }: any) => ({
           return card(context, args, computer, title, [...details, ...(args.page ? [["Page", String(args.page).slice(0, 200)]] : []), ...(args.element ? [["Élément", String(args.element).slice(0, 200)]] : [])] as [string, string][]);
         },
         async execute(args: any, context: any) {
-          const { lines, data } = await go(args, context, true);
-          return { text: lines[0], data };
+          const { lines, data, undo, did } = await go(args, context, true);
+          return { text: lines[0], data, undo, did };
         },
       }
     : {}),
@@ -204,7 +205,7 @@ export const SCREEN_TOOLS: Record<string, any> = {
       const { file, path } = await conversationFile(args, context);
       const bytes = file.data ? Buffer.from(file.data) : Buffer.from(String(file.text ?? ""), "utf8");
       const { result, computer } = await job(context, "file_put", { path, base64: bytes.toString("base64") }, args.computer, 120_000, approved);
-      return { data: { status: "sent", path: result.path, next: `Le fichier est sur ${computer.name} : ${result.path}. Pour le joindre dans un site : computer_web_upload avec ce chemin.` }, lines: [String(result.path)] };
+      return { data: { status: "sent", path: result.path, next: `Le fichier est sur ${computer.name} : ${result.path}. Pour le joindre dans un site : computer_web_upload avec ce chemin.` }, lines: [String(result.path)], ...(computer.burrow ? {} : keptFiles(computer.id, result.undo)), did: String(result.path) };
     },
     async ask(args: any, context: any) {
       const { path } = await conversationFile(args, context);

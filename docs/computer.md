@@ -48,6 +48,14 @@ Even with a model that can't read images, the Pok uses its burrow's desktop: it 
 
 The **Computers** page lets you see the screen and, if you turn it on in the application, type commands remotely.
 
+### Knowing before, undoing after
+
+When a command needs your approval, Pokko Nest (on Linux, with bubblewrap 0.11 or later) first tries it away from your files. The card then says what it would delete, move, change or create, and whether you'll be able to undo it. It isn't a promise: for real, the command finds the Internet, and can do more.
+
+Afterwards, **Undo** puts your files back as before, for 7 days: under the answer, in the **Journal**, or by saying “undo that”. Files you changed since then are left alone, and named. An email that left or an installed package doesn't come back.
+
+Only you see the trial: the model never gets the names of your files from it. A Pok that wants to undo something by itself needs your approval, except in *No limits*.
+
 ### Browser
 
 The **Browser** switch in Pokko Nest opens a Chrome window (or Chromium, Brave, Edge) that your Poks drive while you watch. They read the page as text, with numbered buttons: any model that supports tools will do.

@@ -430,8 +430,10 @@ export const AgentMessage = memo(function AgentMessage({ agent, agents = [], mes
   const deeds = useDeeds();
   const events = [
     ...tools.map((tool) => [tool, eventOf(tool)]).filter(([, e]) => e).map(([tool, [label, detail]]) => ({ label, detail, deed: deeds.find((d) => d.id === tool.deed) })),
-    // Ce que tu as validé et qui se défait (une mission, une réunion…).
-    ...deeds.filter((d) => d.approvalId && message.approvals?.includes(d.approvalId) && (d.undoable || d.undone)).map((deed) => ({ label: t("C’est fait"), detail: fromServer(deed.text), deed })),
+    // Ce que tu as validé et qui se défait (une mission, une réunion…), et ce qu'il a changé sur ton PC sans avoir à demander.
+    ...deeds
+      .filter((d) => (d.undoable || d.undone) && ((d.approvalId && message.approvals?.includes(d.approvalId)) || (d.files && tools.some((t) => t.deed === d.id))))
+      .map((deed) => ({ label: t("C’est fait"), detail: fromServer(deed.text), deed })),
   ];
   const people = useMemo(() => [agent, ...agents.filter((a) => a.id !== agent.id)], [agent, agents]);
   const titles = useMemo(() => titlesOf(message.tools ?? []), [message.tools]);
@@ -448,7 +450,9 @@ export const AgentMessage = memo(function AgentMessage({ agent, agents = [], mes
       {tools.filter((t) => t.discussion).map((t, i) => <Discussion key={i} discussion={t.discussion} agents={people} self={agent} />)}
       {events.map(({ label, detail, deed }, i) => (
         <Separator key={i} className="w-full">
-          {label} <CalendarClock size={13} aria-hidden /> <span className={cn("font-medium text-foreground", deed?.undone && "text-ink-3 line-through")}>{detail}</span> {!streaming && <UndoButton deed={deed} className="ml-1" />}
+          {label} {deed?.files ? <Laptop size={13} aria-hidden /> : <CalendarClock size={13} aria-hidden />} <span className={cn("font-medium text-foreground", deed?.undone && "text-ink-3 line-through")}>{detail}</span> {!streaming && <UndoButton deed={deed} className="ml-1" />}
+          {/* Ce qui ne revient pas, ou ce qui a été laissé tel quel. */}
+          {!streaming && deed?.note && <span className="basis-full text-micro [overflow-wrap:anywhere]">{fromServer(deed.note)}</span>}
         </Separator>
       ))}
       {tools.filter((t) => t.search).map((t, i) => <SearchCard key={`s${i}`} search={t.search} read={new Set(tools.filter((u) => u.page).map((u) => u.page.url))} />)}

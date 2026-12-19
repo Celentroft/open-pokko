@@ -11,7 +11,7 @@ import { fromServer, t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 // Ce que les Poks ont fait ces 7 derniers jours (lib/server/deeds.ts), et de quoi le défaire.
-export type Deed = { id: number; agentId: string; label: string; text: string; approvalId: string | null; time: number; undoable: boolean; undone: boolean };
+export type Deed = { id: number; agentId: string; label: string; text: string; approvalId: string | null; time: number; undoable: boolean; undone: boolean; note: string | null; files: boolean };
 export const DeedsContext = createContext<{ deeds: Deed[]; changed: () => Promise<void> }>({ deeds: [], changed: async () => {} });
 export const useDeeds = () => useContext(DeedsContext).deeds;
 
@@ -20,12 +20,13 @@ export function UndoButton({ deed, className }: { deed?: Deed; className?: strin
   const { changed } = useContext(DeedsContext);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  if (deed?.undone) return <span className={cn("text-caption text-ink-3", className)}>{t("Défait")}</span>;
+  if (deed?.undone) return <span className={cn("text-caption text-ink-3", className)}>{deed.note ? t("Défait en partie") : t("Défait")}</span>;
   if (!deed?.undoable) return null;
   async function undo() {
     setBusy(true);
     try {
-      await api(`deeds/${deed.id}`, "POST");
+      const { note } = await api(`deeds/${deed.id}`, "POST");
+      if (note) toast(t("Défait en partie"), { tone: "info", detail: fromServer(note), duration: 8000 });
     } catch (e) {
       toast(t("Impossible de défaire"), { tone: "error", detail: e.message });
     }
@@ -57,6 +58,7 @@ export function Journal({ agents, onOpen }: { agents: any[]; onOpen: (id: string
                 <span className="ml-auto shrink-0 text-micro tabular-nums text-ink-3">{dayLabel(d.time) === t("Aujourd’hui") ? clock(d.time) : dayLabel(d.time)}</span>
               </span>
               <span className={cn("mt-0.5 line-clamp-2 text-caption text-muted-foreground", d.undone && "text-ink-3 line-through")}>{fromServer(d.text)}</span>
+              {d.note && <span className="mt-0.5 block text-micro text-ink-3 [overflow-wrap:anywhere]">{fromServer(d.note)}</span>}
             </span>
             {d.undoable || d.undone ? <UndoButton deed={d} /> : <Tip label={t("Cette action ne se défait pas d’ici")}><span tabIndex={0} className="shrink-0 rounded-chip text-caption text-ink-3">{t("Définitif")}</span></Tip>}
           </li>

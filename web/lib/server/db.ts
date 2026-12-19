@@ -315,6 +315,8 @@ function migrate(db) {
   }
   // Missions en équipe : la chaîne de Poks, dans l'ordre (vide : le Pok seul).
   if (!db.prepare("PRAGMA table_info(missions)").all().some((c) => c.name === "steps")) db.exec("ALTER TABLE missions ADD COLUMN steps TEXT");
+  // Journal : ce qu'il faut savoir d'une action faite sur le PC (défaite en partie, fichiers laissés tels quels).
+  if (!db.prepare("PRAGMA table_info(deeds)").all().some((c) => c.name === "note")) db.exec("ALTER TABLE deeds ADD COLUMN note TEXT");
   const columns = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
   if (!columns.includes("role")) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
   if (!columns.includes("theme")) db.exec("ALTER TABLE users ADD COLUMN theme TEXT");

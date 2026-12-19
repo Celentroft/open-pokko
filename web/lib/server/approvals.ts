@@ -75,6 +75,11 @@ export async function decideApproval(user, id, approve, edits?) {
   if (!approve) return;
 
   const finish = (status, result) => db().prepare("UPDATE approvals SET status = ?, result = ? WHERE id = ?").run(status, result, approval.id);
+  // Ce que tu as validé et qui est fait entre au journal. Se connecter soi-même n'est pas une action du Pok, défaire non plus.
+  const note = ({ did, undo }: any) => {
+    if (["computer_web_help", "undo_last"].includes(approval.tool) || !findAgent(user.id, row.id)) return;
+    recordDeed({ userId: user.id, agentId: row.id, tool: approval.tool, label: tool.label, text: did ?? prepared.title, undo, approvalId: approval.id });
+  };
   const act = async () => {
     try {
       if (!row) throw new Error("Pok introuvable.");
@@ -82,11 +87,12 @@ export async function decideApproval(user, id, approve, edits?) {
       const done = await tool.execute(prepared.args, { user, row, progress: (view) => followers.get(approval.id)?.(view) });
       const shaped = !!done && typeof done === "object" && "text" in done;
       const detailed = shaped && "data" in done;
-      // Ce que tu as validé et qui est fait entre au journal. Se connecter soi-même n'est pas une action du Pok.
-      if (approval.tool !== "computer_web_help" && findAgent(user.id, row.id)) recordDeed({ userId: user.id, agentId: row.id, tool: approval.tool, label: tool.label, text: prepared.title, undo: shaped ? done.undo : undefined, approvalId: approval.id });
+      note(shaped ? done : {});
       if (detailed && waiting().has(approval.id)) waiting().set(approval.id, done.data);
       finish("approved", String((shaped ? done.text : done) ?? ""));
     } catch (error) {
+      // Une commande arrêtée en route a pu changer des fichiers : c'est là qu'on veut revenir en arrière.
+      if (error.undo) note(error);
       finish("failed", error.message);
     }
   };

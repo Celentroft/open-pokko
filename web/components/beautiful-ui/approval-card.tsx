@@ -6,6 +6,7 @@ import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { tint } from "@/components/agents/result-cards";
 import { SiteMark } from "@/components/agents/web-cards";
 import { bodyOf } from "@/lib/avatar";
+import { TrialView } from "./trial-view";
 import { Button } from "@/components/ui/button";
 import { clock } from "@/lib/format";
 import { language, t, translateApproval } from "@/lib/i18n";
@@ -48,6 +49,8 @@ function preview(raw: any, details: [string, any][]) {
     return input[key];
   };
   const connector = raw.tool?.includes("__");
+  // L'essai a son dessin : sa phrase est pour Discord et les autres.
+  if (raw.trial) (raw.details ?? []).forEach(([name], i) => name === "Essai" && left.delete(i));
   const rest = () => [...left].map((i): [string, any] => [connector ? plain(details[i][0]) : details[i][0], details[i][1]]);
   if (has("to", "subject")) return { kind: "mail", to: take("to"), subject: take("subject"), text: take("body"), rest: rest() };
   if (has("command")) return { kind: "command", text: take("command"), rest: rest() };
@@ -154,6 +157,7 @@ function Preview({ raw, details, agent }: { raw: any; details: [string, any][]; 
           </div>
         </div>
       )}
+      {raw.trial && <TrialView trial={raw.trial} />}
       {!!p.rest.length && <Rows rows={p.rest} />}
     </div>
   );
@@ -176,7 +180,7 @@ export function ApprovalCard({ approval: raw, agent, onDecide, onOpen }: { appro
   // Le Pok ne demande pas une permission mais un coup de main (captcha, mot de passe).
   const help = approval.tool === "computer_web_help";
   // Ce qui ne se rattrape pas a un bouton rouge.
-  const danger = raw.action === "Supprimer" || /(^|_)(delete|remove|trash)(_|$)/.test(raw.tool ?? "");
+  const danger = raw.action === "Supprimer" || /(^|_)(delete|remove|trash)(_|$)/.test(raw.tool ?? "") || raw.trial?.deleted.count > 0;
 
   async function decide(approve) {
     setBusy(approve ? "approve" : "reject");
