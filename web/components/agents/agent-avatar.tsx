@@ -1,7 +1,8 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { bodyOf, eyeMarkup, faceTransform, mouthMarkup, shadeLayer } from "@/lib/avatar";
+import { lookAround } from "@/lib/gaze";
 import { TONE_DOT } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
@@ -25,9 +26,13 @@ export function AgentAvatar({ agent, size = 40, mood, tone, className }: { agent
   const body = bodyOf(agent.shape);
   const face = eyeMarkup(agent.eyes, state) + (state === "offline" || state === "blocked" ? "" : mouthMarkup(agent.mouth));
 
+  const drawing = useRef<SVGSVGElement>(null);
+  useEffect(() => (state === "available" ? lookAround(drawing.current!, delay) : undefined), [state, delay]);
+
   return (
     <span className={cn("pok-avatar relative inline-grid shrink-0", className)} style={{ width: size, height: size }}>
       <svg
+        ref={drawing}
         aria-hidden
         width={size}
         height={size}

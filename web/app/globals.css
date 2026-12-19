@@ -393,6 +393,8 @@ input[type="range"].range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 
   .pok-avatar:hover { animation: pok-turn 760ms var(--ease-out); }
   .pok-eye { animation: pok-eye-blink 5.5s infinite; animation-delay: var(--pok-delay, 0s); }
   .pok-gaze-idle { animation: pok-gaze-idle 9s ease-in-out infinite; animation-delay: var(--pok-delay, 0s); }
+  /* Dans l'app, lib/gaze.ts fait les mêmes mouvements pour bien moins de travail. */
+  [data-live] .pok-eye, [data-live] .pok-gaze-idle { animation: none; }
   .pok-gaze-think { animation: pok-gaze-think 2.4s ease-in-out infinite; }
   .pok-gaze-scan { animation: pok-gaze-scan 1.1s ease-in-out infinite; }
   .pok-gaze-wait .pok-lids { animation: pok-gaze-wait 3.2s ease-in-out infinite; }
