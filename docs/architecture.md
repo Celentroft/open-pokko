@@ -47,6 +47,7 @@ web/
 │       ├── tools.ts       agent tools and approvals
 │       ├── crew-tools.ts  tools to create, change, delete a Pok
 │       ├── handy-tools.ts list, files, charts, maths, weather, currency, feeds
+│       ├── mini-apps.ts   pages you keep: versions, data, rewriting by a model
 │       ├── documents.ts   documents given to Poks: splitting, FTS5 search, sources
 │       ├── push.ts        notifications on devices (Web Push, push_devices table)
 │       ├── backup.ts      one copy of the database a day (data/backups, 7 kept)
@@ -81,6 +82,17 @@ The French text is the key: `t("Enregistrer")` gives “Save” when the English
 server writes its sentences in French; the app translates them when showing them (`fromServer`), and bots and
 notifications translate them when sending (`say`, in `lang.ts`). What a person or a Pok wrote is never
 translated.
+
+## Pages written by a Pok
+
+Their code is hostile (a Pok may have read a booby-trapped website), and it never runs at our address. `public/mini-app.html` is an
+empty page, with its own headers (`next.config.mjs`), loaded in a `sandbox="allow-scripts"` frame. `cage.tsx` sends it the code
+and the data by `postMessage`; it sets its locks, then rewrites itself with the app. In return, the app can only send what
+it writes to `localStorage`: `AppData` (`lib/mini-apps.ts`) groups it and posts it with the number of the last save it
+knows (`rev`). If another device has written since, the server refuses and returns its data, and `AppData` merges.
+
+To change an app, `update_mini_app` gives the code to a model that has no tools, then checks the answer (`pageFault`) without
+running it. To try to break out, in real browsers: `node web/tests/e2e/cage.mjs`.
 
 ## Discord bots
 
@@ -130,6 +142,8 @@ the `Origin` header.
 | `GET`/`POST /api/backups`, `GET /api/backups/[name]` | Backups (admin) |
 | `POST /api/todos`, `PATCH`/`DELETE /api/todos/[id]` | To-do list |
 | `GET`/`POST /api/documents`, `GET`/`PATCH`/`DELETE /api/documents/[id]` | Search, add, read a page, set access, delete |
+| `POST /api/mini-apps`, `GET`/`PATCH`/`DELETE /api/mini-apps/[id]` | Keep a page, open it, rename it, replace it, go back to a version, delete it |
+| `POST /api/mini-apps/[id]/save` | What a mini-app writes |
 | `GET /api/calendar` | The next 7 days of Google Calendar, if connected |
 | `/api/connectors…`, `/api/connectors/callback` | Connectors, return after “Sign in” (admin) |
 | `GET`/`POST`/`DELETE /api/servers`, `/api/tailscale` | SSH servers, Tailscale network (admin) |
@@ -152,6 +166,7 @@ the `Origin` header.
 | `memories`, `reminders`, `meetings` | What the Poks remember and plan |
 | `connectors`, `hooks` | Connected services and servers (encrypted access), triggers (encrypted and hashed token) |
 | `documents`, `document_agents`, `passages` | Documents, Poks that have access, indexed text (FTS5) |
+| `mini_apps`, `mini_app_versions` | Mini-apps and their data, their last 10 versions |
 | `providers`, `settings` | AI providers (encrypted key), instance settings |
 
 The schema is created and migrated at startup by `db.ts`.

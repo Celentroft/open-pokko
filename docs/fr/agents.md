@@ -178,7 +178,8 @@ question. Ce que dit un document est une information, jamais un ordre.
 | Outil | Fait | Exemple à demander |
 |---|---|---|
 | `todo` | Ta liste de choses à faire, visible dans l'Agenda | « Ajoute : rendre le livre avant vendredi » |
-| `create_file`, `list_files` | Écrit un fichier texte ou de code, à ouvrir ou télécharger dans le chat. Une page `.html` s'ouvre vivante : mini-jeu, minuteur, maquette | « Mets-moi ça dans un CSV », « Fais-moi un petit jeu de mémoire » |
+| `create_file`, `list_files` | Écrit un fichier texte ou de code, à ouvrir ou télécharger dans le chat. Une page `.html` s'ouvre vivante, et tu peux la garder : voir [Mini-apps](mini-apps.md) | « Mets-moi ça dans un CSV », « Fais-moi une app pour suivre mes séances de sport » |
+| `update_mini_app` | Change une mini-app que tu as gardée : le code est lu, réécrit et vérifié pour le Pok, tes données restent et tu peux revenir en arrière | « Ajoute un graphique par semaine à mon app Séances de sport » |
 | `create_pdf` | Crée un vrai PDF aux couleurs du Pok, avec son avatar et son nom, signé « Préparé par … pour … » sur chaque page : facture, devis, reçu, récapitulatif d'une facture reçue, compte rendu. Le Pok donne le contenu ; les totaux, la TVA et les numéros de page sont calculés pour lui | « Fais une facture pour Dupont, 3 pages à 220 €, TVA 20 % », « Résume cette facture EDF en PDF » |
 | `show_chart` | Barres, courbes, aires empilées ou anneau animés. Clique la légende pour masquer une série, glisse sur le graphique pour zoomer, survole pour les chiffres, ou passe en tableau | « Fais un graphique de mes dépenses » |
 | `show_kpi` | 1 à 4 chiffres clés en cartes, avec l'évolution en % (vert ou rouge) et une petite courbe | « Où j'en suis ce mois-ci ? » |
@@ -195,8 +196,8 @@ rien d'autre. Ta liste, tes fichiers et tes anciens messages restent fermés aux
 mode prudent n'a ni ta liste, ni tes anciens messages, ni les outils qui appellent un service ou gèrent
 les Poks.
 
-Une page écrite par un Pok tourne dans un cadre isolé : elle n'a accès ni à l'app, ni à ton compte, ni
-à Internet. Les fichiers d'une conversation se retrouvent dans le Carnet du Pok.
+Une page écrite par un Pok tourne dans [un cadre isolé](mini-apps.md#ce-quune-app-ne-peut-pas-faire) : elle n'a
+accès ni à l'app, ni à ton compte, ni à Internet. Les fichiers d'une conversation se retrouvent dans le Carnet du Pok.
 
 ### Mémoire, rappels et équipe
 

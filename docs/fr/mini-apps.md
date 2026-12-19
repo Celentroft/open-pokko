@@ -1,0 +1,56 @@
+# Mini-apps
+
+[English](../mini-apps.md)
+
+« Fais-moi une app pour suivre mes séances de sport. » Un Pok la fait, tu la gardes, et tu la retrouves sur ton ordinateur et ton téléphone avec tout ce que tu y as noté.
+
+## En faire une, la garder
+
+1. Demande à n’importe quel Pok dans sa conversation, ou ouvre **Mini-apps** dans le menu : choisis une idée, ou clique sur **Faire une mini-app**.
+2. La page arrive dans le chat. Essaie-la. Tant que tu ne l’as pas gardée, ce que tu y écris s’efface en la fermant.
+3. Clique sur **Garder**. Elle rejoint tes mini-apps, et commence à se souvenir.
+
+Son nom et son icône se changent dans son menu **⋯**. Elle est à toi, pas au Pok : supprimer le Pok ou effacer la conversation n’y touche pas.
+
+## La changer en parlant
+
+Clique sur **Modifier** dans l’app, ou demande dans une conversation : « ajoute un graphique par semaine à mon app Séances de sport ». Le Pok lit le code, le réécrit et le vérifie. Si la nouvelle version ne se lit pas ou perd un morceau, rien n’est remplacé.
+
+Tes données restent. Le résultat ne te plaît pas ? **⋯ → Versions**, et reviens en arrière. Tu choisis si les données de l’époque reviennent aussi. Revenir ajoute une version : tu peux toujours changer d’avis. Les 10 dernières sont gardées.
+
+Un modèle avec une petite fenêtre de contexte peut refuser une longue app : choisis-en un plus grand pour ce Pok.
+
+## Sur ton téléphone
+
+[Installe Open-Pokko](phone.md), puis ouvre **Mini-apps**. L’app prend tout l’écran, et la flèche en haut à gauche te ramène.
+
+## Tes données
+
+Tout est enregistré sur ton serveur, dans la base d’Open-Pokko, et fait partie de la sauvegarde de chaque jour. Une app contient jusqu’à 1 Mo, et tu peux garder 60 apps. Un fichier `.pok` ne contient pas tes mini-apps.
+
+**Le serveur ne répond pas ?** L’app le dit, garde ce que tu as écrit sur cet appareil et réessaie toute seule, même si tu as fermé l’onglet entre-temps : c’est envoyé à la prochaine ouverture d’Open-Pokko.
+
+**Deux appareils à la fois ?** Une app range ses données dans des tiroirs qui ont chacun un nom :
+
+- des tiroirs différents changés de chaque côté : les deux sont gardés ;
+- le même tiroir changé des deux côtés : Open-Pokko te demande lequel garder. Beaucoup d’apps mettent tout dans un seul tiroir : la question peut donc venir même si tu as écrit deux choses différentes.
+
+Quand un autre appareil a écrit, l’app ouverte se relance avec les nouvelles données. Si tu es en train de taper, elle attend et propose **Actualiser**.
+
+## Ce qu’une app ne peut pas faire
+
+Un Pok a pu lire un site piégé avant d’écrire une page. Open-Pokko traite donc le code de chaque page comme hostile, gardée ou non :
+
+1. **Un cadre fermé.** La page n’a accès ni à Open-Pokko, ni à ton compte, ni à tes autres apps. Elle ne peut pas ouvrir de fenêtre.
+2. **Pas d’Internet.** Les en-têtes du serveur interdisent toute requête : images, polices, scripts, formulaires, redirections.
+3. **Des verrous sur ce que les navigateurs laissent passer** : WebRTC, connexions en avance (`preconnect`, `dns-prefetch`), cadres dans le cadre.
+
+Une app gardée ne peut demander qu’une chose à Open-Pokko : enregistrer ses propres données, dans la limite de taille et pas trop souvent. Une app qui s’emballe est arrêtée.
+
+### Limites connues
+
+- Les apps gardées demandent un navigateur récent : Chrome ou Edge 83, Safari 26, Firefox 148. Les plus anciens affichent un message au lieu de les ouvrir.
+- Dans un Chrome qui ne connaît pas encore `Connection-Allowlist`, une app qui tente de partir vers un autre site est arrêtée, mais le nom de ce site a pu être cherché, et une connexion ouverte, juste avant.
+- Dans Safari et Firefox, une app prise dans une boucle sans fin peut figer l’onglet. Recharge-le : Open-Pokko demande avant de relancer cette app.
+
+Les essais d’évasion sont dans [`web/tests/e2e/cage.mjs`](../../web/tests/e2e/cage.mjs). Tu as trouvé une sortie ? [Signale-la en privé](https://github.com/open-pokko/.github/blob/main/SECURITY.md).

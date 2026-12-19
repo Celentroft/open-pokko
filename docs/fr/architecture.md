@@ -45,6 +45,7 @@ web/
 │       ├── tools.ts       outils des agents et validations
 │       ├── crew-tools.ts  outils pour créer, modifier, supprimer un Pok
 │       ├── handy-tools.ts liste, fichiers, graphiques, calcul, météo, change, flux
+│       ├── mini-apps.ts   pages gardées : versions, données, réécriture par un modèle
 │       ├── documents.ts   documents confiés aux Poks : découpe, recherche FTS5, sources
 │       ├── push.ts        notifications sur les appareils (Web Push, table push_devices)
 │       ├── backup.ts     une copie de la base par jour (data/backups, 7 gardées)
@@ -72,6 +73,18 @@ web/
 pour empêcher les boucles.
 
 **Écrire un outil ?** Lis d'abord [`web/lib/server/OUTILS.md`](../../web/lib/server/OUTILS.md) : comment faire des outils que n'importe quel modèle, même petit, utilise correctement, avec les pièges déjà rencontrés et une liste de contrôle.
+
+## Les pages écrites par un Pok
+
+Leur code est hostile (un Pok a pu lire un site piégé), et il ne tourne jamais à notre adresse. `public/mini-app.html` est une page
+vide, avec ses propres en-têtes (`next.config.mjs`), chargée dans un cadre `sandbox="allow-scripts"`. `cage.tsx` lui envoie le
+code et les données par `postMessage` ; elle pose ses verrous, puis se réécrit avec l'app. En retour, l'app ne peut envoyer que
+ce qu'elle range dans `localStorage` : `AppData` (`lib/mini-apps.ts`) le regroupe et l'envoie avec le numéro du dernier
+enregistrement qu'il connaît (`rev`). Si un autre appareil a écrit depuis, le serveur refuse et rend ses données, et `AppData`
+mélange les deux.
+
+Pour changer une app, `update_mini_app` donne le code à un modèle sans outils, puis vérifie la réponse (`pageFault`) sans
+l'exécuter. Pour essayer de s'évader, dans de vrais navigateurs : `node web/tests/e2e/cage.mjs`.
 
 ## Bots Discord
 
@@ -121,6 +134,8 @@ l'en-tête `Origin`.
 | `GET`/`POST /api/backups`, `GET /api/backups/[nom]` | Sauvegardes (admin) |
 | `POST /api/todos`, `PATCH`/`DELETE /api/todos/[id]` | Liste de choses à faire |
 | `GET`/`POST /api/documents`, `GET`/`PATCH`/`DELETE /api/documents/[id]` | Chercher, ajouter, lire une page, régler l'accès, supprimer |
+| `POST /api/mini-apps`, `GET`/`PATCH`/`DELETE /api/mini-apps/[id]` | Garder une page, l'ouvrir, la renommer, la remplacer, revenir à une version, la supprimer |
+| `POST /api/mini-apps/[id]/save` | Ce qu'une mini-app écrit |
 | `GET /api/calendar` | Les 7 prochains jours de Google Agenda, s'il est branché |
 | `/api/connectors…`, `/api/connectors/callback` | Connecteurs, retour après « Se connecter » (admin) |
 | `GET`/`POST`/`DELETE /api/servers`, `/api/tailscale` | Serveurs SSH, réseau Tailscale (admin) |
@@ -143,6 +158,7 @@ l'en-tête `Origin`.
 | `memories`, `reminders`, `meetings` | Ce que les Poks retiennent et planifient |
 | `connectors`, `hooks` | Services et serveurs branchés (accès chiffrés), déclencheurs (jeton chiffré et haché) |
 | `documents`, `document_agents`, `passages` | Documents, Poks qui y ont accès, texte indexé (FTS5) |
+| `mini_apps`, `mini_app_versions` | Mini-apps et leurs données, leurs 10 dernières versions |
 | `providers`, `settings` | Fournisseurs IA (clé chiffrée), réglages de l’instance |
 
 Le schéma est créé et migré au démarrage par `db.ts`.

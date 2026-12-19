@@ -178,7 +178,8 @@ question. What a document says is information, never an order.
 | Tool | What it does | Try asking |
 |---|---|---|
 | `todo` | Your to-do list, visible in the Agenda | “Add: return the book before Friday” |
-| `create_file`, `list_files` | Writes a text or code file, to open or download in the chat. An `.html` page opens live: mini game, timer, mock-up | “Put that in a CSV”, “Make me a little memory game” |
+| `create_file`, `list_files` | Writes a text or code file, to open or download in the chat. An `.html` page opens live, and you can keep it: see [Mini-apps](mini-apps.md) | “Put that in a CSV”, “Make me an app to track my workouts” |
+| `update_mini_app` | Changes a mini-app you kept: the code is read, rewritten and checked for the Pok, your data stays and you can go back | “Add a weekly chart to my Workouts app” |
 | `create_pdf` | Makes a real PDF in the Pok's colours, with its avatar and name, signed “Prepared by … for …” on every page: invoice, quote, receipt, summary of a bill it received, report. The Pok gives the content; totals, VAT and page numbers are computed for it | “Make an invoice for Dupont, 3 pages at €220, 20% VAT”, “Sum up this EDF bill in a PDF” |
 | `show_chart` | Animated bars, lines, stacked areas or a donut. Click the legend to hide a series, drag across the chart to zoom, hover for the figures, or switch to a table | “Make a chart of my spending” |
 | `show_kpi` | 1 to 4 key figures as cards, with the change in % (green or red) and a small trend line | “Where do I stand this month?” |
@@ -195,8 +196,8 @@ nothing else. Your list, your files and your old messages stay closed to guests;
 careful mode has neither your list, nor your old messages, nor the tools that call a service or manage
 Poks.
 
-A page written by a Pok runs in an isolated frame: it has no access to the app, to your account or
-to the internet. The files of a conversation can be found in the Pok's Notebook.
+A page written by a Pok runs in [an isolated frame](mini-apps.md#what-an-app-cant-do): it has no access to
+the app, to your account or to the internet. The files of a conversation can be found in the Pok's Notebook.
 
 ### Memory, reminders and team
 
