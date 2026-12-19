@@ -15,6 +15,13 @@ let cuts = 0;
 let seen = []; // ce que le modèle a reçu en dernier
 let broken = null; // la panne du fournisseur principal : "limite", "milieu"
 
+// Réécrire une mini-app : une première réponse coupée au milieu, puis la bonne.
+let rewrites = 0;
+const rewritten = (asked) => {
+  const code = asked.slice(asked.indexOf("Code actuel :") + 14, asked.indexOf("\n\nRéponds SEULEMENT")).replace("<h1>Séances</h1>", "<h1>Séances</h1><svg><title>Graphique</title></svg>");
+  return rewrites++ ? code : code.slice(0, code.indexOf("localStorage"));
+};
+
 // « outil nom {…} » fait appeler cet outil ; « coupe » casse les deux premières réponses.
 async function answer(request, response) {
   let raw = "";
@@ -30,6 +37,10 @@ async function answer(request, response) {
   if (broken === "milieu") {
     send({ content: "Un début qui" });
     return response.end('data: {"error":{"message":"Internal error"}}\n\n');
+  }
+  if (asked.startsWith("Changement voulu :")) {
+    send({ content: rewritten(asked) }, "stop");
+    return response.end("data: [DONE]\n\n");
   }
   const call = asked.match(/outil (\w+) (\{.*\})/);
   if (/coupe/.test(asked) && cuts++ < 2) return response.end('data: {"error":{"message":"Stream ended before producing a non-ping SSE event"}}\n\n');
@@ -411,4 +422,50 @@ test("un groupe qui discute : fermer la page ne coupe rien, on retrouve la discu
   assert.ok(events.filter((e) => e.type === "end").length >= 1);
   // Finie : rien à rejoindre.
   assert.deepEqual((await (await call(`api/groups/${id}/chat`)).text()).trim().split("\n").map((l) => JSON.parse(l)), [{ type: "none" }]);
+});
+
+test("une mini-app : créée dans le chat, gardée avec ses données, changée en parlant, remise comme avant", async () => {
+  const id = await hire("Léo");
+  const page = '<!doctype html><html><head><title>Séances de sport</title></head><body><h1>Séances</h1><script>document.title = localStorage.getItem("seances") ?? "";</script></body></html>';
+  const tool = (events, name) => events.find((e) => e.type === "tool_end" && e.tool?.name === name)?.tool;
+  const { file } = tool(await chat(id, `outil create_file ${JSON.stringify({ name: "sport.html", content: page })}`), "create_file");
+  const app = (await json("api/mini-apps", "POST", { fileId: file.id })).id;
+  const mine = async () => (await json("api/state")).miniApps.find((a) => a.id === app);
+  assert.equal((await mine()).name, "Séances de sport");
+  assert.deepEqual((await mine()).files, [file.id]);
+
+  // Elle retient ce qu'on y écrit, et un appareil en retard n'écrase rien.
+  assert.deepEqual(await json(`api/mini-apps/${app}/save`, "POST", { base: 0, changes: { seances: "[1]" } }), { rev: 1 });
+  assert.deepEqual(await json(`api/mini-apps/${app}/save`, "POST", { base: 0, changes: { seances: "[]" } }), { rev: 1, data: { seances: "[1]" } });
+  assert.equal((await call(`api/mini-apps/${app}/save`, "POST", { base: 1, changes: { seances: 3 } })).status, 400);
+
+  // Un Pok la change par son nom : une réponse coupée est refusée, la suivante passe, les données restent.
+  const { miniApp } = tool(await chat(id, `outil update_mini_app ${JSON.stringify({ app: "séances de sport", change: "ajoute un graphique" })}`), "update_mini_app");
+  assert.equal(rewrites, 2);
+  assert.equal(miniApp.version, 2);
+  let open = await json(`api/mini-apps/${app}`);
+  assert.match(open.html, /Graphique/);
+  assert.deepEqual(open.data, { seances: "[1]" });
+  assert.equal(open.versions[0].note, "ajoute un graphique");
+  await json(`api/mini-apps/${app}`, "PATCH", { restore: 1 });
+  open = await json(`api/mini-apps/${app}`);
+  assert.equal(open.html, page);
+  assert.equal(open.version, 3);
+
+  // Ni la conversation effacée, ni le Pok supprimé ne l'emportent.
+  await json(`api/agents/${id}`, "PATCH", { clearMessages: true });
+  await json(`api/agents/${id}`, "DELETE");
+  assert.deepEqual((await json(`api/mini-apps/${app}`)).data, { seances: "[1]" });
+
+  // Sans compte, ou d'un autre site : rien. Et son code n'a jamais sa propre adresse chez nous.
+  assert.equal((await call(`api/mini-apps/${app}`, "GET", undefined, { cookie: "" })).status, 401);
+  assert.equal((await call(`api/mini-apps/${app}/save`, "POST", { base: 1, changes: { a: "1" } }, { origin: "https://ailleurs.example" })).status, 403);
+  assert.match((await call(`api/mini-apps/${app}`)).headers.get("content-type"), /json/);
+  const cage = await call("mini-app.html");
+  assert.equal(cage.status, 200);
+  assert.match(cage.headers.get("content-security-policy"), /^sandbox allow-scripts; default-src 'none'/);
+  assert.equal(cage.headers.get("connection-allowlist"), "(response-origin)");
+
+  await json(`api/mini-apps/${app}`, "DELETE");
+  assert.equal((await call(`api/mini-apps/${app}`)).status, 404);
 });

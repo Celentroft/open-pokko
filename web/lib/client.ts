@@ -13,11 +13,14 @@ async function request(path, options) {
   }
 }
 
-export async function api(path, method = "GET", body?) {
+// closing : la page se ferme, la requête doit lui survivre (64 Ko au plus, c'est la limite des navigateurs).
+export async function api(path, method = "GET", body?, { closing = false } = {}) {
+  const text = body ? JSON.stringify(body) : undefined;
   const response = await request(`/api/${path}`, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
+    body: text,
+    keepalive: closing && text?.length < 60_000,
   });
   const json = await response.json().catch(() => ({}));
   if (!response.ok) {

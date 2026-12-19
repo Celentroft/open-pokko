@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, CalendarClock, ChevronDown, ChevronRight, ChevronUp, Folder, Laptop, Library, LogOut, MessagesSquare, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, Workflow, X } from "lucide-react";
+import { Activity, CalendarClock, ChevronDown, ChevronRight, ChevronUp, Folder, Laptop, LayoutGrid, Library, LogOut, MessagesSquare, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, Workflow, X } from "lucide-react";
 import { AgentAvatar, AvatarCluster } from "@/components/agents/agent-avatar";
 import { AskBar, NowCards, Scene, hello } from "@/components/app/home-scene";
 import { LogoMark } from "@/components/brand/logo";
@@ -29,6 +29,7 @@ export const THEME_MODES = [
 export const QUICK = [
   { id: "agenda", label: t("Agenda"), icon: CalendarClock },
   { id: "documents", label: t("Bibliothèque"), icon: Library },
+  { id: "mini-apps", label: t("Mini-apps"), icon: LayoutGrid },
   { id: "usage", label: t("Utilisation"), icon: Activity },
   { id: "workflows", label: t("Workflows"), icon: Workflow },
   { id: "shop", label: t("Marketplace"), icon: Store },

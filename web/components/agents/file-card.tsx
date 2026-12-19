@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Download, Eye, FileCode, FileImage, FileSpreadsheet, FileText, Globe, Play } from "lucide-react";
 import { Markdown } from "@/components/beautiful-ui/streaming-text";
-import { PageView } from "@/components/agents/page-view";
+import { Cage } from "@/components/agents/cage";
 import { FileViewer, viewable } from "@/components/agents/file-viewer";
+import { KeepStrip, useKeep } from "@/components/agents/mini-app-cards";
 import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { copyText, useToast } from "@/components/ui/feedback";
 import { Modal, ModalHeader } from "@/components/ui/modal";
 import { language, t } from "@/lib/i18n";
+import { still } from "@/lib/mini-apps";
 import { cn } from "@/lib/utils";
 
 const weight = (bytes: number) => (bytes < 1024 ? t("{0} octets", bytes) : t("{0} Ko", (bytes / 1024).toLocaleString(language(), { maximumFractionDigits: 1 })));
@@ -113,8 +115,11 @@ function SheetThumb({ text }: { text: string }) {
   );
 }
 
-export function FileCard({ file }: { file: { id: string; name: string; size: number } }) {
+// `agentId` : on est dans la conversation, où la carte propose de garder la page.
+export function FileCard({ file, agentId }: { file: { id: string; name: string; size: number }; agentId?: string }) {
   const page = isPage(file.name);
+  const keeping = useKeep(file, agentId);
+  const kept = keeping?.kept;
   const [code, setCode] = useState(false);
   const [content, setContent] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
@@ -131,6 +136,7 @@ export function FileCard({ file }: { file: { id: string; name: string; size: num
 
   async function preview() {
     if (readable) return setReading(true);
+    if (kept) return keeping!.open(kept.id);
     try {
       const response = await fetch(`${url}?text`);
       if (!response.ok) throw new Error(t("Ce fichier a été effacé."));
@@ -146,7 +152,7 @@ export function FileCard({ file }: { file: { id: string; name: string; size: num
   const copy = async () => text !== null && (await copyText(text)) && (flash("copy"), toast(t("Copié"), { detail: file.name }));
 
   const Icon = look.icon;
-  const meta = [look.label, weight(file.size), pages > 1 ? t("{0} pages", pages) : null, text !== null && kind !== "page" && lines > 1 ? t("{0} lignes", lines) : null].filter(Boolean).join(" · ");
+  const meta = [kept ? t("Dans tes mini-apps") : look.label, weight(file.size), pages > 1 ? t("{0} pages", pages) : null, text !== null && kind !== "page" && lines > 1 ? t("{0} lignes", lines) : null].filter(Boolean).join(" · ");
   const thumbPdf = kind === "pdf" && file.size < 15_000_000;
   const hasPreview = kind === "image" || thumbPdf || (textual && text !== null);
 
@@ -166,7 +172,7 @@ export function FileCard({ file }: { file: { id: string; name: string; size: num
           )}
           {kind === "page" && text !== null && (
             // Une miniature de la page, sans script : rien ne s'y exécute.
-            <iframe title={file.name} sandbox="" tabIndex={-1} srcDoc={`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${THUMB_POLICY}">${text}`} className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-[0.25] border-0 bg-white" />
+            <iframe title={file.name} sandbox="" tabIndex={-1} srcDoc={`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${THUMB_POLICY}">${still(text)}`} className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-[0.25] border-0 bg-white" />
           )}
           <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-surface to-transparent" />
           <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-micro font-medium text-white backdrop-blur-sm transition-opacity mouse:opacity-0 mouse:group-hover:opacity-100">
@@ -180,7 +186,7 @@ export function FileCard({ file }: { file: { id: string; name: string; size: num
           <span className="block truncate text-ui font-medium hover:underline">{file.name}</span>
           <span className="block truncate text-caption tabular-nums text-ink-3">{meta}</span>
         </button>
-        {page ? <Button size="sm" variant="primary" onClick={preview}><Play size={13} /> {t("Ouvrir")}</Button> : !hasPreview && <Button variant="ghost" icon aria-label={t("Aperçu de {0}", file.name)} onClick={preview}><Eye size={17} /></Button>}
+        {page ? <Button size="sm" variant={keeping && agentId && !kept ? "secondary" : "primary"} onClick={preview}><Play size={13} /> {t("Ouvrir")}</Button> : !hasPreview && <Button variant="ghost" icon aria-label={t("Aperçu de {0}", file.name)} onClick={preview}><Eye size={17} /></Button>}
         {text !== null && kind !== "page" && (
           <Button variant="ghost" icon aria-label={t("Copier le contenu")} onClick={copy}>{done === "copy" ? <Check size={17} className="wx-in text-success" /> : <Copy size={16} />}</Button>
         )}
@@ -190,14 +196,21 @@ export function FileCard({ file }: { file: { id: string; name: string; size: num
           </a>
         </Button>
       </div>
+      {keeping && agentId && text !== null && <KeepStrip keeping={keeping} />}
       {reading && <FileViewer file={file} onClose={() => setReading(false)} />}
       {content !== null && (
         <Modal label={file.name} onClose={() => setContent(null)} className={cn(page ? "max-w-5xl" : "max-w-3xl", "max-sm:pt-[var(--safe-top)]")}>
           <ModalHeader title={file.name} onClose={() => setContent(null)}>
             {page && <Segmented size="sm" label={t("Affichage")} value={code} onChange={setCode} options={[{ id: false, label: t("Page") }, { id: true, label: t("Code") }]} />}
           </ModalHeader>
+          {keeping && !code && (
+            <div className="flex items-center gap-3 px-6 pb-3 max-sm:px-4">
+              <p className="min-w-0 flex-1 text-caption text-muted-foreground">{t("C’est un essai : ce que tu y écris s’efface en fermant.")}</p>
+              <Button size="sm" variant="primary" busy={!!keeping.busy} onClick={async () => { const id = await keeping.keep(keeping.older); if (id) keeping.open(id); }}>{keeping.older ? t("Remplacer « {0} »", keeping.older.name) : t("Garder")}</Button>
+            </div>
+          )}
           <div className="max-h-[70dvh] overflow-y-auto px-6 pb-6 max-sm:px-4">
-            {page && !code ? <PageView source={content} title={file.name} /> : <Markdown text={/\.md$/i.test(file.name) ? content : fenced(content, file.name)} />}
+            {page && !code ? <Cage html={content} title={file.name} className="h-[calc(70dvh-1.5rem)] w-full rounded-card border border-border" /> : <Markdown text={/\.md$/i.test(file.name) ? content : fenced(content, file.name)} />}
           </div>
         </Modal>
       )}

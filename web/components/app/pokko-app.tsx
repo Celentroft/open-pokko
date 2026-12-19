@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Home, LogOut, MessagesSquare, Plus, Settings, Smartphone, UsersRound, WifiOff } from "lucide-react";
+import { ArrowLeft, Home, LayoutGrid, LogOut, MessagesSquare, Plus, Settings, Smartphone, UsersRound, WifiOff } from "lucide-react";
 import { AgentWorkspace } from "@/components/agents/agent-workspace";
 import { Hatch } from "@/components/agents/hatch";
 import { CommandPalette } from "@/components/app/command-palette";
@@ -12,6 +12,9 @@ import { Marketplace } from "@/components/app/marketplace";
 import { ScreenPage } from "@/components/app/screen-page";
 import { DocumentViewer } from "@/components/app/document-viewer";
 import { GroupDialog, GroupWorkspace } from "@/components/app/group";
+import { MiniAppsContext } from "@/components/agents/mini-app-cards";
+import { MiniApp } from "@/components/app/mini-app";
+import { MiniApps } from "@/components/app/mini-apps";
 import { Place, pickPok } from "@/components/app/place";
 import { QUICK, Roster, THEME_MODES } from "@/components/app/roster";
 import { ShareSheet } from "@/components/app/share-sheet";
@@ -32,7 +35,8 @@ import { api } from "@/lib/client";
 import { scheduleLabel } from "@/lib/format";
 import { disablePush, pushState } from "@/lib/push";
 import { useMedia, useShortcut } from "@/lib/hooks";
-import { groupView, isPage, joinFromHash, useRoute } from "@/lib/routes";
+import { appView, groupView, isPage, joinFromHash, useRoute } from "@/lib/routes";
+import { sendDrafts } from "@/lib/mini-app-link";
 import "@/lib/install"; // écoute dès le chargement la proposition d’installation de Chrome
 import { applyTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -91,7 +95,7 @@ function Boot({ error, onRetry }: { error?: any; onRetry?: (...args: any[]) => a
 }
 
 // Ces pages ont leur propre colonne : sur grand écran, la liste des conversations s'efface.
-const FULL_PAGES = ["documents", "usage", "workflows", "shop", "connectors"];
+const FULL_PAGES = ["documents", "mini-apps", "usage", "workflows", "shop", "connectors"];
 
 // Charge les données du compte, puis affiche la connexion, l'onboarding ou l'app.
 export default function PokkoApp() {
@@ -274,7 +278,12 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   // Le sien, ou celui d'une équipe rejointe.
   const agent = data.agents.find((a) => a.id === view) ?? data.shared.find((a) => a.id === view);
   const group = data.groups.find((g) => groupView(g.id) === view);
+  const miniApp = data.miniApps.find((a) => appView(a.id) === view);
   const isAdmin = data.user.role === "admin";
+
+  // Ce qu'une mini-app fermée trop vite n'a pas pu enregistrer part maintenant.
+  useEffect(() => sendDrafts(data.miniApps.map((a) => a.id)), [data.miniApps]);
+  const miniApps = useMemo(() => ({ apps: data.miniApps, open: (id: string) => go(appView(id)), changed: reload }), [data.miniApps, go, reload]);
 
   useEffect(() => {
     sessionStorage.setItem("pokko-drafts", JSON.stringify(drafts));
@@ -282,8 +291,9 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
 
   // Un Pok supprimé ou inconnu dans l'URL : retour à l'accueil.
   useEffect(() => {
+    if (view.startsWith("app/")) return miniApp ? undefined : go("mini-apps");
     if (!isPage(view) && !agent && !group && !view.startsWith("screen/")) go("overview");
-  }, [view, agent, group, go]);
+  }, [view, agent, group, miniApp, go]);
 
   // Une demande faite dans un groupe se règle dans le groupe, pas dans la conversation du Pok.
   const asking = useMemo(() => new Map<string, string>(data.groups.flatMap((g) => g.messages.flatMap((m) => (m.approvals ?? []).map((id) => [id, groupView(g.id)] as const)))), [data.groups]);
@@ -291,13 +301,13 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
 
   // Titre de l'onglet : page courante.
   useEffect(() => {
-    const page = agent?.name ?? group?.name ?? NAV.find((n) => n.id === view)?.label ?? "Open-Pokko";
+    const page = agent?.name ?? group?.name ?? miniApp?.name ?? NAV.find((n) => n.id === view)?.label ?? "Open-Pokko";
     const instance = data.instance.name !== "Open-Pokko" ? ` · ${data.instance.name}` : "";
     // Ce qui attend un accord se voit dans l'onglet, et sur l'icône de l'app installée.
     const waiting = data.approvals.filter((a) => a.status === "pending").length;
     (navigator as any).setAppBadge?.(waiting).catch(() => {});
     document.title = `${waiting ? `(${waiting}) ` : ""}${view === "overview" || view === "band" ? "Open-Pokko" : `${page} · Open-Pokko`}${instance}`;
-  }, [agent, group, view, data.instance.name, data.approvals]);
+  }, [agent, group, miniApp, view, data.instance.name, data.approvals]);
 
   useShortcut("k", useCallback(() => setPalette((p) => !p), []));
 
@@ -349,6 +359,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
     () => [
       ...[...data.agents, ...data.shared].map((a) => ({ group: t("Poks"), label: a.name, hint: a.shared ? t("chez {0}", a.shared.ownerName) : AGENT_TYPES[a.type]?.label, avatar: a, run: () => go(a.id) })),
       ...data.groups.map((g) => ({ group: t("Groupes"), label: g.name, icon: MessagesSquare, run: () => go(groupView(g.id)) })),
+      ...data.miniApps.map((a) => ({ group: t("Mini-apps"), label: a.name, icon: LayoutGrid, run: () => go(appView(a.id)) })),
       ...NAV.filter((n) => !n.admin || isAdmin).map((n) => ({ group: t("Aller à"), label: n.label, icon: n.icon, run: () => go(n.id) })),
       { group: t("Actions"), label: t("Nouveau Pok"), icon: Plus, run: () => setCreating(true) },
       ...(data.agents.length > 1 ? [{ group: t("Actions"), label: t("Nouveau groupe"), icon: MessagesSquare, run: () => setGrouping({}) }] : []),
@@ -358,7 +369,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
       { group: t("Actions"), label: t("Se déconnecter"), icon: LogOut, run: logout },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data.agents, data.shared, data.groups, data.user.theme, go, openSettings, onTheme],
+    [data.agents, data.shared, data.groups, data.miniApps, data.user.theme, go, openSettings, onTheme],
   );
 
   const page = agent || group ? null : view;
@@ -391,7 +402,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
       {wide && (
         <Rail
           data={data}
-          view={view}
+          view={miniApp ? "mini-apps" : view}
           // Les réglages couvrent la page : aller ailleurs depuis la barre les referme.
           onGo={(id) => {
             setSettings(null);
@@ -407,7 +418,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
       <Roster
         // Sur mobile, la liste des Poks est l'accueil : elle laisse la place à ce qu'on ouvre.
         // Sur grand écran, les pages qui ont leur propre colonne (bibliothèque, Marketplace…) la cachent aussi.
-        className={cn(view !== "overview" && "max-md:hidden", FULL_PAGES.includes(view) && "md:hidden")}
+        className={cn(view !== "overview" && "max-md:hidden", (FULL_PAGES.includes(view) || miniApp) && "md:hidden")}
         data={data}
         view={view}
         activity={activity}
@@ -432,17 +443,21 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
           </div>
         )}
         {view !== "team" &&
+          !miniApp &&
           data.team.invitations.map((i) => (
             <Invitation key={i.id} className="mx-3 mt-3 shrink-0" from={i.from} onAccept={() => invitations.accept(i)} onDecline={() => invitations.decline(i)} />
           ))}
-        {!agent && !group && (
+        {!agent && !group && !miniApp && (
           <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-2 md:hidden">
             <Button variant="ghost" icon onClick={() => go("overview")} aria-label={t("Retour aux Poks")}><ArrowLeft size={19} /></Button>
             <span className="font-medium">{NAV.find((n) => n.id === view)?.label}</span>
           </header>
         )}
         <main id="contenu" tabIndex={-1} key={page ?? "agent"} className="min-h-0 flex-1 outline-none">
-            {agent ? (
+          <MiniAppsContext value={miniApps}>
+            {miniApp ? (
+              <MiniApp key={miniApp.id} app={miniApp} agents={data.agents} onBack={() => go("mini-apps")} onAsk={ask} onChange={reload} />
+            ) : agent ? (
               <AgentWorkspace
                 key={agent.id}
                 agent={agent}
@@ -522,6 +537,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               <Documents documents={data.documents} agents={data.agents} onChange={reload} onNewAgent={() => setCreating(true)} />
             ) : view === "shop" || (view === "connectors" && isAdmin) ? (
               <Marketplace key={view} admin={isAdmin} start={view === "shop" ? "poks" : "apps"} agents={data.agents} computers={data.computers} email={data.user.email} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onInstalled={async (id) => { await reload(); go(id); }} />
+            ) : view === "mini-apps" ? (
+              <MiniApps apps={data.miniApps} agents={data.agents} onOpen={(id) => go(appView(id))} onAsk={ask} onChange={reload} onNewAgent={() => setCreating(true)} />
             ) : view === "usage" ? (
               <Usage data={data} />
             ) : view === "workflows" ? (
@@ -549,6 +566,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onProviders={isAdmin ? () => openSettings("providers") : null}
               />
             )}
+          </MiniAppsContext>
         </main>
       </div>
 
