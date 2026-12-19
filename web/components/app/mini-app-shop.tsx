@@ -89,8 +89,8 @@ const Reviewed = () => <span className="flex shrink-0 items-center gap-1 text-mi
 
 // La capture dans le thème de l'écran : la première en clair, la seconde en sombre.
 function Shot({ app, className }: { app: any; className?: string }) {
-  const shot = (n: number, when: string) => n < app.shots && <img src={`/api/mini-apps/shop/${app.id}/shot/${n}`} alt="" loading="lazy" className={cn(className, when)} />;
-  return <>{shot(0, app.shots > 1 ? "dark:hidden" : "")}{shot(1, "hidden dark:block")}</>;
+  const shot = (n: number, when: string) => app.shots[n] !== undefined && <img src={`/api/mini-apps/shop/${app.id}/shot/${app.shots[n]}`} alt="" loading="lazy" className={cn(className, when)} />;
+  return <>{shot(0, app.shots.length > 1 ? "dark:hidden" : "")}{shot(1, "hidden dark:block")}</>;
 }
 
 function Card({ app, at, copies, onClick }: { app: any; at: number; copies: any[]; onClick: () => void }) {
@@ -172,7 +172,7 @@ function Detail({ id, copies, official, onOpen, onChange, onClose }: { id: strin
             <div className="flex flex-wrap items-center gap-2">{main}{!app.blocked && <Button onClick={() => setTrying(true)}>{t("Essayer")}</Button>}<span className="text-caption text-ink-3">{old ? t("Tes données restent.") : changed ? t("Tu as changé la tienne : elle ne bouge pas.") : ""}</span></div>
             <Findings findings={app.findings} blocked={app.blocked} />
             {app.changes && (old || changed) && <p className="rounded-card bg-muted px-4 py-3 text-ui"><strong className="block text-caption text-muted-foreground">{t("Ce qui change")}</strong>{app.changes}</p>}
-            {app.shots > 0 && (
+            {app.shots.length > 0 && (
               <div className="flex justify-center overflow-hidden rounded-[20px] px-4 pt-8 max-sm:pt-6" style={{ background: `color-mix(in oklab, ${tint(app.icon)} 16%, var(--muted))` }}>
                 <Shot app={app} className="-mb-24 h-fit w-[min(300px,78%)] rounded-t-[26px] shadow-raised" />
               </div>

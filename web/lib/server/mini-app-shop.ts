@@ -145,7 +145,9 @@ const withdrawn = (catalog: Catalog, id: string, release: number) => catalog.wit
 const cardOf = (entry: Entry, lang: string, signer: Signer) => {
   const { translations, lang: own, sha256, file, shots, ...card } = entry;
   const said = lang !== own ? translations?.[lang] : undefined;
-  return { ...card, ...wordsOf(entry, lang), changes: said ? said.changes : entry.changes, reviewed: signer === "official" && entry.reviewed, shots: shots.length };
+  // Les numéros des deux captures à montrer : dans sa langue, sinon dans celle de l'app.
+  const shown = [lang, own, undefined].map((l) => shots.flatMap((s, n) => (s.lang === l ? [n] : []))).find((found) => found.length) ?? [];
+  return { ...card, ...wordsOf(entry, lang), changes: said ? said.changes : entry.changes, reviewed: signer === "official" && entry.reviewed, shots: shown.slice(0, 2) };
 };
 
 const onShelf = ({ catalog }: Shelf) => catalog.apps.filter((a) => !withdrawn(catalog, a.id, a.release));

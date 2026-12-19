@@ -83,7 +83,8 @@ export function appFault(value: unknown): string | null {
 }
 
 // ── Le catalogue ──
-export type Shot = { file: string; sha256: string };
+// `lang` : la langue qu'on y lit. Pour chaque langue, la claire puis la sombre.
+export type Shot = { file: string; sha256: string; lang?: string };
 export type Entry = Words & {
   id: string;
   release: number;
@@ -120,7 +121,7 @@ const ENTRY: Record<string, (value: any) => boolean> = {
   sha256: isHash,
   bytes: (v) => Number.isInteger(v) && v > 0 && v <= MAX_FILE,
   reviewed: (v) => typeof v === "boolean",
-  shots: (v) => Array.isArray(v) && v.length <= 6 && v.every((s) => isObject(s) && isFile(s.file, ".png") && isHash(s.sha256)),
+  shots: (v) => Array.isArray(v) && v.length <= 6 && v.every((s) => isObject(s) && isFile(s.file, ".png") && isHash(s.sha256) && (s.lang === undefined || isLang(s.lang))),
 };
 
 // Le catalogue, ou null si quoi que ce soit n'est pas ce qu'on attend. Un champ en plus est permis : il viendra d'une version future.

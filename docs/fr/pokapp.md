@@ -42,7 +42,7 @@ Dans `signed` :
 |---|---|
 | `format`, `version` | `"pokapp-catalog"`, `1` |
 | `issued`, `expires` | quand il a été fait, et quand ne plus s’y fier (en millisecondes) |
-| `apps` | pour chaque app : les champs de son fichier sauf `html` et `data`, plus `category`, `changes`, `file`, `sha256`, `bytes`, `reviewed` et `shots` (les captures : `file` et `sha256`, en clair puis en sombre) |
+| `apps` | pour chaque app : les champs de son fichier sauf `html` et `data`, plus `category`, `changes`, `file`, `sha256`, `bytes`, `reviewed` et `shots` (les captures : `file`, `sha256` et `lang` ; claire puis sombre pour chaque langue) |
 | `withdrawn` | les apps dangereuses : `id`, `release` (celle-là et toutes celles d’avant), `reason`, `translations` |
 
 Un `file` est toujours un chemin à côté du catalogue, dans un dossier au plus, jamais une adresse.

@@ -201,7 +201,7 @@ test("catalogue : installer, mettre à jour avec ses données, revenir en arriè
   const user = account("client");
   publish([sample()]);
   const list = await listShop("en");
-  assert.deepEqual([list.signer, list.offline, list.apps[0].name, list.apps[0].reviewed, list.apps[0].shots], ["official", false, "Notebook", true, 1]);
+  assert.deepEqual([list.signer, list.offline, list.apps[0].name, list.apps[0].reviewed, list.apps[0].shots], ["official", false, "Notebook", true, [0]]);
   assert.ok(!JSON.stringify(list).includes("sha256"));
   assert.ok((await inspectShop("carnet", "fr")).html.includes("Version 1"));
   assert.deepEqual(await shopShot("carnet", 0), PNG);
@@ -229,6 +229,14 @@ test("catalogue : installer, mettre à jour avec ses données, revenir en arriè
   assert.deepEqual(open.data, { notes: "lait" });
   assert.equal(now().update.release, 2);
   await assert.rejects(installFromShop(account("voisin"), "carnet", id), says(/n’existe plus/));
+});
+
+test("catalogue : les captures dans ma langue, sinon dans celle de l'app", async () => {
+  const shots = ["en", "en", "fr", "fr"].map((lang) => ({ file: "shots/a.png", sha256: digest(PNG), lang }));
+  publish([sample()], { entry: { shots } });
+  assert.deepEqual([(await listShop("fr")).apps[0].shots, (await listShop("en")).apps[0].shots], [[2, 3], [0, 1]]);
+  publish([sample()], { entry: { shots: shots.slice(2) } });
+  assert.deepEqual((await listShop("en")).apps[0].shots, [0, 1]);
 });
 
 test("catalogue : une app que j'ai changée n'est jamais écrasée", async () => {
