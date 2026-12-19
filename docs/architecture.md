@@ -135,7 +135,7 @@ the `Origin` header.
 |---|---|
 | `POST /api/auth` | Sign in, sign up, sign out |
 | `GET /api/setup` | State of the instance before signing in |
-| `GET /api/state` | The user's whole state (agents, activity, approvals, providers…) |
+| `GET /api/state` | The user's whole state (agents, recent messages, approvals, providers…). Sends an `ETag`: an unchanged state answers `304`, without a body |
 | `POST /api/chat` | Message to a Pok, answer as an NDJSON stream |
 | `POST /api/agents`, `PATCH`/`DELETE /api/agents/[id]` | Agents and their bots |
 | `POST /api/agents/[id]/test` | Test message on a bot |
@@ -165,6 +165,7 @@ the `Origin` header.
 | `POST /api/approvals/[id]` | Accept or decline an action |
 | `/api/providers…` | AI providers (admin) |
 | `PATCH /api/instance` | Instance settings (admin) |
+| `GET /api/activity` | One year of actions, for the Usage page and the account's calendar |
 | `PATCH /api/account`, `DELETE /api/activity` | Account, clearing the history |
 
 ## Database

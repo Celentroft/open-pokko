@@ -127,7 +127,7 @@ l'en-tête `Origin`.
 |---|---|
 | `POST /api/auth` | Connexion, inscription, déconnexion |
 | `GET /api/setup` | État de l'instance avant connexion |
-| `GET /api/state` | Tout l'état de l'utilisateur (agents, activité, validations, fournisseurs…) |
+| `GET /api/state` | Tout l'état de l'utilisateur (agents, derniers messages, validations, fournisseurs…). Envoie un `ETag` : un état inchangé répond `304`, sans contenu |
 | `POST /api/chat` | Message à un Pok, réponse en flux NDJSON |
 | `POST /api/agents`, `PATCH`/`DELETE /api/agents/[id]` | Agents et leurs bots |
 | `POST /api/agents/[id]/test` | Message de test sur un bot |
@@ -157,6 +157,7 @@ l'en-tête `Origin`.
 | `POST /api/approvals/[id]` | Accepter ou refuser une action |
 | `/api/providers…` | Fournisseurs IA (admin) |
 | `PATCH /api/instance` | Réglages de l'instance (admin) |
+| `GET /api/activity` | Un an d'actions, pour la page Consommation et le calendrier du compte |
 | `PATCH /api/account`, `DELETE /api/activity` | Compte, effacement de l’historique |
 
 ## Base de données
