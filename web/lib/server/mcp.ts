@@ -25,7 +25,7 @@ const clients = (): Map<string, Promise<Client>> => ((globalThis as any).__pokko
 
 // `provider` : pour un service où l'utilisateur s'est connecté avec son compte (OAuth).
 async function open(config: any, provider?: ReturnType<typeof oauthProvider>): Promise<Client> {
-  const client = new Client({ name: "open-pokko", version: "0.1.0" });
+  const client = new Client({ name: "open-pokko", version: "0.2.0" });
   let errors = "";
   let transport;
   if (config.transport === "stdio") {
