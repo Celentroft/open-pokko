@@ -46,6 +46,8 @@ web/
 │       ├── crew-tools.ts  outils pour créer, modifier, supprimer un Pok
 │       ├── handy-tools.ts liste, fichiers, graphiques, calcul, météo, change, flux
 │       ├── mini-apps.ts   pages gardées : versions, données, réécriture par un modèle
+│       ├── pokapp-file.ts fichiers .pokapp : export, aperçu, import
+│       ├── mini-app-shop.ts catalogue des mini-apps : signature, empreintes, mises à jour, apps retirées
 │       ├── documents.ts   documents confiés aux Poks : découpe, recherche FTS5, sources
 │       ├── push.ts        notifications sur les appareils (Web Push, table push_devices)
 │       ├── backup.ts     une copie de la base par jour (data/backups, 7 gardées)
@@ -85,6 +87,10 @@ mélange les deux.
 
 Pour changer une app, `update_mini_app` donne le code à un modèle sans outils, puis vérifie la réponse (`pageFault`) sans
 l'exécuter. Pour essayer de s'évader, dans de vrais navigateurs : `node web/tests/e2e/cage.mjs`.
+
+Le catalogue est dans [son propre dépôt](https://github.com/open-pokko/mini-apps). C'est le serveur qui le télécharge, jamais le navigateur, et il le vérifie
+comme le décrit [le format .pokapp](pokapp.md). `lib/pokapp.ts`, `lib/pokapp-node.ts`, `lib/cage-headers.mjs` et `public/mini-app.html` y existent à
+l'identique (`shared/`) : change-les d'abord ici, puis copie-les avec `npm run shared` là-bas.
 
 ## Bots Discord
 
@@ -136,6 +142,8 @@ l'en-tête `Origin`.
 | `GET`/`POST /api/documents`, `GET`/`PATCH`/`DELETE /api/documents/[id]` | Chercher, ajouter, lire une page, régler l'accès, supprimer |
 | `POST /api/mini-apps`, `GET`/`PATCH`/`DELETE /api/mini-apps/[id]` | Garder une page, l'ouvrir, la renommer, la remplacer, revenir à une version, la supprimer |
 | `POST /api/mini-apps/[id]/save` | Ce qu'une mini-app écrit |
+| `GET /api/mini-apps/[id]/export`, `/sources`, `POST /api/mini-apps/import` | Exporter en `.pokapp`, les sources pour le catalogue, voir et importer un fichier |
+| `GET /api/mini-apps/shop`, `GET`/`POST /api/mini-apps/shop/[id]`, `GET …/shot/[n]` | Le catalogue, une app et son code, l'installer ou la mettre à jour, ses captures |
 | `GET /api/calendar` | Les 7 prochains jours de Google Agenda, s'il est branché |
 | `/api/connectors…`, `/api/connectors/callback` | Connecteurs, retour après « Se connecter » (admin) |
 | `GET`/`POST`/`DELETE /api/servers`, `/api/tailscale` | Serveurs SSH, réseau Tailscale (admin) |

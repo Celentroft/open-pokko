@@ -20,6 +20,30 @@ Your data stays. If you don't like the result: **⋯ → Versions**, and go back
 
 A model with a small context window may refuse a long app: pick a bigger one for that Pok.
 
+## Get one made by others
+
+Open **Marketplace → Mini-apps**. Look for an app, **Try** it (what you write then is forgotten), then **Install** it. The *Reviewed* badge means someone on the team read its code.
+
+**An update is ready?** The app says so when you open it. Your data stays, and you can go back from **⋯ → Versions**. If you changed the app, it is never overwritten: the new version is installed next to it.
+
+**An app is taken back because it is dangerous?** You are told before it opens. Nothing is deleted: you choose.
+
+**The catalog can't be reached?** Your installed apps keep working, they live on your server.
+
+An installed app runs in the same cage as the others. Coming from the catalog gives it no extra right.
+
+## Give one, receive one
+
+**⋯ → Export** makes a [`.pokapp`](pokapp.md) file, which opens in any Open-Pokko. Your data isn't in it, unless you tick **Include my data**: then, whoever has the file can read all of it.
+
+To add one, drop it on the **Mini-apps** page, or use **⋯ → Import a .pokapp**. You see what it is and can try it first. A file received this way is marked **Not verified**: nobody reviewed it, and the author's name isn't proven.
+
+**⋯ → Propose to the catalogue** gives you the sources in a folder ready for [the catalog's repository](https://github.com/open-pokko/mini-apps), and its guide. Nothing is sent by itself.
+
+### Another catalog
+
+For a team or a school, `POKKO_APPS_URL` changes the address of the catalog, and `POKKO_APPS_KEY` gives its public key. The page then says that it isn't Open-Pokko's. Without a key, it also says that nothing proves who published it.
+
 ## On your phone
 
 [Install Open-Pokko](phone.md), then open **Mini-apps**. The app takes the whole screen, and the arrow at the top left brings you back.

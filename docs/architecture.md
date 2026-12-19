@@ -48,6 +48,8 @@ web/
 │       ├── crew-tools.ts  tools to create, change, delete a Pok
 │       ├── handy-tools.ts list, files, charts, maths, weather, currency, feeds
 │       ├── mini-apps.ts   pages you keep: versions, data, rewriting by a model
+│       ├── pokapp-file.ts .pokapp files: export, preview, import
+│       ├── mini-app-shop.ts mini-app catalog: signature, fingerprints, updates, withdrawn apps
 │       ├── documents.ts   documents given to Poks: splitting, FTS5 search, sources
 │       ├── push.ts        notifications on devices (Web Push, push_devices table)
 │       ├── backup.ts      one copy of the database a day (data/backups, 7 kept)
@@ -93,6 +95,10 @@ knows (`rev`). If another device has written since, the server refuses and retur
 
 To change an app, `update_mini_app` gives the code to a model that has no tools, then checks the answer (`pageFault`) without
 running it. To try to break out, in real browsers: `node web/tests/e2e/cage.mjs`.
+
+The catalog is in [its own repository](https://github.com/open-pokko/mini-apps). The server downloads it, never the browser, and checks it as
+described in [the .pokapp format](pokapp.md). `lib/pokapp.ts`, `lib/pokapp-node.ts`, `lib/cage-headers.mjs` and `public/mini-app.html` exist there byte for
+byte (`shared/`): change them here first, then copy them with `npm run shared` over there.
 
 ## Discord bots
 
@@ -144,6 +150,8 @@ the `Origin` header.
 | `GET`/`POST /api/documents`, `GET`/`PATCH`/`DELETE /api/documents/[id]` | Search, add, read a page, set access, delete |
 | `POST /api/mini-apps`, `GET`/`PATCH`/`DELETE /api/mini-apps/[id]` | Keep a page, open it, rename it, replace it, go back to a version, delete it |
 | `POST /api/mini-apps/[id]/save` | What a mini-app writes |
+| `GET /api/mini-apps/[id]/export`, `/sources`, `POST /api/mini-apps/import` | Export to `.pokapp`, the sources for the catalog, preview and import a file |
+| `GET /api/mini-apps/shop`, `GET`/`POST /api/mini-apps/shop/[id]`, `GET …/shot/[n]` | The catalog, an app and its code, install or update it, its screenshots |
 | `GET /api/calendar` | The next 7 days of Google Calendar, if connected |
 | `/api/connectors…`, `/api/connectors/callback` | Connectors, return after “Sign in” (admin) |
 | `GET`/`POST`/`DELETE /api/servers`, `/api/tailscale` | SSH servers, Tailscale network (admin) |

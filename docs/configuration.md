@@ -17,6 +17,8 @@ deployment. With Docker, put them in `.env` at the root (template: `.env.example
 | `COMPOSE_PROFILES` | `tailscale`: starts the [Tailscale](connectors.md#tailscale) container (Docker) | empty |
 | `POKKO_TAILSCALE_SOCKET` | Tailscale socket | `/var/run/tailscale/tailscaled.sock` |
 | `POKKO_TAILSCALE_PROXY` | Tailscale HTTP proxy; when given, the app can also sign in to it and leave it | set by Docker |
+| `POKKO_APPS_URL` | Address of another [mini-app catalog](mini-apps.md#another-catalog) (its `catalog.json`) | the one of Open-Pokko |
+| `POKKO_APPS_KEY` | Public key of that catalog | none |
 | `POKKO_TELEGRAM_API` | Your own Telegram API server | `https://api.telegram.org` |
 | `TZ` | Time zone of the dates given to the agents | `Europe/Paris` |
 | `POKKO_COMMIT` | Version shown in Settings (Docker build argument) | git commit, or `docker` |

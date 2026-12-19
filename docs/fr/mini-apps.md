@@ -20,6 +20,30 @@ Tes données restent. Le résultat ne te plaît pas ? **⋯ → Versions**, et r
 
 Un modèle avec une petite fenêtre de contexte peut refuser une longue app : choisis-en un plus grand pour ce Pok.
 
+## En prendre une faite par d’autres
+
+Ouvre **Marketplace → Mini-apps**. Cherche une app, **Essaie**-la (ce que tu y écris alors est oublié), puis **Installe**-la. Le badge *Relue* veut dire que quelqu’un de l’équipe a lu son code.
+
+**Une mise à jour est prête ?** L’app le dit quand tu l’ouvres. Tes données restent, et tu peux revenir en arrière dans **⋯ → Versions**. Si tu as changé l’app, elle n’est jamais écrasée : la nouvelle version s’installe à côté.
+
+**Une app est retirée parce qu’elle est dangereuse ?** On te prévient avant qu’elle s’ouvre. Rien n’est effacé : c’est toi qui choisis.
+
+**Le catalogue est injoignable ?** Tes apps installées marchent toujours, elles sont sur ton serveur.
+
+Une app installée tourne dans la même cage que les autres. Venir du catalogue ne lui donne aucun droit de plus.
+
+## En donner une, en recevoir une
+
+**⋯ → Exporter** fabrique un fichier [`.pokapp`](pokapp.md), qui s’ouvre dans n’importe quel Open-Pokko. Tes données n’y sont pas, sauf si tu coches **Y mettre mes données** : qui a le fichier peut alors tout lire.
+
+Pour en ajouter une, lâche-la sur la page **Mini-apps**, ou passe par **⋯ → Importer un .pokapp**. Tu vois ce que c’est et tu peux l’essayer avant. Un fichier reçu comme ça est marqué **Non vérifiée** : personne ne l’a relu, et le nom de l’auteur n’est pas prouvé.
+
+**⋯ → Proposer au catalogue** te donne les sources dans un dossier prêt pour [le dépôt du catalogue](https://github.com/open-pokko/mini-apps), et son guide. Rien n’est envoyé tout seul.
+
+### Un autre catalogue
+
+Pour une équipe ou une école, `POKKO_APPS_URL` change l’adresse du catalogue, et `POKKO_APPS_KEY` donne sa clé publique. La page dit alors que ce n’est pas celui d’Open-Pokko. Sans clé, elle dit aussi que rien ne prouve qui l’a publié.
+
 ## Sur ton téléphone
 
 [Installe Open-Pokko](phone.md), puis ouvre **Mini-apps**. L’app prend tout l’écran, et la flèche en haut à gauche te ramène.

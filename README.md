@@ -92,7 +92,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 🕳️ **Have its own computer** | A virtual desktop on your server with [Pokko Burrow](https://github.com/open-pokko/burrow): it sees the screen, clicks and types, and you can take over |
 | 💻 **Work on yours** | With the [Pokko Nest](https://github.com/open-pokko/nest) desktop app, in plan, ask, auto or no-limit mode, mouse and keyboard included if you allow it |
 | 🐣 **Hatch other Poks** | "Make me a Pok that follows cycling": you check the card, it joins the crew |
-| 🎮 **Make you mini-apps** | Ask for a workout log, a budget or a little game. [Keep it](docs/mini-apps.md): it remembers what you write, follows you to your phone and changes when you ask, sealed off from your account and the internet |
+| 🎮 **Make you mini-apps** | Ask for a workout log, a budget or a little game. [Keep it](docs/mini-apps.md): it remembers what you write, follows you to your phone and changes when you ask, sealed off from your account and the internet. Or [install one](docs/mini-apps.md#get-one-made-by-others) made by others, and share yours as a [`.pokapp`](docs/pokapp.md) file |
 | 🗓️ **Work on a schedule** | Ready-made missions: morning brief, news watch, page watch, weekly review |
 | 🔀 **Follow a workflow** | Several Poks in a row or side by side, conditions, waits, approvals and retries, started by hand, on a schedule or by a webhook |
 | 🔔 **Reach you anywhere** | Notifications on your phone or computer when a mission is done, a reminder is due or an approval is waiting, even with the app closed |
