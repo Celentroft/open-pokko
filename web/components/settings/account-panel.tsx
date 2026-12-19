@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { copyText, useConfirm, useToast } from "@/components/ui/feedback";
 import { Field, SecretInput } from "@/components/ui/field";
 import { SectionTitle } from "@/components/ui/page";
+import { useLog } from "@/lib/use-log";
 import { cn } from "@/lib/utils";
 import { Tip } from "@/components/ui/tip";
 import { useTooltip } from "@/components/ui/chart-tip";
@@ -166,6 +167,7 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
   const [error, setError] = useState("");
   const file = useRef(null);
   const toast = useToast();
+  const log = useLog(data);
 
   async function save(patch, message) {
     setError("");
@@ -180,7 +182,7 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
   }
 
   async function share() {
-    const stats = tokenStats(data.log, user.createdAt);
+    const stats = tokenStats(log ?? [], user.createdAt);
     const text = t("Mon activité Open-Pokko : {0}, {1}, pic à {2} par jour.", plural(stats.total, "token"), plural(stats.activeDays, "jour actif", "jours actifs"), integer(stats.peak));
     if (await copyText(text)) toast(t("Résumé copié"), { detail: text });
     else toast(t("Copie impossible"), { tone: "error" });
@@ -229,7 +231,7 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
               <h3 className="truncate text-heading font-semibold">{user.name}</h3>
               <UserBadges ids={user.badges} size={18} max={6} />
               <span className="ml-auto flex shrink-0 gap-2 max-sm:hidden">
-                <Button size="sm" onClick={share}><Share size={14} /> {t("Partager")}</Button>
+                <Button size="sm" disabled={!log} onClick={share}><Share size={14} /> {t("Partager")}</Button>
                 <Button size="sm" onClick={() => setEditing(true)}><Pencil size={14} /> {t("Modifier le profil")}</Button>
               </span>
               <Button variant="ghost" icon size="sm" className="sm:hidden" onClick={() => setEditing(true)} aria-label={t("Modifier le nom")}><Pencil size={14} /></Button>
@@ -243,7 +245,7 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
         </div>
       </div>
 
-      <ProfileStats data={data} />
+      {log && <ProfileStats data={data} log={log} />}
 
       <SettingsGroup title={t("Compte")} className="mt-8">
         <SettingRow title={t("E-mail")} description={t("Celui qui sert à te connecter.")}>
@@ -295,10 +297,10 @@ function streaks(byDay: Record<string, number>) {
 }
 
 // Le profil en chiffres : tokens, jour record, messages, séries, l'année d'activité, et qui consomme quoi.
-function ProfileStats({ data }: { data: any }) {
-  const stats = tokenStats(data.log, data.user.createdAt);
+function ProfileStats({ data, log }: { data: any; log: any[] }) {
+  const stats = tokenStats(log, data.user.createdAt);
   const tooltip = useTooltip();
-  const messages = data.log.filter((e) => e.kind === "message").length;
+  const messages = log.filter((e) => e.kind === "message").length;
   const record = Object.entries(stats.byDay as Record<string, number>).sort((a, b) => b[1] - a[1])[0];
   const streak = streaks(stats.byDay);
   const models = Object.entries(stats.byModel as Record<string, number>).sort((a, b) => b[1] - a[1]);
@@ -312,7 +314,7 @@ function ProfileStats({ data }: { data: any }) {
   const weekdays = [0, 0, 0, 0, 0, 0, 0];
   for (const [key, n] of Object.entries(stats.byDay as Record<string, number>)) weekdays[keyDate(key).getDay()] += n;
   const busiest = stats.total ? WEEKDAYS[weekdays.indexOf(Math.max(...weekdays))] : "—";
-  const cost = data.log.filter((e) => e.kind === "tokens" && e.tokens).reduce((sum, e) => sum + costOf(e), 0);
+  const cost = log.filter((e) => e.kind === "tokens" && e.tokens).reduce((sum, e) => sum + costOf(e), 0);
   const agents = [...data.agents, ...(data.shared ?? [])];
   const top = Object.entries(stats.byAgent as Record<string, number>)
     .map(([id, n]) => [agents.find((a) => a.id === id), n] as const)

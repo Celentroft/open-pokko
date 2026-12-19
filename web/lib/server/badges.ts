@@ -3,16 +3,34 @@ import { db } from "./db";
 
 const DAY = 864e5;
 
+// Ce que disent les messages et les tokens de toujours : relus une fois par minute au plus, l'app demande ses badges toutes les 5 s.
+const read = new Map<number, { at: number; chatty: boolean; nightowl: boolean; powerhouse: boolean }>();
+function habits(userId: number) {
+  const known = read.get(userId);
+  if (known && Date.now() - known.at < 60_000) return known;
+  const one = (sql: string): any => db().prepare(sql).get(userId);
+  const fresh = {
+    at: Date.now(),
+    chatty: one("SELECT COUNT(*) AS n FROM activity WHERE user_id = ? AND kind = 'message'").n >= 100,
+    nightowl: !!one(
+      `SELECT 1 FROM activity WHERE user_id = ? AND kind = 'message'
+        AND CAST(strftime('%H', created_at / 1000, 'unixepoch', 'localtime') AS INTEGER) < 5 LIMIT 1`,
+    ),
+    powerhouse: one("SELECT COALESCE(SUM(json_extract(data, '$.total')), 0) AS n FROM activity WHERE user_id = ? AND kind = 'tokens'").n >= 1e6,
+  };
+  read.set(userId, fresh);
+  return fresh;
+}
+
 // Badges d'un compte, dans l'ordre d'affichage : rôle, badges décernés, puis badges gagnés.
 export function badgesFor(user) {
   const out = [];
   if (user.role === "admin") out.push("admin");
   out.push(...sanitizeBadges(JSON.parse(user.badges || "[]")));
 
-  const one = (sql, ...args) => db().prepare(sql).get(...args);
-  const rank = one("SELECT COUNT(*) AS n FROM users WHERE id < ?", user.id).n;
+  const rank = db().prepare("SELECT COUNT(*) AS n FROM users WHERE id < ?").get(user.id).n;
   const agents = db().prepare("SELECT config, discord, telegram, slack, teams FROM agents WHERE user_id = ?").all(user.id);
-  const count = (kind) => one("SELECT COUNT(*) AS n FROM activity WHERE user_id = ? AND kind = ?", user.id, kind).n;
+  const { chatty, nightowl, powerhouse } = habits(user.id);
   const earned = {
     founder: rank === 0,
     pioneer: rank > 0 && rank < 10,
@@ -21,14 +39,9 @@ export function badgesFor(user) {
     conductor: agents.some((a) => JSON.parse(a.config).type === "leader"),
     discordian: agents.some((a) => a.discord),
     messenger: agents.some((a) => a.telegram || a.slack || a.teams),
-    chatty: count("message") >= 100,
-    nightowl: !!one(
-      `SELECT 1 FROM activity WHERE user_id = ? AND kind = 'message'
-        AND CAST(strftime('%H', created_at / 1000, 'unixepoch', 'localtime') AS INTEGER) < 5 LIMIT 1`,
-      user.id,
-    ),
-    powerhouse:
-      one("SELECT COALESCE(SUM(json_extract(data, '$.total')), 0) AS n FROM activity WHERE user_id = ? AND kind = 'tokens'", user.id).n >= 1e6,
+    chatty,
+    nightowl,
+    powerhouse,
     veteran: Date.now() - user.created_at > 90 * DAY,
   };
   for (const [id, ok] of Object.entries(earned)) if (ok) out.push(id);

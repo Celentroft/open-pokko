@@ -44,6 +44,7 @@ function open() {
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS activity_user ON activity(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS activity_kind ON activity(user_id, kind, agent_id);
     CREATE TABLE IF NOT EXISTS approvals (
       id TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

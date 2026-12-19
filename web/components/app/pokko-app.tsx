@@ -31,10 +31,10 @@ import { FeedbackProvider, useConfirm, useToast } from "@/components/ui/feedback
 import { IconDefaults } from "@/components/ui/icon-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AGENT_TYPES } from "@/lib/agents";
-import { api } from "@/lib/client";
+import { api, loadState } from "@/lib/client";
 import { scheduleLabel } from "@/lib/format";
 import { disablePush, pushState } from "@/lib/push";
-import { useMedia, useShortcut } from "@/lib/hooks";
+import { useMedia, useShortcut, useSteady } from "@/lib/hooks";
 import { appView, groupView, isPage, joinFromHash, useRoute } from "@/lib/routes";
 import { sendDrafts } from "@/lib/mini-app-link";
 import "@/lib/install"; // écoute dès le chargement la proposition d’installation de Chrome
@@ -119,12 +119,15 @@ function App() {
     if (data !== undefined || error) window.dispatchEvent(new Event(READY));
   }, [data === undefined, error]);
   const [lost, setLost] = useState(false);
+  // Les heures affichées (« il y a 3 min ») avancent même quand l'état n'a pas changé.
+  const [, setMinute] = useState(0);
   const [restartSetup, setRestartSetup] = useState(false);
   const toast = useToast();
 
   const reload = useCallback(async () => {
     try {
-      setData(await api("state"));
+      setData(await loadState());
+      setMinute(Math.floor(Date.now() / 60_000));
       setError("");
       setLost(false);
     } catch (e) {
@@ -280,6 +283,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   const group = data.groups.find((g) => groupView(g.id) === view);
   const miniApp = data.miniApps.find((a) => appView(a.id) === view);
   const isAdmin = data.user.role === "admin";
+  const ownerId = agent?.shared?.ownerId;
+  const crew = useMemo(() => (ownerId ? data.shared.filter((a) => a.shared.ownerId === ownerId) : data.agents), [ownerId, data.shared, data.agents]);
 
   // Ce qu'une mini-app fermée trop vite n'a pas pu enregistrer part maintenant.
   useEffect(() => sendDrafts(data.miniApps.map((a) => a.id)), [data.miniApps]);
@@ -328,7 +333,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
 
   const togglePause = useCallback((a) => patchAgent(a, { paused: !a.paused }, a.paused ? t("{0} est relancé", a.name) : t("{0} est en pause", a.name)), [patchAgent]);
 
-  async function decide(id, approve, args) {
+  const decide = useSteady(async (id, approve, args?) => {
     // Optimiste : la carte passe tout de suite à « approuvé » ou « refusé ».
     setData((d) => ({ ...d, approvals: d.approvals.map((a) => (a.id === id ? { ...a, status: approve ? "approved" : "rejected" } : a)) }));
     try {
@@ -337,14 +342,14 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
       toast(approve ? t("Action non exécutée") : t("Refus non enregistré"), { tone: "error", detail: e.message });
     }
     await reload();
-  }
+  });
 
   async function logout() {
     if (await confirm({ title: t("Se déconnecter ?"), body: t("Tes Poks continuent de tourner sur ton serveur."), action: t("Se déconnecter") })) onLogout();
   }
 
   async function clearConversation(a) {
-    if (!(await confirm({ title: t("Effacer la conversation avec {0} ?", a.name), body: t("Les messages et réponses de ce Pok seront supprimés. Ses souvenirs et ses rappels sont gardés."), action: "Effacer", danger: true }))) return;
+    if (!(await confirm({ title: t("Effacer la conversation avec {0} ?", a.name), body: t("Les messages et réponses de ce Pok seront supprimés. Ses souvenirs et ses rappels sont gardés."), action: t("Effacer"), danger: true }))) return;
     try {
       await api(`agents/${a.id}`, "PATCH", { clearMessages: true });
       toast(t("Conversation effacée"));
@@ -479,7 +484,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 onFocused={() => setFocus(null)}
                 firstMessage={data.firstMessages[agent.id]}
                 // Pok partagé : ses collègues sont ceux du même propriétaire.
-                agents={agent.shared ? data.shared.filter((a) => a.shared.ownerId === agent.shared.ownerId) : data.agents}
+                agents={crew}
                 messages={data.messages.filter((m) => m.agentId === agent.id)}
                 approvals={data.approvals}
                 pending={pendingFor(agent.id)}
@@ -487,7 +492,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 draft={drafts[agent.id] ?? ""}
                 onDraft={(text) => setDrafts((d) => ({ ...d, [agent.id]: text }))}
                 onActivity={(state) => {
-                  setActivity((m) => ({ ...m, [agent.id]: state }));
+                  setActivity((m) => (m[agent.id] === state ? m : { ...m, [agent.id]: state }));
                   if (state === "done") setTimeout(() => setActivity((m) => (m[agent.id] === "done" ? { ...m, [agent.id]: null } : m)), 1500);
                 }}
                 onDecide={decide}

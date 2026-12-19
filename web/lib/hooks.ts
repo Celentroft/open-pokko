@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 export function useMedia(query: string) {
   return useSyncExternalStore(
@@ -52,6 +52,14 @@ export const usePins = () =>
     readPins,
     () => NONE,
   );
+
+// Une fonction qui reste la même d'un affichage à l'autre, et fait toujours ce que dit le dernier : de quoi ne pas
+// redessiner ce à quoi on la passe.
+export function useSteady<T extends (...args: any[]) => any>(run: T): T {
+  const latest = useRef(run);
+  useLayoutEffect(() => void (latest.current = run));
+  return useCallback(((...args) => latest.current(...args)) as T, []);
+}
 
 // Raccourci Ctrl/⌘ + touche.
 export function useShortcut(key: string, run: () => void) {

@@ -10,6 +10,7 @@ import { Menu } from "@/components/ui/menu";
 import { compact, integer, shortDate } from "@/lib/format";
 import { costOf, priceOf } from "@/lib/pricing";
 import { dayKey } from "@/lib/stats";
+import { useLog } from "@/lib/use-log";
 import { cn } from "@/lib/utils";
 import { language, t } from "@/lib/i18n";
 
@@ -39,14 +40,16 @@ export function Usage({ data }: { data: any }) {
   const [who, setWho] = useState("all");
   const [metric, setMetric] = useState<"cost" | "tokens">("cost");
   const tooltip = useTooltip();
+  const log = useLog(data);
+  if (!log) return null;
   const dates = Array.from({ length: days }, (_, i) => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
     d.setDate(d.getDate() - (days - 1 - i));
     return d;
   });
-  const rows = data.log.filter((e) => e.kind === "tokens" && e.tokens && e.time >= dates[0].getTime() && (who === "all" || e.agentId === who));
-  const asked = data.log.filter((e) => e.kind === "message" && e.time >= dates[0].getTime() && (who === "all" || e.agentId === who)).length;
+  const rows = log.filter((e) => e.kind === "tokens" && e.tokens && e.time >= dates[0].getTime() && (who === "all" || e.agentId === who));
+  const asked = log.filter((e) => e.kind === "message" && e.time >= dates[0].getTime() && (who === "all" || e.agentId === who)).length;
   const value = (e) => (metric === "cost" ? costOf(e) : e.tokens);
   const total = { cost: 0, tokens: 0, input: 0, output: 0 };
   const byDay: Record<string, number> = {};

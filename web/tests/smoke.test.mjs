@@ -177,6 +177,18 @@ test("une conversation, retrouvée et exportée", async () => {
   assert.match(await (await call(`api/agents/${id}/transcript`)).text(), /Bonjour Pip[\s\S]*Bien reçu\./);
 });
 
+test("l'état ne repart que s'il a changé, et le journal d'un an se demande à part", async () => {
+  const first = await call("api/state");
+  const tag = first.headers.get("etag");
+  assert.ok(tag);
+  assert.equal((await first.json()).log, undefined);
+  assert.equal((await call("api/state", "GET", undefined, { "if-none-match": tag })).status, 304);
+  await chat(await hire("Kumo"), "Bonjour Kumo");
+  assert.equal((await call("api/state", "GET", undefined, { "if-none-match": tag })).status, 200);
+  const { log } = await json("api/activity");
+  assert.ok(log.some((e) => e.kind === "message") && log.every((e) => e.time));
+});
+
 test("un Pok se sert d'un outil", async () => {
   await chat(await hire("Mochi"), 'outil todo {"action":"add","items":[{"text":"Acheter du pain"}]}');
   assert.ok((await json("api/state")).agenda.todos.some((x) => x.text === "Acheter du pain"));

@@ -15,7 +15,10 @@ export const LANGUAGES = [
 export type Book = { texts: Record<string, string>; server: Record<string, string> };
 
 const LOADERS: Record<string, () => Promise<Book>> = {
-  en: async () => ({ texts: (await import("./i18n/en")).default, server: (await import("./i18n/en-server")).default }),
+  en: async () => {
+    const [texts, server] = await Promise.all([import("./i18n/en"), import("./i18n/en-server")]);
+    return { texts: texts.default, server: server.default };
+  },
 };
 
 const STORAGE = "pokko-lang";

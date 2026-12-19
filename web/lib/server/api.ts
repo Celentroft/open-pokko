@@ -10,6 +10,15 @@ const sha = (value) => createHash("sha256").update(value).digest("hex");
 
 export const fail = (message, status = 400) => Response.json({ error: message }, { status });
 
+// Une réponse redemandée sans cesse : si rien n'a changé depuis l'étiquette que le navigateur a gardée, elle ne repart pas.
+export function unlessSame(request, data) {
+  const body = JSON.stringify(data);
+  const etag = `"${createHash("sha1").update(body).digest("base64url")}"`;
+  // Un proxy qui compresse ajoute « W/ » devant.
+  if (request.headers.get("if-none-match")?.replace(/^W\//, "") === etag) return new Response(null, { status: 304, headers: { ETag: etag } });
+  return new Response(body, { headers: { "Content-Type": "application/json", ETag: etag } });
+}
+
 export async function hashPassword(password, salt = randomBytes(16).toString("hex")) {
   const hash = (((await scryptAsync(password, salt, 64)) as Buffer)).toString("hex");
   return { salt, hash };

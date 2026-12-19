@@ -31,16 +31,13 @@ function worthShowing(rows: any[]) {
 }
 
 // Les derniers messages, et au moins les derniers de chaque Pok : une conversation calme ne paraît jamais vide.
-export const recentMessages = (userId: number) =>
-  worthShowing(db()
-    .prepare(
-      `SELECT id, agent_id, created_at, data FROM (
-        SELECT *, ROW_NUMBER() OVER (ORDER BY id DESC) AS n, ROW_NUMBER() OVER (PARTITION BY agent_id ORDER BY id DESC) AS nth
-        FROM activity WHERE user_id = ? AND ${SPOKEN}
-      ) WHERE n <= ${RECENT} OR nth <= ${PER_POK} ORDER BY id`,
-    )
-    .all(userId)
-    .map(shape));
+// Les numéros d'abord, Pok par Pok, lus dans l'index seul ; le contenu ensuite, pour ceux qu'on garde.
+export function recentMessages(userId: number) {
+  const latest = db().prepare(`SELECT id FROM activity WHERE user_id = ? AND agent_id = ? AND ${SPOKEN} ORDER BY id DESC LIMIT ${RECENT}`);
+  const poks = Object.keys(firstMessages(userId)).map((id) => latest.all(userId, id).map((r: any) => r.id as number));
+  const kept = [...poks.flat().sort((a, b) => b - a).slice(0, RECENT), ...poks.flatMap((ids) => ids.slice(0, PER_POK))];
+  return worthShowing(db().prepare("SELECT id, agent_id, created_at, data FROM activity WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id").all(JSON.stringify(kept)).map(shape));
+}
 
 // Le tout premier message de chaque conversation : l'app sait s'il en reste à charger.
 export const firstMessages = (userId: number) =>
@@ -80,7 +77,8 @@ export function searchMessages(userId: number, query: string, { agentId, limit =
   const words = plain(query).split(/\s+/).filter(Boolean).slice(0, 8);
   if (!words.length) return [];
   const found = [];
-  const rows = db().prepare(`SELECT id, agent_id, kind, created_at, data FROM activity WHERE user_id = ? AND ${SPOKEN} ${agentId ? "AND agent_id = ?" : ""} ORDER BY id DESC`);
+  // NOT INDEXED : la table est déjà dans l'ordre, on s'arrête dès qu'on a trouvé, sans tout trier d'abord.
+  const rows = db().prepare(`SELECT id, agent_id, kind, created_at, data FROM activity NOT INDEXED WHERE user_id = ? AND ${SPOKEN} ${agentId ? "AND agent_id = ?" : ""} ORDER BY id DESC`);
   for (const r of rows.iterate(userId, ...(agentId ? [agentId] : [])) as Iterable<any>) {
     const data = JSON.parse(r.data);
     const text = String(data.said ?? data.text ?? "");

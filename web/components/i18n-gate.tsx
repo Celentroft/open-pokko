@@ -17,6 +17,8 @@ export function I18nGate() {
     sync();
     window.addEventListener("hashchange", sync);
     loadLanguage().then(() => setReady(true));
+    // L'état du compte part en même temps que le code de l'app, sans attendre qu'il soit là (voir loadState dans lib/client.ts).
+    if (!isPhoneRoute()) globalThis.__pokkoState = fetch("/api/state");
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   useEffect(() => {

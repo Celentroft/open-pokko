@@ -1,6 +1,6 @@
 import { activeProvider, listProviders, publicProvider } from "@/lib/server/ai";
 import { publicAgent } from "@/lib/server/agents";
-import { authed } from "@/lib/server/api";
+import { authed, unlessSame } from "@/lib/server/api";
 import { adminUser, badgesFor } from "@/lib/server/badges";
 import { db, getSetting } from "@/lib/server/db";
 import { listComputers } from "@/lib/server/devices";
@@ -17,23 +17,12 @@ import { sharedAgents, teamState } from "@/lib/server/team";
 import { publicApproval } from "@/lib/server/tools";
 import { sanitizeTheme } from "@/lib/theme";
 
-export const GET = authed(({ user }) => {
+export const GET = authed(({ user, request }) => {
   const provider = activeProvider();
   const agents = db().prepare("SELECT * FROM agents WHERE user_id = ? ORDER BY created_at, rowid").all(user.id);
-  // Une ligne par action : sert à calculer les stats dans le fuseau du navigateur.
-  const log = db()
-    .prepare(
-      `SELECT kind, agent_id AS agentId, created_at AS time,
-        CASE WHEN kind = 'tokens' THEN json_extract(data, '$.total') END AS tokens,
-        CASE WHEN kind = 'tokens' THEN json_extract(data, '$.input') END AS input,
-        CASE WHEN kind = 'tokens' THEN json_extract(data, '$.output') END AS output,
-        CASE WHEN kind = 'tokens' THEN json_extract(data, '$.model') END AS model
-       FROM activity WHERE user_id = ? AND kind != 'topic' AND created_at > ?`,
-    )
-    .all(user.id, Date.now() - 366 * 864e5);
   const isAdmin = user.role === "admin";
 
-  return Response.json({
+  return unlessSame(request, {
     user: {
       id: user.id,
       badges: badgesFor(user),
@@ -89,7 +78,6 @@ export const GET = authed(({ user }) => {
     messages: recentMessages(user.id),
     topics: listTopics(user.id),
     firstMessages: firstMessages(user.id),
-    log: log.map((r) => ({ ...r })),
     approvals: db()
       .prepare("SELECT * FROM approvals WHERE user_id = ? ORDER BY created_at DESC LIMIT 100")
       .all(user.id)
