@@ -78,8 +78,8 @@ pour empêcher les boucles.
 
 Leur code est hostile (un Pok a pu lire un site piégé), et il ne tourne jamais à notre adresse. `public/mini-app.html` est une page
 vide, avec ses propres en-têtes (`next.config.mjs`), chargée dans un cadre `sandbox="allow-scripts"`. `cage.tsx` lui envoie le
-code et les données par `postMessage` ; elle pose ses verrous, puis se réécrit avec l'app. En retour, l'app ne peut envoyer que
-ce qu'elle range dans `localStorage` : `AppData` (`lib/mini-apps.ts`) le regroupe et l'envoie avec le numéro du dernier
+code, les données et un tuyau privé (`MessagePort`) ; elle pose ses verrous, puis se réécrit avec l'app. Sans ses en-têtes, elle
+ne demande rien. Par le tuyau, l'app ne peut envoyer que ce qu'elle range dans `localStorage` : `AppData` (`lib/mini-apps.ts`) le regroupe et l'envoie avec le numéro du dernier
 enregistrement qu'il connaît (`rev`). Si un autre appareil a écrit depuis, le serveur refuse et rend ses données, et `AppData`
 mélange les deux.
 

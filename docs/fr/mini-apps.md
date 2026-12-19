@@ -35,7 +35,7 @@ Tout est enregistré sur ton serveur, dans la base d’Open-Pokko, et fait parti
 - des tiroirs différents changés de chaque côté : les deux sont gardés ;
 - le même tiroir changé des deux côtés : Open-Pokko te demande lequel garder. Beaucoup d’apps mettent tout dans un seul tiroir : la question peut donc venir même si tu as écrit deux choses différentes.
 
-Quand un autre appareil a écrit, l’app ouverte se relance avec les nouvelles données. Si tu es en train de taper, elle attend et propose **Actualiser**.
+Quand un autre appareil a écrit, l’app ouverte se relance avec les nouvelles données. Si tu es en train de taper, ou si elle vient de se relancer, elle attend et propose **Actualiser**.
 
 ## Ce qu’une app ne peut pas faire
 
@@ -51,6 +51,7 @@ Une app gardée ne peut demander qu’une chose à Open-Pokko : enregistrer ses 
 
 - Les apps gardées demandent un navigateur récent : Chrome ou Edge 83, Safari 26, Firefox 148. Les plus anciens affichent un message au lieu de les ouvrir.
 - Dans un Chrome qui ne connaît pas encore `Connection-Allowlist`, une app qui tente de partir vers un autre site est arrêtée, mais le nom de ce site a pu être cherché, et une connexion ouverte, juste avant.
+- Une app qui n’enregistre qu’au moment de partir garde ce qu’elle a quand tu quittes sa page avec la flèche. Si tu fermes l’onglet du navigateur lui-même, ou que tu pars vers un autre site, ce dernier enregistrement peut se perdre.
 - Dans Safari et Firefox, une app prise dans une boucle sans fin peut figer l’onglet. Recharge-le : Open-Pokko demande avant de relancer cette app.
 
 Les essais d’évasion sont dans [`web/tests/e2e/cage.mjs`](../../web/tests/e2e/cage.mjs). Tu as trouvé une sortie ? [Signale-la en privé](https://github.com/open-pokko/.github/blob/main/SECURITY.md).

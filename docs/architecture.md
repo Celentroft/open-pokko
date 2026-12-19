@@ -86,9 +86,9 @@ translated.
 ## Pages written by a Pok
 
 Their code is hostile (a Pok may have read a booby-trapped website), and it never runs at our address. `public/mini-app.html` is an
-empty page, with its own headers (`next.config.mjs`), loaded in a `sandbox="allow-scripts"` frame. `cage.tsx` sends it the code
-and the data by `postMessage`; it sets its locks, then rewrites itself with the app. In return, the app can only send what
-it writes to `localStorage`: `AppData` (`lib/mini-apps.ts`) groups it and posts it with the number of the last save it
+empty page, with its own headers (`next.config.mjs`), loaded in a `sandbox="allow-scripts"` frame. `cage.tsx` sends it the code,
+the data and a private pipe (`MessagePort`); it sets its locks, then rewrites itself with the app. Without its headers, it asks
+for nothing. Through the pipe, the app can only send what it writes to `localStorage`: `AppData` (`lib/mini-apps.ts`) groups it and posts it with the number of the last save it
 knows (`rev`). If another device has written since, the server refuses and returns its data, and `AppData` merges.
 
 To change an app, `update_mini_app` gives the code to a model that has no tools, then checks the answer (`pageFault`) without

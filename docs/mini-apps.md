@@ -35,7 +35,7 @@ Everything is saved on your server, in Open-Pokko's database, and is part of the
 - different drawers changed on each side: both are kept;
 - the same drawer changed on both sides: Open-Pokko asks you which one to keep. Many apps put everything in a single drawer, so the question can come up even when you wrote two different things.
 
-When another device has written something, the open app reloads with the new data. If you are typing, it waits and shows **Refresh**.
+When another device has written something, the open app reloads with the new data. If you are typing, or if it has just reloaded, it waits and shows **Refresh**.
 
 ## What an app can't do
 
@@ -51,6 +51,7 @@ A kept app can ask Open-Pokko for only one thing: save its own data, within the 
 
 - Kept apps need a recent browser: Chrome or Edge 83, Safari 26, Firefox 148. Older ones show a message instead of opening them.
 - In a Chrome that doesn't know `Connection-Allowlist` yet, an app that tries to leave for another site is stopped, but the name of that site may have been looked up, and a connection opened, just before.
+- An app that only saves as it closes keeps its data when you leave its page with the arrow. If you close the browser tab itself, or go to another site, that last save can be lost.
 - In Safari and Firefox, an app stuck in an endless loop can freeze the tab. Reload it: Open-Pokko asks before starting that app again.
 
 The tests that try to break out are in [`web/tests/e2e/cage.mjs`](../web/tests/e2e/cage.mjs). Found a way out? [Report it privately](https://github.com/open-pokko/.github/blob/main/SECURITY.md).
