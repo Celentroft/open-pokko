@@ -395,6 +395,8 @@ function launch(runId: string, step: Step, user: any, row: any, ctx: Context) {
   const controller = new AbortController();
   flights(runId).set(step.id, controller);
   void (async () => {
+    // Le moteur enregistre d'abord l'étape « en cours » : un échec immédiat (Pok supprimé) serait écrasé.
+    await null;
     let result = { ok: false, text: say(user.id, "Ce Pok n’existe plus.") };
     const condition = step.kind === "condition";
     const task = condition

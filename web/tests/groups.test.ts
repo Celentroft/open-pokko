@@ -201,3 +201,20 @@ test("groupes : qui n'est plus dans l'équipe n'est plus dans ses groupes", () =
   removeMember(lou.id, max.id);
   assert.deepEqual([findGroup(max.id, id), listGroups(max.id).length, listGroups(lou.id).length], [undefined, 0, 1]);
 });
+
+test("workflows : un Pok supprimé fait échouer son étape, une seule fois", async () => {
+  const user = account("wendy");
+  const pok = hire(user, "Parti");
+  const make = (onFail?: string) => createWorkflow(user.id, { name: `W${onFail ?? ""}`, trigger: { kind: "manual" }, options: { notify: "never" }, steps: [
+    { id: "a", kind: "pok", agentId: pok, task: "Cherche.", after: [], onFail },
+    { id: "b", kind: "notify", message: "Fini", after: ["a"] },
+  ] }) as string;
+  const [stop, go] = [make(), make("continue")];
+  db().prepare("DELETE FROM agents WHERE id = ?").run(pok);
+  const run = (wid: string) => listWorkflows(user.id).find((w) => w.id === wid).runs[0];
+  startRun(user.id, stop);
+  startRun(user.id, go);
+  await new Promise((done) => setTimeout(done, 50));
+  assert.deepEqual([run(stop).status, run(stop).state.a.status, run(stop).state.b.status], ["failed", "failed", "skipped"]);
+  assert.deepEqual([run(go).status, run(go).state.a.status, run(go).state.b.status], ["done", "failed", "done"]);
+});
