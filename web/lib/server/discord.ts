@@ -223,17 +223,18 @@ async function syncRole(token, guild, selfId, channel, config) {
 
 // ── Gateway : messages entrants ──────────────────────────
 
-function clean(message, selfId) {
+// Seules les mentions changent : les retours à la ligne d'une liste ou d'un code comptent.
+export function clean(message, selfId) {
   let text = message.content;
   const bots = pokkoBots();
   for (const user of message.mentions ?? []) {
-    const pattern = new RegExp(`<@!?${user.id}>`, "g");
+    const pattern = new RegExp(`<@!?${user.id}>${user.id === selfId ? " *" : ""}`, "g");
     // Un autre agent de Open-Pokko est désigné par le nom de son agent, que l'outil ask_agent reconnaît.
     const agent = bots.get(user.id);
     const name = agent ? agentName(agent.agentId) : user.global_name || user.username;
     text = text.replace(pattern, user.id === selfId ? "" : `@${name}`);
   }
-  return text.replace(/\s+/g, " ").trim();
+  return text.trim();
 }
 
 function agentName(agentId) {

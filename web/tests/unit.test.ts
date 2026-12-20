@@ -40,6 +40,7 @@ import { listRecipes, recipeTools } from "@/lib/server/recipes";
 import { finishTeaching, startTeaching, stopTeaching } from "@/lib/server/teach";
 import { approvalCard, checkCall, receive } from "@/lib/server/teams";
 import { decodePage, htmlToText } from "@/lib/server/web";
+import { clean } from "@/lib/server/discord";
 import { approvalBlocks, plainText, startSlack, stopSlack } from "@/lib/server/slack";
 import { due } from "@/lib/server/initiative";
 import { hollow, nothingToSay, quiet } from "@/lib/server/nothing";
@@ -609,6 +610,11 @@ test("pages web : vieux encodages et accents écrits en toutes lettres", () => {
   // Un encodage inconnu : on lit comme avant.
   assert.equal(decodePage(Buffer.from("Été"), "text/html; charset=nawak"), "Été");
   assert.equal(htmlToText("<p>L&rsquo;&Eacute;t&eacute; &agrave; N&icirc;mes&hellip; 12&nbsp;&euro; &laquo;&nbsp;&ccedil;a&nbsp;&raquo; &amp;eacute; &inconnu;</p>").text, "L’Été à Nîmes… 12 € « ça » &eacute; &inconnu;");
+});
+
+test("discord : les retours à la ligne et le code arrivent tels quels", () => {
+  const message = { content: "<@42> corrige :\n```py\nif x:\n    print(x)\n```\n- un\n- deux, vu avec <@7>", mentions: [{ id: "42", username: "pip" }, { id: "7", username: "sam" }] };
+  assert.equal(clean(message, "42"), "corrige :\n```py\nif x:\n    print(x)\n```\n- un\n- deux, vu avec @sam");
 });
 
 test("slack : le texte reçu se lit comme il a été tapé", () => {
