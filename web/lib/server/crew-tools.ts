@@ -150,7 +150,11 @@ export const CREW_TOOLS: Record<string, any> = {
       if (changes.name) freeName(user.id, changes.name, id);
       // Chargé ici : Discord dépend des outils.
       const { saveConfig } = await import("./agent-ops");
-      return `${(await saveConfig(row, changes)).name} est à jour.`;
+      const old = JSON.parse(row.config as string);
+      const config = await saveConfig(row, changes);
+      const keys = Object.keys(changes);
+      const pick = (from: any) => Object.fromEntries(keys.map((k) => [k, from[k]]));
+      return { text: `${config.name} est à jour.`, undo: [{ do: "pok", id, was: pick(old), now: pick(config) }] };
     },
   },
   delete_pok: {

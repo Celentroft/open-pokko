@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { ArrowLeft, Home, LayoutGrid, LogOut, MessagesSquare, Plus, Settings, Smartphone, UsersRound, WifiOff } from "lucide-react";
 import { AgentWorkspace } from "@/components/agents/agent-workspace";
 import { DocumentViewer } from "@/components/app/document-viewer";
+import { DeedsContext } from "@/components/agents/deeds";
 import { MiniAppsContext } from "@/components/agents/mini-app-cards";
 import { Place, pickPok } from "@/components/app/place";
 import { QUICK, Roster, THEME_MODES } from "@/components/app/roster";
@@ -299,6 +300,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
   useEffect(() => sendDrafts(data.miniApps.map((a) => a.id)), [data.miniApps]);
   const miniApps = useMemo(() => ({ apps: data.miniApps, me: data.user.name as string, open: (id: string) => go(appView(id)), changed: reload }), [data.miniApps, data.user.name, go, reload]);
 
+  const deeds = useMemo(() => ({ deeds: data.deeds, changed: reload }), [data.deeds, reload]);
+
   useEffect(() => {
     sessionStorage.setItem("pokko-drafts", JSON.stringify(drafts));
   }, [drafts]);
@@ -468,6 +471,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
           </header>
         )}
         <main id="contenu" tabIndex={-1} key={page ?? "agent"} className="min-h-0 flex-1 outline-none">
+          <DeedsContext value={deeds}>
           <MiniAppsContext value={miniApps}>
             <Suspense fallback={null}>
               {miniApp ? (
@@ -583,6 +587,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               )}
             </Suspense>
           </MiniAppsContext>
+          </DeedsContext>
         </main>
       </div>
 

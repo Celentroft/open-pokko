@@ -2,6 +2,7 @@ import type { AgentReply } from "@/lib/types";
 import { AGENT_TYPES } from "@/lib/agents";
 import { PLATFORMS, sendMessage } from "./bots";
 import { db, logActivity } from "./db";
+import { created, pruneDeeds, removed } from "./deeds";
 import { DISCUSSION_TOOLS } from "./discussion";
 import { runMissions } from "./missions";
 import { runWorkflows } from "./workflows";
@@ -123,15 +124,18 @@ export const ROUTINE_TOOLS = {
     },
     async execute({ time, topic, enabled }: { time?: any; topic?: any; enabled?: any }, { user, row }: { user?: any; row?: any }) {
       if (enabled === false) {
+        const undo = removed("meetings", user.id, row.id);
         db().prepare("DELETE FROM meetings WHERE agent_id = ?").run(row.id);
-        return "Réunion quotidienne arrêtée.";
+        return { text: "Réunion quotidienne arrêtée.", undo };
       }
       // Heure déjà passée aujourd'hui : la première réunion aura lieu demain.
       const now = new Date();
+      const before = removed("meetings", user.id, row.id);
       db()
         .prepare("INSERT OR REPLACE INTO meetings (agent_id, user_id, time, topic, last_day) VALUES (?, ?, ?, ?, ?)")
         .run(row.id, user.id, time, topic, minutes(now) >= toMinutes(time) ? day(now) : null);
-      return `Réunion programmée chaque jour à ${time}.`;
+      // L'ancienne réunion, s'il y en avait une, revient à la place de la nouvelle.
+      return { text: `Réunion programmée chaque jour à ${time}.`, undo: [...created("meetings", user.id, row.id), ...before] };
     },
   },
 };
@@ -228,6 +232,7 @@ export async function chimeIn({ row, channelId, question, answer, chance = CHIME
 export async function runRoutines(now = new Date()) {
   await sendReminders(now.getTime());
   dailyBackup();
+  pruneDeeds(now.getTime());
   if (copyDue()) void copyNow();
   // Une mission peut durer plusieurs minutes : le reste n'attend pas.
   void runMissions(now.getTime()).catch((e) => console.warn("[pokko] missions :", e.message));

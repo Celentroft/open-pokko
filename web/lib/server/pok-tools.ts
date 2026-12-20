@@ -3,6 +3,7 @@ import { ago } from "@/lib/format";
 import { activeProvider } from "./ai";
 import { PLATFORMS, sendMessage } from "./bots";
 import { db, logActivity } from "./db";
+import { created, removed } from "./deeds";
 import { tell } from "./push";
 import { ask } from "./relay";
 import { langOf, languageName } from "./lang";
@@ -70,6 +71,28 @@ export function editReminder(userId: number, id: number, agentId: string, text: 
   return db().prepare("UPDATE reminders SET agent_id = ?, text = ?, due_at = ? WHERE id = ? AND user_id = ?").run(agentId, said, at, id, userId).changes > 0;
 }
 
+// « Appelle Inès », « Appelle Inès mardi à 10h 📞 » : le même rappel, une fois l'heure et les décorations retirées.
+const gist = (text: string) =>
+  text.toLowerCase().replace(/(?:^|\s)(?:demain|aujourd['’]hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?=\s|$)/g, " ").replace(/(?:à\s+)?\d{1,2}\s*[h:]\s*\d{0,2}/g, " ").replace(/[^\p{L}\d]+/gu, " ").trim();
+
+// Le moment du rappel. Le serveur calcule : les petits modèles se trompent en comptant les minutes jusqu'à demain.
+export function reminderTime(args: { at?: unknown; in_minutes?: unknown }, now = Date.now()) {
+  const at = String(args.at ?? "").trim();
+  const found = at.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2})[:h](\d{2})/);
+  if (at && !found && !args.in_minutes) throw new Error("Heure illisible : donne `at` sous la forme AAAA-MM-JJ HH:MM, ex. 2026-03-14 09:00.");
+  if (!found) {
+    const wait = Math.round(Number(args.in_minutes));
+    if (!(wait >= 1 && wait <= MAX_REMINDER_MINUTES)) throw new Error("Donne `at` (AAAA-MM-JJ HH:MM) ou `in_minutes` (entre 1 minute et 90 jours).");
+    return now + wait * 60_000;
+  }
+  const [, y, mo, d, h, mi] = found.map(Number);
+  const date = new Date(y, mo - 1, d, h, mi);
+  if (date.getMonth() !== mo - 1 || date.getDate() !== d || h > 23 || mi > 59) throw new Error("Cette date n'existe pas.");
+  if (date.getTime() <= now) throw new Error(`Ce moment est déjà passé : il est ${when(now)}. Vérifie la date.`);
+  if (date.getTime() > now + MAX_REMINDER_MINUTES * 60_000) throw new Error("Trop loin : 90 jours au maximum.");
+  return date.getTime();
+}
+
 export const POK_TOOLS = {
   remember: {
     label: "Mémoriser",
@@ -85,7 +108,7 @@ export const POK_TOOLS = {
       if (rows.some((m) => m.text.toLowerCase() === text.toLowerCase())) return { data: { alreadyKnown: true }, lines: ["Déjà noté"] };
       if (rows.length >= MAX_MEMORIES) throw new Error(`Mémoire pleine (${MAX_MEMORIES}) : oublie d'abord une note avec forget.`);
       const { lastInsertRowid } = db().prepare("INSERT INTO memories (user_id, agent_id, text, created_at) VALUES (?, ?, ?, ?)").run(user.id, row.id, text, Date.now());
-      return { data: { saved: true, id: Number(lastInsertRowid) }, lines: [`Retenu : ${text}`] };
+      return { data: { saved: true, id: Number(lastInsertRowid) }, lines: [`Retenu : ${text}`], undo: created("memories", user.id, Number(lastInsertRowid)) };
     },
   },
   suggest_improvement: {
@@ -106,8 +129,8 @@ export const POK_TOOLS = {
       return { args: { habit }, title: "Me mettre à jour", action: "Mettre à jour", details: [["Désormais", habit], ...(why ? [["Pourquoi", why]] : [])] };
     },
     async execute({ habit }: { habit: string }, { user, row }: { user?: any; row?: any }) {
-      db().prepare("INSERT INTO memories (user_id, agent_id, text, created_at) VALUES (?, ?, ?, ?)").run(user.id, row.id, habit, Date.now());
-      return `C'est noté : ${habit}`;
+      const { lastInsertRowid } = db().prepare("INSERT INTO memories (user_id, agent_id, text, created_at) VALUES (?, ?, ?, ?)").run(user.id, row.id, habit, Date.now());
+      return { text: `C'est noté : ${habit}`, undo: created("memories", user.id, Number(lastInsertRowid)) };
     },
   },
   list_memories: {
@@ -130,29 +153,38 @@ export const POK_TOOLS = {
     description: "Efface une note de ta mémoire, par son identifiant. Seulement quand l'utilisateur le demande ou qu'une note est devenue fausse.",
     parameters: object({ id: { type: "integer" } }, ["id"]),
     chip: (a) => `#${a.id ?? "?"}`,
-    async run(args, { row }: { row?: any }) {
+    async run(args, { user, row }: { user?: any; row?: any }) {
       const id = Number(args.id) || 0;
       const memory = db().prepare("SELECT text FROM memories WHERE id = ? AND agent_id = ?").get(id, row.id);
       if (!memory) throw new Error("Note introuvable.");
+      const undo = removed("memories", user.id, id);
       db().prepare("DELETE FROM memories WHERE id = ?").run(id);
-      return { data: { forgotten: memory.text }, lines: [`Oublié : ${memory.text}`] };
+      return { data: { forgotten: memory.text }, lines: [`Oublié : ${memory.text}`], undo };
     },
   },
   set_reminder: {
     label: "Rappel",
     icon: "write",
     description:
-      "Programme un rappel : dans le nombre de minutes donné, tu enverras ce message à l'utilisateur (dans le chat et sur tes bots connectés). 60 = une heure, 1440 = un jour. Calcule les minutes à partir de la date actuelle.",
-    parameters: object({ message: string("Ce qu'il faut rappeler"), in_minutes: { type: "integer", minimum: 1, maximum: MAX_REMINDER_MINUTES } }, ["message", "in_minutes"]),
+      "Programme un rappel : au moment voulu, tu enverras ce message à l'utilisateur (dans le chat et sur tes bots connectés). Pour une date ou une heure (« demain à 9 h »), donne `at`. Pour une durée (« dans 2 heures »), donne `in_minutes`. Un seul des deux.",
+    parameters: object(
+      {
+        message: string("Ce qu'il faut rappeler"),
+        at: string("Date et heure locales, AAAA-MM-JJ HH:MM, ex. 2026-03-14 09:00"),
+        in_minutes: { type: "integer", minimum: 1, maximum: MAX_REMINDER_MINUTES, description: "60 = une heure, 1440 = un jour" },
+      },
+      ["message"],
+    ),
     chip: (a) => String(a.message ?? "").slice(0, 60),
     async run(args, { user, row }: { user?: any; row?: any }) {
       const message = String(args.message ?? "").trim().slice(0, 500);
-      const wait = Math.round(Number(args.in_minutes));
       if (!message) throw new Error("Rappel vide.");
-      if (!(wait >= 1 && wait <= MAX_REMINDER_MINUTES)) throw new Error("Délai invalide (entre 1 minute et 90 jours).");
-      const due = Date.now() + wait * 60_000;
+      const due = reminderTime(args);
+      // Avant d'ajouter : « plutôt mardi » laisse souvent l'ancien rappel en place.
+      const twin = (db().prepare("SELECT * FROM reminders WHERE user_id = ? AND agent_id = ? AND due_at != ? ORDER BY id DESC").all(user.id, row.id, due) as any[]).find((r) => gist(r.text) === gist(message));
       const { id } = addReminder(user.id, row.id, message, due);
-      return { data: { id, at: when(due) }, lines: [`Rappel ${when(due, user.lang)} : ${message}`] };
+      const next = twin && `Le même rappel existe aussi pour ${when(twin.due_at)} (id ${twin.id}). Si l'utilisateur vient de changer le jour ou l'heure, appelle maintenant cancel_reminder avec id ${twin.id}. S'il veut les deux, n'y touche pas.`;
+      return { data: { id, at: when(due), ...(next ? { next } : {}) }, lines: [`Rappel ${when(due, user.lang)} : ${message}`], undo: created("reminders", user.id, id) };
     },
   },
   list_reminders: {
@@ -176,9 +208,10 @@ export const POK_TOOLS = {
     parameters: object({ id: { type: "integer" } }, ["id"]),
     chip: (a) => `#${a.id ?? "?"}`,
     async run(args, { user }: { user?: any }) {
+      const undo = removed("reminders", user.id, Number(args.id) || 0);
       const { changes } = db().prepare("DELETE FROM reminders WHERE id = ? AND user_id = ?").run(Number(args.id) || 0, user.id);
       if (!changes) throw new Error("Rappel introuvable.");
-      return { data: { cancelled: true }, lines: ["Rappel annulé"] };
+      return { data: { cancelled: true }, lines: ["Rappel annulé"], undo };
     },
   },
   team_vote: {

@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { ArrowUp, CalendarClock, Check, ChevronDown, ChevronRight, Clock3, Globe, Hourglass, Inbox, Loader, MessagesSquare, PenLine, Plus, Sparkles } from "lucide-react";
+import { ArrowUp, CalendarClock, Check, ChevronDown, ChevronRight, Clock3, Globe, History, Hourglass, Inbox, Loader, MessagesSquare, PenLine, Plus, Sparkles } from "lucide-react";
 import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
+import { Journal } from "@/components/agents/deeds";
 import { Today } from "@/components/app/today";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -45,7 +46,7 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const [tab, setTab] = useState<"todo" | "running" | "recent">("todo");
+  const [tab, setTab] = useState<"todo" | "running" | "recent" | "journal">("todo");
   const [sendKey] = usePref<"enter" | "mod">("pokko-send-key", "enter");
   const input = useRef<HTMLTextAreaElement>(null);
   const awake = agents.filter((a) => !offlineReason(a));
@@ -79,9 +80,10 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
     ["todo", t("À traiter"), Inbox],
     ["running", t("En cours"), Loader],
     ["recent", t("Récents"), Clock3],
+    ["journal", t("Journal"), History],
   ] as const;
-  const shown = lists[tab];
-  const count = (id: keyof typeof lists) => lists[id].length + (id === "todo" ? asks.length : 0);
+  const shown = tab === "journal" ? [] : lists[tab];
+  const count = (id: keyof typeof lists | "journal") => (id === "journal" ? 0 : lists[id].length) + (id === "todo" ? asks.length : 0);
 
   return (
     <div className="animate-page flex h-full flex-col overflow-y-auto px-4 sm:px-8">
@@ -170,20 +172,22 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
             <section className="mt-10" aria-label={t("Tes fils")}>
               <div role="tablist" className="flex items-center gap-1 border-b border-border">
                 {TABS.map(([id, label, Icon]) => (
-                  <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cn("-mb-px flex items-center gap-1.5 border-b-2 px-3 pb-2.5 pt-1 text-caption font-medium transition-colors", tab === id ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
-                    <Icon size={14} className={cn(id === "running" && lists.running.length && "animate-spin [animation-duration:2.4s]")} />
+                  <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cn("-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 pb-2.5 pt-1 text-caption font-medium transition-colors sm:px-3", tab === id ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+                    <Icon size={14} className={cn("max-sm:hidden", id === "running" && lists.running.length && "animate-spin [animation-duration:2.4s]")} />
                     {label}
                     {count(id) > 0 && <span className={cn("rounded-full px-1.5 text-micro tabular-nums", id === "todo" ? "bg-brand text-brand-foreground" : "bg-accent text-muted-foreground")}>{count(id)}</span>}
                   </button>
                 ))}
-                <button onClick={onAgenda} className="ml-auto flex items-center gap-1.5 pb-2.5 pt-1 text-caption text-muted-foreground hover:text-foreground"><CalendarClock size={14} /> {t("Agenda")}</button>
+                <button onClick={onAgenda} aria-label={t("Agenda")} className="ml-auto flex items-center gap-1.5 pb-2.5 pt-1 text-caption text-muted-foreground hover:text-foreground"><CalendarClock size={14} /> <span className="max-sm:hidden">{t("Agenda")}</span></button>
               </div>
               {tab === "todo" && asks.length > 0 && (
                 <div className={cn("mt-5 grid items-start gap-x-3 gap-y-4", asks.length > 1 && "sm:grid-cols-2")}>
                   {asks.map((a) => <ApprovalCard key={a.id} approval={a} agent={owner(a.agentId)} onDecide={onDecide} onOpen={() => onOpen(a.agentId)} />)}
                 </div>
               )}
-              {shown.length ? (
+              {tab === "journal" ? (
+                <Journal agents={agents} onOpen={onOpen} />
+              ) : shown.length ? (
                 <ul className="mt-2 flex flex-col">
                   {shown.map((row, i) => (
                     <li key={row.key} className="animate-page" style={{ animationDelay: `${i * 35}ms` }}>

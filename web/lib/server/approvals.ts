@@ -1,5 +1,6 @@
 import { findAgent } from "./agents";
 import { db } from "./db";
+import { recordDeed } from "./deeds";
 import { extraTools } from "./extra-tools";
 import { TOOLS } from "./tools";
 
@@ -79,9 +80,12 @@ export async function decideApproval(user, id, approve, edits?) {
       if (!row) throw new Error("Pok introuvable.");
       // Un outil peut séparer ce qu'on affiche (`text`) de ce que le modèle reçoit (`data`).
       const done = await tool.execute(prepared.args, { user, row, progress: (view) => followers.get(approval.id)?.(view) });
-      const detailed = !!done && typeof done === "object" && "data" in done;
+      const shaped = !!done && typeof done === "object" && "text" in done;
+      const detailed = shaped && "data" in done;
+      // Ce que tu as validé et qui est fait entre au journal. Se connecter soi-même n'est pas une action du Pok.
+      if (approval.tool !== "computer_web_help" && findAgent(user.id, row.id)) recordDeed({ userId: user.id, agentId: row.id, tool: approval.tool, label: tool.label, text: prepared.title, undo: shaped ? done.undo : undefined, approvalId: approval.id });
       if (detailed && waiting().has(approval.id)) waiting().set(approval.id, done.data);
-      finish("approved", String((detailed ? done.text : done) ?? ""));
+      finish("approved", String((shaped ? done.text : done) ?? ""));
     } catch (error) {
       finish("failed", error.message);
     }

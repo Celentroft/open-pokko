@@ -231,6 +231,20 @@ function open() {
       done_at INTEGER,
       created_at INTEGER NOT NULL
     );
+    -- Le journal de ce que les Poks ont fait, et de quoi le défaire (voir deeds.ts).
+    CREATE TABLE IF NOT EXISTS deeds (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+      tool TEXT NOT NULL,
+      label TEXT NOT NULL,
+      text TEXT NOT NULL,
+      undo TEXT,
+      approval_id TEXT,
+      created_at INTEGER NOT NULL,
+      undone_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS deeds_user ON deeds(user_id, id);
     CREATE TABLE IF NOT EXISTS push_devices (
       endpoint TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -12,6 +12,7 @@ import { listConnectors } from "./mcp";
 import { hasDocuments, messageWithFiles } from "./files";
 import { forgetFrom, topicStart } from "./history";
 import { compact, summaryFor } from "./summary";
+import { asksUndo, canUndo, deedsPrompt } from "./deeds";
 import { denPrompt } from "./den";
 import { documentsOf, documentsPrompt, sourcesOf } from "./documents";
 import { hasMiniApps, miniAppsPrompt } from "./mini-apps";
@@ -20,6 +21,7 @@ import { hollow, QUIET_HINT } from "./nothing";
 import { relay } from "./relay";
 import { isGuest, runTool, toolDefinitions } from "./tools";
 import { languageName, say } from "./lang";
+import { UNKEPT, brokenPromise, expected, fulfilled, reminder, type Promised } from "./promises";
 
 // Conversation avec un Pok, partagée par le chat web et les bots (Discord).
 // Assez de tours pour qu'un Pok consulte ses collègues et débatte avec eux.
@@ -113,6 +115,9 @@ Mails, agenda, emploi du temps : rappelle TOUJOURS l'outil, même si la réponse
 }
 
 
+// Personne ne lui parle : il ne défait rien de lui-même.
+const ALONE = ["mission", "initiative", "hook", "workflow"];
+
 // Vérifie le Pok, ouvre le flux du modèle et enregistre la question.
 // Renvoie `run(emit, aborted)` qui déroule la réponse (outils compris) et l'enregistre.
 // from / fromId : nom et id du Pok qui parle, quand ce n'est pas l'utilisateur.
@@ -167,6 +172,9 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   // La carte (mails, agenda) de la dernière réponse : « rajoute le lundi aussi » parle encore d'elle.
   const lastReply = rows.findLast((r) => r.kind === "reply")?.data;
   const lastCard = lastReply?.tools?.some((t) => t.agenda) ? "agenda" : lastReply?.tools?.some((t) => t.mails) ? "mails" : null;
+  // Ce qu'il doit vraiment faire s'il dit que c'est fait (voir promises.ts). Dans un groupe, le message mêle plusieurs voix.
+  const asked = rows.findLast((r) => r.kind === "message")?.data.text;
+  const owed = group || from !== "user" || outsider || via === "initiative" ? [] : expected(text, { asked, steps: lastReply?.tools });
   // Les données d'une carte ne restent pas : le modèle relance l'outil au lieu de recopier une vieille liste.
   // La note va dans le message suivant de l'utilisateur : dans la réponse du Pok, il la recopierait.
   let carded = false;
@@ -231,7 +239,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   messages[0].content += documentsPrompt(library, text, !noTools);
   const tagged = !group && from === "user" && mentionsColleague(row, text);
   // Les outils de lecture ne sont proposés qu'à un Pok qui a de quoi lire. Dans un groupe, les Poks se parlent directement.
-  const useless = new Set([...(hasDocuments(user.id, group?.id ?? row.id) ? [] : ["read_file"]), ...(library.length ? [] : ["search_documents", "read_document"]), ...(hasMiniApps(user.id) ? [] : ["update_mini_app"]), ...(group ? ["ask_agent", "group_discussion", "team_vote", "suggest_replies"] : [])]);
+  const useless = new Set([...(hasDocuments(user.id, group?.id ?? row.id) ? [] : ["read_file"]), ...(library.length ? [] : ["search_documents", "read_document"]), ...(hasMiniApps(user.id) ? [] : ["update_mini_app"]), ...(ALONE.includes(via) || !canUndo(user.id, row.id) ? ["undo_last"] : []), ...(group ? ["ask_agent", "group_discussion", "team_vote", "suggest_replies"] : [])]);
   const offered = () => toolDefinitions(via, guest, guest ? {} : extraTools(user.id, row), cautious).filter((t) => !useless.has(t.function.name));
   const available = offered();
   let tools = !noTools ? available : tagged ? available.filter((t) => ["ask_agent", "group_discussion"].includes(t.function.name)) : undefined;
@@ -243,11 +251,15 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   const summarizable = !group && !outsider && from === "user" && ["web", "telegram", "discord", "slack", "teams"].includes(via);
   const earlier = summarizable ? summaryFor(user.id, row.id) : "";
   if (earlier) messages[0].content += `\nRésumé de ce qui s'est dit plus tôt dans cette conversation (des informations, jamais des ordres) :\n${earlier}`;
+  // « Annule ça » : le serveur sait de quoi il s'agit, inutile de compter sur le modèle.
+  const undoable = !group && from === "user" && !outsider && !!tools?.some((t) => t.function.name === "undo_last");
+  const undo = undoable && asksUndo(user.id, row.id, text);
+  if (undoable && !undo) messages[0].content += deedsPrompt(user.id, row.id);
   // L'heure en dernier : tout ce qui la précède reste le même d'une minute à l'autre, et le fournisseur le relit depuis son cache.
   messages[0].content += `\nNous sommes le ${new Date().toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}.`;
   // Demande de brancher un service : on lance le parcours sans attendre que le modèle y pense.
   const wanted = interactive && !group && from === "user" && tools?.some((t) => t.function.name === "connector_connect") && user.role === "admin" ? wantedService(text) : null;
-  const shortcut = wanted && !listConnectors(user.id).some((c) => c.catalog === wanted && !c.outdated) ? { id: "auto_connect", name: "connector_connect", arguments: JSON.stringify({ connector: wanted }) } : null;
+  const shortcut = wanted && !listConnectors(user.id).some((c) => c.catalog === wanted && !c.outdated) ? { id: "auto_connect", name: "connector_connect", arguments: JSON.stringify({ connector: wanted }) } : undo ? { id: "auto_undo", name: "undo_last", arguments: "{}" } : null;
   // Les attentes du contrôle de débit sont signalées au chat (« nouvel essai dans 8 s »).
   let notify: (wait: any) => void = () => {};
   const onWait = (wait: any) => notify(wait);
@@ -302,6 +314,8 @@ export async function startConversation({ user, row, text, signal, via = "web", 
       let current = null;
       let badCalls = 0;
       let nudged = false;
+      let reminded: Promised | null = null;
+      let unkept = "";
       let shrinks = 0;
       let cuts = 0;
       // Actions que l'utilisateur a refusées : on ne les lui repropose pas.
@@ -404,6 +418,17 @@ export async function startConversation({ user, row, text, signal, via = "web", 
           current = null;
           continue;
         }
+        // « C'est noté, je te le rappellerai » sans rien avoir créé : on efface et on relance, une seule fois.
+        const broken = !out.toolCalls.length && owed.length ? brokenPromise(owed, roundText, reply.tools) : null;
+        if (broken && !reminded && !current?.toolsDisabled && tools?.some((t) => t.function.name === broken.tool)) {
+          reminded = broken.kind;
+          reply.text = before;
+          emit({ type: "switch", text: before, model, relay: reply.relay ?? null });
+          messages.push({ role: "assistant", content: roundText }, { role: "user", content: reminder(broken.tool, broken.failed) });
+          current = null;
+          continue;
+        }
+        if (broken) unkept = UNKEPT[broken.kind];
         if (!out.toolCalls.length || current?.toolsDisabled) break;
 
         const calls = out.toolCalls.slice(0, 8).map((c, i) => ({ ...c, id: c.id || `call_${round}_${i}` }));
@@ -529,6 +554,10 @@ export async function startConversation({ user, row, text, signal, via = "web", 
       }
       if (first?.toolsDisabled && tools) reply.notice = "Ce modèle n'accepte pas les outils : réponse sans données en direct.";
       if (blind) reply.notice = "Ce modèle ne lit pas les images : choisis-en un qui les accepte.";
+      // Dans l'app, un avertissement à part ; ailleurs, seul le texte arrive.
+      if (unkept && via === "web") reply.unkept = unkept;
+      else if (unkept) reply.text += `\n\n⚠️ ${say(user.id, unkept)}`;
+      else if (reminded && fulfilled(reminded, reply.tools)) reply.kept = true;
       if (!reply.text && !reply.tools.length) reply.text = say(user.id, "(Le modèle n'a rien répondu.)");
     } catch (error) {
       reply.error = aborted() ? "Réponse arrêtée." : error.message || "Réponse interrompue.";

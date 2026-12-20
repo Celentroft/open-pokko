@@ -3,6 +3,7 @@ import { publicAgent } from "@/lib/server/agents";
 import { authed, unlessSame } from "@/lib/server/api";
 import { adminUser, badgesFor } from "@/lib/server/badges";
 import { db, getSetting } from "@/lib/server/db";
+import { listDeeds } from "@/lib/server/deeds";
 import { listComputers } from "@/lib/server/devices";
 import { listDocuments } from "@/lib/server/documents";
 import { listGroups } from "@/lib/server/groups";
@@ -76,6 +77,7 @@ export const GET = authed(({ user, request }) => {
       .all(user.id)
       .map((r) => ({ ...r })),
     messages: recentMessages(user.id),
+    deeds: listDeeds(user.id),
     topics: listTopics(user.id),
     firstMessages: firstMessages(user.id),
     approvals: db()

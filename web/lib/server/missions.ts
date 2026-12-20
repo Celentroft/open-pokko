@@ -3,6 +3,7 @@ import { AGENT_TYPES } from "@/lib/agents";
 import { PLATFORMS, sendMessage } from "./bots";
 import { findAgent } from "./agents";
 import { db, logActivity } from "./db";
+import { created, removed } from "./deeds";
 import { quiet } from "./nothing";
 import { tell } from "./push";
 import { say } from "./lang";
@@ -227,10 +228,12 @@ export const MISSION_TOOLS = {
     },
     async execute({ title, task, schedule, team }: any, { user, row }: { user?: any; row?: any }) {
       const next = nextRun(schedule);
+      const id = randomUUID();
       db()
         .prepare("INSERT INTO missions (id, user_id, agent_id, title, task, schedule, next_at, last_at, created_at, steps) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)")
-        .run(randomUUID(), user.id, row.id, title, task, JSON.stringify(schedule), next, Date.now(), team?.length ? JSON.stringify(team) : null);
-      return `Mission confiée. Prochaine fois : ${new Date(next).toLocaleString("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}. On peut la lancer tout de suite depuis l'Agenda.`;
+        .run(id, user.id, row.id, title, task, JSON.stringify(schedule), next, Date.now(), team?.length ? JSON.stringify(team) : null);
+      const text = `Mission confiée. Prochaine fois : ${new Date(next).toLocaleString("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit" })}. On peut la lancer tout de suite depuis l'Agenda.`;
+      return { text, undo: created("missions", user.id, id) };
     },
   },
   list_missions: {
@@ -258,8 +261,9 @@ export const MISSION_TOOLS = {
       return { args: { id: found.id }, title: `Arrêter la mission : ${found.title}`, action: "Arrêter", details: [["Quand", describe(JSON.parse(found.schedule))]] };
     },
     async execute({ id }: any, { user }: { user?: any }) {
+      const undo = removed("missions", user.id, id);
       removeMission(user.id, id);
-      return "Mission arrêtée.";
+      return { text: "Mission arrêtée.", undo };
     },
   },
 };

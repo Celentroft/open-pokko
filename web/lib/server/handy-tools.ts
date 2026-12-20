@@ -1,5 +1,6 @@
 import { dates, evaluate } from "./calc";
 import { db } from "./db";
+import { created, removed } from "./deeds";
 import { addTextFile } from "./files";
 import { searchMessages } from "./history";
 import { pageFault } from "./mini-apps";
@@ -102,15 +103,16 @@ export const HANDY_TOOLS: Record<string, any> = {
         if (!items.length) throw new Error("Donne items : les choses à ajouter.");
         // Tout ou rien : une date invalide ne laisse pas la moitié de la liste.
         for (const i of items) if (i?.due) dates({ from: i.due });
-        for (const i of items) addTodo(user.id, row.id, i?.text, i?.due);
-        return { data: { added: items.length, list: state() }, lines: items.map((i: any) => `Ajouté : ${show(i)}`) };
+        const undo = items.map((i: any) => addTodo(user.id, row.id, i?.text, i?.due)).flatMap((id: number) => created("todos", user.id, id));
+        return { data: { added: items.length, list: state() }, lines: items.map((i: any) => `Ajouté : ${show(i)}`), undo };
       }
       if (args.action === "done" || args.action === "remove") {
         const all = listTodos(user.id);
         const found = (Array.isArray(args.ids) ? args.ids : []).map((id: any) => all.find((x) => x.id === Number(id))).filter(Boolean);
         if (!found.length) throw new Error("Rien de tel dans la liste : regarde les numéros avec action list.");
+        const undo = found.flatMap((x: any) => (args.action === "done" ? [{ do: "check" as const, id: x.id, doneAt: x.doneAt ?? null }] : removed("todos", user.id, x.id)));
         for (const x of found) args.action === "done" ? checkTodo(user.id, x.id, true) : removeTodo(user.id, x.id);
-        return { data: { [args.action]: found.map((x: any) => x.text), list: state() }, lines: found.map((x: any) => `${args.action === "done" ? "Fait" : "Retiré"} : ${x.text}`) };
+        return { data: { [args.action]: found.map((x: any) => x.text), list: state() }, lines: found.map((x: any) => `${args.action === "done" ? "Fait" : "Retiré"} : ${x.text}`), undo };
       }
       const list = open();
       return { data: state(), lines: list.length ? list.map(show) : ["Rien à faire"] };

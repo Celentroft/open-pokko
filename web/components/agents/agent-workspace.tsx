@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, LifeBuoy, Lightbulb, MessageSquarePlus, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, Sparkles, TriangleAlert, Video, Volume2, Vote, Workflow, Zap } from "lucide-react";
+import { ArrowDown, ArrowLeft, CalendarClock, Check, ChevronDown, Copy, Download, Egg, Ellipsis, Eraser, Globe, History, Hourglass, Laptop, LifeBuoy, Lightbulb, MessageSquarePlus, MessagesSquare, Monitor, NotebookText, Package, Pause, Pencil, Pin, PinOff, Play, Settings2, ShieldCheck, Sparkles, TriangleAlert, Video, Volume2, Vote, Workflow, Zap } from "lucide-react";
 import { BrowserView } from "@/components/agents/browser-view";
 import { Attachments, toUpload } from "@/components/agents/attachments";
 import { MAX_FILES, type Upload } from "@/lib/files";
@@ -40,6 +40,7 @@ import { api } from "@/lib/client";
 import { clock, dayLabel, integer, of, plural, seconds } from "@/lib/format";
 import { togglePin, usePins, useSteady } from "@/lib/hooks";
 import { agentStatus, lastFailed } from "@/lib/status";
+import { UndoButton, useDeeds } from "@/components/agents/deeds";
 import { GuestStage, Mentioned, type Guest } from "@/components/agents/mention";
 import { cn } from "@/lib/utils";
 import { splitMentions } from "@/lib/mentions";
@@ -125,6 +126,7 @@ const TOOL_LABELS = {
   list_reminders: t("Rappels en attente"),
   cancel_reminder: t("Annuler un rappel"),
   team_vote: t("Vote des Poks"),
+  undo_last: t("Défaire"),
   get_pok_card: t("Fiche d’un Pok"),
   list_poks: t("La bande"),
   create_pok: t("Créer un Pok"),
@@ -352,6 +354,14 @@ const EVENTS = {
   remember: (tool) => (/^(Retenu|Remembered) ?:/.test(tool.lines?.[0] ?? "") ? [t("Enregistré dans la mémoire"), fromServer(tool.lines[0]).replace(/^(Retenu|Remembered) ?: ?/, "")] : null),
   suggest_improvement: (tool) => [t("Mis à jour"), fromServer(tool.lines?.[0] ?? tool.chip).replace(/^(C'est noté|Noted) ?: ?/, "")],
   set_reminder: (tool) => [t("Rappel créé"), fromServer(tool.lines?.[0] ?? tool.chip).replace(/^(Rappel|Reminder) /, "")],
+  forget: (tool) => tool.deed && [t("Oublié"), fromServer(tool.lines[0]).replace(/^(Oublié|Forgotten) ?: ?/, "")],
+  cancel_reminder: (tool) => tool.deed && [t("Rappel annulé"), ""],
+  todo: (tool) => {
+    const [, what, text] = /^(Ajouté|Fait|Retiré) : ([\s\S]*)$/.exec(tool.lines?.[0] ?? "") ?? [];
+    if (!tool.deed || !what) return null;
+    const more = tool.lines.length > 1 ? ` (+${tool.lines.length - 1})` : "";
+    return [{ Ajouté: t("Ajouté à ta liste"), Fait: t("Coché dans ta liste"), Retiré: t("Retiré de ta liste") }[what], text + more];
+  },
   create_mission: (tool) => [t("Mission créée"), fromServer(tool.chip)],
   set_daily_meeting: (tool) => (tool.chip === "arrêter" ? null : [t("Routine créée"), `${t("Réunion de la bande")} (${fromServer(tool.chip)})`]),
 };
@@ -365,6 +375,17 @@ export function ErrorBox({ message, onRetry }: { message?: any; onRetry?: (...ar
         <p className="text-ui font-medium">{t("La réponse n’a pas abouti")}</p>
         <p className="mt-0.5 text-caption text-muted-foreground">{fromServer(message)}</p>
       </div>
+      {onRetry && <Button size="sm" onClick={onRetry}>{t("Réessayer")}</Button>}
+    </div>
+  );
+}
+
+// Le Pok dit que c'est fait, le serveur sait que non (lib/server/promises.ts).
+function Unkept({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div role="status" className="mt-1 flex w-full max-w-md items-center gap-2.5 rounded-card border border-border py-2 pl-3.5 pr-2">
+      <TriangleAlert size={15} className="shrink-0 text-warning" aria-hidden />
+      <p className="min-w-0 flex-1 py-0.5 text-caption text-ink-2">{fromServer(message)}</p>
       {onRetry && <Button size="sm" onClick={onRetry}>{t("Réessayer")}</Button>}
     </div>
   );
@@ -403,7 +424,12 @@ export const AgentMessage = memo(function AgentMessage({ agent, agents = [], mes
   // Une discussion ou un collègue consulté ont leur propre affichage : pas besoin de la ligne d'outil en plus.
   const chips = tools.filter((t) => !t.discussion && !t.chart && !t.kpis && !t.table && !t.mails && !t.agenda && !t.weather && !t.passages && !t.reading && !t.search && !t.page && !t.file && !t.miniApp && !t.choices && !eventOf(t));
   const choices = onPick && !streaming ? tools.findLast((t) => t.choices)?.choices : null;
-  const events = tools.map(eventOf).filter(Boolean);
+  const deeds = useDeeds();
+  const events = [
+    ...tools.map((tool) => [tool, eventOf(tool)]).filter(([, e]) => e).map(([tool, [label, detail]]) => ({ label, detail, deed: deeds.find((d) => d.id === tool.deed) })),
+    // Ce que tu as validé et qui se défait (une mission, une réunion…).
+    ...deeds.filter((d) => d.approvalId && message.approvals?.includes(d.approvalId) && (d.undoable || d.undone)).map((deed) => ({ label: t("C’est fait"), detail: fromServer(deed.text), deed })),
+  ];
   const people = useMemo(() => [agent, ...agents.filter((a) => a.id !== agent.id)], [agent, agents]);
   const titles = useMemo(() => titlesOf(message.tools ?? []), [message.tools]);
   return (
@@ -417,9 +443,9 @@ export const AgentMessage = memo(function AgentMessage({ agent, agents = [], mes
       )}
       {tools.filter((t) => t.consult).map((t, i) => <ConsultCard key={i} consult={t.consult} agents={people} />)}
       {tools.filter((t) => t.discussion).map((t, i) => <Discussion key={i} discussion={t.discussion} agents={people} self={agent} />)}
-      {events.map(([label, detail], i) => (
+      {events.map(({ label, detail, deed }, i) => (
         <Separator key={i} className="w-full">
-          {label} <CalendarClock size={13} aria-hidden /> <span className="font-medium text-foreground">{detail}</span>
+          {label} <CalendarClock size={13} aria-hidden /> <span className={cn("font-medium text-foreground", deed?.undone && "text-ink-3 line-through")}>{detail}</span> {!streaming && <UndoButton deed={deed} className="ml-1" />}
         </Separator>
       ))}
       {tools.filter((t) => t.search).map((t, i) => <SearchCard key={`s${i}`} search={t.search} read={new Set(tools.filter((u) => u.page).map((u) => u.page.url))} />)}
@@ -454,6 +480,8 @@ export const AgentMessage = memo(function AgentMessage({ agent, agents = [], mes
       )}
       {message.relay && <p className="flex items-center gap-1.5 px-1 text-caption text-ink-3"><LifeBuoy size={12} aria-hidden /> {t("Réponse par {0}. {1} : {2}", message.relay.to, message.relay.from, (TROUBLES[message.relay.why] ?? TROUBLES.other).toLowerCase())}</p>}
       {message.notice && <p className="px-1 text-caption text-muted-foreground">{fromServer(message.notice)}</p>}
+      {message.unkept && <Unkept message={message.unkept} onRetry={onRetry} />}
+      {message.kept && <p className="flex items-center gap-1.5 px-1 text-caption text-ink-3"><ShieldCheck size={12} aria-hidden /> {t("Annoncé trop vite, puis vraiment fait.")}</p>}
       {message.error && (stopped ? <p className="px-1 text-caption text-ink-3">{t("Réponse arrêtée.")}</p> : <ErrorBox message={message.error} onRetry={onRetry} />)}
     </div>
   );

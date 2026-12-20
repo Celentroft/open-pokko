@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { PLATFORMS, sendMessage } from "./bots";
 import { CREW_TOOLS } from "./crew-tools";
 import { db, logActivity } from "./db";
+import { DEED_TOOLS, recordDeed } from "./deeds";
 import { tell } from "./push";
 import { DISCUSSION_TOOLS } from "./discussion";
 import { DOCUMENT_TOOLS } from "./documents";
@@ -37,6 +38,7 @@ export const TOOLS: Record<string, any> = {
   ...HANDY_TOOLS,
   ...MINI_APP_TOOLS,
   ...PDF_TOOLS,
+  ...DEED_TOOLS,
   discord_components: {
     label: "Mise en forme Discord",
     icon: "read",
@@ -283,8 +285,11 @@ export async function runTool(call, context) {
     // `view` : données d'affichage propres à l'outil (ex. la consultation d'un collègue).
     // `image` : une capture d'écran que le modèle doit voir.
     // `last` : l'affichage est la réponse, le Pok ne parle pas après (« check mes mails »).
-    const { data, lines, view, image, last } = await tool.run(args, context);
-    return { view: { ...base, ...view, ok: true, lines, ms: Date.now() - started }, result: JSON.stringify(data), image, last: !!last };
+    // `undo` : comment revenir en arrière. L'action s'écrit alors dans le journal (deeds.ts).
+    const { data, lines, view, image, last, undo } = await tool.run(args, context);
+    const more = lines?.length > 1 ? ` (+${lines.length - 1})` : "";
+    const deed = undo?.length ? { deed: recordDeed({ userId: context.user.id, agentId: context.row.id, tool: call.name, label: base.label, text: `${lines[0]}${more}`, undo }) } : {};
+    return { view: { ...base, ...view, ...deed, ok: true, lines, ms: Date.now() - started }, result: JSON.stringify(data), image, last: !!last };
   } catch (error) {
     return failed(error.message);
   }

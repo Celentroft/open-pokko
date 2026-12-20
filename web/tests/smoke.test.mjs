@@ -47,6 +47,16 @@ async function answer(request, response) {
     send({ content: `\`\`\`js\nconst s = remember({ notes: [] });\napp({ title: "Mes idées", emoji: "💡", color: "yellow", show: () => [form({ fields: ["idee"], onSave: (v) => { s.notes.push(v); } }), list({ items: s.notes, remove: true, show: (n) => ({ title: n.idee }) })] });\n\`\`\`` }, "stop");
     return response.end("data: [DONE]\n\n");
   }
+  // Un petit modèle qui promet sans rien faire. Relancé, il le fait (« promets ») ou promet encore (« promets en l'air »).
+  if (asked.startsWith("(Système) Tu viens de dire") && !/en l'air/.test(JSON.stringify(messages))) {
+    if (messages.at(-1).role === "tool") send({ content: "C'est vraiment noté." }, "stop");
+    else send({ tool_calls: [{ index: 0, id: "c9", function: { name: "set_reminder", arguments: '{"message":"Appeler le garage","in_minutes":60}' } }] }, "tool_calls");
+    return response.end("data: [DONE]\n\n");
+  }
+  if (/promets/.test(JSON.stringify(messages.slice(1)))) {
+    send({ content: "C'est noté, je te le rappellerai !" }, "stop");
+    return response.end("data: [DONE]\n\n");
+  }
   const call = asked.match(/outil (\w+) (\{.*\})/);
   if (/coupe/.test(asked) && cuts++ < 2) return response.end('data: {"error":{"message":"Stream ended before producing a non-ping SSE event"}}\n\n');
   if (call && messages.at(-1).role !== "tool") {
@@ -194,6 +204,36 @@ test("l'état ne repart que s'il a changé, et le journal d'un an se demande à 
 test("un Pok se sert d'un outil", async () => {
   await chat(await hire("Mochi"), 'outil todo {"action":"add","items":[{"text":"Acheter du pain"}]}');
   assert.ok((await json("api/state")).agenda.todos.some((x) => x.text === "Acheter du pain"));
+});
+
+test("le journal : ce qu'un Pok a fait se lit, et se défait", async () => {
+  const id = await hire("Yuki");
+  await chat(id, 'outil remember {"text":"Aime le thé"}');
+  const deed = (await json("api/state")).deeds[0];
+  assert.deepEqual([deed.agentId, deed.text, deed.undoable], [id, "Retenu : Aime le thé", true]);
+  assert.equal((await fetch(`${origin}/api/deeds/${deed.id}`, { method: "POST", headers: { origin } })).status, 401);
+  await json(`api/deeds/${deed.id}`, "POST");
+  const { memories, deeds } = await json("api/state");
+  assert.ok(!memories.some((m) => m.text === "Aime le thé"));
+  assert.equal(deeds[0].undone, true);
+  assert.equal((await call(`api/deeds/${deed.id}`, "POST")).status, 409);
+  // Effacer la conversation efface aussi son journal.
+  await json(`api/agents/${id}`, "PATCH", { clearMessages: true });
+  assert.ok(!(await json("api/state")).deeds.some((d) => d.agentId === id));
+});
+
+test("parole tenue : un Pok qui dit « c'est noté » sans rien faire est relancé, puis contredit", async () => {
+  const reminders = async () => (await json("api/state")).agenda.reminders.map((r) => r.text);
+  const last = async () => (await json("api/state")).messages.at(-1);
+  const events = await chat(await hire("Taro"), "promets : rappelle-moi d'appeler le garage");
+  assert.equal(events.find((e) => e.type === "switch").text, "");
+  assert.deepEqual(await reminders(), ["Appeler le garage"]);
+  assert.deepEqual((({ text, kept, unkept }) => ({ text, kept, unkept }))(await last()), { text: "C'est vraiment noté.", kept: true, unkept: undefined });
+  // Relancé une fois, pas plus : il promet encore, on le dit.
+  const stubborn = await chat(await hire("Filou"), "promets en l'air : rappelle-moi d'appeler le garage");
+  assert.equal(stubborn.filter((e) => e.type === "switch").length, 1);
+  assert.match((await last()).unkept, /^Aucun rappel/);
+  assert.equal((await reminders()).length, 1);
 });
 
 test("le fournisseur coupe : le Pok réessaie tout seul", async () => {
