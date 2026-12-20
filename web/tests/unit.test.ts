@@ -39,7 +39,7 @@ import { createDevice, poll, receive as nestAnswers } from "@/lib/server/devices
 import { listRecipes, recipeTools } from "@/lib/server/recipes";
 import { finishTeaching, startTeaching, stopTeaching } from "@/lib/server/teach";
 import { approvalCard, checkCall, receive } from "@/lib/server/teams";
-import { approvalBlocks, startSlack, stopSlack } from "@/lib/server/slack";
+import { approvalBlocks, plainText, startSlack, stopSlack } from "@/lib/server/slack";
 import { due } from "@/lib/server/initiative";
 import { hollow, nothingToSay, quiet } from "@/lib/server/nothing";
 import { toolDefinitions } from "@/lib/server/tools";
@@ -598,6 +598,12 @@ test("slack : mrkdwn, boutons d'accord", () => {
   assert.equal(card.blocks[1].elements.map((e: any) => e.action_id).join(), "a:y:11111111-2222,a:n:11111111-2222");
   // Une fois décidée : plus de boutons.
   assert.equal(approvalBlocks((x) => x, { id: "11111111-2222", title: "Envoyer un mail", status: "approved", details: [] }).blocks.length, 1);
+});
+
+test("slack : le texte reçu se lit comme il a été tapé", () => {
+  assert.equal(plainText("R&amp;D : 3 &lt; 5 &gt; 2 &amp;lt;"), "R&D : 3 < 5 > 2 &lt;");
+  assert.equal(plainText("Lis <https://a.fr/x?y=1&amp;z=2> et <https://b.fr|b.fr>, <https://c.fr/p|ce lien>"), "Lis https://a.fr/x?y=1&z=2 et https://b.fr, ce lien (https://c.fr/p)");
+  assert.equal(plainText("<mailto:a@b.fr|a@b.fr> dans <#C012AB|general>, <!here>, <@U012AB>"), "a@b.fr dans #general, @here, <@U012AB>");
 });
 
 // Un faux Slack : l'API web et le Socket Mode (une poignée de main WebSocket à la main).

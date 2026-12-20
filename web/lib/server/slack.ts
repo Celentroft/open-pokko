@@ -100,6 +100,19 @@ async function decide(bot: Bot, payload: any) {
   await web(bot.token, "chat.update", { channel: payload.channel?.id, ts: payload.message?.ts, text, blocks }).catch(() => {});
 }
 
+// Slack échappe &, < et >, et entoure les liens : « <https://a.fr|a.fr> ». Le Pok lit ce que la personne a tapé.
+export const plainText = (text: string) =>
+  text
+    .replace(/<(https?:\/\/[^|>]+|mailto:[^|>]+)(?:\|([^>]*))?>/g, (_, url, label) => {
+      const address = url.replace(/^mailto:/, "");
+      return !label || address.replace(/^https?:\/\//, "").replace(/\/$/, "") === label.replace(/^https?:\/\//, "").replace(/\/$/, "") ? address : `${label} (${address})`;
+    })
+    .replace(/<#\w+\|([^>]*)>/g, "#$1")
+    .replace(/<!(here|channel|everyone)[^>]*>/g, "@$1")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+
 async function download(bot: Bot, file: any) {
   if (file.size > MAX_FILE_BYTES) throw new Error("Ce fichier dépasse 8 Mo.");
   const response = await fetch(file.url_private_download ?? file.url_private, { headers: { Authorization: `Bearer ${bot.token}` }, signal: AbortSignal.timeout(60_000) });
@@ -115,7 +128,7 @@ async function answer(bot: Bot, event: any) {
   if (!user) return;
   const config = JSON.parse(row.config);
   const channel = event.channel;
-  let text = String(event.text ?? "").trim();
+  let text = plainText(String(event.text ?? "")).trim();
   if (/^[/!]?(start|aide|help)$/i.test(text)) return say(bot, channel, tr(bot, `Salut ! C’est **${config.name}**. Écris-moi, ou envoie une photo, un document ou un message audio.\n\n« nouveau » pour changer de sujet.`));
   if (/^[/!]?(nouveau|new)$/i.test(text)) {
     startTopic(user.id, row.id);
