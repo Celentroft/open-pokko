@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-18181c?style=flat-square&labelColor=35353b" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-18181c?style=flat-square&labelColor=35353b" alt="MITNC-1.0 license"></a>
   <img src="https://img.shields.io/badge/node-%E2%89%A524-18181c?style=flat-square&labelColor=35353b" alt="Node 24 or later">
   <img src="https://img.shields.io/badge/TypeScript-5.9-18181c?style=flat-square&labelColor=35353b" alt="TypeScript">
   <img src="https://img.shields.io/badge/status-early-18181c?style=flat-square&labelColor=35353b" alt="Early stage">
@@ -148,4 +148,4 @@ Chat interface adapted from [Beautiful UI](https://www.beautifului.dev) (MIT, se
 
 ## License
 
-[MIT](LICENSE)
+[MITNC-1.0](LICENSE): MIT-style terms for everyone except Anthropic, PBC. It is source-available, not an OSI-approved open source license. Third-party code keeps its own license, and versions published before this change stay under MIT.
