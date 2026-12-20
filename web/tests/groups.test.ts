@@ -10,7 +10,8 @@ import { recentMessages } from "@/lib/server/history";
 import { receiveMail } from "@/lib/server/mailbox";
 import { addMission, listMissions, runNow } from "@/lib/server/missions";
 import { createWorkflow, listWorkflows, startRun } from "@/lib/server/workflows";
-import { createGroup, editGroup, findGroup, gate, listGroups, olderGroupMessages, removeGroup, startRound, stopGroup, viewOf } from "@/lib/server/groups";
+import { createGroup, editGroup, findGroup, gate, listGroups, olderGroupMessages, removeGroup, setPeople, startRound, stopGroup, viewOf } from "@/lib/server/groups";
+import { removeMember } from "@/lib/server/team";
 
 const account = (name: string): any => db().prepare("SELECT * FROM users WHERE id = ?").get(db().prepare("INSERT INTO users (email, name, salt, hash, created_at, role) VALUES (?, ?, '', '', 0, 'admin')").run(`${name}@example.com`, name).lastInsertRowid);
 const hire = (user: any, name: string, more = {}) => insertAgent(user.id, { ...sanitizeConfig({ name }), ...more });
@@ -189,4 +190,14 @@ test("travail seul : sans rien à dire, rien ne s'affiche ; sinon tout arrive", 
   old("message", { from: "user", text: "Surveille.", via: "mission" });
   old("reply", { from: "agent", text: "(action)", via: "mission", tools: [], approvals: [] });
   assert.equal(chat().length, shown);
+});
+
+test("groupes : qui n'est plus dans l'équipe n'est plus dans ses groupes", () => {
+  const [lou, max] = [account("lou"), account("max")];
+  const id = createGroup(lou.id, { agents: [hire(lou, "Pip"), hire(lou, "Nori")] });
+  db().prepare("INSERT INTO team_members VALUES (?, ?, 0)").run(lou.id, max.id);
+  setPeople(findGroup(lou.id, id), [max.id]);
+  assert.deepEqual([findGroup(max.id, id)?.id, listGroups(max.id).length], [id, 1]);
+  removeMember(lou.id, max.id);
+  assert.deepEqual([findGroup(max.id, id), listGroups(max.id).length, listGroups(lou.id).length], [undefined, 0, 1]);
 });

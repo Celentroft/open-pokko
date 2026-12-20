@@ -35,10 +35,14 @@ const running = (): Map<string, AbortController> => ((globalThis as any).__pokko
 
 const peopleIds = (group: Row): number[] => JSON.parse(group.people || "[]");
 
-// Le groupe, s'il est à l'utilisateur ou s'il y est invité.
+// Dans le groupe : son propriétaire, et les invités encore dans son équipe.
+const isIn = (group: Row, userId: number) =>
+  group.user_id === userId || (peopleIds(group).includes(userId) && !!db().prepare("SELECT 1 FROM team_members WHERE owner_id = ? AND member_id = ?").get(group.user_id, userId));
+
+// Le groupe, si l'utilisateur en fait partie.
 export function findGroup(userId: number, id: string) {
   const group = db().prepare("SELECT * FROM groups WHERE id = ?").get(id) as Row | undefined;
-  return group && (group.user_id === userId || peopleIds(group).includes(userId)) ? group : undefined;
+  return group && isIn(group, userId) ? group : undefined;
 }
 // Modifier, effacer ou supprimer : le propriétaire seulement.
 export const ownGroup = (userId: number, id: string) => db().prepare("SELECT * FROM groups WHERE id = ? AND user_id = ?").get(id, userId) as Row | undefined;
@@ -77,7 +81,7 @@ function membersOf(group: Row): Member[] {
 }
 
 export const listGroups = (userId: number) =>
-  (db().prepare("SELECT * FROM groups ORDER BY created_at").all() as Row[]).filter((g) => g.user_id === userId || peopleIds(g).includes(userId)).map((g) => ({
+  (db().prepare("SELECT * FROM groups ORDER BY created_at").all() as Row[]).filter((g) => isIn(g, userId)).map((g) => ({
     id: g.id,
     name: g.name,
     mine: g.user_id === userId,
