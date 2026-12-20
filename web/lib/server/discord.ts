@@ -375,8 +375,9 @@ export async function isOwner(bot, userId) {
 // En salon, tout le monde. En privé, le propriétaire et les personnes d'un serveur où se trouve le bot : l'avoir ajouté à
 // son compte, par une invitation d'ami, n'ouvre pas de conversation. Un ami du propriétaire, nulle part.
 async function maySpeak(bot, person, guildId) {
-  if (friendFor(bot.agentId, person)) return false;
+  // Dans les salons du serveur, un ami parle au Pok comme tout le monde. En message privé, non : il ne fait que répondre aux créneaux.
   if (guildId) return true;
+  if (friendFor(bot.agentId, person)) return false;
   return (await isOwner(bot, person).catch(() => false)) || !!(await sharedMember(bot.token, person).catch(() => null));
 }
 
