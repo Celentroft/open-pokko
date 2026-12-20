@@ -29,7 +29,7 @@ const read = async (request: any) => {
 
 // ── Le faux Docker : garde tout ce qu'on lui demande ──
 type Box = { Id: string; name: string; Image: string; Labels: any; State: string; Command: string; spec?: any };
-const docker = { calls: [] as string[], boxes: [] as Box[], volumes: {} as Record<string, any>, images: new Set<string>(), networks: [] as string[], pull: "ok" as "ok" | "cut" | "slow" | "denied", create: "ok" };
+const docker = { calls: [] as string[], boxes: [] as Box[], volumes: {} as Record<string, any>, images: new Set<string>(), networks: [] as string[], self: "pokko", pull: "ok" as "ok" | "cut" | "slow" | "denied", create: "ok" };
 let count = 0;
 const dockerPort = await listen(
   http.createServer(async (request, response) => {
@@ -58,7 +58,7 @@ const dockerPort = await listen(
       return docker.images.has(name) ? json({ Size: 1e6 }) : missing();
     }
     if (kind !== "containers") return json({ message: "interdit" }, 403);
-    if (id === os.hostname()) return json({ Name: "/pokko", Config: { Hostname: os.hostname() }, NetworkSettings: { Networks: Object.fromEntries(docker.networks.map((n) => [n, {}])) } });
+    if (id === os.hostname()) return json({ Name: `/${docker.self}`, Config: { Hostname: os.hostname() }, NetworkSettings: { Networks: Object.fromEntries(docker.networks.map((n) => [n, {}])) } });
     if (id === "json") return json(docker.boxes.map(({ name, spec, ...box }) => ({ ...box, Names: [`/${name}`] })));
     if (id === "create") {
       if (docker.create !== "ok") return json({ message: docker.create }, 500);
@@ -78,7 +78,7 @@ const dockerPort = await listen(
 
 // ── Les faux services : ils ne répondent que si leur conteneur tourne, et qu'avec le bon jeton ──
 const heard: string[] = [];
-const box = (suffix: string) => docker.boxes.find((b) => b.name === `pokko-${suffix}` && b.State === "running");
+const box = (suffix: string) => docker.boxes.find((b) => b.name === `${docker.self}-${suffix}` && b.State === "running");
 const services: Record<number, number> = {};
 let voiceWorks = true;
 services[8000] = await listen(
@@ -110,7 +110,7 @@ services[7777] = await listen(
 
 beforeEach(async () => {
   process.env.POKKO_DOCKER_URL = `http://127.0.0.1:${dockerPort}`;
-  Object.assign(docker, { calls: [], boxes: [], volumes: {}, images: new Set(), networks: ["open-pokko_default", "open-pokko_voice", "open-pokko_notes"], pull: "ok", create: "ok" });
+  Object.assign(docker, { calls: [], boxes: [], volumes: {}, images: new Set(), networks: ["open-pokko_default", "open-pokko_voice", "open-pokko_notes"], self: "pokko", pull: "ok", create: "ok" });
   Object.assign(machine, { arch: () => "x64", total: () => 16_000, free: () => 8000, disk: () => 100_000, address: (_: string, port: number) => `http://127.0.0.1:${services[port]}` });
   images.voice.digest = images.notes.digest = DIGEST as any;
   voiceWorks = true;
@@ -270,6 +270,15 @@ test("maison : un Den installé à la main à côté n'empêche pas de mettre à
   assert.ok(!docker.boxes.some((b) => b.Id === Id));
   assert.ok(docker.boxes.some((b) => b.Id === "main"));
   assert.ok(!writes().some((c) => c.includes("/main")));
+});
+
+test("maison : Docker injoignable un moment, le nôtre reste le nôtre, même sous un autre nom", async () => {
+  docker.self = "chez-moi";
+  await ACTIONS.install("notes", ana);
+  assert.equal((await settled("notes")).container, "chez-moi-den");
+  process.env.POKKO_DOCKER_URL = "";
+  const now = await state("notes");
+  assert.deepEqual([now.link, now.container, now.blocked.code], ["ours", "chez-moi-den", "docker"]);
 });
 
 test("maison : ce que l'utilisateur a branché lui-même n'est ni remplacé ni retiré", async () => {

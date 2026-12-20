@@ -29,8 +29,9 @@ let known: { ok: boolean; at: number; address: string } = { ok: false, at: 0, ad
 // Docker est-il joignable ? Retenu 30 secondes.
 export async function dockerReady() {
   if (!address()) return false;
-  if (known.address === address() && Date.now() - known.at < 30_000) return known.ok;
-  const ok = await fetch(`${address()}/_ping`, { signal: AbortSignal.timeout(1500) }).then((r) => r.ok, () => false);
+  // Un « non » se revérifie vite : une machine occupée peut manquer une réponse.
+  if (known.address === address() && Date.now() - known.at < (known.ok ? 30_000 : 3000)) return known.ok;
+  const ok = await fetch(`${address()}/_ping`, { signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false);
   known = { ok, at: Date.now(), address: address() };
   return ok;
 }

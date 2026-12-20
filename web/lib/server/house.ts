@@ -67,7 +67,7 @@ export const isService = (name: unknown): name is Service => ALL.includes(name a
 
 // ── Ce qu'on retient ──
 // `by` : qui l'a demandée. `going` : en cours, à reprendre si le serveur redémarre.
-type Saved = { by?: number; token?: string; going?: boolean; tries?: number; error?: string };
+type Saved = { by?: number; token?: string; going?: boolean; tries?: number; error?: string; names?: { container: string; volume: string } };
 const saved = (service: Service): Saved => getSetting(`house_${service}`, null) ?? {};
 const save = (service: Service, change: Saved) => setSetting(`house_${service}`, { ...saved(service), ...change });
 
@@ -92,6 +92,8 @@ const namesOf = (me: { name: string } | null, service: Service) => {
   const base = me?.name ?? "pokko";
   return { container: `${base}-${SERVICES[service].suffix}`, volume: `${base}-${SERVICES[service].volume[0]}` };
 };
+// Les noms du nôtre : ceux que donne Docker, sinon ceux retenus à l'installation (Docker injoignable un moment).
+const ourNames = (seen: Survey | null, service: Service) => (seen?.me ? namesOf(seen.me, service) : (saved(service).names ?? namesOf(null, service)));
 const version = (service: Service) => `${IMAGES[service].digest}#${REVISION}`;
 const ours = (labels: any, service: Service) => labels?.["pokko.house"] === service && labels?.["pokko.house-id"] === houseId();
 
@@ -267,6 +269,7 @@ async function install(service: Service, job: Job) {
   const before = saved(service);
   const token = before.token ? decrypt(before.token) : randomBytes(32).toString("hex");
   if (!before.token) save(service, { token: encrypt(token) });
+  save(service, { names: namesOf(me, service) });
   const old = mine((await look()) ?? seen!, service);
   let id = old?.Id;
   let running = old?.State === "running";
@@ -358,7 +361,7 @@ export const ACTIONS = {
     if (!seen) throw new Error("Docker ne répond pas : rien n’a été retiré.");
     const found = mine(seen, service);
     if (found) await docker("DELETE", `/containers/${found.Id}?force=1`, undefined, 60_000);
-    const { container } = namesOf(seen.me, service);
+    const { container } = ourNames(seen, service);
     for (const link of links(service).filter((l) => isOurs(l, container, service))) {
       if (service === "voice") removeVoice();
       else await removeConnector(link.owner!, link.id!);
@@ -385,7 +388,7 @@ export function pauseHouse() {
 
 // ── Ce que montre la page ──
 async function room(service: Service, seen: Survey | null, userId: number) {
-  const { container, volume } = namesOf(seen?.me ?? null, service);
+  const { container, volume } = ourNames(seen, service);
   const found = seen && mine(seen, service);
   const job = jobs().get(service);
   const all = links(service);
