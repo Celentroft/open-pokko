@@ -321,6 +321,8 @@ function migrate(db) {
   if (columns.includes("holdings")) db.exec("ALTER TABLE users DROP COLUMN holdings");
   db.exec("DROP TABLE IF EXISTS price_alerts; DROP TABLE IF EXISTS predictions; DROP TABLE IF EXISTS training_trades; DROP TABLE IF EXISTS training_sessions;");
   db.exec("DELETE FROM activity WHERE kind = 'alert'");
+  // Les conversations de Poks supprimés, promises effacées, restaient là et se retrouvaient en cherchant.
+  db.exec("DELETE FROM activity WHERE kind IN ('message', 'reply', 'topic') AND agent_id NOT IN (SELECT id FROM agents)");
   for (const row of db.prepare("SELECT id, config FROM agents").all()) {
     const old = JSON.parse(row.config as string);
     const known = Object.hasOwn(AGENT_TYPES, old.type);
@@ -350,10 +352,11 @@ export function db() {
   return globalThis.__pokkoDb;
 }
 
+// Renvoie le numéro de la ligne.
 export function logActivity(userId, agentId, kind, data = {}) {
-  db()
+  return db()
     .prepare("INSERT INTO activity (user_id, agent_id, kind, data, created_at) VALUES (?, ?, ?, ?, ?)")
-    .run(userId, agentId, kind, JSON.stringify(data), Date.now());
+    .run(userId, agentId, kind, JSON.stringify(data), Date.now()).lastInsertRowid;
 }
 
 export function getSetting(key, fallback) {

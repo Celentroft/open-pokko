@@ -1,4 +1,4 @@
-import { removeAgent, saveConfig } from "@/lib/server/agent-ops";
+import { clearMessages, removeAgent, saveConfig } from "@/lib/server/agent-ops";
 import { findAgent } from "@/lib/server/agents";
 import { authed, fail } from "@/lib/server/api";
 import { PLATFORMS, buildChannel } from "@/lib/server/bots";
@@ -7,21 +7,19 @@ import { dropRole, refreshDiscord } from "@/lib/server/discord";
 import { refreshSlack } from "@/lib/server/slack";
 import { refreshTelegram } from "@/lib/server/telegram";
 import { decrypt } from "@/lib/server/secret";
-import { forgetDeeds } from "@/lib/server/deeds";
-import { forgetSummary } from "@/lib/server/summary";
+import { liveRun } from "@/lib/server/live";
 import { accessibleAgent } from "@/lib/server/team";
 
-const clearMessages = (userId, agentId) => {
-  db().prepare("DELETE FROM activity WHERE agent_id = ? AND user_id = ? AND kind IN ('message', 'reply', 'topic')").run(agentId, userId);
-  db().prepare("DELETE FROM files WHERE agent_id = ? AND user_id = ?").run(agentId, userId);
-  forgetSummary(userId, agentId);
-  forgetDeeds(userId, agentId);
+// Une réponse en cours s'arrête, et ne s'enregistre pas.
+const clear = (userId, agentId) => {
+  clearMessages(userId, agentId);
+  liveRun(userId, agentId)?.abort.abort();
 };
 
 export const PATCH = authed(async ({ user, body, params }) => {
   // Un membre d'équipe ne peut qu'effacer sa propre conversation.
   if (Object.keys(body).join() === "clearMessages" && accessibleAgent(user.id, params.id)) {
-    if (body.clearMessages === true) clearMessages(user.id, params.id);
+    if (body.clearMessages === true) clear(user.id, params.id);
     return Response.json({ ok: true });
   }
   const row = findAgent(user.id, params.id);
@@ -35,7 +33,7 @@ export const PATCH = authed(async ({ user, body, params }) => {
     }
   }
   // Efface la conversation de ce Pok (messages et réponses), sans toucher au reste.
-  if (body.clearMessages === true) clearMessages(user.id, row.id);
+  if (body.clearMessages === true) clear(user.id, row.id);
   // Canal : un objet pour le (re)configurer, null pour le retirer.
   // Un token vide garde l'actuel : on peut changer de salon sans le ressaisir.
   for (const platform of PLATFORMS) {

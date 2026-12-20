@@ -295,7 +295,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
     ...(outsider ? { outsider: channel ?? "" } : {}),
     ...(files.length ? { files } : {}),
   });
-  if (!group && !keep) ask();
+  const question = !group && !keep ? ask() : null;
   busy().set(row.id, { via, from: from === "user" ? null : from, at: Date.now() });
 
   return async function run(emit: (event: any) => void = () => {}, aborted: () => boolean = () => false): Promise<AgentReply> {
@@ -579,7 +579,10 @@ export async function startConversation({ user, row, text, signal, via = "web", 
     }
     if (group) group.save(reply);
     else {
-      const kept = keep?.(reply);
+      // Conversation effacée ou Pok supprimé pendant la réponse : rien ne doit réapparaître.
+      // Le Pok compte aussi : SQLite redonne le numéro d'une ligne effacée à la suivante.
+      const still = question ? db().prepare("SELECT 1 FROM activity WHERE id = ? AND user_id = ? AND agent_id = ? AND kind = 'message'").get(question, user.id, row.id) : db().prepare("SELECT 1 FROM agents WHERE id = ?").get(row.id);
+      const kept = still ? keep?.(reply) : "none";
       if (kept === "all") ask();
       if (kept !== "none") logActivity(user.id, row.id, "reply", reply);
     }

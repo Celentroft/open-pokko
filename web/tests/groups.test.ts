@@ -4,7 +4,7 @@ import { after, test } from "node:test";
 import { sanitizeConfig } from "@/lib/agents";
 import { insertProvider } from "@/lib/server/ai";
 import { insertAgent } from "@/lib/server/agents";
-import { db } from "@/lib/server/db";
+import { db, logActivity } from "@/lib/server/db";
 import { addHook, listHooks, receive } from "@/lib/server/hooks";
 import { recentMessages } from "@/lib/server/history";
 import { receiveMail } from "@/lib/server/mailbox";
@@ -14,6 +14,8 @@ import { createGroup, editGroup, findGroup, gate, listGroups, olderGroupMessages
 import { FILE_TOOLS, saveFiles } from "@/lib/server/files";
 import { HANDY_TOOLS } from "@/lib/server/handy-tools";
 import { removeMember } from "@/lib/server/team";
+import { clearMessages, removeAgent } from "@/lib/server/agent-ops";
+import { startConversation } from "@/lib/server/conversation";
 
 const account = (name: string): any => db().prepare("SELECT * FROM users WHERE id = ?").get(db().prepare("INSERT INTO users (email, name, salt, hash, created_at, role) VALUES (?, ?, '', '', 0, 'admin')").run(`${name}@example.com`, name).lastInsertRowid);
 const hire = (user: any, name: string, more = {}) => insertAgent(user.id, { ...sanitizeConfig({ name }), ...more });
@@ -242,4 +244,22 @@ test("workflows : un Pok supprimé fait échouer son étape, une seule fois", as
   await new Promise((done) => setTimeout(done, 50));
   assert.deepEqual([run(stop).status, run(stop).state.a.status, run(stop).state.b.status], ["failed", "failed", "skipped"]);
   assert.deepEqual([run(go).status, run(go).state.a.status, run(go).state.b.status], ["done", "failed", "done"]);
+});
+
+test("effacer une conversation ou supprimer un Pok pendant sa réponse : rien ne réapparaît", async () => {
+  const user = account("rose");
+  const talk = async (name: string, act: (row: any) => any) => {
+    const row: any = db().prepare("SELECT * FROM agents WHERE id = ?").get(hire(user, name));
+    lines = { [name]: ["Voilà ma réponse."] };
+    const run = await startConversation({ user, row, text: "Bonjour", signal: never });
+    db().prepare("INSERT INTO approvals VALUES (?, ?, ?, 'todo', '{}', 'pending', NULL, 0)").run(`accord-${name}`, user.id, row.id);
+    await act(row);
+    // Une autre conversation reprend le numéro de la question effacée.
+    logActivity(user.id, "ailleurs", "message", { from: "user", text: "Autre chose" });
+    await run();
+    const spoken: any = db().prepare("SELECT COUNT(*) AS n FROM activity WHERE agent_id = ? AND kind IN ('message', 'reply')").get(row.id);
+    return [spoken.n, (db().prepare("SELECT status FROM approvals WHERE id = ?").get(`accord-${name}`) as any).status];
+  };
+  assert.deepEqual(await talk("Gomme", (row) => clearMessages(user.id, row.id)), [0, "rejected"]);
+  assert.deepEqual(await talk("Adieu", removeAgent), [0, "rejected"]);
 });
