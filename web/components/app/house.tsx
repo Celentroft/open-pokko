@@ -72,7 +72,7 @@ const STEP: Record<string, string> = {
   download: t("Téléchargement…"),
   unpack: t("Rangement des fichiers…"),
   start: t("Démarrage…"),
-  prepare: t("Prépare ses voix et son oreille : quelques minutes la première fois…"),
+  prepare: t("Prépare ses voix…"),
   link: t("Présentation à tes Poks…"),
 };
 
@@ -219,8 +219,8 @@ function Row({ item, asking }: { item: Item; asking: string }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
             <h3 className="min-w-0 text-ui font-semibold [overflow-wrap:anywhere]">{item.name}</h3>
-            <span className={cn("flex items-center gap-1.5 text-caption", WORD[item.tone])}>
-              <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", DOT[item.tone])} />
+            <span className={cn("text-caption", WORD[item.tone])}>
+              <span aria-hidden className={cn("mr-1.5 inline-block size-1.5 rounded-full align-middle", DOT[item.tone])} />
               {item.status}
             </span>
           </div>
@@ -276,7 +276,7 @@ function serviceItem(service: Service, house: any, ask: (service: Service, actio
   const base = { id: service, icon: <s.icon size={18} />, name: s.product, room: s.name };
   if (r.job) {
     const step = r.job.step === "download" && r.job.percent === null ? "unpack" : r.job.step;
-    return { ...base, tone: "busy", status: r.job.percent === null ? STEP[step] : t("Téléchargement… {0} %", r.job.percent), hint: t("Tu peux fermer cette page : ça continue."), progress: r.job.percent, action: { label: t("Annuler"), run: () => ask(service, "remove") } };
+    return { ...base, tone: "busy", status: r.job.percent === null ? STEP[step] : t("Téléchargement… {0} %", r.job.percent), hint: r.job.step === "prepare" ? t("Ses voix et son oreille arrivent : quelques minutes la première fois. Tu peux fermer cette page, ça continue.") : t("Tu peux fermer cette page : ça continue."), progress: r.job.percent, action: { label: t("Annuler"), run: () => ask(service, "remove") } };
   }
   const menu: MenuItem[] = [
     ...(r.running ? [{ label: t("Relancer"), icon: RotateCw, onSelect: () => ask(service, "restart") }, { label: t("Arrêter"), icon: Pause, onSelect: () => ask(service, "stop") }] : []),
