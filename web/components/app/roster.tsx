@@ -7,6 +7,7 @@ import { AskBar, NowCards, Scene, hello } from "@/components/app/home-scene";
 import { LogoMark } from "@/components/brand/logo";
 import { Wordmark } from "@/components/brand/pok";
 import { UserAvatar } from "@/components/settings/user-avatar";
+import { Plans } from "@/components/team/plans";
 import { Button } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -107,7 +108,7 @@ function Row({ active, avatar, name, role, time, preview, live, dot, pinned, onC
 }
 
 // Le roster : la bande, puis chaque Pok avec son état et son dernier message. C'est aussi l'accueil sur mobile.
-export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGroup, onSearch, onSettings, onTheme, onLogout, onAsk, onDecide, handsFreeSlot, className }: { data: any; view: string; activity: Record<string, string | null>; pendingFor: (id: string) => number; onGo: (id: string) => void; onNew: () => void; onNewGroup: () => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void; onAsk: (agent: any, text: string) => void; onDecide: (id: string, approve: boolean, args?: any) => Promise<void>; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
+export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGroup, onSearch, onSettings, onTheme, onLogout, onAsk, onDecide, onChange, handsFreeSlot, className }: { onChange: () => Promise<void>; data: any; view: string; activity: Record<string, string | null>; pendingFor: (id: string) => number; onGo: (id: string) => void; onNew: () => void; onNewGroup: () => void; onSearch: () => void; onSettings: (tab: string) => void; onTheme: (mode: string) => void; onLogout: () => void; onAsk: (agent: any, text: string) => void; onDecide: (id: string, approve: boolean, args?: any) => Promise<void>; handsFreeSlot: (el: HTMLElement | null) => void; className?: string }) {
   const [query, setQuery] = useState("");
   const [only, setOnly] = useState<"all" | "unread">("all");
   const [closed, setClosed] = useState<Record<string, boolean>>(() => store.get("pokko-folders", {}));
@@ -332,6 +333,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
             </div>
             <Scene agents={agents} threads={threads} activity={activity} pendingFor={pendingFor} unread={unread} onGo={onGo} />
             <NowCards agents={agents} approvals={data.approvals} messages={data.messages} agenda={data.agenda} unread={unread} onGo={onGo} onDecide={onDecide} />
+            <Plans plans={data.friends.plans} className="px-3 pt-6" onChange={onChange} />
           </div>
         )}
         {!wide && <div className="-mx-2.5">{searchBox}</div>}

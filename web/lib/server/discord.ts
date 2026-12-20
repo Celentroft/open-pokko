@@ -3,11 +3,14 @@ import { avatarMarkup, bannerMarkup } from "@/lib/avatar";
 import { readableOn } from "@/lib/theme";
 import { decideApproval } from "./approvals";
 import { startConversation } from "./conversation";
+import { discord, discordGateway, sharedMember } from "./discord-api";
 import { approvalMessage, createBag, describeInteraction, findModal, modalPayload } from "./discord-ui";
 import { db, getSetting, setSetting } from "./db";
+import { claimCode, deafReply, friendClick, friendFor, onceADay } from "./friends";
+import { strangerMessage } from "./friend-messages";
 import { decrypt } from "./secret";
 import { translateApproval } from "@/lib/i18n";
-import { say } from "./lang";
+import { langOf, say } from "./lang";
 import { publicApproval } from "./tools";
 
 // Discord, côté serveur :
@@ -17,9 +20,9 @@ import { publicApproval } from "./tools";
 //    Plusieurs agents peuvent partager un salon : seul celui qui est mentionné répond (le premier cité s'ils sont plusieurs).
 // 3. les agents se consultent entre eux (outil ask_agent) ; sur Discord, l'échange est publié dans le salon.
 // 4. les actions à valider arrivent avec des boutons, réservés au propriétaire de l'application Discord.
+// 5. les amis du propriétaire (friends.ts) répondent à ses questions avec des boutons, et rien d'autre : ils ne
+//    parlent à aucun de ses Poks.
 
-const API = "https://discord.com/api/v10";
-const GATEWAY = "wss://gateway.discord.gg/?v=10&encoding=json";
 const INTENTS = (1 << 0) | (1 << 9) | (1 << 12); // GUILDS, GUILD_MESSAGES, DIRECT_MESSAGES (le contenu des mentions est inclus sans intent privilégié)
 // MESSAGE_CONTENT (privilégié) : demandé s'il est activé dans le portail, pour lire les réponses sans ping.
 // Refusé (4014) : on se reconnecte sans lui.
@@ -133,21 +136,6 @@ export async function peerRole(askerId, channelId, targetRow) {
   return entry.roleId;
 }
 
-async function discord(token, path, options: RequestInit = {}): Promise<any> {
-  const multipart = options.body instanceof FormData;
-  const response = await fetch(`${API}${path}`, {
-    ...options,
-    // Envoi de fichiers : fetch pose lui-même le Content-Type et sa frontière.
-    headers: { Authorization: `Bot ${token}`, ...(multipart ? {} : { "Content-Type": "application/json" }), ...options.headers },
-    signal: AbortSignal.timeout(10_000),
-    cache: "no-store",
-  });
-  if (response.status === 204) return null;
-  const json = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(json.message ? `${json.message}${json.retry_after ? ` (${Math.ceil(json.retry_after)} s)` : ""}` : `Erreur ${response.status}`);
-  return json;
-}
-
 // Corps d'un message : JSON, ou multipart s'il a des fichiers joints.
 function messageBody({ files, ...payload }: { files?: any; [key: string]: any }) {
   if (!files?.length) return JSON.stringify(payload);
@@ -231,7 +219,8 @@ export function clean(message, selfId) {
     const pattern = new RegExp(`<@!?${user.id}>${user.id === selfId ? " *" : ""}`, "g");
     // Un autre agent de Open-Pokko est désigné par le nom de son agent, que l'outil ask_agent reconnaît.
     const agent = bots.get(user.id);
-    const name = agent ? agentName(agent.agentId) : user.global_name || user.username;
+    // Un ami porte le nom que le propriétaire lui a donné : le sien, il l'écrit comme il veut.
+    const name = agent ? agentName(agent.agentId) : friendFor(bots.get(selfId)?.agentId, user.id)?.name ?? (user.global_name || user.username);
     text = text.replace(pattern, user.id === selfId ? "" : `@${name}`);
   }
   return text.trim();
@@ -284,9 +273,11 @@ function chunks(text, size = 1900) {
 const repliedTo = (message) => message.referenced_message?.author?.id ?? null;
 
 // Contexte d'une réponse : le message auquel on répond, pour que l'agent sache de quoi on parle.
-function replyContext(message) {
+function replyContext(bot, message) {
   const ref = message.referenced_message;
   if (!ref?.content) return "";
+  // Ce qu'écrit un ami n'est jamais donné à un modèle, même cité par quelqu'un d'autre.
+  if (friendFor(bot.agentId, ref.author?.id)) return "(En réponse à un message que tu ne peux pas lire.)\n\n";
   const who = ref.author?.global_name || ref.author?.username || "quelqu'un";
   const quoted = ref.content.replace(/<@!?(\d+)>/g, "@…").slice(0, 600);
   return `(En réponse à ce message de ${who} : « ${quoted}${ref.content.length > 600 ? "…" : ""} »)\n\n`;
@@ -343,7 +334,7 @@ async function converse(bot, channelId, text, send, authorId, replyTo = null) {
 
 async function answer(bot, message) {
   const own = clean(message, bot.selfId);
-  const text = own ? replyContext(message) + own : "";
+  const text = own ? replyContext(bot, message) + own : "";
   const send = (payload, first) =>
     discord(bot.token, `/channels/${message.channel_id}/messages`, {
       method: "POST",
@@ -372,12 +363,36 @@ async function answer(bot, message) {
 }
 
 // Le propriétaire de l'application Discord (ou de son équipe) : c'est lui qui a fourni le token.
-async function isOwner(bot, userId) {
+export async function isOwner(bot, userId) {
   if (!bot.ownerId) {
     const app = await discord(bot.token, "/oauth2/applications/@me");
     bot.ownerId = app.team ? app.team.owner_user_id : app.owner?.id;
   }
   return !!userId && bot.ownerId === userId;
+}
+
+// Qui peut parler à ce Pok : la même règle pour un message, un bouton ou un formulaire.
+// En salon, tout le monde. En privé, le propriétaire et les personnes d'un serveur où se trouve le bot : l'avoir ajouté à
+// son compte, par une invitation d'ami, n'ouvre pas de conversation. Un ami du propriétaire, nulle part.
+async function maySpeak(bot, person, guildId) {
+  if (friendFor(bot.agentId, person)) return false;
+  if (guildId) return true;
+  return (await isOwner(bot, person).catch(() => false)) || !!(await sharedMember(bot.token, person).catch(() => null));
+}
+
+// Un message arrive : est-il pour le Pok ? Sinon, la réponse est une phrase toute faite, et aucun modèle ne le lit.
+async function admit(bot, message) {
+  const person = message.author.id;
+  const reply = (payload) => discord(bot.token, `/channels/${message.channel_id}/messages`, { method: "POST", body: JSON.stringify(payload) });
+  if (!message.guild_id) {
+    const claimed = claimCode(bot, message.author, message.content, await isOwner(bot, person).catch(() => false));
+    if (claimed) return void (await reply(claimed));
+  }
+  if (await maySpeak(bot, person, message.guild_id)) return true;
+  if (message.guild_id || !onceADay(bot, person)) return false;
+  const owner: any = db().prepare("SELECT user_id FROM agents WHERE id = ?").get(bot.agentId);
+  if (owner) await reply(friendFor(bot.agentId, person) ? deafReply(bot) : strangerMessage(langOf(owner.user_id)));
+  return false;
 }
 
 // Clic sur « Valider » ou « Refuser ».
@@ -406,8 +421,12 @@ async function decide(bot, interaction, callback) {
 async function interact(bot, interaction) {
   const callback = (body) => discord(bot.token, `/interactions/${interaction.id}/${interaction.token}/callback`, { method: "POST", body: JSON.stringify(body) });
   const id = interaction.data?.custom_id ?? "";
+  // Une question posée à un ami : ses boutons ne mènent qu'à cette question.
+  if (id.startsWith("qf:")) return callback(friendClick(bot, interaction));
   if (!id.startsWith("qw:")) return;
   if (interaction.type === 3 && id.startsWith("qw:a:")) return decide(bot, interaction, callback);
+  const clicker = interaction.member?.user ?? interaction.user;
+  if (!(await maySpeak(bot, clicker?.id, interaction.guild_id))) return callback({ type: 4, data: { content: tr(bot, "Ce Pok ne peut pas te répondre."), flags: 64 } });
   // Bouton qui ouvre un formulaire : la fenêtre doit partir tout de suite.
   if (interaction.type === 3 && id.startsWith("qw:m:")) {
     const spec = findModal(id.slice(5));
@@ -417,13 +436,12 @@ async function interact(bot, interaction) {
   // Accusé immédiat (Discord exige une réponse en 3 s), puis la vraie réponse en suivi.
   await callback({ type: 5 });
   const followup = (payload) => discord(bot.token, `/webhooks/${bot.appId}/${interaction.token}`, { method: "POST", body: messageBody(payload) });
-  const clicker = interaction.member?.user ?? interaction.user;
   await converse(bot, interaction.channel_id, describeInteraction(interaction), followup, clicker?.id);
 }
 
 function connect(bot) {
   bot.status = bot.retries ? "reconnecting" : "connecting";
-  const socket = new WebSocket(GATEWAY);
+  const socket = new WebSocket(discordGateway());
   bot.socket = socket;
   let seq = null;
   let beat;
@@ -484,7 +502,13 @@ function connect(bot) {
       if (m.guild_id && !mentioned) return;
       // « @Prime, demande à @Analyst et @News » : seul Prime répond, il consulte les autres avec ask_agent.
       if (m.guild_id && leadBot(m) !== bot.selfId) return;
-      bot.queue = bot.queue.then(() => answer(bot, m)).catch((e) => console.warn("[pokko] discord :", e.message));
+      // Le tri passe devant les réponses en cours : un ami n'attend pas qu'un Pok ait fini de parler à un autre.
+      bot.gate = bot.gate
+        .then(() => admit(bot, m))
+        .then((ok) => {
+          if (ok) bot.queue = bot.queue.then(() => answer(bot, m)).catch((e) => console.warn("[pokko] discord :", e.message));
+        })
+        .catch((e) => console.warn("[pokko] discord :", e.message));
     }
   };
   socket.onclose = (event) => {
@@ -544,7 +568,7 @@ function reconcile() {
       s.syncTried.delete(row.id);
     }
     if (!s.bots.has(row.id) && !config.paused) {
-      const bot = { agentId: row.id, token, sig, queue: Promise.resolve(), status: "connecting", retries: 0 };
+      const bot = { agentId: row.id, token, sig, queue: Promise.resolve(), gate: Promise.resolve(), status: "connecting", retries: 0 };
       s.bots.set(row.id, bot);
       connect(bot);
     }

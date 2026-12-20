@@ -6,6 +6,7 @@ import { ApprovalCard } from "@/components/beautiful-ui/approval-card";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Journal } from "@/components/agents/deeds";
 import { Today } from "@/components/app/today";
+import { needsMe, Plans } from "@/components/team/plans";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tip";
@@ -42,7 +43,7 @@ export function pickPok(text, agents) {
 
 // L'accueil : « Confie le travail, reviens à une réponse. » Un champ avec le choix du Pok, puis les fils
 // rangés par état : ce qui t'attend, ce qui tourne, ce qui vient d'arriver.
-export function Place({ user, agents, agenda, activity, pendingFor, ready, messages = [], approvals = [], onChange, onAsk, onOpen, onDecide, onNewAgent, onAgenda, onProviders }: { user: any; agents: any[]; agenda: any; activity: any; pendingFor: (id: string) => number; ready: boolean; messages?: any[]; approvals?: any[]; onChange: () => Promise<void>; onAsk: (agent: any, text: string) => void; onOpen: (id: string) => void; onDecide: (id: string, approve: boolean, args?: any) => Promise<void>; onNewAgent: () => void; onAgenda: () => void; onProviders: (() => void) | null }) {
+export function Place({ user, agents, agenda, activity, pendingFor, ready, messages = [], approvals = [], plans = [], onChange, onAsk, onOpen, onDecide, onNewAgent, onAgenda, onProviders }: { user: any; agents: any[]; agenda: any; activity: any; pendingFor: (id: string) => number; ready: boolean; messages?: any[]; approvals?: any[]; plans?: any[]; onChange: () => Promise<void>; onAsk: (agent: any, text: string) => void; onOpen: (id: string) => void; onDecide: (id: string, approve: boolean, args?: any) => Promise<void>; onNewAgent: () => void; onAgenda: () => void; onProviders: (() => void) | null }) {
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -61,6 +62,7 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
   const owner = (id: string) => agents.find((a) => a.id === id);
   const seen = useMemo(() => store.get("pokko-seen", {}) as Record<string, number>, [messages]);
   const asks = approvals.filter((a) => a.status === "pending" && owner(a.agentId));
+  const mine = plans.filter(needsMe);
   const todo = [
     ...agents.flatMap((a) => {
       const last = messages.findLast((m) => m.agentId === a.id && m.from === "agent");
@@ -83,7 +85,7 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
     ["journal", t("Journal"), History],
   ] as const;
   const shown = tab === "journal" ? [] : lists[tab];
-  const count = (id: keyof typeof lists | "journal") => (id === "journal" ? 0 : lists[id].length) + (id === "todo" ? asks.length : 0);
+  const count = (id: keyof typeof lists | "journal") => (id === "journal" ? 0 : lists[id].length) + (id === "todo" ? asks.length + mine.length : 0);
 
   return (
     <div className="animate-page flex h-full flex-col overflow-y-auto px-4 sm:px-8">
@@ -185,6 +187,7 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
                   {asks.map((a) => <ApprovalCard key={a.id} approval={a} agent={owner(a.agentId)} onDecide={onDecide} onOpen={() => onOpen(a.agentId)} />)}
                 </div>
               )}
+              {tab === "todo" && <Plans plans={mine} className="mt-5" onChange={onChange} />}
               {tab === "journal" ? (
                 <Journal agents={agents} onOpen={onOpen} />
               ) : shown.length ? (
@@ -207,12 +210,13 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
                     </li>
                   ))}
                 </ul>
-              ) : tab === "todo" && asks.length ? null : (
+              ) : tab === "todo" && (asks.length || mine.length) ? null : (
                 <p className="px-3 py-10 text-center text-caption text-ink-3">
                   {tab === "todo" ? t("Rien ne t’attend. Confie-leur quelque chose.") : tab === "running" ? t("Personne ne travaille en ce moment.") : t("Pas encore de conversation.")}
                 </p>
               )}
             </section>
+            <Plans plans={plans.filter((p) => !needsMe(p))} className="mt-10" onChange={onChange} />
             <Today agents={agents} agenda={agenda} onOpen={onOpen} onAgenda={onAgenda} onChange={onChange} />
           </>
         )}

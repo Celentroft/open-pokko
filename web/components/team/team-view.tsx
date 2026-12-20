@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Copy, Link2, UserPlus } from "lucide-react";
+import { Friends } from "@/components/team/friends";
 import { ServiceIcon } from "@/components/brand/services";
 import { UserAvatar } from "@/components/settings/user-avatar";
 import { Button } from "@/components/ui/button";
@@ -66,7 +67,7 @@ function Person({ user, detail, children }: { user?: any; detail?: any; children
   );
 }
 
-export function TeamView({ data, joinToken, onJoinDone, onChange }: { data?: any; joinToken?: any; onJoinDone?: (...args: any[]) => any; onChange?: (...args: any[]) => any }) {
+export function TeamView({ data, joinToken, onJoinDone, onBots, onChange }: { onBots: () => void; data?: any; joinToken?: any; onJoinDone?: (...args: any[]) => any; onChange?: (...args: any[]) => any }) {
   const { members, joined, invitations, sent } = data.team;
   const { accept, decline, act } = useInvitations(onChange);
   const toast = useToast();
@@ -215,6 +216,8 @@ export function TeamView({ data, joinToken, onJoinDone, onChange }: { data?: any
           </ul>
         </section>
       )}
+
+      <Friends state={data.friends} onBots={onBots} onChange={async () => onChange()} />
     </Page>
   );
 }

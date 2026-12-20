@@ -6,6 +6,7 @@ import { db, getSetting } from "@/lib/server/db";
 import { listDeeds } from "@/lib/server/deeds";
 import { listComputers } from "@/lib/server/devices";
 import { listDocuments } from "@/lib/server/documents";
+import { friendsState } from "@/lib/server/friends";
 import { listGroups } from "@/lib/server/groups";
 import { listWorkflows } from "@/lib/server/workflows";
 import { listTodos } from "@/lib/server/handy-tools";
@@ -56,6 +57,7 @@ export const GET = authed(({ user, request }) => {
     groups: listGroups(user.id),
     workflows: listWorkflows(user.id),
     team: teamState(user.id),
+    friends: friendsState(user.id),
     computers: listComputers(user.id),
     agenda: {
       missions: listMissions(user.id),

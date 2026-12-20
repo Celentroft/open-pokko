@@ -83,7 +83,10 @@ in the logs).
 - **By replying to one of its messages** (right click → Reply): that Pok answers, with the
   quoted message as context. If your reply mentions another agent in the text, that
   other agent answers.
-- **In direct messages**: it always answers.
+- **In direct messages**: it always answers you, and people on a server it is on. Having added the bot
+  to their account is not enough.
+- **Friends you added on the Team page** don't chat with it: they answer your questions with buttons, and
+  that's all ([details](team.md#friends-through-discord)).
 - It replies to the message, shows “typing…” while it thinks and splits
   long answers. The exchange also appears in its conversation in the app.
 
@@ -150,5 +153,6 @@ a server you trust.
 | The bot says it can't read your reply | Reply without a mention and without Message Content Intent: leave the @ on or turn on the intent |
 | The bot is online but doesn't answer | It isn't mentioned, or another agent is mentioned before it; agent paused; no AI provider |
 | The name doesn't change | Discord limit (2 name changes per hour): the server nickname is already up to date |
+| “Message not delivered” to a friend | See [Friends, through Discord](team.md#friends-through-discord) |
 | No coloured role | “Manage Roles” permission missing |
 | Nothing happens | `docker compose logs -f pokko`: Discord errors start with `[pokko] discord` |

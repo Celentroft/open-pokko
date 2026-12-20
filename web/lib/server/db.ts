@@ -273,6 +273,59 @@ function open() {
       created_at INTEGER NOT NULL,
       expires_at INTEGER NOT NULL
     );
+    -- Entre amis (voir friends.ts) : des personnes jointes par Discord, sans Open-Pokko.
+    CREATE TABLE IF NOT EXISTS friends (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      agent_id TEXT REFERENCES agents(id) ON DELETE SET NULL,
+      name TEXT NOT NULL,
+      discord_id TEXT NOT NULL,
+      handle TEXT NOT NULL,
+      problem TEXT,
+      created_at INTEGER NOT NULL,
+      UNIQUE (user_id, discord_id)
+    );
+    CREATE TABLE IF NOT EXISTS friend_invites (
+      id INTEGER PRIMARY KEY,
+      code_hash TEXT NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS friend_plans (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      what TEXT NOT NULL,
+      minutes INTEGER NOT NULL,
+      slots TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      chosen INTEGER,
+      expires_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    -- Une ligne par personne interrogée. answer : les moments choisis, une fois envoyés ; draft : avant ça.
+    CREATE TABLE IF NOT EXISTS friend_guests (
+      key TEXT PRIMARY KEY,
+      plan_id TEXT NOT NULL REFERENCES friend_plans(id) ON DELETE CASCADE,
+      friend_id TEXT NOT NULL REFERENCES friends(id) ON DELETE CASCADE,
+      discord_id TEXT NOT NULL,
+      agent_id TEXT NOT NULL,
+      channel_id TEXT,
+      message_id TEXT,
+      draft TEXT,
+      answer TEXT,
+      problem TEXT
+    );
+    CREATE INDEX IF NOT EXISTS friend_guests_plan ON friend_guests(plan_id);
+    -- Le compte des questions envoyées, gardé même si l'ami est retiré puis remis.
+    CREATE TABLE IF NOT EXISTS friend_contacts (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      discord_id TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    -- Ceux qui ne veulent plus jamais être contactés, par personne sur cette instance.
+    CREATE TABLE IF NOT EXISTS friend_refusals (discord_id TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS providers (
       id TEXT PRIMARY KEY,

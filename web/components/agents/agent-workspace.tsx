@@ -127,6 +127,8 @@ const TOOL_LABELS = {
   cancel_reminder: t("Annuler un rappel"),
   team_vote: t("Vote des Poks"),
   undo_last: t("Défaire"),
+  friend_find_date: t("Trouver une date"),
+  friend_dates: t("Voir les dates entre amis"),
   get_pok_card: t("Fiche d’un Pok"),
   list_poks: t("La bande"),
   create_pok: t("Créer un Pok"),

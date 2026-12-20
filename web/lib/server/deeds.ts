@@ -14,7 +14,8 @@ export type Undo =
   | { do: "check"; id: number; doneAt: number | null } // une chose à faire, cochée
   | { do: "pok"; id: string; was: any; now: any } // les réglages d'un Pok
   // Des fichiers du PC : c'est Pokko Nest qui a gardé l'état d'avant, sous ce numéro. `whole` : rien ne lui a échappé, pour ce qu'il en sait.
-  | { do: "files"; computer: string; id: number; whole: boolean };
+  | { do: "files"; computer: string; id: number; whole: boolean }
+  | { do: "ask"; id: string }; // une question à un ami, tant qu'il n'a pas répondu
 
 const KEEP_MS = 7 * 86_400_000;
 const SHOWN = 40;
@@ -124,6 +125,7 @@ export async function undoDeed(userId: number, id: number) {
     try {
       if (step.do === "pok") await restorePok(userId, step);
       else if (step.do === "files") note = await restoreFiles(userId, step, JSON.parse(nameOf(deed.agent_id)).name);
+      else if (step.do === "ask") await (await import("./friends")).undoPlan(userId, step.id);
     } catch (error) {
       db().prepare("UPDATE deeds SET undone_at = NULL, undo = ?, note = ? WHERE id = ?").run(deed.undo, deed.note, id);
       throw error;
@@ -171,7 +173,7 @@ export const DEED_TOOLS: Record<string, any> = {
     label: "Défaire",
     icon: "write",
     description:
-      "Défait la dernière chose que TU as faite pour l'utilisateur : rappel, souvenir, chose à faire, mission, réunion, réglage d'un Pok, fichiers supprimés, déplacés, modifiés ou créés sur son PC (jamais avec une autre commande). Utilise-le TOUJOURS quand il dit « annule », « enlève ça », « non, pas comme ça », « reviens en arrière » juste après. Aucun argument : le serveur retrouve l'action. Pour défaire aussi celle d'avant, rappelle-le.",
+      "Défait la dernière chose que TU as faite pour l'utilisateur : rappel, souvenir, chose à faire, mission, réunion, réglage d'un Pok, question envoyée à un ami, fichiers supprimés, déplacés, modifiés ou créés sur son PC (jamais avec une autre commande). Utilise-le TOUJOURS quand il dit « annule », « enlève ça », « non, pas comme ça », « reviens en arrière » juste après. Aucun argument : le serveur retrouve l'action. Pour défaire aussi celle d'avant, rappelle-le.",
     parameters: { type: "object", properties: {}, additionalProperties: false },
     chip: () => "",
     // Sur le PC, c'est Pokko Nest qui dit s'il faut demander. L'utilisateur vient de l'écrire lui-même (`asked`) : c'est déjà oui.

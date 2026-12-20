@@ -211,8 +211,9 @@ export const TOOLS: Record<string, any> = {
 
 // Ce que le navigateur reçoit d'une demande de validation.
 export function publicApproval(row) {
-  const { title, details, action, input, trial } = JSON.parse(row.args);
-  return { ...(trial ? { trial } : {}), id: row.id, tool: row.tool, agentId: row.agent_id, title, details, action, input: input ?? {}, status: row.status, result: row.result, createdAt: row.created_at };
+  // `friend` : le message à un ami, montré tel quel (friends.ts). `exact` : les détails à ne pas traduire.
+  const { title, details, action, input, friend, exact, trial } = JSON.parse(row.args);
+  return { ...(trial ? { trial } : {}), id: row.id, tool: row.tool, agentId: row.agent_id, title, details, action, ...(friend ? { friend, exact } : {}), input: input ?? {}, status: row.status, result: row.result, createdAt: row.created_at };
 }
 
 // Invité (membre d'une équipe sur le site, ou sur Discord toute personne qui n'est pas le propriétaire

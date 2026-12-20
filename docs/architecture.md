@@ -58,7 +58,10 @@ web/
 │       ├── scheduler.ts   wakes every 30 s: reminders, meetings, discussions
 │       ├── bots.ts        Telegram/Discord sending, token checks
 │       ├── discord.ts     Gateway, identity (name, avatar, role), mentions, interactions
-│       └── discord-ui.ts  embeds, buttons, menus, forms
+│       ├── discord-ui.ts  embeds, buttons, menus, forms
+│       ├── friends.ts     dates with friends: who can be contacted, questions, answers, refusals
+│       ├── friend-messages.ts  the exact text of messages to friends, for the card and for Discord
+│       └── free-time.ts   free times from the calendars, in the instance's time zone
 └── Dockerfile
 ```
 

@@ -449,6 +449,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
         onLogout={logout}
         onAsk={ask}
         onDecide={decide}
+        onChange={reload}
         handsFreeSlot={setHandsFreeSlot}
       />
       <HandsFree agents={data.agents} view={view} onOpen={go} slot={handsFreeSlot} />
@@ -551,7 +552,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                   }}
                 />
               ) : view === "team" ? (
-                <TeamView data={data} joinToken={joinToken} onJoinDone={joinDone} onChange={reload} />
+                <TeamView data={data} joinToken={joinToken} onJoinDone={joinDone} onBots={() => openSettings("agents")} onChange={reload} />
               ) : view === "documents" ? (
                 <Documents documents={data.documents} agents={data.agents} onChange={reload} onNewAgent={() => setCreating(true)} />
               ) : ["shop", "app-shop"].includes(view) || (view === "connectors" && isAdmin) ? (
@@ -565,7 +566,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
               ) : view === "computers" ? (
                 <Computers computers={data.computers} onChange={reload} />
               ) : view === "agenda" ? (
-                <Agenda onChange={reload} agenda={data.agenda} agents={data.agents} computers={data.computers} email={data.user.email} isAdmin={isAdmin} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onComputers={() => go("computers")} onOpen={go} onNewAgent={() => setCreating(true)} onMission={addMission} />
+                <Agenda onChange={reload} agenda={data.agenda} plans={data.friends.plans} agents={data.agents} computers={data.computers} email={data.user.email} isAdmin={isAdmin} onAsk={ask} onAllow={(a) => patchAgent(a, { computer: true })} onComputers={() => go("computers")} onOpen={go} onNewAgent={() => setCreating(true)} onMission={addMission} />
               ) : (
                 <Place
                   user={data.user}
@@ -576,6 +577,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                   ready={data.ai.ready}
                   messages={data.messages}
                   approvals={data.approvals}
+                  plans={data.friends.plans}
                   onChange={reload}
                   onAsk={ask}
                   onOpen={go}

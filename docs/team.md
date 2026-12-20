@@ -24,6 +24,42 @@ Share your Poks with other accounts on the same Open-Pokko instance.
 
 Their questions use the instance's AI provider.
 
+## Friends, through Discord
+
+To find a time with someone who doesn't have Open-Pokko: “find a movie night with Léa”.
+You need a Pok [connected to Discord](discord.md).
+
+**Add a friend** (**Team** page):
+
+- **They're on your bot's server**: type their first name, search for their username, **Add**.
+- **They're elsewhere**: **Create the invitation** gives you a message to send them. They add the bot to
+  their Discord account, then send it a code in a private message. The code works once, for 7 days.
+  Your bot must be public (Discord portal → Bot → **Public Bot**). Open-Pokko turns on account
+  installation (**User Install**) for you.
+
+Then:
+
+1. Your Pok reads your calendar, if you connected one, and shows you the exact message. Nothing leaves
+   before you click **Send**.
+2. Your friend ticks what suits them in a menu, then sends. Times show in their own time zone.
+3. You pick the date on the home page. Your friend gets the confirmation, which you saw first.
+
+| Your friend can | Your friend can't |
+|---|---|
+| Tick suggested times, or say none of them work | Talk to your Poks, even on your server |
+| Ask never to be contacted again | See your calendar, why an evening is taken, or who else is invited |
+
+- No AI model reads what a friend writes or picks.
+- One question at a time per person, three a week at most. It closes after 7 days.
+- **Stop contacting me** applies to the whole instance, even if you remove that person and add them back.
+  Only they can undo it, by sending a new code.
+- As long as nobody has answered, **Undo** in the log deletes the message from Discord.
+- An all-day event doesn't block the evening: those days are suggested last, and the card tells you.
+
+**Message not delivered?** Discord only lets a bot write to someone who shares a server with it, or who
+added it to their account, and anyone can close their private messages. The reason shows on the card and
+in your list of friends.
+
 ## Discord
 
 In **Teams joined**, the **Join the Discord** button creates a single-use invitation

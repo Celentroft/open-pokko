@@ -75,7 +75,7 @@ export const fromServer = (text: string) => translate(text, dictionary);
 
 // Une demande d'accord. Ce que le Pok a écrit lui-même (le message à envoyer…) reste mot pour mot.
 export function translateApproval(approval: any, tr = fromServer) {
-  const written = new Set(Object.values(approval.input ?? {}).map((v) => String(v).trim()));
+  const written = new Set([...Object.values(approval.input ?? {}), ...(approval.exact ?? [])].map((v) => String(v).trim()));
   const value = (v: any) => (typeof v !== "string" || written.has(v.trim()) ? v : tr(v));
   // « Gmail : Envoyer un mail » : le nom du connecteur reste, l'action se traduit.
   const title = (text: string) => {

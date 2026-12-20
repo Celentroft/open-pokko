@@ -7,6 +7,7 @@ import { MissionEditor, ReminderEditor } from "@/components/app/agenda-editors";
 import { MissionIdeas } from "@/components/app/mission-ideas";
 import { Todos } from "@/components/app/todos";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
+import { Plans } from "@/components/team/plans";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useConfirm, useToast } from "@/components/ui/feedback";
@@ -42,7 +43,7 @@ function futureDay(time: number) {
 }
 
 // Les missions, les rappels et les réunions de la bande, au même endroit.
-export function Agenda({ agenda, agents, computers, email, isAdmin, onAsk, onAllow, onComputers, onOpen, onNewAgent, onMission, onChange }: { computers: any[]; email?: string; isAdmin: boolean; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onComputers: () => void; onMission: () => void; agenda: any; agents: any[]; onOpen: (id: string) => void; onNewAgent: () => void; onChange: () => Promise<void> }) {
+export function Agenda({ agenda, plans = [], agents, computers, email, isAdmin, onAsk, onAllow, onComputers, onOpen, onNewAgent, onMission, onChange }: { plans?: any[]; computers: any[]; email?: string; isAdmin: boolean; onAsk: (agent: any, text: string) => void; onAllow: (agent: any) => Promise<void>; onComputers: () => void; onMission: () => void; agenda: any; agents: any[]; onOpen: (id: string) => void; onNewAgent: () => void; onChange: () => Promise<void> }) {
   const [done, setDone] = useState<number[]>([]);
   const [ideas, setIdeas] = useState(false);
   const [editing, setEditing] = useState<{ mission?: any; reminder?: any } | null>(null); // { mission: null } : une nouvelle
@@ -120,6 +121,7 @@ export function Agenda({ agenda, agents, computers, email, isAdmin, onAsk, onAll
       {editing && "reminder" in editing && <ReminderEditor reminder={editing.reminder} agents={agents} onClose={() => setEditing(null)} onChange={onChange} />}
       <div className="flex flex-col gap-8">
         <GoogleAgenda agents={agents} computers={computers} email={email} isAdmin={isAdmin} onAsk={onAsk} onAllow={onAllow} onComputers={onComputers} />
+        <Plans plans={plans} onChange={onChange} />
         <Todos todos={agenda.todos} onChange={onChange} />
         {agenda.missions.length > 0 && (
           <section>

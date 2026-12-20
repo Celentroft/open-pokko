@@ -1,3 +1,4 @@
+import { discordApi } from "./discord-api";
 import { decrypt, encrypt } from "./secret";
 
 // Les tokens restent côté serveur, chiffrés : le navigateur ne les reçoit jamais.
@@ -54,7 +55,7 @@ export async function verifyBot(platform, token, extra: { appToken?: string; app
     const { result } = await call(`${telegramApi()}/bot${token}/getMe`);
     return `@${result.username}`;
   }
-  const me = await call("https://discord.com/api/v10/users/@me", { headers: { Authorization: `Bot ${token}` } });
+  const me = await call(`${discordApi()}/users/@me`, { headers: { Authorization: `Bot ${token}` } });
   return me.username;
 }
 
@@ -100,7 +101,7 @@ export async function sendMessage(platform, stored, message) {
     });
     if (!answer.ok) throw new Error(`Slack : ${answer.error}`);
   } else {
-    await call(`https://discord.com/api/v10/channels/${channel.target}/messages`, {
+    await call(`${discordApi()}/channels/${channel.target}/messages`, {
       method: "POST",
       headers: { Authorization: `Bot ${channel.token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ ...(embed ? { embeds: [embed] } : { content: text }), allowed_mentions: { parse: [] } }),

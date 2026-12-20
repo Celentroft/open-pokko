@@ -14,6 +14,7 @@ import { forgetFrom, topicStart } from "./history";
 import { compact, summaryFor } from "./summary";
 import { asksUndo, canUndo, deedsPrompt } from "./deeds";
 import { denPrompt } from "./den";
+import { friendsPrompt } from "./friends";
 import { documentsOf, documentsPrompt, sourcesOf } from "./documents";
 import { hasMiniApps, miniAppsPrompt } from "./mini-apps";
 import { memoryPrompt } from "./pok-tools";
@@ -248,6 +249,7 @@ export async function startConversation({ user, row, text: order, received = "",
   const available = offered();
   let tools = !noTools ? available : tagged ? available.filter((t) => ["ask_agent", "group_discussion"].includes(t.function.name)) : undefined;
   if (tools?.some((t) => t.function.name === "update_mini_app")) messages[0].content += miniAppsPrompt(user.id);
+  if (!guest && !noTools && !cautious) messages[0].content += friendsPrompt(user.id, text, !!tools?.some((t) => t.function.name === "friend_find_date"));
   if (tagged) {
     messages[0].content += "\nL'utilisateur a tagué un ou plusieurs collègues avec @ : consulte chacun d'eux avec l'outil ask_agent avant de répondre, puis rapporte ce qu'ils ont dit. S'il demande que vous discutiez ensemble, utilise plutôt group_discussion.";
   }

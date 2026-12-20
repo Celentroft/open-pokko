@@ -10,7 +10,7 @@ const MAX_EVENTS = 80;
 
 const cache = new Map<string, { at: number; body: string }>();
 
-async function load(link: string) {
+export async function loadCalendar(link: string) {
   const url = link.replace(/^webcals?:\/\//i, "https://");
   const known = cache.get(url);
   if (known && Date.now() - known.at < 5 * 60_000) return known.body;
@@ -29,7 +29,7 @@ async function load(link: string) {
   return body;
 }
 
-export type CalendarEvent = { title: string; start: string; end: string; allDay?: boolean; location?: string; description?: string };
+export type CalendarEvent = { title: string; start: string; end: string; allDay?: boolean; free?: boolean; location?: string; description?: string };
 
 // Les événements entre deux dates, répétitions comprises.
 export function readCalendar(body: string, from: Date, to: Date): CalendarEvent[] {
@@ -57,6 +57,8 @@ export function readCalendar(body: string, from: Date, to: Date): CalendarEvent[
         start: start.isDate ? start.toString() : a.toISOString(),
         end: start.isDate ? end.toString() : b.toISOString(),
         ...(start.isDate ? { allDay: true } : {}),
+        // « Disponible » dans l'agenda : l'événement ne prend pas la place d'autre chose.
+        ...(String(event.component.getFirstPropertyValue("transp") ?? "").toUpperCase() === "TRANSPARENT" ? { free: true } : {}),
         ...(event.location ? { location: event.location } : {}),
         ...(event.description ? { description: String(event.description).slice(0, 400) } : {}),
       },
@@ -82,7 +84,7 @@ export function readCalendar(body: string, from: Date, to: Date): CalendarEvent[
 export const ICAL_LINK: Service = {
   async check(v: Values) {
     if (!/^(https?|webcals?):\/\//i.test(v.url)) throw new Error("Colle le lien de ton agenda : il commence par https:// ou webcal://.");
-    readCalendar(await load(v.url), new Date(), new Date());
+    readCalendar(await loadCalendar(v.url), new Date(), new Date());
   },
   tools: [
     {
@@ -95,7 +97,7 @@ export const ICAL_LINK: Service = {
         const from = day(a.from, new Date());
         const to = a.to ? new Date(day(a.to, from).getTime() + 86_400_000 - 1) : new Date(from.getTime() + 7 * 86_400_000);
         const word = String(a.search ?? "").toLowerCase();
-        const events = readCalendar(await load(v.url), from, to).filter((e) => !word || `${e.title} ${e.location ?? ""} ${e.description ?? ""}`.toLowerCase().includes(word));
+        const events = readCalendar(await loadCalendar(v.url), from, to).filter((e) => !word || `${e.title} ${e.location ?? ""} ${e.description ?? ""}`.toLowerCase().includes(word));
         const zone = process.env.TZ || "Europe/Paris";
         const local = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: zone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
         if (!events.length) return "Aucun événement sur cette période.";

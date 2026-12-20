@@ -83,7 +83,10 @@ dans les journaux).
 - **En répondant à un de ses messages** (clic droit → Répondre) : c'est lui qui répond, avec le
   message cité comme contexte. Si ta réponse mentionne un autre agent dans le texte, c'est cet
   autre agent qui répond.
-- **En message privé** : il répond toujours.
+- **En message privé** : il te répond toujours, ainsi qu'aux personnes d'un serveur où il se trouve. Avoir
+  ajouté le bot à son compte ne suffit pas.
+- **Tes amis ajoutés page Équipe** ne discutent pas avec lui : ils répondent à tes questions avec des
+  boutons, et c'est tout ([détail](team.md#les-amis-par-discord)).
 - Il répond au message, affiche « en train d'écrire… » pendant qu'il réfléchit et découpe les
   réponses longues. L'échange apparaît aussi dans sa conversation dans l'app.
 
@@ -150,5 +153,6 @@ un serveur de confiance.
 | « Je ne peux pas lire ta réponse » | Réponse sans mention et sans Message Content Intent : laisse le @ activé ou active l'intent |
 | Le bot est en ligne mais ne répond pas | Il n'est pas mentionné, ou un autre agent est mentionné avant lui ; agent en pause ; pas de fournisseur IA |
 | Le nom ne change pas | Limite Discord (2 changements de nom par heure) : le pseudo du serveur est déjà à jour |
+| « Message non remis » à un ami | Voir [Les amis, par Discord](team.md#les-amis-par-discord) |
 | Pas de rôle coloré | Permission « Gérer les rôles » manquante |
 | Rien ne se passe | `docker compose logs -f pokko` : les erreurs Discord sont préfixées `[pokko] discord` |

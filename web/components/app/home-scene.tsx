@@ -141,28 +141,31 @@ export function AskBar({ agents, onAsk }: { agents: any[]; onAsk: (agent: any, t
   const target = pickPok(text, agents);
   if (!agents.length) return null;
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!text.trim() || !target) return;
-        onAsk(target, text.trim());
-        // La question part dans la conversation : au retour, le champ est vide.
-        setText("");
-      }}
-      className="ask-bar sticky bottom-2 z-10 mx-1 mb-1 mt-auto flex h-[52px] items-center gap-2.5 rounded-full border border-border pl-2.5 pr-1.5"
-    >
-      {target && <AgentAvatar key={target.id} agent={target} size={28} className="ask-pok" />}
-      <input
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={target && text.trim() ? t("{0} va répondre…", target.name) : t("Demande à la bande…")}
-        aria-label={t("Demande à la bande")}
-        enterKeyHint="send"
-        className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-ink-3"
-      />
-      <button type="submit" disabled={!text.trim() || !target} aria-label={t("Envoyer")} className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground text-background transition-opacity disabled:opacity-30">
-        <ArrowUp size={18} />
-      </button>
-    </form>
+    // Ce qui défile s'efface derrière la barre, au lieu de se lire au travers.
+    <div className="ask-dock pointer-events-none sticky -bottom-1 z-10 -mx-2.5 -mb-1 mt-auto px-3.5 pb-3 pt-7">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!text.trim() || !target) return;
+          onAsk(target, text.trim());
+          // La question part dans la conversation : au retour, le champ est vide.
+          setText("");
+        }}
+        className="ask-bar pointer-events-auto flex h-[52px] items-center gap-2.5 rounded-full border border-border pl-2.5 pr-1.5"
+      >
+        {target && <AgentAvatar key={target.id} agent={target} size={28} className="ask-pok" />}
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={target && text.trim() ? t("{0} va répondre…", target.name) : t("Demande à la bande…")}
+          aria-label={t("Demande à la bande")}
+          enterKeyHint="send"
+          className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-ink-3"
+        />
+        <button type="submit" disabled={!text.trim() || !target} aria-label={t("Envoyer")} className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground text-background transition-opacity disabled:opacity-30">
+          <ArrowUp size={18} />
+        </button>
+      </form>
+    </div>
   );
 }

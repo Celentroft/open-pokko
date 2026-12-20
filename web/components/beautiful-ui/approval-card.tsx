@@ -163,6 +163,31 @@ function Preview({ raw, details, agent }: { raw: any; details: [string, any][]; 
   );
 }
 
+// Le message qu'un ami recevra sur Discord, en entier : c'est lui qu'on valide, rien n'est replié.
+function FriendLetter({ friend }: { friend: any }) {
+  return (
+    <div className="divide-y divide-border overflow-hidden rounded-[14px] bg-muted dark:bg-background">
+      {friend.letters.map((l, i) => (
+        <div key={i} className="px-4 py-3">
+          <p className="text-caption text-ink-3">{t("À {0}", l.to.join(", "))}</p>
+          <p className="text-caption text-ink-3">{t("Message privé Discord, de la part de {0}", l.pok)}</p>
+          <div className="mt-2 rounded-[14px] rounded-tl-[5px] bg-surface px-3.5 py-2.5 text-ui [overflow-wrap:anywhere]">
+            <p className="whitespace-pre-line">{l.head}</p>
+            <p className="my-2 whitespace-pre-line font-medium tabular-nums">{l.slots}</p>
+            <p className="whitespace-pre-line text-caption text-ink-2">{l.tail}</p>
+          </div>
+          <p className="mt-2 flex flex-wrap gap-1.5">{friend.buttons.map((b) => <span key={b} className="rounded-[6px] border border-border px-2 py-0.5 text-micro text-ink-2">{b}</span>)}</p>
+        </div>
+      ))}
+      <div className="flex flex-col gap-1 px-4 py-3 text-caption text-ink-2">
+        <p>{friend.calendar ? t("Ces moments sont libres dans ton agenda. Il n’est jamais envoyé.") : t("Ton agenda n’a pas été lu : vérifie que ces moments te vont.")}</p>
+        {friend.days.map((d) => <p key={d.start} className="text-warning">{t("Le {0}, tu as aussi : {1}", new Date(d.start).toLocaleDateString(language(), { day: "numeric", month: "long" }), d.title || "…")}</p>)}
+        <p className="text-ink-3">{t("Heure de {0}. Chacun lira le message à l’heure de son appareil.", friend.zone)}</p>
+      </div>
+    </div>
+  );
+}
+
 // La place laissée au-dessus de la carte, la même pour tous : celle du Pok aux yeux les plus bas.
 const PEEK = 37;
 
@@ -253,7 +278,7 @@ export function ApprovalCard({ approval: raw, agent, onDecide, onOpen }: { appro
             ))}
           </div>
         ) : (
-          approval.details.length > 0 && <Compact.Provider value={!!onOpen}><Preview raw={raw} details={approval.details} agent={agent} /></Compact.Provider>
+          raw.friend ? <FriendLetter friend={raw.friend} /> : approval.details.length > 0 && <Compact.Provider value={!!onOpen}><Preview raw={raw} details={approval.details} agent={agent} /></Compact.Provider>
         )}
         {error && <p role="alert" className="px-3 pt-2 text-caption text-red">{error}</p>}
         <div className="mt-2 grid grid-cols-[1fr_1.6fr] gap-2">

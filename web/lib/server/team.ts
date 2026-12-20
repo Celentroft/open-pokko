@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { publicAgent } from "./agents";
 import { db } from "./db";
+import { discordApi } from "./discord-api";
 import { decrypt } from "./secret";
 
 // Équipe : un utilisateur donne accès à ses Poks à d'autres comptes de l'instance, par
@@ -123,7 +124,7 @@ export async function discordInvite(user, ownerId) {
   if (!rows.length) throw new Error("Aucun Pok de cette équipe n'est sur Discord.");
   for (const row of rows) {
     const { token, target } = JSON.parse(row.discord);
-    const response = await fetch(`https://discord.com/api/v10/channels/${target}/invites`, {
+    const response = await fetch(`${discordApi()}/channels/${target}/invites`, {
       method: "POST",
       headers: { Authorization: `Bot ${decrypt(token)}`, "Content-Type": "application/json" },
       body: JSON.stringify({ max_age: 86_400, max_uses: 1, unique: true }),

@@ -73,7 +73,7 @@ async function newFile(get: Get, name: unknown, mimeType: string, content = "") 
 const textOf = (elements: any[] = []): string => elements.map((e) => e.textRun?.content ?? e.paragraph?.elements?.map((x: any) => x.textRun?.content ?? "").join("") ?? (e.table ? e.table.tableRows.map((r: any) => r.tableCells.map((c: any) => textOf(c.content).trim()).join(" | ")).join("\n") + "\n" : "")).join("");
 
 const when = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? { date: value } : { dateTime: new Date(value).toISOString() });
-const event = (e: any) => ({ id: e.id, title: e.summary, start: e.start?.dateTime ?? e.start?.date, end: e.end?.dateTime ?? e.end?.date, ...(e.location ? { location: e.location } : {}), ...(e.description ? { description: String(e.description).slice(0, 300) } : {}) });
+const event = (e: any) => ({ id: e.id, title: e.summary, start: e.start?.dateTime ?? e.start?.date, end: e.end?.dateTime ?? e.end?.date, ...(e.transparency === "transparent" ? { free: true } : {}), ...(e.location ? { location: e.location } : {}), ...(e.description ? { description: String(e.description).slice(0, 300) } : {}) });
 const EVENTS = `${API}/calendar/v3/calendars/primary/events`;
 const fields = {
   title: text("Titre"),
