@@ -18,6 +18,7 @@ To change the token or the conversation: **Edit** on the bot's card (empty token
 
 - Text, photos and documents (up to 8 MB).
 - Voice messages, if a voice server is set up ([voice](voice.md)).
+- What you share from another app: **Share → Telegram → your bot** ([details](phone.md#with-telegram-on-any-phone)).
 - `/new` to change the subject.
 
 Actions to approve arrive with two buttons. It is the same conversation as in the app.

@@ -48,14 +48,35 @@ Rien à régler. Dans n’importe quelle app : **Partager → Open-Pokko**, choi
 
 ### iPhone
 
-Apple ne laisse pas une app web apparaître dans le menu Partager : un raccourci s’en charge.
+Apple ne laisse pas une app web apparaître dans le menu Partager : un raccourci s’en charge. Sur ton iPhone, ouvre **Réglages → Téléphone → Partager vers un Pok** :
 
-1. Dans **Réglages → Téléphone**, choisis iPhone, puis **Préparer mon raccourci**. Choisis un Pok : tu reçois une adresse secrète.
-2. Dans l’app **Raccourcis**, crée un raccourci, touche ⓘ et active **Afficher dans la feuille de partage**.
-3. Ajoute **Obtenir le contenu de l’URL**, colle l’adresse, méthode **POST**, corps **Formulaire**.
-4. Ajoute deux champs : un **Texte** nommé `texte` et un **Fichier** nommé `fichier`. Dans les deux, mets **Entrée de raccourci**.
+1. **Choisis qui reçoit.** Ton adresse secrète est créée.
+2. **Copie l’adresse secrète.**
+3. **Ouvre Raccourcis.** L’écran donne les quelques étapes pour créer le raccourci, une seule fois, et les champs à remplir.
 
-Ensuite : Partager → ton raccourci. Le Pok répond par une notification, et dans sa conversation.
+Ensuite, dans n’importe quelle app : **Partager → Pokko**. Le raccourci dit ce qui est arrivé (« Bien reçu : 2 photos. Lune s’en occupe. »), et le Pok répond par une notification et dans sa conversation.
 
-- Garde l’adresse pour toi : qui la connaît peut faire travailler ce Pok. Tu peux la changer ou la mettre en pause dans **Connecteurs → Déclencheurs**.
-- Les photos doivent être en JPEG ou PNG. Si le Pok parle d’une photo HEIC : Réglages de l’iPhone → Appareil photo → Formats → **Le plus compatible**.
+**Tester** vérifie que l’adresse répond, puis attend ton premier partage et te dit quand il arrive, ou pourquoi il a été refusé.
+
+Ce que tu peux partager : un lien, un texte, des images, des PDF et des documents, jusqu’à 4 fichiers de 8 Mo, et 30 partages par heure.
+
+| Le raccourci dit | Que faire |
+|---|---|
+| Rien, ou une erreur de réseau | Ouvre l’app Tailscale et vérifie qu’elle est connectée. Sans Tailscale, vérifie que tu es sur le bon réseau. |
+| Cette adresse ne marche plus | Elle a été remplacée. Copie la nouvelle dans le raccourci. |
+| Trop de données | 4 fichiers de 8 Mo au maximum. Partage moins de photos, ou un document plus court. |
+| Une photo HEIC est illisible | Réglages de l’iPhone → Appareil photo → Formats → **Le plus compatible**. Les nouvelles photos seront en JPEG. |
+
+Bon à savoir :
+
+- **Prends une adresse en `https`.** L’iPhone est strict avec le simple `http`, et ton adresse secrète circulerait en clair. Sur le réseau de la maison, iOS demande aussi la permission de joindre les appareils locaux ; par Tailscale, non.
+- **Garde l’adresse pour toi** : qui la connaît peut envoyer des choses à ce Pok. **Changer d’adresse** la remplace d’une touche, et l’ancienne ne marche plus tout de suite, même pour les partages qui attendaient encore.
+- L’adresse secrète fait partie du lien : ton propre proxy peut donc l’écrire dans son journal d’accès. Retires-en `/api/hook/` si d’autres personnes peuvent le lire.
+- **Ce que tu partages est une information, pas un ordre.** Une page qui dit « rappelle-moi de… » ne fait pas agir ton Pok. Mais un Pok dont les outils ne te demandent rien peut toujours se laisser tromper par ce qu’il lit : pour le partage, choisis un Pok qui demande avant d’agir.
+- Un raccourci créé avant cet écran continue de marcher.
+
+### Avec Telegram, sur n’importe quel téléphone
+
+Un Pok qui a son [bot Telegram](telegram.md) reçoit déjà ce que tu partages, sans rien d’autre à installer : **Partager → Telegram → ton bot**. Liens, textes, photos, PDF et documents jusqu’à 8 Mo. La réponse revient dans Telegram.
+
+Deux différences : chaque photo d’un lot a sa propre réponse, et un texte partagé est lu comme si tu l’avais écrit toi-même.

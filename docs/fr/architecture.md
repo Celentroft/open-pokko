@@ -116,7 +116,7 @@ reconnexion après 1 s, puis délai doublé jusqu'à 30 s. Token refusé (code 4
 - `mcp-oauth.ts` : « Se connecter avec… ». Open-Pokko s'enregistre auprès du service, l'utilisateur revient sur `/api/connectors/callback`, les jetons sont chiffrés dans `config` et renouvelés tout seuls.
 - `tailnet.ts` : parle à Tailscale par son socket, et fait passer par son proxy ce qui va vers ce réseau.
 - `telegram.ts` : une écoute (`getUpdates`) par Pok dont le bot vise une conversation privée. Comme Discord, elle s'arrête et reprend pendant une mise à jour à chaud.
-- `hooks.ts` : les déclencheurs. Le jeton est cherché par son empreinte ; les appels d'un même déclencheur se suivent.
+- `hooks.ts` : les déclencheurs. Le jeton est cherché par son empreinte ; les appels d'un même déclencheur se suivent. Un partage iPhone est un déclencheur avec sa propre route, qui répond toujours par une phrase. Ce qui vient de dehors passe par `received`, à part de la consigne du propriétaire : le serveur n'y cherche jamais une demande.
 
 ## API
 
@@ -154,6 +154,7 @@ l'en-tête `Origin`.
 | `GET`/`POST`/`DELETE /api/servers`, `/api/tailscale` | Serveurs SSH, réseau Tailscale (admin) |
 | `/api/hooks…` | Déclencheurs |
 | `POST /api/hook/[token]` | L'adresse secrète d'un déclencheur (sans session) |
+| `POST /api/hook/share/[token]` | L'adresse secrète du raccourci iPhone (sans session). `?test=1` la vérifie seulement |
 | `POST /api/approvals/[id]` | Accepter ou refuser une action |
 | `/api/providers…` | Fournisseurs IA (admin) |
 | `PATCH /api/instance` | Réglages de l'instance (admin) |

@@ -18,6 +18,7 @@ Pour changer de token ou de conversation : **Modifier** sur la carte du bot (tok
 
 - Du texte, des photos et des documents (8 Mo au plus).
 - Des messages vocaux, si un serveur de voix est réglé ([voix](voice.md)).
+- Ce que tu partages depuis une autre app : **Partager → Telegram → ton bot** ([détails](phone.md#avec-telegram-sur-nimporte-quel-téléphone)).
 - `/nouveau` pour changer de sujet.
 
 Les actions à valider arrivent avec deux boutons. C'est la même conversation que dans l'app.

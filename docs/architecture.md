@@ -124,7 +124,7 @@ it reconnects after 1 s, then doubles the delay up to 30 s. Token refused (code 
 - `mcp-oauth.ts`: “Sign in with…”. Open-Pokko registers with the service, the user comes back to `/api/connectors/callback`, and the tokens are encrypted in `config` and renewed automatically.
 - `tailnet.ts`: talks to Tailscale through its socket, and sends what goes to that network through its proxy.
 - `telegram.ts`: one listener (`getUpdates`) per Pok whose bot targets a private conversation. Like Discord, it stops and resumes during a live update.
-- `hooks.ts`: the triggers. The token is looked up by its hash; calls to the same trigger run one after the other.
+- `hooks.ts`: the triggers. The token is looked up by its hash; calls to the same trigger run one after the other. An iPhone share is a trigger with its own route, which always answers with one sentence. What comes from outside is passed as `received`, apart from the owner's instruction, so the server never looks for a request in it.
 
 ## API
 
@@ -162,6 +162,7 @@ the `Origin` header.
 | `GET`/`POST`/`DELETE /api/servers`, `/api/tailscale` | SSH servers, Tailscale network (admin) |
 | `/api/hooks…` | Triggers |
 | `POST /api/hook/[token]` | A trigger's secret address (no session) |
+| `POST /api/hook/share/[token]` | The iPhone shortcut's secret address (no session). `?test=1` only checks it |
 | `POST /api/approvals/[id]` | Accept or decline an action |
 | `/api/providers…` | AI providers (admin) |
 | `PATCH /api/instance` | Instance settings (admin) |
