@@ -55,13 +55,34 @@ function get(url, signal): Promise<IncomingMessage> {
   });
 }
 
-const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const ENTITIES = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "’", lsquo: "‘", sbquo: "‚", ldquo: "“", rdquo: "”", bdquo: "„", laquo: "«", raquo: "»", lsaquo: "‹", rsaquo: "›",
+  hellip: "…", ndash: "–", mdash: "—", shy: "", thinsp: " ", ensp: " ", emsp: " ", bull: "•", middot: "·", euro: "€", pound: "£", yen: "¥", cent: "¢", sect: "§", para: "¶",
+  copy: "©", reg: "®", trade: "™", deg: "°", plusmn: "±", times: "×", divide: "÷", frac12: "½", frac14: "¼", frac34: "¾", sup2: "²", sup3: "³", micro: "µ", ordm: "º", ordf: "ª",
+  iexcl: "¡", iquest: "¿", larr: "←", rarr: "→", uarr: "↑", darr: "↓", oelig: "œ", OElig: "Œ", aelig: "æ", AElig: "Æ", oslash: "ø", Oslash: "Ø", szlig: "ß",
+};
+// « &eacute; » : une lettre et son accent.
+const ACCENTS = { acute: "\u0301", grave: "\u0300", circ: "\u0302", uml: "\u0308", tilde: "\u0303", cedil: "\u0327", ring: "\u030a", caron: "\u030c" };
 export const decodeEntities = (text: string): string =>
   text.replace(/&(#x?[0-9a-f]+|\w+);/gi, (match, code) => {
-    if (code[0] !== "#") return ENTITIES[code.toLowerCase()] ?? match;
+    if (code[0] !== "#") {
+      const accented = /^([a-z])(acute|grave|circ|uml|tilde|cedil|ring|caron)$/i.exec(code);
+      return accented ? (accented[1] + ACCENTS[accented[2].toLowerCase()]).normalize("NFC") : (ENTITIES[code] ?? ENTITIES[code.toLowerCase()] ?? match);
+    }
     const n = code[1].toLowerCase() === "x" ? parseInt(code.slice(2), 16) : Number(code.slice(1));
     return n <= 0x10ffff ? String.fromCodePoint(n) : match;
   });
+
+// Le texte d'une page dans l'encodage qu'elle annonce (en-tête, puis balise) : beaucoup de vieux sites ne sont pas en UTF-8.
+export function decodePage(bytes: Buffer, type: string) {
+  const head = /html|xml/i.test(type) ? bytes.subarray(0, 2000).toString("latin1") : "";
+  const said = /charset=["']?([\w-]+)/i.exec(type)?.[1] ?? /(?:charset|encoding)=["']?([\w-]+)/i.exec(head)?.[1];
+  try {
+    return new TextDecoder(said ?? "utf-8").decode(bytes);
+  } catch {
+    return bytes.toString("utf8");
+  }
+}
 
 export function htmlToText(html) {
   const title = decodeEntities(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").trim();
@@ -102,7 +123,7 @@ export async function fetchText(address: unknown) {
       chunks.push(chunk);
       if ((size += chunk.length) > MAX_BYTES) break;
     }
-    return { url, type, raw: Buffer.concat(chunks).toString("utf8") };
+    return { url, type, raw: decodePage(Buffer.concat(chunks), type) };
   }
   throw new Error("Trop de redirections.");
 }

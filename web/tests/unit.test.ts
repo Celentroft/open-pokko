@@ -39,6 +39,7 @@ import { createDevice, poll, receive as nestAnswers } from "@/lib/server/devices
 import { listRecipes, recipeTools } from "@/lib/server/recipes";
 import { finishTeaching, startTeaching, stopTeaching } from "@/lib/server/teach";
 import { approvalCard, checkCall, receive } from "@/lib/server/teams";
+import { decodePage, htmlToText } from "@/lib/server/web";
 import { approvalBlocks, plainText, startSlack, stopSlack } from "@/lib/server/slack";
 import { due } from "@/lib/server/initiative";
 import { hollow, nothingToSay, quiet } from "@/lib/server/nothing";
@@ -598,6 +599,16 @@ test("slack : mrkdwn, boutons d'accord", () => {
   assert.equal(card.blocks[1].elements.map((e: any) => e.action_id).join(), "a:y:11111111-2222,a:n:11111111-2222");
   // Une fois décidée : plus de boutons.
   assert.equal(approvalBlocks((x) => x, { id: "11111111-2222", title: "Envoyer un mail", status: "approved", details: [] }).blocks.length, 1);
+});
+
+test("pages web : vieux encodages et accents écrits en toutes lettres", () => {
+  const old = Buffer.from('<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1"><p>Été à Nîmes</p>', "latin1");
+  assert.match(decodePage(old, "text/html"), /Été à Nîmes/);
+  assert.match(decodePage(Buffer.from("Été", "latin1"), "text/plain; charset=ISO-8859-1"), /Été/);
+  assert.equal(decodePage(Buffer.from("Été"), "text/html; charset=utf-8"), "Été");
+  // Un encodage inconnu : on lit comme avant.
+  assert.equal(decodePage(Buffer.from("Été"), "text/html; charset=nawak"), "Été");
+  assert.equal(htmlToText("<p>L&rsquo;&Eacute;t&eacute; &agrave; N&icirc;mes&hellip; 12&nbsp;&euro; &laquo;&nbsp;&ccedil;a&nbsp;&raquo; &amp;eacute; &inconnu;</p>").text, "L’Été à Nîmes… 12 € « ça » &eacute; &inconnu;");
 });
 
 test("slack : le texte reçu se lit comme il a été tapé", () => {
