@@ -344,6 +344,7 @@ const server: Record<string, string> = {
   "Voir mes conversations": "See my conversations",
   "Lire une conversation": "Read a conversation",
   "Le message est vide.": "The message is empty.",
+  "Message trop long (50 000 caractères au maximum). Enregistre-le dans un fichier et joins-le.": "Message too long (50,000 characters at most). Save it to a file and attach it.",
   "L'espace Google Chat est invalide.": "The Google Chat space is invalid.",
 
   // Mail, agenda, salons, cartes, films

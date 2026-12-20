@@ -157,13 +157,15 @@ function save(group: Row, agentId: string | null, data: any) {
 // La conversation vue par un Pok : ses messages sont les siens, ceux des autres portent leur nom.
 export function viewOf(messages: any[], selfId: string, userName: string): { role: string; content: string }[] {
   const view: { role: string; content: string }[] = [];
+  // Le dernier message d'un humain est la demande : elle se lit en entier.
+  const request = messages.findLastIndex((m) => m.from === "user");
   messages.forEach((m, i) => {
     // Ni vide ni « (action) » : un petit modèle recopierait la note.
     const empty = hollow(m.text);
     if (empty && m.from !== "user" && !m.tools?.length && !m.files?.length) return;
     const mine = m.agentId === selfId;
     const files = m.files?.length ? `\n(Fichiers joints : ${m.files.map((f) => f.name).join(", ")})` : "";
-    const text = (empty ? (m.from === "user" ? m.text?.trim() || "…" : "Voilà.") : m.text.trim()).slice(0, i >= messages.length - 6 ? LONG * 3 : LONG) + files;
+    const text = (empty ? (m.from === "user" ? m.text?.trim() || "…" : "Voilà.") : m.text.trim()).slice(0, i === request ? undefined : i >= messages.length - 6 ? LONG * 3 : LONG) + files;
     const role = mine ? "assistant" : "user";
     const content = mine ? text : `${m.from === "user" ? m.name || userName : m.name} : ${text}`;
     // Deux messages de suite du même côté n'en font qu'un : certains fournisseurs l'exigent.

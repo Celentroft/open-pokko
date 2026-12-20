@@ -204,6 +204,12 @@ test("groupes : qui n'est plus dans l'équipe n'est plus dans ses groupes", () =
   assert.deepEqual([findGroup(max.id, id), listGroups(max.id).length, listGroups(lou.id).length], [undefined, 0, 1]);
 });
 
+test("groupes : un message long arrive entier aux Poks", () => {
+  const long = `${"a".repeat(20_000)} fin`;
+  const view = viewOf([{ agentId: null, from: "user", name: "Lou", text: long }, { agentId: "p", name: "Pip", text: "Vu." }], "n", "Lou");
+  assert.ok(view[0].content.includes(" fin"));
+});
+
 test("groupes : les fichiers sont à tous ceux du groupe, et partent avec lui", async () => {
   const [eva, tom, zoe] = [account("eva-f"), account("tom-f"), account("zoe-f")];
   const id = createGroup(eva.id, { agents: [hire(eva, "Pip"), hire(eva, "Nori")] });

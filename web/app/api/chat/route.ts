@@ -1,3 +1,4 @@
+import { MAX_MESSAGE, TOO_LONG } from "@/lib/files";
 import { authed, fail } from "@/lib/server/api";
 import { startConversation } from "@/lib/server/conversation";
 import { saveFiles } from "@/lib/server/files";
@@ -10,8 +11,9 @@ import { accessibleAgent } from "@/lib/server/team";
 export const POST = authed(async ({ user, body }) => {
   const row = accessibleAgent(user.id, String(body.agentId));
   const uploads = Array.isArray(body.files) ? body.files : [];
-  const text = String(body.text ?? "").trim().slice(0, 4000) || (uploads.length ? "Regarde ce que je t’envoie." : "");
+  const text = String(body.text ?? "").trim() || (uploads.length ? "Regarde ce que je t’envoie." : "");
   if (!row || !text) return fail("Message invalide.");
+  if (text.length > MAX_MESSAGE) return fail(TOO_LONG, 413);
   const replace = Number(body.replace) || null;
   const replaced = replace ? replaceable(user.id, row.id, replace) : null;
   if (replace && !replaced) return fail("Seul ton dernier message peut être modifié.", 409);

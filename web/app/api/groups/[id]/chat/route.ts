@@ -1,3 +1,4 @@
+import { MAX_MESSAGE, TOO_LONG } from "@/lib/files";
 import { authed, fail } from "@/lib/server/api";
 import { relay } from "@/lib/server/relay";
 import { saveFiles } from "@/lib/server/files";
@@ -10,8 +11,9 @@ export const POST = authed(async ({ user, body, params }) => {
   if (!group) return fail("Groupe introuvable.", 404);
   const chat = body.chat === true;
   const uploads = !chat && Array.isArray(body.files) ? body.files : [];
-  const text = String(body.text ?? "").trim().slice(0, 4000) || (uploads.length ? "Regardez ce que je vous envoie." : "");
+  const text = String(body.text ?? "").trim() || (uploads.length ? "Regardez ce que je vous envoie." : "");
   if (!text && !chat) return fail("Message invalide.");
+  if (text.length > MAX_MESSAGE) return fail(TOO_LONG, 413);
   if (!relay().provider) return fail("Aucun fournisseur IA n'est configuré (Réglages → Fournisseurs IA).", 502);
   const abort = new AbortController();
   try {

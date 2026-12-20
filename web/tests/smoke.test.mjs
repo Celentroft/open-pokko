@@ -187,6 +187,14 @@ test("une conversation, retrouvée et exportée", async () => {
   assert.match(await (await call(`api/agents/${id}/transcript`)).text(), /Bonjour Pip[\s\S]*Bien reçu\./);
 });
 
+test("un long message arrive entier au modèle, et un trop long est refusé au lieu d'être coupé", async () => {
+  const id = await hire("Longo");
+  await chat(id, `${"mot ".repeat(5000)}fin du texte`);
+  assert.ok(seen.findLast((m) => m.role === "user").content.includes("fin du texte"));
+  const refused = await fetch(`${origin}/api/chat`, { method: "POST", headers: { "Content-Type": "application/json", origin, cookie }, body: JSON.stringify({ agentId: id, text: "x".repeat(60_000) }) });
+  assert.equal(refused.status, 413);
+});
+
 test("l'état ne repart que s'il a changé, et le journal d'un an se demande à part", async () => {
   const first = await call("api/state?log=0");
   const tag = first.headers.get("etag");
