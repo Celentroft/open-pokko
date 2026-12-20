@@ -122,8 +122,20 @@ function links(service: Service): Link[] {
 }
 const isOurs = (link: Link, container: string, service: Service) => link.url.startsWith(`${address(container, service)}/`);
 
+// Qui répond se revérifie toutes les 10 secondes au plus, une seule fois pour toutes les pages ouvertes : chercher
+// le nom d'un conteneur arrêté prend des secondes, et ces recherches font attendre tout le reste. Oublié à chaque action.
+const asked = new Map<string, { at: number; answer: Promise<any> }>();
+function recently<T>(key: string, ask: () => Promise<T>): Promise<T> {
+  const known = asked.get(key);
+  if (known && Date.now() - known.at < 10_000) return known.answer;
+  const answer = ask();
+  asked.set(key, { at: Date.now(), answer });
+  return answer;
+}
+
 // Le service répond-il vraiment, avec ce jeton ?
-async function answers(service: Service, link: Link): Promise<"ok" | "refused" | "silent"> {
+const answers = (service: Service, link: Link) => recently(`${service} ${link.url} ${JSON.stringify(link.headers)}`, () => ask(service, link));
+async function ask(service: Service, link: Link): Promise<"ok" | "refused" | "silent"> {
   const ask =
     service === "voice"
       ? privateFetch(`${link.url}/voices`, { headers: link.headers, signal: AbortSignal.timeout(4000) })
@@ -313,6 +325,7 @@ export function plain(service: Service, error: any): string {
 
 function launch(service: Service) {
   if (jobs().has(service)) return;
+  asked.clear();
   const others = [...jobs().values()].map((j) => j.done);
   const job: Job = { step: others.length ? "queue" : "download", percent: null, abort: new AbortController(), done: Promise.resolve() };
   jobs().set(service, job);
@@ -327,11 +340,12 @@ function launch(service: Service) {
         if (!job.abort.signal.aborted) save(service, { going: false, error: plain(service, error) });
       },
     )
-    .finally(() => jobs().delete(service));
+    .finally(() => (jobs().delete(service), asked.clear()));
 }
 
 // ── Les quatre choses qu'un administrateur peut demander ──
 async function act(service: Service, what: "restart" | "stop") {
+  asked.clear();
   if (jobs().has(service)) throw new Error("Une installation est en cours : attends qu’elle se termine.");
   const seen = await look();
   const found = seen && mine(seen, service);
@@ -353,6 +367,7 @@ export const ACTIONS = {
   stop: (service: Service) => act(service, "stop"),
   // Retire le conteneur et le branchement. Le volume (les notes, les voix téléchargées) reste.
   async remove(service: Service) {
+    asked.clear();
     const job = jobs().get(service);
     save(service, { going: false, error: undefined });
     job?.abort.abort();
@@ -429,7 +444,7 @@ export async function houseState(userId: number) {
   const [voice, notes, found] = await Promise.all([
     room("voice", seen, userId),
     room("notes", seen, userId),
-    search ? fetch(`${search}/healthz`, { signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false) : null,
+    search ? recently("search", () => fetch(`${search}/healthz`, { signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false)) : null,
   ]);
   return {
     docker: !!seen,
