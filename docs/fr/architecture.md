@@ -53,6 +53,9 @@ web/
 │       ├── backup.ts     une copie de la base par jour (data/backups, 7 gardées)
 │       ├── groups.ts      groupes : tours de parole, tables groups et group_messages
 │       ├── history.ts     messages : chargement, recherche, remplacement du dernier
+│       ├── docker.ts      seul passage vers Docker, par l’intermédiaire qui filtre
+│       ├── burrows.ts     bureaux créés depuis l’app
+│       ├── house.ts       la maison des Poks : état de ce qui tourne autour, voix et notes en un clic
 │       ├── scheduler.ts   réveil toutes les 30 s : rappels, réunions, discussions
 │       ├── bots.ts        envoi Telegram/Discord, vérification des tokens
 │       ├── discord.ts     Gateway, identité (nom, avatar, rôle), mentions, interactions

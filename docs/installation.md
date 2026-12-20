@@ -36,6 +36,20 @@ Compose also starts [SearXNG](https://docs.searxng.org/), a free search engine b
 
 On an existing installation: `git pull && docker compose up -d --build`.
 
+### The Poks' house
+
+**The house** (in the menu, for the admin) shows everything that runs around Open-Pokko, says whether it works, and what to do when it doesn't: the app, voice, notes, burrows, your computers and messaging.
+
+It also installs voice ([Pokko Chirp](voice.md)) and notes ([Pokko Den](connectors.md#memory-pokko-den)) in one click. To allow it, put `COMPOSE_PROFILES=burrows` in `.env`, then `docker compose up -d`. Without it, the page gives you the commands to copy.
+
+- Only an admin can install, stop or uninstall. Poks can't.
+- No port is opened, and burrows can't see the voice or the notes: each has its own network (`voice`, `notes`), created by Compose. The one for the notes has no Internet access.
+- Uninstalling doesn't delete your notes: they stay in their volume (`pokko-den-notes`). Install it again and your Poks find them.
+- A Chirp or a Den you started yourself is recognized, and never modified.
+- Whoever controls Docker controls the machine: protect your admin account well.
+
+On an existing install, once, to create the two networks: `git pull && docker compose up -d`.
+
 ### Updating
 
 **Automatically**: put `POKKO_AUTO_UPDATE=1` in `.env` and run `docker compose up -d`. Every 6 hours, if there is something new, it updates itself with no downtime (a failed update leaves the running version alone).

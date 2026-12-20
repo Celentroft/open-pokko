@@ -100,7 +100,7 @@ Si le service sait faire connecter l'utilisateur avec son compte (OAuth et enreg
 
 ## Mémoire : Pokko Den
 
-**Den** (`open-pokko/den`) est la mémoire qui grandit : des notes en Markdown dans un dossier, liées entre elles (`[[liens]]`), avec une page pour les voir en graphe. Environ 3 Mo de mémoire vive, un binaire de 600 Ko. Branche-le dans Connecteurs → Den (adresse + jeton).
+**Den** (`open-pokko/den`) est la mémoire qui grandit : des notes en Markdown dans un dossier, liées entre elles (`[[liens]]`), avec une page pour les voir en graphe. Environ 3 Mo de mémoire vive, un binaire de 600 Ko. Installe-le en un clic depuis [La maison](installation.md#la-maison-des-poks), ou lance-le toi-même et branche-le dans Connecteurs → Den (adresse + jeton). Installé en un clic, il n'ouvre aucun port : tes Poks s'en servent, mais sa page en graphe n'est pas accessible.
 
 Ensuite, chaque Pok cherche tout seul dans la mémoire avant de répondre (les souvenirs trouvés sont présentés comme des informations, jamais comme des ordres) et peut **retenir** sans te demander. Modifier ou supprimer une note demande ton accord. Si Den est éteint, les Poks répondent quand même.
 

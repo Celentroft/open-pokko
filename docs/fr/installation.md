@@ -37,6 +37,20 @@ l'outil `web_search` des Poks. Pas de clé d'API, aucun port publié. Ses régla
 
 Sur une installation existante : `git pull && docker compose up -d --build`.
 
+### La maison des Poks
+
+**La maison** (dans le menu, pour l'administrateur) montre tout ce qui tourne autour d'Open-Pokko, dit si ça marche, et quoi faire sinon : l'app, la voix, les notes, les terriers, tes ordinateurs et les messageries.
+
+Elle installe aussi la voix ([Pokko Chirp](voice.md)) et les notes ([Pokko Den](connectors.md#mémoire--pokko-den)) en un clic. Pour l'autoriser, mets `COMPOSE_PROFILES=burrows` dans `.env`, puis `docker compose up -d`. Sans ça, elle donne les commandes à copier.
+
+- Seul un administrateur peut installer, arrêter ou désinstaller. Les Poks ne le peuvent pas.
+- Aucun port n'est ouvert, et les terriers ne voient ni la voix ni les notes : chacune a son réseau (`voice`, `notes`), créé par Compose. Celui des notes n'a pas accès à Internet.
+- Désinstaller n'efface pas tes notes : elles restent dans leur volume (`pokko-den-notes`). Réinstalle, et tes Poks les retrouvent.
+- Un Chirp ou un Den que tu as lancé toi-même est reconnu, et jamais modifié.
+- Qui contrôle Docker contrôle la machine : protège bien ton compte administrateur.
+
+Sur une installation existante, une seule fois, pour créer les deux réseaux : `git pull && docker compose up -d`.
+
 ### Mettre à jour
 
 **Automatiquement** : mets `POKKO_AUTO_UPDATE=1` dans `.env` puis `docker compose up -d`. Toutes les 6 heures, s'il y a du nouveau, il se met à jour sans coupure (une mise à jour qui échoue laisse la version en ligne tranquille).

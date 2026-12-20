@@ -102,7 +102,7 @@ If the service lets users sign in with their account (OAuth and automatic regist
 
 ## Memory: Pokko Den
 
-**Den** (`open-pokko/den`) is the memory that grows: Markdown notes in a folder, linked together (`[[links]]`), with a page to see them as a graph. About 3 MB of memory, a 600 KB binary. Connect it in Connectors → Den (address + token).
+**Den** (`open-pokko/den`) is the memory that grows: Markdown notes in a folder, linked together (`[[links]]`), with a page to see them as a graph. About 3 MB of memory, a 600 KB binary. Install it in one click from [The house](installation.md#the-poks-house), or run it yourself and connect it in Connectors → Den (address + token). Installed in one click, it opens no port: your Poks use it, but its graph page can't be reached.
 
 From then on, each Pok searches the memory by itself before answering (the memories it finds are presented as information, never as orders) and can **remember** without asking you. Changing or deleting a note needs your approval. If Den is off, the Poks answer anyway.
 

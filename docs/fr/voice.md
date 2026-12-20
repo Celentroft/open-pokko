@@ -9,10 +9,14 @@ La voix est un service à part, **Pokko Chirp** (`open-pokko/chirp`) : il lit le
 | | |
 |---|---|
 | Au repos | rien : les modèles se déchargent après 5 minutes sans demande |
-| En marche | environ 250 Mo de mémoire vive, sans carte graphique |
-| Image Docker | environ 870 Mo (les modèles se téléchargent à la première utilisation) |
+| En marche | jusqu'à 2,6 Go de mémoire vive quand les Poks parlent et t'écoutent avec plusieurs voix, sans carte graphique |
+| À télécharger | environ 1 Go : 235 Mo d'image (870 Mo sur le disque) et 750 Mo de modèles |
 
 ## Brancher
+
+**En un clic** : ouvre [La maison](installation.md#la-maison-des-poks), puis **Installer la voix**. Le jeton est fabriqué, rangé et branché pour toi.
+
+**À la main** :
 
 1. Lance Chirp (`docker compose up -d` dans son dépôt, port 8000).
 2. Dans Open-Pokko : Réglages → **Voix**, colle l'adresse (ex. `http://127.0.0.1:8000/v1`) et, si tu en as mis un, le jeton. Open-Pokko vérifie que ça répond.

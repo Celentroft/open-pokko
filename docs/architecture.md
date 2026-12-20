@@ -55,6 +55,9 @@ web/
 │       ├── backup.ts      one copy of the database a day (data/backups, 7 kept)
 │       ├── groups.ts      groups: turns to speak, groups and group_messages tables
 │       ├── history.ts     messages: loading, search, replacing the last one
+│       ├── docker.ts      the only way to Docker, through the filtering proxy
+│       ├── burrows.ts     desktops created from the app
+│       ├── house.ts       the Poks' house: state of everything around, one-click voice and notes
 │       ├── scheduler.ts   wakes every 30 s: reminders, meetings, discussions
 │       ├── bots.ts        Telegram/Discord sending, token checks
 │       ├── discord.ts     Gateway, identity (name, avatar, role), mentions, interactions

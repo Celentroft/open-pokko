@@ -9,10 +9,14 @@ Voice is a separate service, **Pokko Chirp** (`open-pokko/chirp`): it reads text
 | | |
 |---|---|
 | Idle | nothing: the models unload after 5 minutes without a request |
-| Running | about 250 MB of memory, no graphics card |
-| Docker image | about 870 MB (the models are downloaded on first use) |
+| Running | up to 2.6 GB of memory while the Poks talk and listen with several voices, no graphics card |
+| To download | about 1 GB: 235 MB of image (870 MB on disk) and 750 MB of models |
 
 ## Connecting it
+
+**In one click**: open [The house](installation.md#the-poks-house), then **Install the voice**. The token is made, stored and connected for you.
+
+**By hand**:
 
 1. Start Chirp (`docker compose up -d` in its repository, port 8000).
 2. In Open-Pokko: Settings → **Voice**, paste the address (e.g. `http://127.0.0.1:8000/v1`) and the token, if you set one. Open-Pokko checks that it answers.
