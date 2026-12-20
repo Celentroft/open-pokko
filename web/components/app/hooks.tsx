@@ -25,7 +25,7 @@ const IDEAS = [
   { name: t("Nouvelle commande"), task: t("Note cette commande et préviens-moi si elle sort de l’ordinaire.") },
 ];
 
-// Partager depuis un iPhone (voir aussi Réglages → Téléphone).
+// Partager depuis un iPhone : tout se règle dans Réglages → Téléphone (components/settings/iphone-share.tsx).
 export const SHARE_IDEA = { name: t("Partage iPhone"), task: t("Regarde ce que je viens de partager depuis mon téléphone. Un lien : ouvre-le et résume-le. Un document ou une photo : dis-moi l’essentiel. Trois phrases au plus.") };
 
 const PRIVATE = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|\[)|\.(local|ts\.net)$/;
@@ -119,21 +119,19 @@ export function Hooks({ agents }: { agents: any[] }) {
 
 const EXAMPLES = [
   { id: "iphone", label: t("iPhone : dicter") },
-  { id: "share", label: t("iPhone : partager") },
   { id: "app", label: t("Zapier, Make, n8n") },
   { id: "curl", label: t("Commande") },
 ];
 
-// origin : l'adresse d'Open-Pokko à donner, si ce n'est pas celle de la page. start : le mode d'emploi montré d'abord.
-export function HookEditor({ hook, idea, agents, origin, start, onClose, onChange }: { hook: any; idea?: any; agents: any[]; origin?: string; start?: string; onClose: () => void; onChange: (id?: string) => Promise<void> }) {
+export function HookEditor({ hook, idea, agents, onClose, onChange }: { hook: any; idea?: any; agents: any[]; onClose: () => void; onChange: (id?: string) => Promise<void> }) {
   const toast = useToast();
   const confirm = useConfirm();
   const able = agents.filter((a) => !a.offline && !a.shared);
   const [form, setForm] = useState({ name: hook?.name ?? idea?.name ?? "", task: hook?.task ?? idea?.task ?? "", agentId: hook?.agentId ?? able[0]?.id ?? "" });
   const [busy, setBusy] = useState("");
-  const [example, setExample] = useState(start ?? (hook?.name === SHARE_IDEA.name ? "share" : "iphone"));
+  const [example, setExample] = useState("iphone");
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
-  const url = hook ? `${origin ?? location.origin}/api/hook/${hook.token}` : "";
+  const url = hook ? `${location.origin}/api/hook/${hook.token}` : "";
 
   async function run(kind: string, work: () => Promise<any>, done: string, id?: string | ((result: any) => string)) {
     setBusy(kind);
@@ -153,7 +151,8 @@ export function HookEditor({ hook, idea, agents, origin, start, onClose, onChang
     <Modal label={hook ? hook.name : t("Nouveau déclencheur")} onClose={onClose} dismissable={!!hook} className="max-w-[560px]">
       <ModalHeader title={hook ? hook.name : t("Nouveau déclencheur")} onClose={onClose} />
       <div className="flex max-h-[calc(92dvh-72px)] flex-col gap-5 overflow-y-auto px-6 pb-6 pt-2 max-sm:px-4">
-        {hook && (
+        {hook?.share && <p className="rounded-card border border-border p-4 text-caption text-muted-foreground">{t("C’est l’adresse du partage iPhone. Elle se copie, se teste et se change dans Réglages → Téléphone.")}</p>}
+        {hook && !hook.share && (
           <section className="flex flex-col gap-3 rounded-card border border-border p-4">
             <div className="flex items-center gap-2">
               <input readOnly aria-label={t("Adresse secrète")} value={url} onFocus={(e) => e.target.select()} className="field min-w-0 flex-1 font-mono text-caption" />
@@ -168,17 +167,9 @@ export function HookEditor({ hook, idea, agents, origin, start, onClose, onChang
                 <li>{t("Termine par « Énoncer le texte » : ton Pok te répond à voix haute, même depuis Siri.")}</li>
               </ol>
             )}
-            {example === "share" && (
-              <ol className="flex list-decimal flex-col gap-1 pl-5 text-caption text-muted-foreground">
-                <li>{t("Copie l’adresse sur ton iPhone. Dans l’app Raccourcis, crée un raccourci, touche ⓘ et active « Afficher dans la feuille de partage ».")}</li>
-                <li>{t("Ajoute « Obtenir le contenu de l’URL » et colle l’adresse. Méthode : POST. Corps : Formulaire.")}</li>
-                <li>{t("Ajoute deux champs : un Texte nommé « texte » et un Fichier nommé « fichier ». Dans les deux, mets « Entrée de raccourci ».")}</li>
-                <li>{t("C’est prêt : Partager → ton raccourci. La réponse arrive en notification et dans la conversation.")}</li>
-              </ol>
-            )}
             {example === "app" && <p className="text-caption text-muted-foreground">{t("Choisis l’action « Webhook » (ou « HTTP »), méthode POST, et colle l’adresse. Envoie ce que tu veux, en JSON ou en formulaire : le Pok lit tout.")}</p>}
             {example === "curl" && <code className="rounded-control bg-muted p-3 font-mono text-caption [overflow-wrap:anywhere]">{`curl -d '${t("Le disque est presque plein")}' ${url}`}</code>}
-            {example !== "share" && PRIVATE.test(location.hostname) && <p className="rounded-control bg-warning-tint px-3 py-2 text-caption text-warning">{t("Cette adresse ne marche que sur ton réseau. Pour un service sur Internet (Zapier…), ouvre Open-Pokko par une adresse publique en https.")}</p>}
+            {PRIVATE.test(location.hostname) && <p className="rounded-control bg-warning-tint px-3 py-2 text-caption text-warning">{t("Cette adresse ne marche que sur ton réseau. Pour un service sur Internet (Zapier…), ouvre Open-Pokko par une adresse publique en https.")}</p>}
           </section>
         )}
         <form
@@ -196,7 +187,7 @@ export function HookEditor({ hook, idea, agents, origin, start, onClose, onChang
             {hook && (
               <>
                 <label className="mr-auto flex items-center gap-2 text-ui"><Switch checked={!hook.paused} onChange={(on) => run("pause", patch({ paused: !on }), "", hook.id)} aria-label={t("Actif")} /> {hook.paused ? t("En pause") : t("Actif")}</label>
-                <Button variant="ghost" busy={busy === "renew"} onClick={async () => (await confirm({ title: t("Changer l’adresse ?"), body: t("L’ancienne ne marchera plus."), action: t("Changer") })) && run("renew", patch({ renew: true }), t("Nouvelle adresse prête"), hook.id)}><RefreshCw size={14} /> {t("Nouvelle adresse")}</Button>
+                {!hook.share && <Button variant="ghost" busy={busy === "renew"} onClick={async () => (await confirm({ title: t("Changer l’adresse ?"), body: t("L’ancienne ne marchera plus."), action: t("Changer") })) && run("renew", patch({ renew: true }), t("Nouvelle adresse prête"), hook.id)}><RefreshCw size={14} /> {t("Nouvelle adresse")}</Button>}
                 <Button variant="ghost" icon aria-label={t("Supprimer {0}", hook.name)} onClick={async () => (await confirm({ title: t("Supprimer {0} ?", hook.name), body: t("Son adresse ne marchera plus."), action: t("Supprimer"), danger: true })) && run("delete", () => api(`hooks/${hook.id}`, "DELETE"), "")}><Trash2 size={15} /></Button>
               </>
             )}

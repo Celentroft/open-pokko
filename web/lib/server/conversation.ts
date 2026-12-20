@@ -123,6 +123,8 @@ const ALONE = ["mission", "initiative", "hook", "workflow"];
 // from / fromId : nom et id du Pok qui parle, quand ce n'est pas l'utilisateur.
 // replace : id de la question que celle-ci remplace, avec sa réponse.
 // group : la conversation d'un groupe (lib/server/groups.ts) : son histoire et son journal remplacent ceux du Pok.
+// received : ce qui est arrivé de dehors (un partage, un service), ajouté au message. Le modèle le lit, mais le serveur n'y
+// cherche jamais une demande : « rappelle-moi de… » dans une page partagée n'est pas un ordre de l'utilisateur.
 // keep : pour un travail que personne ne regarde, décide une fois la réponse connue ce qui reste dans le chat : tout, la réponse seule, ou rien.
 // interactive : quelqu'un regarde le chat, la réponse peut attendre son accord avant de continuer.
 const CARD_HINT = "(Note du système : ta réponse précédente affichait une carte, ses données ne sont plus là. Pour en reparler, rappelle l'outil.)\n";
@@ -147,7 +149,8 @@ export function justLooking(text: unknown) {
   return said.length <= 90 && !/(?<!\p{L})(et|puis|ensuite|ajoute|cr[ée]e|envoie|r[ée]ponds|supprime|annule|d[ée]place|r[ée]sume|traduis|combien|pourquoi|and|then|add|create|send|reply|delete|cancel|move|summari[sz]e|how many|why)(?!\p{L})/iu.test(said);
 }
 
-export async function startConversation({ user, row, text, signal, via = "web", from = "user", fromId = null, extra = {}, files = [], replace = null, interactive = false, group = null, bare = false, keep }: { bare?: boolean; keep?: (reply: AgentReply) => "all" | "reply" | "none"; group?: { id: string; prompt: string; history: any[]; save: (reply: AgentReply) => void } | null; replace?: number | null; interactive?: boolean; files?: any[]; user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
+export async function startConversation({ user, row, text: order, received = "", signal, via = "web", from = "user", fromId = null, extra = {}, files = [], replace = null, interactive = false, group = null, bare = false, keep }: { received?: string; bare?: boolean; keep?: (reply: AgentReply) => "all" | "reply" | "none"; group?: { id: string; prompt: string; history: any[]; save: (reply: AgentReply) => void } | null; replace?: number | null; interactive?: boolean; files?: any[]; user?: any; row?: any; text?: any; signal?: any; via?: any; from?: any; fromId?: any; extra?: any }) {
+  const text = order + received;
   const config = JSON.parse(row.config);
   if (config.paused) throw new Error("Ce Pok est en pause.");
   if (AGENT_TYPES[config.type].offline) throw new Error(AGENT_TYPES[config.type].offline);
@@ -173,8 +176,9 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   const lastReply = rows.findLast((r) => r.kind === "reply")?.data;
   const lastCard = lastReply?.tools?.some((t) => t.agenda) ? "agenda" : lastReply?.tools?.some((t) => t.mails) ? "mails" : null;
   // Ce qu'il doit vraiment faire s'il dit que c'est fait (voir promises.ts). Dans un groupe, le message mêle plusieurs voix.
-  const asked = rows.findLast((r) => r.kind === "message")?.data.text;
-  const owed = group || from !== "user" || outsider || via === "initiative" ? [] : expected(text, { asked, steps: lastReply?.tools });
+  const previous = rows.findLast((r) => r.kind === "message")?.data;
+  const asked = previous?.order ?? previous?.text;
+  const owed = group || from !== "user" || outsider || via === "initiative" ? [] : expected(order, { asked, steps: lastReply?.tools });
   // Les données d'une carte ne restent pas : le modèle relance l'outil au lieu de recopier une vieille liste.
   // La note va dans le message suivant de l'utilisateur : dans la réponse du Pok, il la recopierait.
   let carded = false;
@@ -237,7 +241,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   }
   const library = documentsOf(row, guest);
   messages[0].content += documentsPrompt(library, text, !noTools);
-  const tagged = !group && from === "user" && mentionsColleague(row, text);
+  const tagged = !group && from === "user" && mentionsColleague(row, order);
   // Les outils de lecture ne sont proposés qu'à un Pok qui a de quoi lire. Dans un groupe, les Poks se parlent directement.
   const useless = new Set([...(hasDocuments(user.id, group?.id ?? row.id, !!group) ? [] : ["read_file"]), ...(library.length ? [] : ["search_documents", "read_document"]), ...(hasMiniApps(user.id) ? [] : ["update_mini_app"]), ...(ALONE.includes(via) || !canUndo(user.id, row.id) ? ["undo_last"] : []), ...(group ? ["ask_agent", "group_discussion", "team_vote", "suggest_replies"] : [])]);
   const offered = () => toolDefinitions(via, guest, guest ? {} : extraTools(user.id, row), cautious).filter((t) => !useless.has(t.function.name));
@@ -292,6 +296,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
     text: from === "user" ? text : `${from} : ${text}`,
     ...(via !== "web" ? { via } : {}),
     ...(from !== "user" ? { agent: from, agentRef: fromId, said: text } : {}),
+    ...(received ? { order } : {}),
     ...(outsider ? { outsider: channel ?? "" } : {}),
     ...(files.length ? { files } : {}),
   });

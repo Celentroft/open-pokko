@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Copy, Download, Share, Smartphone } from "lucide-react";
+import { Copy, Download, Smartphone } from "lucide-react";
 import { encode } from "uqr";
-import { HookEditor, SHARE_IDEA } from "@/components/app/hooks";
 import { Tailscale } from "@/components/app/servers";
+import { IphoneShare } from "@/components/settings/iphone-share";
 import { SettingRow, SettingsGroup } from "@/components/settings/rows";
 import { Button } from "@/components/ui/button";
 import { copyText, useConfirm, useToast } from "@/components/ui/feedback";
@@ -51,6 +51,8 @@ export function PhonePanel({ data }: { data: any }) {
   // Déjà ouvert en https : cette adresse marche, pas besoin d'en chercher une autre.
   const address = location.protocol === "https:" && location.hostname !== "localhost" ? location.origin : phone.address;
   const tailscale = phone.tailscale;
+  // Sans https, le partage peut quand même marcher chez soi ; pas depuis « localhost », que le téléphone ne voit pas.
+  const reachable = address || (/^(localhost|127\.|\[::1\])/.test(location.hostname) ? "" : location.origin);
 
   async function act(method: string, done: string) {
     setBusy(true);
@@ -118,51 +120,14 @@ export function PhonePanel({ data }: { data: any }) {
         </SettingsGroup>
       )}
 
-      {address && (
+      {reachable && (address || kind === "iphone") && (
         <SettingsGroup title={t("Partager vers un Pok")} hint={t("Un lien, une photo, un PDF : envoie-les à un Pok depuis n’importe quelle app.")}>
           {kind === "android" ? (
             <SettingRow title={<span className="flex items-center gap-2"><Smartphone size={15} /> {t("Rien à régler")}</span>} description={t("Une fois l’app installée : Partager → Open-Pokko, puis choisis ton Pok.")} />
           ) : (
-            <IphoneShare agents={data.agents} origin={address} />
+            <IphoneShare agents={data.agents} origin={reachable} here={here} />
           )}
         </SettingsGroup>
-      )}
-    </>
-  );
-}
-
-// Un iPhone ne laisse pas une app web recevoir un partage : on passe par l'app Raccourcis et une adresse secrète.
-function IphoneShare({ agents, origin }: { agents: any[]; origin: string }) {
-  const [hooks, setHooks] = useState<any[]>([]);
-  const [open, setOpen] = useState<{ hook: any } | null>(null);
-  const load = useCallback(async () => {
-    const next = (await api("hooks")).hooks;
-    setHooks(next);
-    return next;
-  }, []);
-  useEffect(() => {
-    load().catch(() => {});
-  }, [load]);
-  const mine = hooks.find((h) => h.name === SHARE_IDEA.name);
-  return (
-    <>
-      <SettingRow title={<span className="flex items-center gap-2"><Share size={15} /> {t("Avec un raccourci iPhone")}</span>} description={t("Il s’ajoute au menu Partager. Ton Pok regarde ce que tu envoies et te répond par une notification.")}>
-        <Button size="sm" onClick={() => setOpen({ hook: mine ?? null })}>{mine ? t("Voir mon raccourci") : t("Préparer mon raccourci")}</Button>
-      </SettingRow>
-      {open && (
-        <HookEditor
-          key={open.hook?.id ?? "new"}
-          hook={open.hook}
-          idea={SHARE_IDEA}
-          agents={agents}
-          origin={origin}
-          start="share"
-          onClose={() => setOpen(null)}
-          onChange={async (id) => {
-            const next = await load();
-            setOpen(id ? { hook: next.find((h) => h.id === id) } : null);
-          }}
-        />
       )}
     </>
   );

@@ -19,3 +19,7 @@ export async function takeShared(): Promise<Shared | null> {
   const text = joinShared(about.said);
   return text || files.length ? { text, files } : null;
 }
+
+// Le raccourci iPhone tout fait, publié une fois sur iCloud (https://www.icloud.com/shortcuts/…).
+// Vide : l'écran explique comment le créer soi-même. Rien d'autre à changer le jour où il existe.
+export const IPHONE_SHORTCUT = "";

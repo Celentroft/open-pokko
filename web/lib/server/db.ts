@@ -308,6 +308,11 @@ function migrate(db) {
   // Mini-apps : d'où vient une app installée, et la version publiée que chacune de ses versions contient (aucune : son code a été changé ici).
   if (!db.prepare("PRAGMA table_info(mini_apps)").all().some((c) => c.name === "origin")) db.exec("ALTER TABLE mini_apps ADD COLUMN origin TEXT");
   if (!db.prepare("PRAGMA table_info(mini_app_versions)").all().some((c) => c.name === "release")) db.exec("ALTER TABLE mini_app_versions ADD COLUMN release INTEGER");
+  // Partage iPhone : l'adresse du raccourci, et ce qu'a donné le dernier envoi. Celles créées avant se reconnaissent à leur nom.
+  if (!db.prepare("PRAGMA table_info(hooks)").all().some((c) => c.name === "share")) {
+    db.exec("ALTER TABLE hooks ADD COLUMN share INTEGER NOT NULL DEFAULT 0; ALTER TABLE hooks ADD COLUMN last TEXT");
+    db.exec("UPDATE hooks SET share = 1 WHERE id IN (SELECT id FROM hooks WHERE name IN ('Partage iPhone', 'iPhone share') GROUP BY user_id)");
+  }
   // Missions en équipe : la chaîne de Poks, dans l'ordre (vide : le Pok seul).
   if (!db.prepare("PRAGMA table_info(missions)").all().some((c) => c.name === "steps")) db.exec("ALTER TABLE missions ADD COLUMN steps TEXT");
   const columns = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);

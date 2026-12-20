@@ -10,7 +10,7 @@ import { insertAgent } from "@/lib/server/agents";
 import { db, setSetting } from "@/lib/server/db";
 import { backup } from "@/lib/server/backup";
 import { chooseCopy, copyDue, copyNow, copyState } from "@/lib/server/backup-copy";
-import { addHook, editHook, HookError, listHooks, readCall, readPayload, receive } from "@/lib/server/hooks";
+import { addHook, editHook, HookError, knowsShare, listHooks, readCall, readPayload, receive, receiveShare, removeHook, tidyShare } from "@/lib/server/hooks";
 import { encrypt } from "@/lib/server/secret";
 import { addConnector, addHost, callTool, connectorTools, finishLogin, listConnectors, learnSystems, listHosts, removeHost } from "@/lib/server/mcp";
 import { authorizeCommand, KeyNeeded, readHost, readOs, sshKey, validKey } from "@/lib/server/servers";
@@ -389,6 +389,87 @@ test("déclencheurs : fichiers d'un raccourci iPhone, et limites", async () => {
   const many = new FormData();
   for (let i = 0; i < 5; i++) many.append("f", new File(["x"], `${i}.txt`));
   await assert.rejects(readCall(token, call(many)), refused(413));
+});
+
+const b64 = (text: string | Buffer) => Buffer.from(text as any).toString("base64");
+const JPEG = Buffer.from("ffd8ffe000104a464946", "hex");
+const HEIC = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypheic"), Buffer.alloc(20)]);
+// Ce que fait le raccourci : la même entrée dans un champ texte et un champ fichier.
+const shortcut = (parts: [string, string | File][]) => {
+  const form = new FormData();
+  for (const [key, value] of parts) form.append(key, value as any);
+  return new Request("http://pokko/api/hook/share/x", { method: "POST", body: form });
+};
+const shareOf = (name: string) => {
+  const user = account(name);
+  const agent = insertAgent(user, sanitizeConfig({ name: "Lune", type: "assistant" }));
+  const id = addHook(user, { agentId: agent, name: "Partage iPhone", task: "Regarde.", share: true });
+  return { user, agent, id, token: listHooks(user)[0].token as string };
+};
+
+test("partage iPhone : ce qui arrive deux fois n'est gardé qu'une fois", () => {
+  const file = (name: string, data: string | Buffer) => ({ name, type: "", data: b64(data) });
+  // Une photo donne aussi son nom en texte ; convertie, son original HEIC ne sert plus.
+  assert.deepEqual(tidyShare(["IMG_1"], [file("IMG_1.HEIC", HEIC), file("IMG_1.jpg", JPEG)]), { text: "", files: [file("IMG_1.jpg", JPEG)] });
+  // Un lien se déguise aussi en fichier ; un texte aussi.
+  assert.deepEqual(tidyShare(["https://a.fr/x"], [file("a.webloc", "<plist><string>https://a.fr/x</string></plist>")]), { text: "https://a.fr/x", files: [] });
+  assert.deepEqual(tidyShare([], [file("lien", Buffer.from("bplist00\x5f\x10\x0ehttps://a.fr/y\x08\x0b", "latin1"))]), { text: "https://a.fr/y", files: [] });
+  assert.deepEqual(tidyShare(["Salut"], [file("Texte.txt", "Salut")]), { text: "Salut", files: [] });
+  // Un long texte devient un fichier, pour être lu en entier.
+  const long = tidyShare(["mot ".repeat(5000)], []);
+  assert.deepEqual([long.text, long.files.length, long.files[0].name], ["", 1, "partage.txt"]);
+});
+
+test("partage iPhone : une phrase pour chaque cas, dans la langue de la personne", async () => {
+  const { user, token } = shareOf("partage");
+  const send = async (parts: [string, string | File][]) => receiveShare(token, shortcut(parts));
+  assert.deepEqual(await send([["text", "https://exemple.fr/a"]]), { status: 202, text: "Bien reçu : un lien. Lune s’en occupe." });
+  assert.equal(listHooks(user)[0].last.ok, true);
+  const two = [["file", new File([JPEG], "1.jpg")], ["file", new File([JPEG], "2.jpg")], ["file", new File(["Le code est 4821"], "note.txt")], ["text", "1.jpg\n2.jpg\nnote.txt"]] as [string, File][];
+  assert.equal((await send(two)).text, "Bien reçu : 2 photos et un fichier. Lune s’en occupe.");
+  db().prepare("UPDATE users SET lang = 'en' WHERE id = ?").run(user);
+  assert.equal((await send([["text", "Bonjour"]])).text, "Got it: some text. Lune is on it.");
+  const refused = await send([["text", "IMG_7"], ["file", new File([HEIC], "IMG_7.HEIC")]]);
+  assert.equal(refused.status, 415);
+  assert.match(refused.text, /HEIC photo.*Most Compatible/);
+  assert.deepEqual([listHooks(user)[0].last.ok, listHooks(user)[0].last.text], [false, refused.text]);
+  assert.equal((await send([["text", " "]])).status, 400);
+  const many = Array.from({ length: 5 }, (_, i) => ["file", new File([JPEG], `${i}.jpg`)]) as [string, File][];
+  assert.deepEqual(await send(many), { status: 413, text: "Too much data: 4 files of 8 MB at most." });
+  // Envoyé tel quel, sans formulaire, un type inconnu reste un fichier.
+  assert.equal((await receiveShare(token, new Request("http://pokko/", { method: "POST", body: Buffer.from([0, 1, 2]), headers: { "content-type": "video/quicktime" } }))).status, 415);
+  const stranger = new Request("http://pokko/", { method: "POST", body: "x", headers: { "accept-language": "fr-FR" } });
+  assert.match((await receiveShare("inconnu", stranger)).text, /ne marche plus/);
+});
+
+test("partage iPhone : une seule adresse, remplacée d'un coup, à soi seul", async () => {
+  const { user, agent, id, token } = shareOf("partage-adresse");
+  const other = account("partage-autre");
+  // Redemander l'adresse rend la même : le raccourci installé continue de marcher.
+  assert.equal(addHook(user, { agentId: agent, name: "Partage iPhone", task: "Autre.", share: true }), id);
+  assert.deepEqual(listHooks(user).map((h) => [h.token, h.task]), [[token, "Autre."]]);
+  assert.deepEqual(listHooks(other), []);
+  assert.equal(editHook(other, id, { renew: true }), false);
+  assert.equal(removeHook(other, id), false);
+  // Deux partages : le second attend encore quand l'adresse change. Il ne part pas.
+  const waiting = [receive(token, "", "un"), receive(token, "", "deux")];
+  editHook(user, id, { renew: true });
+  for (const call of waiting) await assert.rejects(call, /ne sert plus/);
+  assert.deepEqual(listHooks(user)[0].last, { renewed: true });
+  assert.equal(knowsShare(token), false);
+  assert.equal((await receiveShare(token, shortcut([["text", "x"]]))).status, 404);
+  assert.equal((await receiveShare(listHooks(user)[0].token, shortcut([["text", "x"]]))).status, 202);
+  // Un déclencheur ordinaire ne répond pas à l'adresse du partage.
+  addHook(user, { agentId: agent, name: "Alerte", task: "Résume." });
+  assert.equal(knowsShare(listHooks(user).find((h) => !h.share)!.token), false);
+});
+
+test("partage iPhone : trop d'envois, même refusés, et c'est fini pour une heure", async () => {
+  const { token } = shareOf("partage-limite");
+  const big = () => new Request("http://pokko/", { method: "POST", body: "x", headers: { "content-length": "99000000" } });
+  for (let i = 0; i < 30; i++) assert.equal((await receiveShare(token, big())).status, 413);
+  assert.equal((await receiveShare(token, shortcut([["text", "x"]]))).status, 429);
+  assert.equal(knowsShare(token), true);
 });
 
 test("déclencheurs : adresse secrète, pause, données lisibles", async () => {
