@@ -44,6 +44,11 @@ export function findGroup(userId: number, id: string) {
   const group = db().prepare("SELECT * FROM groups WHERE id = ?").get(id) as Row | undefined;
   return group && isIn(group, userId) ? group : undefined;
 }
+// Un fichier que cette personne peut ouvrir : le sien, ou celui d'un groupe dont elle fait partie.
+export function readableFile(userId: number, id: string): any {
+  const file: any = db().prepare("SELECT * FROM files WHERE id = ?").get(id);
+  return file && (file.user_id === userId || findGroup(userId, file.agent_id)) ? file : undefined;
+}
 // Modifier, effacer ou supprimer : le propriétaire seulement.
 export const ownGroup = (userId: number, id: string) => db().prepare("SELECT * FROM groups WHERE id = ? AND user_id = ?").get(id, userId) as Row | undefined;
 
@@ -132,7 +137,7 @@ export function clearGroup(group: Row) {
     for (const id of JSON.parse(r.data).approvals ?? []) db().prepare("UPDATE approvals SET status = 'rejected' WHERE id = ? AND user_id = ? AND status = 'pending'").run(id, group.user_id);
   }
   db().prepare("DELETE FROM group_messages WHERE group_id = ?").run(group.id);
-  db().prepare("DELETE FROM files WHERE agent_id = ? AND user_id = ?").run(group.id, group.user_id);
+  db().prepare("DELETE FROM files WHERE agent_id = ?").run(group.id);
 }
 
 export function removeGroup(group: Row) {

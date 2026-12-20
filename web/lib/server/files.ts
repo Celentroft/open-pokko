@@ -160,8 +160,9 @@ export async function saveFiles(userId: number, agentId: string, uploads: Upload
 
 export const findFile = (userId: number, id: string): any => db().prepare("SELECT * FROM files WHERE id = ? AND user_id = ?").get(id, userId);
 
-export const hasDocuments = (userId: number, agentId: string) =>
-  !!db().prepare("SELECT 1 FROM files WHERE user_id = ? AND agent_id = ? AND kind = 'text' LIMIT 1").get(userId, agentId);
+// Dans un groupe, ceux de tout le monde comptent.
+export const hasDocuments = (userId: number, agentId: string, group = false) =>
+  !!db().prepare("SELECT 1 FROM files WHERE agent_id = ? AND (user_id = ? OR ?) AND kind = 'text' LIMIT 1").get(agentId, userId, group ? 1 : 0);
 
 // Le message tel que le modèle le reçoit : le texte, les documents, puis les images.
 export function messageWithFiles(userId: number, text: string, files: FileRef[]) {
@@ -195,7 +196,8 @@ export const FILE_TOOLS = {
     chip: (a) => String(a.name ?? ""),
     async run(args, { user, row, outsider, group }) {
       if (outsider) throw new Error("Réservé au propriétaire de ce Pok.");
-      const files: any[] = db().prepare("SELECT name, text FROM files WHERE user_id = ? AND agent_id = ? AND kind = 'text' ORDER BY created_at DESC").all(user.id, group ?? row.id);
+      // Dans un groupe, les fichiers sont à tout le monde.
+      const files: any[] = db().prepare("SELECT name, text FROM files WHERE agent_id = ? AND (user_id = ? OR ?) AND kind = 'text' ORDER BY created_at DESC").all(group ?? row.id, user.id, group ? 1 : 0);
       const wanted = String(args.name ?? "").trim().toLowerCase();
       const file = files.find((f) => f.name.toLowerCase() === wanted) ?? files.find((f) => f.name.toLowerCase().includes(wanted));
       if (!file) throw new Error(`Fichier introuvable. Disponibles : ${files.map((f) => f.name).join(", ") || "aucun"}.`);

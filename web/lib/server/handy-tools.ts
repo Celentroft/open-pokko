@@ -124,7 +124,7 @@ export const HANDY_TOOLS: Record<string, any> = {
     description: "Donne à l'utilisateur un fichier à télécharger : document (.md, .txt), tableau (.csv), page (.html), code, agenda (.ics), données (.json)… À utiliser pour tout ce qu'il voudra garder ou ouvrir ailleurs, plutôt qu'un long texte dans la réponse. Reprendre le même nom crée une nouvelle version. Une page .html (maquette, page de site) s'ouvre dans le chat : un seul fichier (CSS et JS dedans), sans rien charger d'Internet, lisible sur un téléphone, en clair et en sombre. Pour une app, un suivi, un outil, un minuteur ou un jeu : JAMAIS cet outil, appelle create_mini_app. Ne recopie pas le contenu dans ta réponse. Pour un PDF (facture, devis, récapitulatif…) : create_pdf.",
     parameters: object({ name: string("Nom avec extension, ex. budget.csv"), content: string("Contenu complet") }, ["name", "content"]),
     chip: (a: any) => String(a.name ?? ""),
-    async run(args: any, { user, row, via }: any) {
+    async run(args: any, { user, row, via, group }: any) {
       const name = String(args.name ?? "").trim();
       if (!FILE_NAME.test(name)) throw new Error(/\.pdf$/i.test(name) ? "Pour un PDF, utilise create_pdf." : "Nom invalide : un nom simple avec une extension de texte ou de code, ex. notes.md.");
       const text = String(args.content ?? "");
@@ -138,7 +138,7 @@ export const HANDY_TOOLS: Record<string, any> = {
         insisted().add(`${row.id}/${name}`);
         throw new Error("C'est une mini-app : appelle create_mini_app avec name et goal, sans écrire de code, elle sera bien plus belle. Seulement si l'utilisateur veut le code source de cette page, rappelle create_file.");
       }
-      const { id, size } = addTextFile(user.id, row.id, name, text);
+      const { id, size } = addTextFile(user.id, group ?? row.id, name, text);
       return { data: { created: name, bytes: size, note: `L'utilisateur voit le fichier sous ta réponse, avec un bouton pour ${/\.html?$/i.test(name) ? "l'ouvrir et un autre, « Garder », pour l'avoir dans ses mini-apps. Dis-le-lui en une phrase" : "le télécharger"}.` }, view: { file: { id, name, size } }, lines: [`${name} · ${number(Math.ceil(size / 102.4) / 10)} Ko`] };
     },
   },
@@ -148,8 +148,8 @@ export const HANDY_TOOLS: Record<string, any> = {
     description: "Les fichiers de cette conversation : ceux que l'utilisateur t'a envoyés et ceux que tu as écrits. Leur texte se lit avec read_file.",
     parameters: object({}),
     chip: () => "",
-    async run(_: any, { user, row }: any) {
-      const files: any[] = db().prepare("SELECT name, kind, length(text) AS size, MAX(created_at) AS at FROM files WHERE user_id = ? AND agent_id = ? GROUP BY name ORDER BY at DESC LIMIT 50").all(user.id, row.id);
+    async run(_: any, { user, row, group }: any) {
+      const files: any[] = db().prepare("SELECT name, kind, length(text) AS size, MAX(created_at) AS at FROM files WHERE agent_id = ? AND (user_id = ? OR ?) GROUP BY name ORDER BY at DESC LIMIT 50").all(group ?? row.id, user.id, group ? 1 : 0);
       return { data: files.map((f) => ({ name: f.name, kind: f.kind, ...(f.size ? { characters: f.size } : {}) })), lines: files.length ? files.map((f) => f.name) : ["Aucun fichier"] };
     },
   },

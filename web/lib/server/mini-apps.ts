@@ -362,7 +362,7 @@ export const MINI_APP_TOOLS: Record<string, any> = {
     },
     chip: (a: any) => String(a.name ?? ""),
     async run(args: any, context: any) {
-      const { user, row, signal, progress } = context;
+      const { user, row, group, signal, progress } = context;
       const goal = String(args.goal ?? "").trim().slice(0, 6000);
       const name = oneLine(args.name, 40) || oneLine(goal, 40);
       if (!goal) throw new Error("Dis dans goal ce que l'app doit faire.");
@@ -371,7 +371,7 @@ export const MINI_APP_TOOLS: Record<string, any> = {
       try {
         const html = await makeApp(name, goal, asker(context), (page) => tryApp(page, { lang: langOf(user.id), signal }), (step) => progress?.({ label: STEPS.create[step], chip: name }));
         const slug = name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mini-app";
-        const file = addTextFile(user.id, row.id, `${slug}.html`, html);
+        const file = addTextFile(user.id, group ?? row.id, `${slug}.html`, html);
         return {
           data: { status: "created", app: name, next: "Dis en une ou deux phrases ce que l'app sait faire. L'utilisateur la voit déjà sous ta réponse : il l'ouvre d'un clic, et le bouton « Garder » la met dans ses mini-apps pour qu'elle retienne ce qu'il écrit. Ne montre jamais de code." },
           view: { file },

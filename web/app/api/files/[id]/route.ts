@@ -1,10 +1,10 @@
 import { authed, fail } from "@/lib/server/api";
-import { findFile } from "@/lib/server/files";
+import { readableFile } from "@/lib/server/groups";
 
-// Une image envoyée, ou un fichier écrit par un Pok : seulement pour la personne à qui est la conversation.
+// Une image envoyée, ou un fichier écrit par un Pok : seulement pour qui est dans la conversation.
 // Un PDF ou un document Word se télécharge tel quel ; `?text` donne son texte, pour l'aperçu.
 export const GET = authed(({ user, params, request }) => {
-  const file = findFile(user.id, params.id);
+  const file = readableFile(user.id, params.id);
   if (!file) return fail("Fichier introuvable.", 404);
   if (file.kind !== "image" && file.data && !new URL(request.url).searchParams.has("text")) {
     return new Response(new Uint8Array(file.data), { headers: { "Content-Type": file.mime, "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`, "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600" } });

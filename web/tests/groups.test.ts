@@ -10,7 +10,9 @@ import { recentMessages } from "@/lib/server/history";
 import { receiveMail } from "@/lib/server/mailbox";
 import { addMission, listMissions, runNow } from "@/lib/server/missions";
 import { createWorkflow, listWorkflows, startRun } from "@/lib/server/workflows";
-import { createGroup, editGroup, findGroup, gate, listGroups, olderGroupMessages, removeGroup, setPeople, startRound, stopGroup, viewOf } from "@/lib/server/groups";
+import { createGroup, editGroup, findGroup, gate, listGroups, olderGroupMessages, removeGroup, readableFile, setPeople, startRound, stopGroup, viewOf } from "@/lib/server/groups";
+import { FILE_TOOLS, saveFiles } from "@/lib/server/files";
+import { HANDY_TOOLS } from "@/lib/server/handy-tools";
 import { removeMember } from "@/lib/server/team";
 
 const account = (name: string): any => db().prepare("SELECT * FROM users WHERE id = ?").get(db().prepare("INSERT INTO users (email, name, salt, hash, created_at, role) VALUES (?, ?, '', '', 0, 'admin')").run(`${name}@example.com`, name).lastInsertRowid);
@@ -200,6 +202,23 @@ test("groupes : qui n'est plus dans l'équipe n'est plus dans ses groupes", () =
   assert.deepEqual([findGroup(max.id, id)?.id, listGroups(max.id).length], [id, 1]);
   removeMember(lou.id, max.id);
   assert.deepEqual([findGroup(max.id, id), listGroups(max.id).length, listGroups(lou.id).length], [undefined, 0, 1]);
+});
+
+test("groupes : les fichiers sont à tous ceux du groupe, et partent avec lui", async () => {
+  const [eva, tom, zoe] = [account("eva-f"), account("tom-f"), account("zoe-f")];
+  const id = createGroup(eva.id, { agents: [hire(eva, "Pip"), hire(eva, "Nori")] });
+  db().prepare("INSERT INTO team_members VALUES (?, ?, 0)").run(eva.id, tom.id);
+  setPeople(findGroup(eva.id, id), [tom.id]);
+  const [file] = await saveFiles(tom.id, id, [{ name: "plan.txt", type: "text/plain", data: Buffer.from("Le plan").toString("base64") }]);
+  assert.deepEqual([tom, eva, zoe].map((u) => readableFile(u.id, file.id)?.name), ["plan.txt", "plan.txt", undefined]);
+  // Ce qu'un Pok écrit dans le groupe aussi.
+  const row: any = db().prepare("SELECT * FROM agents WHERE user_id = ?").get(eva.id);
+  const made = await HANDY_TOOLS.create_file.run({ name: "liste.md", content: "- pain" }, { user: eva, row, group: id });
+  assert.equal(readableFile(tom.id, made.view.file.id)?.name, "liste.md");
+  const read = await FILE_TOOLS.read_file.run({ name: "plan.txt" }, { user: eva, row, group: id, outsider: false });
+  assert.equal(read.data.text, "Le plan");
+  removeGroup(findGroup(eva.id, id));
+  assert.equal((db().prepare("SELECT COUNT(*) AS n FROM files WHERE id = ?").get(file.id) as any).n, 0);
 });
 
 test("workflows : un Pok supprimé fait échouer son étape, une seule fois", async () => {

@@ -138,9 +138,9 @@ export const PDF_TOOLS: Record<string, any> = {
     ),
     chip: (a: any) => pdfName(a.name, String(a.title ?? "")),
     async run(args: any, context: any) {
-      const { user, row } = context;
+      const { user, row, group } = context;
       const input = readPdfArgs(args);
-      if ((db().prepare("SELECT COUNT(*) AS n FROM files WHERE user_id = ? AND agent_id = ?").get(user.id, row.id) as any).n >= MAX_FILES_PER_POK)
+      if ((db().prepare("SELECT COUNT(*) AS n FROM files WHERE user_id = ? AND agent_id = ?").get(user.id, group ?? row.id) as any).n >= MAX_FILES_PER_POK)
         throw new Error("Trop de fichiers dans cette conversation : l'utilisateur doit l'effacer d'abord.");
       const config = settings(context);
       const name = pdfName(args.name, input.title);
@@ -153,7 +153,7 @@ export const PDF_TOOLS: Record<string, any> = {
       });
       const id = randomUUID();
       // Le PDF se télécharge tel quel ; son texte se relit avec read_file.
-      db().prepare("INSERT INTO files (id, user_id, agent_id, name, kind, mime, text, data, created_at) VALUES (?, ?, ?, ?, 'text', 'application/pdf', ?, ?, ?)").run(id, user.id, row.id, name, content, Buffer.from(bytes), Date.now());
+      db().prepare("INSERT INTO files (id, user_id, agent_id, name, kind, mime, text, data, created_at) VALUES (?, ?, ?, ?, 'text', 'application/pdf', ?, ?, ?)").run(id, user.id, group ?? row.id, name, content, Buffer.from(bytes), Date.now());
       return {
         data: {
           status: "created",

@@ -239,7 +239,7 @@ export async function startConversation({ user, row, text, signal, via = "web", 
   messages[0].content += documentsPrompt(library, text, !noTools);
   const tagged = !group && from === "user" && mentionsColleague(row, text);
   // Les outils de lecture ne sont proposés qu'à un Pok qui a de quoi lire. Dans un groupe, les Poks se parlent directement.
-  const useless = new Set([...(hasDocuments(user.id, group?.id ?? row.id) ? [] : ["read_file"]), ...(library.length ? [] : ["search_documents", "read_document"]), ...(hasMiniApps(user.id) ? [] : ["update_mini_app"]), ...(ALONE.includes(via) || !canUndo(user.id, row.id) ? ["undo_last"] : []), ...(group ? ["ask_agent", "group_discussion", "team_vote", "suggest_replies"] : [])]);
+  const useless = new Set([...(hasDocuments(user.id, group?.id ?? row.id, !!group) ? [] : ["read_file"]), ...(library.length ? [] : ["search_documents", "read_document"]), ...(hasMiniApps(user.id) ? [] : ["update_mini_app"]), ...(ALONE.includes(via) || !canUndo(user.id, row.id) ? ["undo_last"] : []), ...(group ? ["ask_agent", "group_discussion", "team_vote", "suggest_replies"] : [])]);
   const offered = () => toolDefinitions(via, guest, guest ? {} : extraTools(user.id, row), cautious).filter((t) => !useless.has(t.function.name));
   const available = offered();
   let tools = !noTools ? available : tagged ? available.filter((t) => ["ask_agent", "group_discussion"].includes(t.function.name)) : undefined;
