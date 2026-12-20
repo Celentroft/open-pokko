@@ -52,7 +52,8 @@ export function closeLive(live: Live) {
 export const replayed = (event: any) => (event.type === "wait" ? { type: "wait", reason: event.reason, ms: Math.max(0, event.ms - (Date.now() - event.at)) } : event);
 
 // La page qui revient : la question, ce qui est déjà arrivé, puis la suite en direct jusqu'à la fin.
-export function liveResponse(live: Live | null) {
+// `answered` : sans réponse en cours, faux si la dernière question est restée sans réponse (serveur redémarré).
+export function liveResponse(live: Live | null, answered = true) {
   const encoder = new TextEncoder();
   let listener: ((event: any) => void) | null = null;
   const stream = new ReadableStream({
@@ -63,7 +64,7 @@ export function liveResponse(live: Live | null) {
         } catch {}
       };
       if (!live || live.done) {
-        send({ type: "none" });
+        send({ type: "none", ...(answered ? {} : { answered }) });
         return controller.close();
       }
       send({ type: "resume", question: live.question, files: live.files, after: live.after, startedAt: live.startedAt });

@@ -54,16 +54,46 @@ export async function loadState() {
 }
 
 // Réponse d'un agent : une ligne JSON par événement, au fil de l'eau.
-export const streamChat = (agentId, text, onEvent, signal, files = [], replace: number | null = null) => stream("chat", { agentId, text, files, replace }, onEvent, signal);
+export const streamChat = (agentId, text, onEvent, signal, files = [], replace: number | null = null) =>
+  stream("chat", { agentId, text, files, replace }, onEvent, signal, `chat?agentId=${encodeURIComponent(agentId)}`);
 
-export async function stream(path: string, body: any, onEvent: (event: any) => void, signal?: AbortSignal) {
+export async function stream(path: string, body: any, onEvent: (event: any) => void, signal?: AbortSignal, live = path) {
   const response = await request(`/api/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     signal,
   });
-  await read(response, onEvent);
+  await keepReading(response, live, onEvent, signal);
+}
+
+// La connexion tombe en pleine réponse (téléphone en veille, Wi-Fi perdu) : le serveur, lui, continue.
+// On rejoint la réponse dès qu'il est joignable ; « again » : elle est rejouée depuis le début.
+const REJOIN_TRIES = 40;
+async function keepReading(response: Response, live: string, onEvent: (event: any) => void, signal?: AbortSignal) {
+  for (;;) {
+    if (!response.ok) return read(response, onEvent);
+    try {
+      return await read(response, onEvent);
+    } catch (e) {
+      if (signal?.aborted || e.name === "AbortError" || e.lost) throw e;
+    }
+    for (let i = 0; ; i++) {
+      await new Promise((done) => setTimeout(done, Math.min(250 * 2 ** i, 3000)));
+      try {
+        response = await request(`/api/${live}`, { signal });
+        // 502 à 504 : un relais répond à la place du serveur, qui redémarre.
+        if (response.status < 502 || i >= REJOIN_TRIES) break;
+      } catch (e) {
+        if (!e.network || i >= REJOIN_TRIES) throw e;
+      }
+    }
+    const tell = onEvent;
+    onEvent = (event) => {
+      if (event.type === "none" && event.answered === false) throw Object.assign(new Error(fromServer("Réponse interrompue.")), { lost: true });
+      if (event.type !== "none") tell(event.type === "resume" ? { type: "again" } : event);
+    };
+  }
 }
 
 // Une réponse déjà en cours côté serveur : on la rejoint là où elle en est.
@@ -71,7 +101,7 @@ export async function followChat(agentId: string, onEvent: (event: any) => void,
   await followLive(`chat?agentId=${encodeURIComponent(agentId)}`, onEvent, signal);
 }
 export async function followLive(path: string, onEvent: (event: any) => void, signal?: AbortSignal) {
-  await read(await request(`/api/${path}`, { signal }), onEvent);
+  await keepReading(await request(`/api/${path}`, { signal }), path, onEvent, signal);
 }
 
 export const stopChat = (agentId: string) => api("chat", "DELETE", { agentId }).catch(() => {});

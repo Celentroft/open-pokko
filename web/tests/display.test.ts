@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { streamChat } from "@/lib/client";
 import { blocksOf } from "@/lib/markdown";
 import { reuse } from "@/lib/reuse";
 
@@ -92,4 +93,43 @@ test("l'état relu garde les mêmes objets là où rien n'a changé", () => {
   assert.deepEqual(reuse([1, 2], []), []);
   assert.equal(reuse({ a: { b: 1 } }, { a: null } as any).a, null);
   assert.deepEqual(reuse({ a: undefined, b: 1 }, { b: 1, c: undefined } as any), { b: 1, c: undefined });
+});
+
+test("réponse : la connexion tombe en route, on la rejoint sans renvoyer le message", async () => {
+  const real = globalThis.fetch;
+  const line = (event: any) => new TextEncoder().encode(`${JSON.stringify(event)}\n`);
+  // Un flux de quelques lignes, qui se termine bien ou se coupe.
+  const feed = (events: any[], cut = false) => {
+    const left = [...events];
+    return new Response(new ReadableStream({ pull: (c) => (left.length ? c.enqueue(line(left.shift())) : cut ? c.error(new TypeError("network error")) : c.close()) }));
+  };
+  const calls: string[] = [];
+  const play = async (...answers: (() => Response)[]) => {
+    calls.length = 0;
+    globalThis.fetch = (async (_: string, options: any) => {
+      calls.push(options?.method ?? "GET");
+      return answers.shift()!();
+    }) as any;
+    let text = "";
+    await streamChat("pip", "Bonjour", (e) => (text = e.type === "again" ? "" : e.type === "text" ? text + e.text : text), undefined);
+    return text;
+  };
+  const lost = () => { throw new TypeError("Failed to fetch"); };
+  try {
+    const half = () => feed([{ type: "text", text: "Bien " }], true);
+    // Le serveur n'est pas joignable tout de suite, puis il rejoue tout depuis la question.
+    assert.equal(await play(half, lost, () => feed([{ type: "resume" }, { type: "text", text: "Bien reçu." }])), "Bien reçu.");
+    assert.deepEqual(calls, ["POST", "GET", "GET"]);
+    // Finie pendant la coupure : l'app relira la réponse enregistrée.
+    await play(half, () => feed([{ type: "none" }]));
+    // Le serveur a redémarré : il n'y a pas de réponse, il faut le dire.
+    await assert.rejects(play(half, () => feed([{ type: "none", answered: false }])), /interrompue/);
+    // Déconnecté entre-temps : on ne réessaie pas sans fin.
+    await assert.rejects(play(half, () => Response.json({ error: "Connecte-toi." }, { status: 401 })), /Connecte-toi/);
+    // Le message n'est jamais parti : une erreur tout de suite, comme avant.
+    await assert.rejects(play(lost), /injoignable/);
+    assert.deepEqual(calls, ["POST"]);
+  } finally {
+    globalThis.fetch = real;
+  }
 });

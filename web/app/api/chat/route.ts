@@ -46,7 +46,8 @@ export const POST = authed(async ({ user, body }) => {
 // La page revient : elle rejoue la réponse en cours depuis la question, puis la suit en direct.
 export const GET = authed(({ request, user }) => {
   const row = accessibleAgent(user.id, new URL(request.url).searchParams.get("agentId") ?? "");
-  return liveResponse(row ? liveRun(user.id, row.id) : null);
+  const last = row && db().prepare("SELECT kind FROM activity WHERE user_id = ? AND agent_id = ? AND kind IN ('message', 'reply') ORDER BY id DESC LIMIT 1").get(user.id, row.id);
+  return liveResponse(row ? liveRun(user.id, row.id) : null, last?.kind !== "message");
 });
 
 // Le bouton Arrêter.

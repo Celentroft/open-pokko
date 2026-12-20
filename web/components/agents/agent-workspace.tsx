@@ -187,6 +187,9 @@ export function apply(reply, event) {
       return { ...reply, text: event.text, model: event.model, relay: event.relay, wait: null };
     case "error":
       return { ...reply, error: event.error };
+    // Connexion retrouvée : la réponse est rejouée depuis le début.
+    case "again":
+      return EMPTY;
     default:
       return reply;
   }
@@ -647,7 +650,7 @@ export function AgentWorkspace({
               ? [...p.approvals, event.approval]
               : event.type === "decided"
                 ? p.approvals.map((a) => (a.id === event.id ? { ...a, status: event.status } : a))
-                : p.approvals,
+                : event.type === "again" ? [] : p.approvals,
         }));
       }, mine.signal);
     } catch (e) {
