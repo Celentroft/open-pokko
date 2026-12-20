@@ -176,7 +176,7 @@ export function ProviderForm({ onSaved, onCancel, choice, submitLabel }: { choic
       )}
       {preset && !preset.subscription && (
         <>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={t("Nom")}>{(p) => <input {...p} className="field" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={t("Mon fournisseur")} />}</Field>
             <Field label={t("URL de base")}>
               {(p) => <input {...p} className="field font-mono text-caption" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://exemple.com/v1" spellCheck={false} />}

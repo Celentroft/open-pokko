@@ -88,7 +88,7 @@ export function Usage({ data }: { data: any }) {
           <section className="rounded-[18px] bg-surface/60 p-5 ring-1 ring-border">
             <h2 className="mb-4 text-micro font-semibold uppercase tracking-wide text-ink-3">{t("Tes modèles")}</h2>
             {models.length ? (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {models.map(([model, m]) => {
                   const [inPrice, outPrice] = priceOf(model);
                   return (
@@ -109,7 +109,7 @@ export function Usage({ data }: { data: any }) {
             )}
           </section>
 
-          <section className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+          <section className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
             <div>
               <p className="text-[40px] font-semibold leading-none tracking-tight tabular-nums">
                 {metric === "cost" ? <NumberFlow value={total.cost} locales={language()} format={{ style: "currency", currency: "USD", maximumFractionDigits: 2 }} /> : <NumberFlow value={total.tokens} locales={language()} format={{ notation: "compact", maximumFractionDigits: 1 }} />}

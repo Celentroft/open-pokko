@@ -351,7 +351,7 @@ function ProfileStats({ data, log }: { data: any; log: any[] }) {
         </div>
       </section>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <SettingsGroup title={t("Aperçu")} className="mb-0">
           {[
             [t("Fournisseur principal"), provider ? `${provider[0]} · ${Math.round((provider[1] / modelTotal) * 100)} %` : "—"],

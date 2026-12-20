@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -132,4 +134,13 @@ test("réponse : la connexion tombe en route, on la rejoint sans renvoyer le mes
   } finally {
     globalThis.fetch = real;
   }
+});
+
+// Sans colonne de départ, la grille prend la largeur du plus long texte : au téléphone, les boutons sortaient de l'écran.
+test("téléphone : une grille dit toujours sa largeur sur petit écran", () => {
+  const root = path.resolve(import.meta.dirname, "..");
+  const loose = globSync("{app,components}/**/*.tsx", { cwd: root }).flatMap((file) =>
+    [...readFileSync(path.join(root, file), "utf8").matchAll(/"grid [^"]*"/g)].map(([c]) => c).filter((c) => /\b(sm|md|lg):grid-cols/.test(c) && !/(?<![:\w-])grid-cols-/.test(c)).map((c) => `${file} ${c}`),
+  );
+  assert.deepEqual(loose, []);
 });

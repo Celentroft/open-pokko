@@ -30,7 +30,7 @@ function Mission({ value, onChange }: { value?: any; onChange?: (...args: any[])
         {TYPE_GROUPS.map((group) => (
           <div key={group}>
             <div className="mb-1.5 text-micro font-medium uppercase tracking-wide text-ink-3">{group}</div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {Object.entries(AGENT_TYPES)
                 .filter(([, t]) => t.group === group)
                 .map(([id, t]) => {

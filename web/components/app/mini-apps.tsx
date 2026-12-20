@@ -158,7 +158,7 @@ function Tile({ app, agent, items, onOpen }: { app: any; agent?: any; items: Men
 
 function Ideas({ onPick, apps = [] }: { onPick: (idea: Idea) => void; apps?: any[] }) {
   return (
-    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {IDEAS.filter((idea) => !apps.some((a) => a.icon === idea.icon || a.name === idea.label)).map((idea) => (
         <li key={idea.label}>
           <button type="button" onClick={() => onPick(idea)} className="flex w-full items-center gap-3 rounded-card bg-surface p-3 text-left ring-1 ring-border transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:ring-border-strong active:scale-[0.99]">

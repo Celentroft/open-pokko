@@ -46,7 +46,7 @@ export function Shop({ onInstalled, bare }: { onInstalled: (agentId: string) => 
         {error && <p role="alert" className="rounded-card border border-destructive/30 px-4 py-3 text-destructive">{error}</p>}
         {!poks && !error && <p className="text-muted-foreground">{t("Chargement…")}</p>}
         {poks && !poks.length && <EmptyState icon={Store} title={t("Le catalogue est vide pour l’instant.")} />}
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {poks?.map((p, i) => {
             const tint = p.look?.color ?? "var(--muted)";
             return (

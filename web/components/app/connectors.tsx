@@ -141,7 +141,7 @@ export function Connectors({ agents, computers, email, onAsk, onAllow, market }:
               {CATEGORIES.filter((c) => shown.some((s) => s.category === c)).map((c) => (
                 <section key={c}>
                   <h2 className="mb-1 text-ui font-semibold">{t(c)}</h2>
-                  <ul className="grid gap-x-6 md:grid-cols-2">
+                  <ul className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
                     {shown.filter((s) => s.category === c).map((s) => {
                       const mine = list?.find((x) => x.catalog === s.id);
                       return (
@@ -244,7 +244,7 @@ export function Connectors({ agents, computers, email, onAsk, onAllow, market }:
             {CATEGORIES.filter((c) => shown.some((s) => s.category === c)).map((c) => (
               <section key={c}>
                 <SectionTitle>{t(c)}</SectionTitle>
-                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {shown.filter((s) => s.category === c).map((s) => {
                     const mine = list?.find((x) => x.catalog === s.id);
                     return (

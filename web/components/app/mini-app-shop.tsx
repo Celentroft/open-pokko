@@ -74,7 +74,7 @@ export function MiniAppShop({ mine, onOpen, onChange }: { mine: any[]; onOpen: (
             </div>
           )}
           {!shown.length && <EmptyState icon={LayoutGrid} title={list.apps.length ? t("Aucune app trouvée") : t("Le catalogue est vide pour l’instant.")} />}
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((app, i) => <Card key={app.id} app={app} at={i} copies={copiesOf(app.id, list.shop, mine)} onClick={() => setOpen(app.id)} />)}
           </ul>
         </>

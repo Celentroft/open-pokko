@@ -88,7 +88,7 @@ export function Hooks({ agents }: { agents: any[] }) {
       {!hooks.length && (
         <section>
           <SectionTitle>{t("Des idées")}</SectionTitle>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {IDEAS.map((idea) => (
               <li key={idea.name}>
                 <button onClick={() => create(idea)} className="h-full w-full rounded-card border border-border p-4 text-left hover:bg-hover">
