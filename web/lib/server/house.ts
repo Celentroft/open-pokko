@@ -396,7 +396,9 @@ async function room(service: Service, seen: Survey | null, userId: number) {
   // Les notes sont branchées compte par compte : le sien d'abord.
   const other = all.find((link) => !isOurs(link, container, service) && (link.owner ?? userId) === userId);
   const link = own ?? other;
-  const [answer, no, kept] = await Promise.all([link && !job ? answers(service, link) : null, job ? null : blocked(service, seen, userId), seen && !found ? lookup(`/volumes/${encodeURIComponent(volume)}`) : null]);
+  // Un conteneur arrêté ne répondra pas, et chercher son nom prend des secondes : on ne lui demande rien.
+  const asleep = !!own && !!found && found.State !== "running";
+  const [answer, no, kept] = await Promise.all([link && !job && !asleep ? answers(service, link) : null, job ? null : blocked(service, seen, userId), seen && !found ? lookup(`/volumes/${encodeURIComponent(volume)}`) : null]);
   const { error, going } = saved(service);
   const owner: any = own?.owner && own.owner !== userId ? db().prepare("SELECT name FROM users WHERE id = ?").get(own.owner) : null;
   return {

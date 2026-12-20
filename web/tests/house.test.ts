@@ -422,7 +422,8 @@ test("maison : arrêter, relancer, et un branchement retiré par erreur se refai
   await ACTIONS.install("notes", ana);
   await settled("notes");
   await ACTIONS.stop("notes");
-  assert.deepEqual([(await state("notes")).running, (await state("notes")).answer], [false, "silent"]);
+  // Arrêté : on ne lui demande même pas s'il répond.
+  assert.deepEqual([(await state("notes")).running, (await state("notes")).answer], [false, null]);
   await ACTIONS.stop("notes");
   await ACTIONS.restart("notes");
   assert.equal((await state("notes")).answer, "ok");
