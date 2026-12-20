@@ -338,8 +338,9 @@ function Install({ entry, agents, computers, email, onAsk, onAllow, onClose, onD
             )}
             {entry.steps && <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-caption text-muted-foreground">{entry.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
             {way.help && (
-              <a href={way.help.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start text-ui font-medium underline underline-offset-2">
-                {way.help.text} <ExternalLink size={14} />
+              // Une page d'ici (#/house) s'ouvre ici.
+              <a href={way.help.url} {...(way.help.url.startsWith("#") ? {} : { target: "_blank", rel: "noreferrer" })} className="inline-flex items-center gap-1.5 self-start text-ui font-medium underline underline-offset-2">
+                {way.help.text} {!way.help.url.startsWith("#") && <ExternalLink size={14} />}
               </a>
             )}
             {way.fields?.map((f) => (

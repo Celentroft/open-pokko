@@ -41,6 +41,7 @@ const GroupDialog = later(() => import("@/components/app/group").then((m) => m.G
 const GroupWorkspace = later(() => import("@/components/app/group").then((m) => m.GroupWorkspace));
 const Hatch = later(() => import("@/components/agents/hatch").then((m) => m.Hatch));
 const Marketplace = later(() => import("@/components/app/marketplace").then((m) => m.Marketplace));
+const House = later(() => import("@/components/app/house").then((m) => m.House));
 const MiniApp = later(() => import("@/components/app/mini-app").then((m) => m.MiniApp));
 const MiniApps = later(() => import("@/components/app/mini-apps").then((m) => m.MiniApps));
 const Onboarding = later(() => import("@/components/onboarding/onboarding").then((m) => m.Onboarding));
@@ -563,6 +564,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 <Usage data={data} />
               ) : view === "workflows" ? (
                 <Workflows workflows={data.workflows ?? []} agents={data.agents} approvals={data.approvals ?? []} onChange={reload} />
+              ) : view === "house" && isAdmin ? (
+                <House data={data} onGo={go} onSettings={openSettings} onChange={reload} />
               ) : view === "computers" ? (
                 <Computers computers={data.computers} onChange={reload} />
               ) : view === "agenda" ? (
@@ -617,6 +620,10 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
             data={data}
             onChange={reload}
             onTheme={onTheme}
+            onHouse={() => {
+              setSettings(null);
+              go("house");
+            }}
             onRestartSetup={() => {
               setSettings(null);
               onRestartSetup();

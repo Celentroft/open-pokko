@@ -7,18 +7,22 @@ export async function register() {
   const { startTelegram, stopTelegram } = await import("./lib/server/telegram");
   // Bots Slack : réponses en message privé, par Socket Mode.
   const { startSlack, stopSlack } = await import("./lib/server/slack");
+  // La maison : une installation coupée par un redémarrage reprend.
+  const { resumeHouse, pauseHouse } = await import("./lib/server/house");
   const { connectSupervisor } = await import("./lib/server/update");
   const start = () => {
     startScheduler();
     startDiscord();
     startTelegram();
     startSlack();
+    resumeHouse();
   };
   const stop = () => {
     stopScheduler();
     stopDiscord();
     stopTelegram();
     stopSlack();
+    pauseHouse();
   };
   connectSupervisor({ start, stop });
   // Pendant une mise à jour à chaud, la nouvelle version attend que l'ancienne lui passe la main.

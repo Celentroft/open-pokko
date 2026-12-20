@@ -8,7 +8,7 @@ import { Modal, ModalHeader } from "@/components/ui/modal";
 import { Segmented } from "@/components/ui/segmented";
 import { t } from "@/lib/i18n";
 
-function Copyable({ text, label }: { text: string; label: string }) {
+export function Copyable({ text, label }: { text: string; label: string }) {
   const toast = useToast();
   return (
     <div className="mt-2 flex items-start gap-2 rounded-control bg-muted py-1 pl-3 pr-1">
@@ -18,7 +18,7 @@ function Copyable({ text, label }: { text: string; label: string }) {
   );
 }
 
-function Steps({ steps }: { steps: React.ReactNode[] }) {
+export function Steps({ steps }: { steps: React.ReactNode[] }) {
   return (
     <ol className="flex flex-col gap-5">
       {steps.map((step, i) => (

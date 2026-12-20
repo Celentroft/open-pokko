@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ExternalLink } from "lucide-react";
 import { speakAloud, refreshVoice } from "@/components/agents/voice";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
@@ -16,7 +15,7 @@ const CLOUD = [
 ];
 
 // Le serveur qui donne une voix aux Poks et leur permet de t'entendre.
-export function VoicePanel() {
+export function VoicePanel({ onHouse }: { onHouse?: () => void }) {
   const [state, setState] = useState<any>(null);
   const [url, setUrl] = useState("");
   const [token, setToken] = useState("");
@@ -114,9 +113,7 @@ export function VoicePanel() {
       <p className="text-muted-foreground">
         {t("Tes Poks parlent à voix haute et t’entendent, gratuitement et chez toi. Il faut un petit serveur de voix,")} <strong>{t("Pokko Chirp")}</strong>{t(" : il ne consomme presque rien tant que personne ne parle.")}
       </p>
-      <a href="https://github.com/open-pokko/chirp" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 self-start text-ui font-medium text-foreground underline-offset-2 hover:underline">
-        {t("Installer Pokko Chirp")} <ExternalLink size={14} />
-      </a>
+      {state && !state.speaks && <Button className="self-start" onClick={onHouse}>{t("L’installer depuis La maison")}</Button>}
       <form onSubmit={save} className="flex flex-col gap-4">
         <Field label={t("Adresse du serveur de voix")} hint={t("Celle de Chirp, ou de tout serveur qui parle comme l’API audio d’OpenAI.")}>
           {(p) => <input {...p} required className="field" placeholder="http://127.0.0.1:8000/v1" value={url} onChange={(e) => setUrl(e.target.value)} />}

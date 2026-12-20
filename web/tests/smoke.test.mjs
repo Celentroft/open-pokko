@@ -618,3 +618,27 @@ test("une mini-app du catalogue : vérifiée, installée, exportée sans donnée
   assert.equal((await call("api/mini-apps/import", "POST", { file: bare.slice(0, 200) })).status, 400);
   for (const app of [id, copy]) await json(`api/mini-apps/${app}`, "DELETE");
 });
+
+test("la maison des Poks : réservée à l'administrateur, et deux mots seulement sont lus", async () => {
+  const install = { service: "notes", action: "install" };
+  const house = await json("api/house");
+  assert.deepEqual([house.docker, house.notes.blocked.code, house.voice.installed], [false, "docker", false]);
+  assert.equal((await call("api/house", "GET", undefined, { cookie: "" })).status, 401);
+  assert.equal((await call("api/house", "POST", install, { cookie: "" })).status, 401);
+  assert.equal((await call("api/house", "POST", install, { origin: "https://ailleurs.example" })).status, 403);
+  for (const body of [{}, { service: "notes" }, { service: "web", action: "install" }, { service: "notes", action: "exec" }, { service: "notes", action: "constructor" }, { service: ["notes"], action: "install" }, { service: "notes", action: ["install"] }]) assert.equal((await call("api/house", "POST", body)).status, 400);
+  // Sans Docker : un refus clair.
+  const refused = await call("api/house", "POST", install);
+  assert.equal(refused.status, 409);
+  assert.match((await refused.json()).error, /pas le droit d’installer/);
+
+  // Un membre ne voit rien et ne peut rien.
+  await json("api/instance", "PATCH", { registrationOpen: true });
+  const mine = cookie;
+  await json("api/auth", "POST", { mode: "register", name: "Léo", email: "leo-maison@example.com", password: "motdepasse" });
+  const statuses = [(await call("api/house")).status];
+  for (const action of ["install", "restart", "stop", "remove"]) statuses.push((await call("api/house", "POST", { service: "voice", action })).status);
+  cookie = mine;
+  await json("api/instance", "PATCH", { registrationOpen: false });
+  assert.deepEqual(statuses, [403, 403, 403, 403, 403]);
+});

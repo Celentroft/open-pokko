@@ -15,7 +15,7 @@ import { t } from "@/lib/i18n";
 // toutes, chacune avec son épingle. En bas : les réglages et ton profil.
 // Les conversations restent dans la colonne d'à côté (roster.tsx).
 
-const DEFAULT_PINS = ["agenda", "documents", "mini-apps", "workflows", "usage", "shop", "computers"];
+const DEFAULT_PINS = ["agenda", "documents", "mini-apps", "workflows", "usage", "shop", "computers", "house"];
 
 function usePinnedPages(): [string[], (id: string) => void] {
   const [pins, setPins] = useState<string[]>(DEFAULT_PINS);
@@ -123,11 +123,13 @@ export function Rail({ data, view, onGo, onSettings, settingsOpen, onTheme, onLo
           </div>
           {/* L'instance, comme un serveur, et ses ordinateurs. */}
           <p className="px-2.5 pb-1 pt-3 text-micro font-medium text-ink-3">{t("Instance")}</p>
-          <div className={cn(ITEM, "cursor-default hover:bg-transparent")}>
+          {/* Pour l'administrateur, elle mène à la maison : ce qui tourne, et si ça marche. */}
+          <button type="button" disabled={!admin} onClick={() => go("house")} className={cn(ITEM, "disabled:hover:bg-transparent")}>
             <span className="grid size-5 place-items-center rounded-full bg-foreground text-background"><Check size={12} strokeWidth={3} /></span>
             <LogoMark size={18} />
             <span className="min-w-0 flex-1 truncate font-medium">{data.instance.name}</span>
-          </div>
+            {admin && <ChevronRight size={14} className="text-ink-3" />}
+          </button>
           {data.computers.slice(0, 5).map((c) => (
             <button key={c.id} type="button" onClick={() => go("computers")} className={ITEM}>
               <span className={cn("ml-1.5 mr-1 size-2 shrink-0 rounded-full", c.online ? "bg-success" : "bg-ink-3/50")} aria-label={c.online ? t("En ligne") : t("Hors ligne")} />

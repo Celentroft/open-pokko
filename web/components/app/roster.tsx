@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Activity, CalendarClock, ChevronDown, ChevronRight, ChevronUp, Folder, Laptop, LayoutGrid, Library, LogOut, MessagesSquare, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, Workflow, X } from "lucide-react";
+import { Activity, CalendarClock, ChevronDown, ChevronRight, ChevronUp, Folder, HousePlug, Laptop, LayoutGrid, Library, LogOut, MessagesSquare, Monitor, Moon, Pin, Plug, Plus, Search, Settings, Store, Sun, UsersRound, Workflow, X } from "lucide-react";
 import { AgentAvatar, AvatarCluster } from "@/components/agents/agent-avatar";
 import { AskBar, NowCards, Scene, hello } from "@/components/app/home-scene";
 import { LogoMark } from "@/components/brand/logo";
@@ -37,6 +37,7 @@ export const QUICK = [
   { id: "shop", label: t("Marketplace"), icon: Store },
   { id: "connectors", label: t("Apps"), icon: Plug, admin: true },
   { id: "computers", label: t("Ordinateurs"), icon: Laptop },
+  { id: "house", label: t("La maison"), icon: HousePlug, admin: true },
 ];
 
 // « ⌘K » sur Mac, « Ctrl K » ailleurs.

@@ -1,44 +1,20 @@
-import { hostname } from "node:os";
 import { getSetting, setSetting } from "./db";
 import { createDevice, removeComputer } from "./devices";
+import { docker, dockerReady, lookup, pull, self } from "./docker";
 
 // Open-Pokko crée lui-même un terrier (Pokko Burrow) pour un Pok, sans passer par le terminal.
-// Il parle à Docker par un intermédiaire qui ne laisse passer que les conteneurs, les images et les
-// volumes (service « burrows-docker » du docker-compose, profil « burrows »). Sans lui, rien ne s'affiche.
+// Il parle à Docker par l'intermédiaire de docker.ts. Sans lui, rien ne s'affiche.
 
-const DOCKER = process.env.POKKO_DOCKER_URL ?? "";
 const IMAGE = process.env.POKKO_BURROW_IMAGE || "ghcr.io/open-pokko/burrow:latest";
 
-async function docker(method: string, path: string, body?: unknown, timeout = 15_000) {
-  const response = await fetch(`${DOCKER}${path}`, {
-    method,
-    headers: body ? { "content-type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(timeout),
-  });
-  const text = await response.text();
-  if (!response.ok) throw Object.assign(new Error(`Docker : ${text.slice(0, 200) || response.status}`), { status: response.status });
-  return text ? JSON.parse(text.split("\n").filter(Boolean).at(-1)) : {};
-}
+export const burrowsAvailable = dockerReady;
 
-let known: { ok: boolean; at: number } = { ok: false, at: 0 };
-
-// Docker est-il joignable ? Retenu 30 secondes.
-export async function burrowsAvailable() {
-  if (!DOCKER) return false;
-  if (Date.now() - known.at < 30_000) return known.ok;
-  const ok = await fetch(`${DOCKER}/_ping`, { signal: AbortSignal.timeout(1500) }).then((r) => r.ok, () => false);
-  known = { ok, at: Date.now() };
-  return ok;
-}
-
-// Le réseau d'Open-Pokko, pour que le terrier le joigne par son nom de conteneur.
+// Le réseau d'Open-Pokko, pour que le terrier le joigne par son nom de conteneur. Jamais celui de la voix ou des notes.
 async function home() {
-  const self = await docker("GET", `/containers/${hostname()}/json`);
-  const networks = Object.keys(self.NetworkSettings?.Networks ?? {});
-  const network = networks.find((n) => n.endsWith("_default")) ?? networks.find((n) => !/tailnet/.test(n)) ?? networks[0];
+  const me = await self();
+  const network = me?.networks.find((n) => n.endsWith("_default")) ?? me?.networks.find((n) => !/tailnet|_(voice|notes)$/.test(n));
   if (!network) throw new Error("Open-Pokko ne tourne pas dans Docker : crée le terrier avec le script burrow.");
-  return { network, url: `http://${String(self.Name).replace(/^\//, "")}:3000` };
+  return { network, url: `http://${me!.name}:3000` };
 }
 
 const slug = (name: string) =>
@@ -55,12 +31,7 @@ export async function createBurrow(userId: number, name: string) {
   if (!(await burrowsAvailable())) throw new Error("La création de terriers n’est pas activée sur ce serveur.");
   const { network, url } = await home();
   // Image absente : on la télécharge (une seule fois, ça peut prendre une minute).
-  await docker("GET", `/images/${encodeURIComponent(IMAGE)}/json`).catch(async (error) => {
-    if (error.status !== 404) throw error;
-    const [image, tag = "latest"] = IMAGE.split(/:(?=[^/:]+$)/);
-    const pulled = await docker("POST", `/images/create?fromImage=${encodeURIComponent(image)}&tag=${encodeURIComponent(tag)}`, undefined, 10 * 60_000);
-    if (pulled.error) throw new Error(`Docker : ${String(pulled.error).slice(0, 200)}`);
-  });
+  if (!(await lookup(`/images/${encodeURIComponent(IMAGE)}/json`))) await pull(IMAGE, { signal: AbortSignal.timeout(10 * 60_000) });
   let base = slug(name);
   let container = `pokko-burrow-${base}`;
   for (let i = 2; await docker("GET", `/containers/${container}/json`).then(() => true, () => false); i++) container = `pokko-burrow-${base}-${i}`;

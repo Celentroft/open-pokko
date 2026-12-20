@@ -319,6 +319,13 @@ export function connectorFor(userId: number, catalog: string, agentId: string) {
   return rowsOf(userId).find((r) => r.catalog === catalog && (!r.agents || JSON.parse(r.agents).includes(agentId)));
 }
 
+// Les Den branchés, tous comptes confondus, et l'adresse d'un connecteur : pour que la maison (house.ts) vérifie qu'ils répondent.
+export const denRows = (): any[] => db().prepare("SELECT * FROM connectors WHERE catalog = 'den' ORDER BY created_at").all();
+export const addressOf = (row: any): { url: string; headers: Record<string, string> } => {
+  const { url, headers = {} } = JSON.parse(decrypt(row.config));
+  return { url, headers };
+};
+
 // Google Agenda, pour l'afficher à son propriétaire (quels que soient les Poks autorisés).
 export const googleCalendar = (userId: number) => rowsOf(userId).find((r) => r.catalog === "google-calendar");
 

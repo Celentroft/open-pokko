@@ -436,7 +436,7 @@ export const CATALOG: Connector[] = [
       { key: "address", label: t("Adresse de ton Den"), placeholder: "http://127.0.0.1:7777" },
       { key: "token", label: t("Jeton"), secret: true },
     ],
-    help: { text: t("Installer Pokko Den"), url: "https://github.com/open-pokko/den" },
+    help: { text: t("L’installer depuis La maison"), url: "#/house" },
     autoTools: ["remember"],
   },
   {

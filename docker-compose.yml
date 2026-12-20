@@ -28,7 +28,7 @@ services:
       POKKO_DOCKER_URL: http://burrows-docker:2375
       POKKO_BURROW_IMAGE: ${POKKO_BURROW_IMAGE:-}
       TZ: ${TZ:-Europe/Paris}
-    networks: [default, tailnet]
+    networks: [default, tailnet, voice, notes]
     volumes:
       - pokko-data:/data
       # Code et builds : conservés d'un redémarrage à l'autre.
@@ -68,8 +68,9 @@ services:
         chown -R pokko /state /run/tailnet
         exec su pokko -s /bin/sh -c "exec tailscaled --tun=userspace-networking --statedir=/state --socket=/run/tailnet/tailscaled.sock --outbound-http-proxy-listen=0.0.0.0:1055"
 
-  # Terriers en un clic, facultatif : COMPOSE_PROFILES=burrows dans .env, puis docker compose up -d.
-  # Open-Pokko peut alors créer un bureau (Pokko Burrow) pour un Pok depuis l'interface.
+  # Installer en un clic, facultatif : COMPOSE_PROFILES=burrows dans .env, puis docker compose up -d.
+  # Open-Pokko peut alors créer un bureau (Pokko Burrow) pour un Pok depuis l'interface, et installer
+  # la voix (Pokko Chirp) et les notes (Pokko Den) depuis « La maison ».
   # Il ne voit pas Docker directement : cet intermédiaire ne laisse passer que les conteneurs, les
   # images et les volumes, et n'est joignable que par Open-Pokko. Attention : qui contrôle Docker
   # contrôle la machine. Active-le seulement si ton compte administrateur est bien protégé.
@@ -90,6 +91,11 @@ networks:
   default:
   # À part : seul Open-Pokko passe par le réseau privé.
   tailnet:
+  # La voix et les notes, chacune chez elle avec Open-Pokko seul : les terriers ne les voient pas.
+  voice:
+  # Les notes n'ont rien à faire sur Internet.
+  notes:
+    internal: true
 
 volumes:
   pokko-data:

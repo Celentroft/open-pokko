@@ -668,3 +668,22 @@ mark { background: color-mix(in oklab, var(--warning) 30%, transparent); color: 
   }
   .settings-page p.text-muted-foreground:not(.text-caption) { font-size: 14px; line-height: 20px; }
 }
+
+/* ── La maison des Poks (components/app/house.tsx) : le toit, les murs, une fenêtre par pièce ── */
+.house { --wall: color-mix(in oklab, var(--foreground) 4%, var(--background)); --roof: color-mix(in oklab, var(--foreground) 14%, var(--background)); }
+.house-roof { display: block; width: 100%; height: clamp(44px, 12vw, 80px); fill: var(--roof); }
+.house-chimney { fill: color-mix(in oklab, var(--foreground) 22%, var(--background)); }
+.house-walls { margin: 0 clamp(8px, 4vw, 40px); padding: 22px clamp(10px, 3vw, 28px) 18px; background: var(--wall); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
+.house-window { position: relative; display: flex; align-items: flex-end; justify-content: center; width: 100%; max-width: 132px; height: 72px; overflow: hidden; border-radius: 36px 36px 10px 10px; border: 2px solid var(--roof); background: color-mix(in oklab, var(--foreground) 7%, var(--background)); transition: border-color 160ms; }
+.group:hover > .house-window { border-color: var(--ink-3); }
+.house-window[data-tone="on"] { background: radial-gradient(90% 90% at 50% 100%, #FFE3A1, #FFD16B); }
+.house-window[data-tone="problem"] { background: color-mix(in oklab, #F59E0B 24%, var(--background)); border-color: #F59E0B; }
+.house-window[data-tone="busy"] { background: var(--color-computer-tint); }
+.house-window[data-tone="empty"] { border-style: dashed; background: transparent; }
+.house-pok { margin-bottom: -5px; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes house-peek { from { transform: translateY(44px); } 70% { transform: translateY(-4px); } to { transform: none; } }
+  .house-pok { animation: house-peek 560ms var(--ease-out) both; }
+  @keyframes house-wait { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+  .house-wait { animation: house-wait 1.6s ease-in-out infinite; }
+}
