@@ -1,4 +1,4 @@
 {
-  "voice": { "image": "ghcr.io/open-pokko/chirp", "commit": "2d78bbc67017dcf30586697de9da3e2fb29ce109", "digest": null, "arch": ["x64"], "download": 985, "disk": 1620 },
-  "notes": { "image": "ghcr.io/open-pokko/den", "commit": "299e4c1427eb3749310d3975253c3cd561203e7d", "digest": null, "arch": ["x64"], "download": 1, "disk": 2 }
+  "voice": { "image": "ghcr.io/open-pokko/chirp", "commit": "c6cd6679de811371b6cd506b593e0d784060daf3", "digest": "sha256:30540f6ac37678751f1b68aa68e318bfe4f189338b21212f5537e62efaed590c", "arch": ["x64"], "download": 985, "disk": 1620 },
+  "notes": { "image": "ghcr.io/open-pokko/den", "commit": "eabeb4d4b35762b2360f9093db8362589b32dce9", "digest": "sha256:5990989dc54f3e31e773f5a0c17e7131f290f7fe1d03823e1c908f5631d9057e", "arch": ["x64"], "download": 1, "disk": 2 }
 }
