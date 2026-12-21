@@ -8,6 +8,7 @@ import { UserAvatar } from "@/components/settings/user-avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tip";
 import { store } from "@/lib/hooks";
+import { DEFAULT_PINS, FIRST_SEEN, withNewPages } from "@/lib/pins";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
@@ -15,11 +16,15 @@ import { t } from "@/lib/i18n";
 // toutes, chacune avec son épingle. En bas : les réglages et ton profil.
 // Les conversations restent dans la colonne d'à côté (roster.tsx).
 
-const DEFAULT_PINS = ["agenda", "documents", "mini-apps", "workflows", "usage", "shop", "computers", "house"];
-
 function usePinnedPages(): [string[], (id: string) => void] {
   const [pins, setPins] = useState<string[]>(DEFAULT_PINS);
-  useEffect(() => setPins(store.get("pokko-rail", DEFAULT_PINS)), []);
+  useEffect(() => {
+    const saved = store.get("pokko-rail", null);
+    const all = withNewPages(saved, store.get("pokko-rail-seen", FIRST_SEEN));
+    if (saved) store.set("pokko-rail", all);
+    store.set("pokko-rail-seen", DEFAULT_PINS);
+    setPins(all);
+  }, []);
   const toggle = (id: string) =>
     setPins((p) => {
       const next = p.includes(id) ? p.filter((x) => x !== id) : [...p, id];

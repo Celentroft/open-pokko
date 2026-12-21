@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { strToU8, zipSync } from "fflate";
 import { t, translateApproval } from "@/lib/i18n";
 import { joinShared } from "@/lib/share";
+import { DEFAULT_PINS, FIRST_SEEN, withNewPages } from "@/lib/pins";
 import { inLang } from "@/lib/server/lang";
 import { sanitizeConfig } from "@/lib/agents";
 import { insertAgent } from "@/lib/server/agents";
@@ -1312,4 +1313,13 @@ test("la marque d'un modèle se lit dans son nom, quel que soit le relais", () =
     "": null,
   };
   for (const [model, brand] of Object.entries(brands)) assert.equal(modelBrand(model), brand, model);
+});
+
+test("une nouvelle page entre une fois dans une barre personnalisée, et n'y revient pas", () => {
+  assert.deepEqual(withNewPages(null, FIRST_SEEN), DEFAULT_PINS);
+  assert.deepEqual(withNewPages(["agenda", "team"], FIRST_SEEN), ["agenda", "team", "house"]);
+  // Déjà épinglée à la main : pas deux fois.
+  assert.deepEqual(withNewPages(["house"], FIRST_SEEN), ["house"]);
+  // Retirée depuis.
+  assert.deepEqual(withNewPages(["agenda"], DEFAULT_PINS), ["agenda"]);
 });
