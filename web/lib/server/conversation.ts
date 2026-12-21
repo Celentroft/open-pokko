@@ -3,7 +3,7 @@ import type { AgentReply, StreamResult } from "@/lib/types";
 import { AGENT_TYPES, isStockPrompt, soulPrompt } from "@/lib/agents";
 import { askOnce, isBadToolCall, isCutOff, pause, modelFor, openStream, readStream } from "./ai";
 import { doubledByMail, mailPrompt } from "./mailbox";
-import { OPEN_SERVICE, toolBox } from "./tool-choice";
+import { named, OPEN_SERVICE, toolBox } from "./tool-choice";
 import { isTooLarge, lighten, shrinkBudget, unburden } from "./budget";
 import { db, logActivity } from "./db";
 import { closeBrowsers, computerPrompt, computersOf } from "./computer";
@@ -251,14 +251,15 @@ export async function startConversation({ user, row, text: order, received = "",
   // Les outils d'un service branché ne se montrent que si on parle de lui (tool-choice.ts) ; les autres attendent, rangés.
   const recent = [text, ...rows.filter((r) => r.kind === "message").slice(-2).map((r) => r.data.text), ...(group ? group.history.slice(-4).map((m) => m.content) : [])].filter((t) => typeof t === "string").map((t) => t.slice(0, 2000)).join("\n");
   const already = rows.slice(-4).flatMap((r) => (r.data.tools ?? []).map((t: any) => t.name));
+  // Un collègue appelé par son nom, avec ou sans @ : de quoi lui parler.
+  const crew = !group && db().prepare("SELECT config FROM agents WHERE user_id = ? AND id != ?").all(row.user_id, row.id).some((r: any) => named(JSON.parse(r.config).name, recent));
   let box: ReturnType<typeof toolBox>;
   const offered = () => {
     const extra = guest ? {} : extraTools(user.id, row);
     const groups = Object.fromEntries(Object.entries(extra).map(([name, t]) => [name, t.group]));
     const shown = toolDefinitions(via, guest, extra, cautious).filter((t) => !useless.has(t.function.name) && !doubledByMail(user.id, row.id, groups[t.function.name]));
     const before = box?.opened;
-    box = toolBox(shown, groups, { said: recent, used: already });
-    for (const id of before ?? []) box.opened.add(id);
+    box = toolBox(shown, groups, { said: recent, used: already, opened: [...(before ?? []), ...(crew ? ["crew"] : [])] });
     return box.list();
   };
   const available = offered();
@@ -491,6 +492,7 @@ export async function startConversation({ user, row, text: order, received = "",
             messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(answer) });
             continue;
           }
+          if (box.reveal(call.name)) tools = box.list();
           emit({ type: "tool_start", id: call.id, name: call.name });
           // progress : un outil long (discussion entre Poks) s'affiche au fur et à mesure.
           const progress = (view) => emit({ type: "tool_progress", id: call.id, view });

@@ -136,7 +136,8 @@ peut te créer un bureau dans ton carnet »), sinon le modèle invente un refus.
   de Gmail ne se montrent plus. Une nouvelle source de mails s'ajoute à `mailBoxes`, jamais comme un outil de plus.
 - **Les services branchés sont rangés en tiroirs** ([`tool-choice.ts`](tool-choice.ts)) : huit services Google
   faisaient 60 000 tokens de modes d'emploi par message. Seuls ceux dont on parle s'ouvrent ; le modèle ouvre les
-  autres avec `open_service`. Un nouveau service y ajoute sa ligne et les mots qui l'annoncent.
+  autres avec `open_service`. La bande, l'ordinateur et le navigateur ont aussi leur tiroir (`familyOf`), et un
+  outil appelé alors qu'il était rangé marche quand même : son tiroir s'ouvre. Un nouveau service y ajoute sa ligne et les mots qui l'annoncent.
 
 ---
 

@@ -203,7 +203,7 @@ test("le Pok ouvre un service lui-même, même mal nommé", () => {
   assert.deepEqual(box.open("google drive").tools, ["drive_find"]);
   assert.equal(box.open("agenda").status, "opened");
   assert.ok(box.list().some((t) => t.function.name === "cal_list"));
-  assert.match(box.open("Trello").error!, /Services branchés : Gmail/);
+  assert.match(box.open("Trello").error!, /Ceux que tu as : Gmail/);
   assert.match(box.open(undefined).error!, /inconnu/);
 });
 
@@ -288,4 +288,35 @@ test("un service rangé : le modèle l'ouvre et s'en sert dans la même réponse
   assert.equal(reply.tools.length, 1);
   assert.match((reply.tools[0] as any).name, /search_files$/);
   assert.equal(reply.text, "Fini : 2");
+});
+
+test("la bande, l'ordinateur et le navigateur s'ouvrent à la demande", () => {
+  const names = ["remember", "set_reminder", "mail_search", "connector_connect", "computer_mail_setup", "ask_agent", "create_pok", "computer_run", "computer_file_get", "computer_web_open", "computer_web_signin"];
+  const all = names.map((name) => fake(name, 3500));
+  const extra = (said: string, options = {}) => toolBox(all, {}, { said, ...options }).list().map((t) => t.function.name).filter((name) => !["remember", "set_reminder", "mail_search", "connector_connect", "computer_mail_setup", OPEN_SERVICE].includes(name));
+  const [crew, computer, browser] = [["ask_agent", "create_pok"], ["computer_run", "computer_file_get"], ["computer_web_open", "computer_web_signin"]];
+  assert.deepEqual(extra("rappelle-moi le pain à 18h"), []);
+  assert.deepEqual(extra("cherche le mail de Bob"), []);
+  assert.deepEqual(extra("cherche un vélo d'occasion"), browser);
+  assert.deepEqual(extra("va sur leboncoin.fr"), browser);
+  assert.deepEqual(extra("lance les tests sur mon pc"), computer);
+  assert.deepEqual(extra("demande à l'autre pok"), crew);
+  // Un nom de collègue suffit, c'est la conversation qui le voit.
+  assert.deepEqual(extra("et Nori, il en dit quoi ?", { opened: ["crew"] }), crew);
+  // Appelé alors qu'il est rangé (ses consignes le citent) : son tiroir s'ouvre, pas les autres.
+  const box = toolBox(all, {}, { said: "bonjour" });
+  assert.equal(box.reveal("computer_web_open"), true);
+  assert.equal(box.reveal("computer_web_open"), false);
+  assert.equal(box.reveal("remember"), false);
+  assert.deepEqual([...box.opened], ["browser"]);
+});
+
+test("un collègue nommé sans @ : le Pok a de quoi lui parler", async () => {
+  const jo = someone({ computer: true });
+  insertAgent(jo.id, sanitizeConfig({ name: "Nori" }));
+  await poll(burrow(jo, ""), { mode: "auto", web: true, hello: true }, new AbortController().signal);
+  const first = async (text: string) => (await talk(jo, text, () => ({ text: "Ok." }))).requests[0];
+  const quiet = await first("raconte une blague");
+  assert.ok(quiet.includes(OPEN_SERVICE) && !quiet.includes("ask_agent") && !quiet.includes("computer_run"));
+  assert.ok((await first("et Nori, ça lui plairait ?")).includes("ask_agent"));
 });
