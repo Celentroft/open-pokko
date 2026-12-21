@@ -256,7 +256,7 @@ function appItems(data: any, house: any, update: boolean, onSettings: (tab: stri
         : { tone: "problem", status: t("En panne"), hint: t("{0} ne répond plus : regarde ce qu’il dit, ou ajoute un secours.", main.name), action: look }
       : { tone: "on", status: t("Marche"), hint: [main.name, main.defaultModel].filter(Boolean).join(" · ") };
   return [
-    { id: "pokko", icon: <LogoMark size={18} />, name: data.instance.name, tone: "on", status: update ? t("Mise à jour prête") : t("Marche"), hint: t("Version {0}", process.env.NEXT_PUBLIC_COMMIT || "dev"), ...(update ? { action: { label: t("Mettre à jour"), run: () => onSettings("updates") } } : {}) },
+    { id: "pokko", icon: <LogoMark size={20} />, name: data.instance.name, tone: "on", status: update ? t("Mise à jour prête") : t("Marche"), hint: t("Version {0}", process.env.NEXT_PUBLIC_COMMIT || "dev"), ...(update ? { action: { label: t("Mettre à jour"), run: () => onSettings("updates") } } : {}) },
     { id: "brain", icon: <Brain size={18} />, name: t("Le modèle d’IA"), ...brain },
     ...(house && house.search !== null
       ? [

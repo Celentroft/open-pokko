@@ -308,7 +308,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
         {/* Sur téléphone, le logo est au centre ; le nom de l'instance reste dans le titre de l'onglet. */}
         {!wide && <span aria-hidden className="w-9 shrink-0" />}
         <button onClick={() => onGo("overview")} aria-label={t("Open-Pokko, accueil")} className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-chip", wide ? "text-left" : "justify-center")}>
-          <LogoMark size={wide ? 22 : 26} />
+          <LogoMark size={wide ? 26 : 30} />
           <Wordmark className="block text-title" />
         </button>
         <Menu

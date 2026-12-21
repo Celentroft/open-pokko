@@ -67,7 +67,7 @@ export function Rail({ data, view, onGo, onSettings, settingsOpen, onTheme, onLo
   return (
     <nav aria-label={t("Pages")} className={cn("flex w-[60px] shrink-0 flex-col items-center gap-1.5 bg-sidebar pb-3 pt-[calc(12px+var(--safe-top))]", className)}>
       <button type="button" onClick={() => onGo("overview")} aria-label={t("Open-Pokko, accueil")} className="mb-2 grid size-9 place-items-center rounded-[10px] hover:bg-accent">
-        <LogoMark size={24} />
+        <LogoMark size={28} />
       </button>
       <RailButton label={t("Accueil")} active={!settingsOpen && (view === "overview" || view === "band")} onClick={() => onGo("overview")}><House size={19} strokeWidth={1.75} /></RailButton>
       {pages.filter((p) => pins.includes(p.id)).map((p) => (
@@ -126,7 +126,7 @@ export function Rail({ data, view, onGo, onSettings, settingsOpen, onTheme, onLo
           {/* Pour l'administrateur, elle mène à la maison : ce qui tourne, et si ça marche. */}
           <button type="button" disabled={!admin} onClick={() => go("house")} className={cn(ITEM, "disabled:hover:bg-transparent")}>
             <span className="grid size-5 place-items-center rounded-full bg-foreground text-background"><Check size={12} strokeWidth={3} /></span>
-            <LogoMark size={18} />
+            <LogoMark size={20} />
             <span className="min-w-0 flex-1 truncate font-medium">{data.instance.name}</span>
             {admin && <ChevronRight size={14} className="text-ink-3" />}
           </button>
