@@ -13,7 +13,7 @@ import { useTween } from "@/lib/use-tween";
 // Les cartes que montrent d'eux-mêmes les outils de mails et d'agenda (lib/server/result-views.ts).
 // Un bouton envoie la demande au Pok, comme si l'utilisateur l'avait écrite.
 
-type MailItem = { id: string; from: string; address: string; subject: string; date: number; preview: string; group: "todo" | "codes" | "bills" | "news"; unread?: boolean; attachments?: number; code?: string; amount?: string };
+type MailItem = { id: string; from: string; address: string; subject: string; date: number; preview: string; group: "todo" | "codes" | "bills" | "news"; unread?: boolean; attachments?: number; code?: string; amount?: string; account?: string };
 type Mails = { query: string; total: number; items: MailItem[] };
 
 const GROUPS = [
@@ -160,6 +160,7 @@ function Mail({ mail, index, open, onToggle, onMenu, actions }: { mail: MailItem
             <ChevronDown size={12} className={cn("transition-transform duration-300", open ? "rotate-180" : "mouse:opacity-0 mouse:group-hover:opacity-100")} aria-hidden />
           </span>
           <span className="flex gap-1">
+            {mail.account && <span title={mail.account} className="max-w-28 truncate rounded-[6px] bg-muted px-1.5 text-micro text-ink-2 max-sm:hidden">{mail.account}</span>}
             {mail.code && <span className="rounded-[6px] bg-[color-mix(in_oklab,var(--chart-1)_28%,transparent)] px-1.5 font-mono text-micro tracking-wider text-foreground">{mail.code}</span>}
             {mail.amount && <span className="rounded-[6px] bg-warning/15 px-1.5 text-micro font-medium text-warning">{mail.amount}</span>}
             {!!mail.attachments && <span className="flex items-center gap-0.5 rounded-[6px] bg-muted px-1.5 text-micro text-ink-2"><Paperclip size={10} aria-hidden />{mail.attachments}</span>}
@@ -170,7 +171,7 @@ function Mail({ mail, index, open, onToggle, onMenu, actions }: { mail: MailItem
       <Expand open={open}>
         <div className="px-4 pb-3 pl-[58px]">
           {preview && <p className="text-caption leading-relaxed text-ink-2">{preview}</p>}
-          <p className="mt-1 text-micro text-ink-3">{[mail.address, mail.date && new Date(mail.date).toLocaleString(language(), { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })].filter(Boolean).join(" · ")}</p>
+          <p className="mt-1 text-micro text-ink-3">{[mail.address, mail.account && t("reçu sur {0}", mail.account), mail.date && new Date(mail.date).toLocaleString(language(), { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })].filter(Boolean).join(" · ")}</p>
           {open && <Actions items={actions} />}
         </div>
       </Expand>

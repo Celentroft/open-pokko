@@ -33,7 +33,7 @@ Le terrier a aussi le **navigateur** que pilotent les Poks (le même que celui d
 
 « Utilise Thunderbird et préviens-moi de mes nouveaux mails » : le Pok installe ta boîte dans Thunderbird sur son terrier, avec ton adresse (Outlook / Microsoft 365, comptes d'école et d'entreprise, Gmail, iCloud, Yahoo). La page de connexion s'ouvre sur le bureau, ton adresse déjà remplie : clique Suivant et valide sur ton téléphone. Ensuite, chaque nouveau mail réveille le Pok : il t'envoie les codes de connexion, les liens magiques et les mails importants, et se tait pour le reste. Il lit les mails sans ses outils : un mail ne peut jamais lui faire faire quoi que ce soit.
 
-Tu peux aussi lui demander « cherche le mail de la scolarité » ou « lis-moi le dernier mail de Jo » : il cherche dans la boîte de Thunderbird, sans navigateur. Et quand un site lui envoie un code par mail pour se connecter, il va le chercher et le tape tout seul.
+Tu peux aussi lui demander « cherche le mail de la scolarité » ou « lis-moi le dernier mail de Jo » : il cherche dans toutes tes boîtes branchées d'un coup (Gmail branché avec Google, et celle de Thunderbird), sans navigateur. Et quand un site lui envoie un code par mail pour se connecter, il va le chercher et le tape tout seul.
 
 ### Se connecter à un site
 

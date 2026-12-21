@@ -4,7 +4,7 @@ import { extractCode } from "./mail-code";
 // serveur. Le Pok n'a rien à mettre en forme, il résume en une phrase ce qui compte.
 
 export type MailGroup = "todo" | "codes" | "bills" | "news";
-export type MailItem = { id: string; from: string; address: string; subject: string; date: number; preview: string; group: MailGroup; unread?: boolean; attachments?: number; code?: string; amount?: string };
+export type MailItem = { id: string; from: string; address: string; subject: string; date: number; preview: string; group: MailGroup; unread?: boolean; attachments?: number; code?: string; amount?: string; account?: string };
 
 // « Marie Lefèvre <marie@ecole.fr> » → le nom et l'adresse ; sans nom, le début de l'adresse.
 export function sender(from: string) {
@@ -58,6 +58,8 @@ export function mailView(mails: any[], { query, total }: { query?: string; total
       preview: cleanPreview(m.preview).slice(0, 220),
       ...sorted,
       ...(typeof m.unread === "boolean" ? { unread: m.unread } : {}),
+      // De quelle boîte il vient, quand il y en a plusieurs.
+      ...(m.account ? { account: String(m.account).slice(0, 120) } : {}),
       ...(m.attachments ? { attachments: Number(m.attachments) } : {}),
     };
   });

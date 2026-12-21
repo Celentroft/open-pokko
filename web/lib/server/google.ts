@@ -6,7 +6,7 @@ import { decrypt, encrypt } from "./secret";
 export const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 export const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://www.googleapis.com";
-const GMAIL = "https://gmail.googleapis.com";
+export const GMAIL = "https://gmail.googleapis.com";
 const DOCS = "https://docs.googleapis.com/v1/documents";
 const SHEETS = "https://sheets.googleapis.com/v4/spreadsheets";
 const SLIDES = "https://slides.googleapis.com/v1/presentations";
@@ -617,14 +617,19 @@ export async function askGoogle(row: any, name: string, args: any) {
   const config = JSON.parse(decrypt(row.config));
   const tool = GOOGLE[config.service]?.tools.find((t) => t.name === name);
   if (!tool) throw new Error("Outil inconnu.");
-  config.accessToken = await googleToken(row);
-  const get: Get = async (url, { method = "GET", body, raw, upload } = {}) => {
+  return tool.run(googleGet(row), args ?? {});
+}
+
+// Un appel authentifié à l'API de Google pour ce connecteur.
+export function googleGet(row: any): Get {
+  return async (url, { method = "GET", body, raw, upload } = {}) => {
+    const accessToken = await googleToken(row);
     // Un envoi de fichier : les métadonnées en JSON, puis le contenu, dans un même message.
     const edge = `pokko${Date.now().toString(36)}`;
     const multipart = upload && body ? `--${edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(body)}\r\n--${edge}\r\nContent-Type: ${upload.type}; charset=UTF-8\r\n\r\n${upload.data}\r\n--${edge}--` : null;
     const response = await fetch(url, {
       method,
-      headers: { Authorization: `Bearer ${config.accessToken}`, ...(multipart ? { "Content-Type": `multipart/related; boundary=${edge}` } : body ? { "Content-Type": "application/json" } : {}) },
+      headers: { Authorization: `Bearer ${accessToken}`, ...(multipart ? { "Content-Type": `multipart/related; boundary=${edge}` } : body ? { "Content-Type": "application/json" } : {}) },
       body: multipart ?? (body ? JSON.stringify(body) : undefined),
       signal: AbortSignal.timeout(30_000),
     });
@@ -637,7 +642,6 @@ export async function askGoogle(row: any, name: string, args: any) {
     if (response.status === 204) return {};
     return raw ? (await response.text()).slice(0, MAX_RESULT) : response.json();
   };
-  return tool.run(get, args ?? {});
 }
 
 // Le même appel, en texte pour le modèle.

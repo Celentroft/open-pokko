@@ -97,7 +97,7 @@ Un outil qui **lit une liste** (mails, agenda…) range lui-même le résultat d
   - `computers.length` → outils de commande et fichiers (`COMPUTER_TOOLS`)
   - `computers.some(c => c.desktop)` → souris, clavier, capture (`DESKTOP_TOOLS`)
   - `computers.some(c => c.web)` → navigateur piloté, connexion, connecteurs (`WEB_TOOLS`, `SIGNIN_TOOLS`…)
-  - `computers.some(c => c.burrow)` → ce qui n'existe que dans un terrier (`MAIL_TOOLS`)
+  - `computers.some(c => c.burrow)` → ce qui n'existe que dans un terrier (`computer_mail_setup`)
 - Le Pok doit avoir `config.computer` (interrupteur « Ordinateur ») pour recevoir les outils d'ordinateur.
 
 ---
@@ -126,6 +126,17 @@ en une phrase, avec le nom exact de l'outil : « SE CONNECTER à un site ou une 
 computer_web_signin… Ne refuse jamais pour ça, ne parle pas de Thunderbird. » Les deux ensemble.
 Et **quand l'outil n'est pas disponible**, le prompt dit pourquoi et comment l'obtenir (« ton propriétaire
 peut te créer un bureau dans ton carnet »), sinon le modèle invente un refus.
+
+
+### Un seul chemin par intention, et pas cent outils à la fois
+
+- **Deux outils qui répondent à la même demande, c'est un de trop.** Un Pok avec Gmail branché partait lire les
+  mails dans Thunderbird, parce que les deux existaient côte à côte. `mail_search` lit maintenant **toutes** les
+  boîtes ([`google-mail.ts`](google-mail.ts) pour Gmail, le terrier pour Thunderbird), et les outils de lecture
+  de Gmail ne se montrent plus. Une nouvelle source de mails s'ajoute à `mailBoxes`, jamais comme un outil de plus.
+- **Les services branchés sont rangés en tiroirs** ([`tool-choice.ts`](tool-choice.ts)) : huit services Google
+  faisaient 60 000 tokens de modes d'emploi par message. Seuls ceux dont on parle s'ouvrent ; le modèle ouvre les
+  autres avec `open_service`. Un nouveau service y ajoute sa ligne et les mots qui l'annoncent.
 
 ---
 

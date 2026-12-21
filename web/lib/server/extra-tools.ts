@@ -3,7 +3,7 @@ import { BROWSER_TOOLS } from "./browser";
 import { COMPUTER_TOOLS, computersOf, DESKTOP_TOOLS, supports, WEB_TOOLS } from "./computer";
 import { CONNECTOR_TOOLS } from "./connector-tools";
 import { SCREEN_TOOLS, WEB_PLUS_TOOLS } from "./desk-tools";
-import { MAIL_TOOLS } from "./mailbox";
+import { mailTools } from "./mailbox";
 import { allFriendTools } from "./friend-talks";
 import { connectorTools } from "./mcp";
 import { ACCOUNT_TOOLS } from "./google-accounts";
@@ -34,7 +34,7 @@ export function extraTools(userId: number, row: any): Record<string, any> {
     ...(config.browser && !browsing ? BROWSER_TOOLS : {}),
     ...(computers.length ? COMPUTER_TOOLS : {}),
     ...(computers.some((c) => c.desktop) ? desktop : {}),
-    ...(computers.some((c) => c.burrow) ? MAIL_TOOLS : {}),
+    ...mailTools(userId, row, computers.filter((c) => c.burrow)),
     ...able(SCREEN_TOOLS),
     ...(browsing ? { ...WEB_TOOLS, ...able(WEB_PLUS_TOOLS), ...SIGNIN_TOOLS, ...CONNECTOR_TOOLS, ...recipeTools(userId, config) } : {}),
   };

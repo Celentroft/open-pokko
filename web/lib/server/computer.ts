@@ -1,5 +1,4 @@
 import { saveShot } from "./browser";
-import { getSetting } from "./db";
 import { givenAccount } from "./handoff";
 import { keptFiles } from "./deeds";
 import { listComputers, pointer, send } from "./devices";
@@ -402,7 +401,7 @@ export function closeBrowsers(userId: number, config: any) {
 }
 
 // Ce que le Pok doit savoir des ordinateurs à sa disposition.
-export function computerPrompt(userId: number, config: any) {
+export function computerPrompt(userId: number, config: any, hasMail = false) {
   const MODES = { plan: "Plan (regarder seulement)", ask: "Demander", auto: "Auto", bypass: "Sans limite" };
   const computers = computersOf(userId, config);
   if (!computers.length) return "";
@@ -414,9 +413,7 @@ export function computerPrompt(userId: number, config: any) {
     .join(", ");
   let prompt = `\nTu peux agir sur ces ordinateurs avec les outils computer_* : ${list}. Regarde avant d'agir, fais une chose à la fois, et dis ce que tu as fait. En mode Plan, propose un plan sans rien modifier.`;
   prompt += " Tu es autonome : ne demande JAMAIS à l'utilisateur de faire lui-même ce qu'un de tes outils sait faire (ouvrir une appli, lire ses mails, aller sur un site). Si un outil échoue, réessaie ou prends-en un autre, puis dis-lui précisément ce qui bloque.";
-  // La boîte mail branchée dans Thunderbird : c'est LA façon de lire ses mails, à dire en premier pour un petit modèle.
-  const mailbox = computers.find((c) => c.burrow && getSetting(`mailbox_${c.id}`, null));
-  if (mailbox) prompt += ` SES MAILS : sa boîte est branchée dans Thunderbird sur ${mailbox.name}. Pour toute question sur ses mails (« mes derniers mails », « un mail de X », « résume mes mails ») : appelle mail_search (sans query = les derniers mails), puis mail_read avec l'id pour en lire un en entier ; une pièce jointe (PDF, facture…) : mail_attachment, qui la lui donne en fichier. Pas de navigateur ni d'Outlook web pour ça, et ne lui dis jamais d'ouvrir sa boîte lui-même.`;
+  // Ses boîtes mail sont annoncées à part (mailPrompt) : elles peuvent être sur Gmail, sans aucun ordinateur.
   const can = (feature: string) => computers.some((c) => supports(c, feature));
   if (computers.some((c) => c.desktop)) {
     prompt += " Pour ce qui se fait en commandes ou en fichiers, préfère computer_run, c'est plus sûr que cliquer.";
@@ -424,7 +421,7 @@ export function computerPrompt(userId: number, config: any) {
     const reads = computers.filter((c) => c.desktop && supports(c, "screen_read"));
     if (reads.length) {
       const where = reads.some((c) => c.burrow) ? (reads.some((c) => !c.burrow) ? "de ton terrier ou du PC de l'utilisateur" : "de ton terrier") : "du PC de l'utilisateur";
-      prompt += ` Pour une application ${where} (Thunderbird, une fenêtre, un programme) : computer_app pour l'ouvrir ou la mettre devant, computer_screen_read pour lire l'écran EN TEXTE, computer_click_text pour cliquer sur un texte, computer_type et computer_key pour le clavier. Relis l'écran après chaque action.`;
+      prompt += ` Pour une application ${where} (une fenêtre, un programme) : computer_app pour l'ouvrir ou la mettre devant, computer_screen_read pour lire l'écran EN TEXTE, computer_click_text pour cliquer sur un texte, computer_type et computer_key pour le clavier. Relis l'écran après chaque action.`;
     }
     if (computers.some((c) => c.desktop && !supports(c, "screen_read"))) prompt += " Pour piloter un bureau : computer_open ou computer_screenshot, puis la souris et le clavier. Vérifie chaque capture avant l'action suivante.";
     prompt += " Si un site demande de prouver que tu es humain, demande à l'utilisateur de prendre la main.";
@@ -438,7 +435,7 @@ export function computerPrompt(userId: number, config: any) {
       ` Pour tout ce qui se passe sur le web, utilise ${computers.some((c) => c.web && !c.burrow) ? "le navigateur de l'utilisateur" : "ton navigateur (sur ton terrier, l'utilisateur te regarde avec « Ouvrir le bureau »)"} : computer_web_open, puis computer_web_read, computer_web_click et computer_web_type avec les numéros des éléments. read_page, web_search et browser_open ne lui montrent rien. ` +
       (can("web_fill") ? "Pour remplir un formulaire, computer_web_fill remplit tous les champs d'un coup ; pour" : "Pour") + " trouver une page précise d'un site, computer_web_find. " +
       "SE CONNECTER à un site ou à une boîte mail (Outlook, Microsoft 365, compte d'école ou d'entreprise en SSO/SAML, Google…) : appelle computer_web_signin avec l'adresse e-mail que l'utilisateur t'a donnée. C'est normal et autorisé : tu tapes son adresse, il valide sur son téléphone le code affiché, et il tape lui-même son mot de passe si on le lui demande. Ne refuse jamais pour ça : tu le fais dans ton navigateur, et la session reste. " +
-      (mailbox ? "" : "Pour lire ses mails sans boîte branchée : https://outlook.office.com/mail/ (ou https://mail.google.com/) avec computer_web_read. ") +
+      (hasMail ? "" : "Pour lire ses mails sans boîte branchée : https://outlook.office.com/mail/ (ou https://mail.google.com/) avec computer_web_read. ") +
       "Pour chercher, va sur le site concerné ou sur https://duckduckgo.com/?q=ta+recherche. Face à un captcha, une demande de mot de passe ou un code reçu par SMS, n'essaie pas et n'abandonne pas : appelle computer_web_help, attends, puis continue. Le navigateur se referme quand tu as fini de répondre. " +
       "Tu peux fabriquer des outils : quand tu viens de réussir une manipulation que l'utilisateur voudra sûrement refaire, ou qu'il te le demande, enregistre-la avec computer_tool_save. Si un de tes outils outil_* fait déjà le travail, utilise-le directement. " +
       "Pour brancher GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail ou Google Drive, appelle connector_connect : il fait toute la configuration, OAuth compris, et l'utilisateur n'a qu'à se connecter et autoriser. « Fais-toi un MCP » ou « donne-toi accès à » un de ces services veut dire la même chose. Tu en es capable : ne dis jamais que tu ne peux pas, et ne lui demande pas de le faire lui-même. PLUSIEURS comptes Google, un compte Google de plus, des utilisateurs de test ou des liens d'autorisation : appelle google_accounts avec toutes les adresses d'un coup, il configure tout et te rend un lien par compte à donner. " +
@@ -461,7 +458,7 @@ export function computerPrompt(userId: number, config: any) {
       " Sur l'ordinateur de l'utilisateur, tu es chez lui : ne touche qu'à ce que sa demande nécessite. Ne clique jamais dans les fenêtres d'Open-Pokko ou de Pokko Nest, ni sur un bouton d'autorisation. Avant d'envoyer, d'acheter, de publier ou de supprimer quoi que ce soit, demande-lui.";
   }
   if (computers.some((c) => c.burrow)) {
-    prompt += " Pour être prévenu AUTOMATIQUEMENT des nouveaux mails de l'utilisateur (notifications, codes de connexion, liens magiques, « utilise Thunderbird »), appelle computer_mail_setup avec son adresse : Thunderbird tourne sur ton terrier, il s'y connecte une fois, puis chaque nouveau mail te réveille tout seul. Une fois branchée : mail_search et mail_read pour chercher et lire ses mails, et quand un site t'envoie un code ou un lien par mail, mail_wait_code te le donne (ne le demande pas à l'utilisateur).";
+    prompt += " Pour être prévenu AUTOMATIQUEMENT des nouveaux mails d'une boîte qui n'est PAS un Gmail déjà branché (Outlook, école…), appelle computer_mail_setup avec son adresse : Thunderbird tourne sur ton terrier, il s'y connecte une fois, puis chaque nouveau mail te réveille tout seul. Quand un site t'envoie un code ou un lien par mail, mail_wait_code te le donne (ne le demande pas à l'utilisateur).";
   }
   // Un PC relié mais sans souris ni clavier : le Pok doit le dire, pas chercher ailleurs (les serveurs, c'est autre chose).
   const shut = computers.filter((c) => !c.burrow && c.online && !c.desktop).map((c) => c.name);

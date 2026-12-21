@@ -255,6 +255,7 @@ export function connectorTools(userId: number, agentId: string): Record<string, 
       const mode = modes[t.name] ?? "ask";
       if (mode === "off") continue;
       tools[toolId(row, t.name)] = {
+        group: { id: row.catalog ?? row.id, name: row.name, tool: t.name },
         label: `${row.name} · ${t.title}`,
         icon: mode === "auto" ? "read" : "run",
         approval: mode === "ask",
@@ -286,6 +287,21 @@ export function connectorTools(userId: number, agentId: string): Record<string, 
   }
   return tools;
 }
+
+// Les outils de Gmail qui font la même chose que mail_search, mail_read et mail_attachment.
+export const GMAIL_READS = ["search_threads", "search_mail", "get_thread", "get_message", "read_mail"];
+// Les Gmail que ce Pok peut lire sans demander. Un réglage plus prudent garde les outils de Gmail, un par un.
+export const readableMail = (userId: number, agentId: string) =>
+  rowsOf(userId)
+    .filter((row) => row.catalog === "gmail" && (!row.agents || JSON.parse(row.agents).includes(agentId)))
+    .filter((row) => {
+      const modes = JSON.parse(row.modes);
+      const reads = JSON.parse(row.tools).filter((t: any) => GMAIL_READS.includes(t.name));
+      return reads.length > 0 && reads.every((t: any) => modes[t.name] === "auto");
+    })
+    .map((row) => ({ row, email: accountOf(row) }));
+
+export const gmailCount = (userId: number, agentId: string) => rowsOf(userId).filter((row) => row.catalog === "gmail" && (!row.agents || JSON.parse(row.agents).includes(agentId))).length;
 
 const accountOf = (row: any): string => JSON.parse(decrypt(row.config)).email ?? "";
 // Le compte tel qu'on le montre. Un compte branché avant qu'on retienne l'adresse n'en a pas toujours.
@@ -320,6 +336,7 @@ function accountTools(rows: any[]) {
       return mergeAnswers(answers, room);
     };
     tools[toolId(rows[0], t.name)] = {
+      group: { id: rows[0].catalog, name: service, tool: t.name },
       label: `${service} · ${t.title}`,
       icon: ask ? "run" : "read",
       approval: ask,

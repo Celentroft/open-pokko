@@ -1800,6 +1800,7 @@ const en: Record<string, string> = {
   "Bureau non créé": "Desktop not created",
   "Lui donner un bureau": "Give it a desktop",
   "Brancher la boîte mail": "Connect the mailbox",
+  "reçu sur {0}": "received at {0}",
   "Choisir le Pok": "Choose the Pok",
   "{0} avec le compte {1}": "{0} with the account {1}",
   "Le compte avec lequel {0} doit se connecter. Il tape tout lui-même ; tu n’auras qu’à valider sur ton téléphone si on te le demande.": "The account {0} should sign in with. It types everything itself; you'll only approve on your phone if asked.",
