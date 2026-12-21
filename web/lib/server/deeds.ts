@@ -125,7 +125,7 @@ export async function undoDeed(userId: number, id: number) {
     try {
       if (step.do === "pok") await restorePok(userId, step);
       else if (step.do === "files") note = await restoreFiles(userId, step, JSON.parse(nameOf(deed.agent_id)).name);
-      else if (step.do === "ask") await (await import("./friends")).undoPlan(userId, step.id);
+      else if (step.do === "ask") (await (await import("./friend-talks")).undoTalk(userId, step.id)) || (await (await import("./friends")).undoPlan(userId, step.id));
     } catch (error) {
       db().prepare("UPDATE deeds SET undone_at = NULL, undo = ?, note = ? WHERE id = ?").run(deed.undo, deed.note, id);
       throw error;

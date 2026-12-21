@@ -578,6 +578,7 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                   messages={data.messages}
                   approvals={data.approvals}
                   plans={data.friends.plans}
+                  talks={data.friends.talks}
                   onChange={reload}
                   onAsk={ask}
                   onOpen={go}

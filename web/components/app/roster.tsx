@@ -8,6 +8,7 @@ import { LogoMark } from "@/components/brand/logo";
 import { Wordmark } from "@/components/brand/pok";
 import { UserAvatar } from "@/components/settings/user-avatar";
 import { Plans } from "@/components/team/plans";
+import { Talks } from "@/components/team/talks";
 import { Button } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -333,6 +334,7 @@ export function Roster({ data, view, activity, pendingFor, onGo, onNew, onNewGro
             </div>
             <Scene agents={agents} threads={threads} activity={activity} pendingFor={pendingFor} unread={unread} onGo={onGo} />
             <NowCards agents={agents} approvals={data.approvals} messages={data.messages} agenda={data.agenda} unread={unread} onGo={onGo} onDecide={onDecide} />
+            <Talks talks={data.friends.talks} className="px-3 pt-6" onChange={onChange} />
             <Plans plans={data.friends.plans} className="px-3 pt-6" onChange={onChange} />
           </div>
         )}

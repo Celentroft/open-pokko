@@ -61,6 +61,7 @@ web/
 │       ├── discord-ui.ts  embeds, buttons, menus, forms
 │       ├── friends.ts     dates with friends: who can be contacted, questions, answers, refusals
 │       ├── friend-messages.ts  the exact text of messages to friends, for the card and for Discord
+│       ├── friend-talks.ts  chats with friends: the AI set apart, its limits, the report
 │       └── free-time.ts   free times from the calendars, in the instance's time zone
 └── Dockerfile
 ```

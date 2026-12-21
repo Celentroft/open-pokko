@@ -26,7 +26,8 @@ Their questions use the instance's AI provider.
 
 ## Friends, through Discord
 
-To find a time with someone who doesn't have Open-Pokko: “find a movie night with Léa”.
+“Ask my friends if they want dinner out tonight”: your Pok messages them privately, chats with each of
+them and brings the answers back to you. They don't need Open-Pokko.
 You need a Pok [connected to Discord](discord.md).
 
 **Add a friend** (**Team** page):
@@ -37,24 +38,40 @@ You need a Pok [connected to Discord](discord.md).
   Your bot must be public (Discord portal → Bot → **Public Bot**). Open-Pokko turns on account
   installation (**User Install**) for you.
 
-Then:
+### Ask them something
 
-1. Your Pok reads your calendar, if you connected one, and shows you the exact message. Nothing leaves
-   before you click **Send**.
+1. Tell a Pok: “ask Léa and Max if they want dinner tonight, around 8”. A card shows who gets the message,
+   its exact text, and what your Pok may add if asked. Nothing leaves before you click **Send**.
+2. Each friend answers in their own words. Your Pok can ask for a missing detail, then thanks them.
+3. It reports in your conversation with it: when everyone has answered, or ten minutes after the last answer
+   if someone is slow. On the home page, you can read every conversation and stop it.
+4. “OK, tell them it's at 8:30” sends the follow-up, with a new card.
+
+**What a friend writes can't reach your data.** Their messages are read by a separate AI that has no tools and
+knows only what the card showed: not your memory, not your calendar, not who else was asked. Your own Pok only
+gets its summary, without links. A friend can still lie, or make that AI say something silly to them.
+
+A conversation stays open for 24 hours and your Pok answers at most twelve times. It is deleted 7 days later.
+
+### Find a date
+
+For a date over several days: “find a movie night with Léa”.
+
+1. Your Pok reads your calendar, if you connected one, and suggests times in one message, after your OK.
 2. Your friend ticks what suits them in a menu, then sends. Times show in their own time zone.
 3. You pick the date on the home page. Your friend gets the confirmation, which you saw first.
 
-| Your friend can | Your friend can't |
-|---|---|
-| Tick suggested times, or say none of them work | Talk to your Poks, even on your server |
-| Ask never to be contacted again | See your calendar, why an evening is taken, or who else is invited |
+No AI reads these clicks. The question closes after 7 days. An all-day event doesn't block the evening: those
+days are suggested last, and the card tells you.
 
-- No AI model reads what a friend writes or picks.
-- One question at a time per person, three a week at most. It closes after 7 days.
-- **Stop contacting me** applies to the whole instance, even if you remove that person and add them back.
-  Only they can undo it, by sending a new code.
+### Limits
+
+- Ten messages a week per person, not counting replies to what they write.
+- **Stop contacting me**, or writing “stop”, applies to the whole instance, even if you remove that person and
+  add them back. Only they can undo it, by sending a new code.
 - As long as nobody has answered, **Undo** in the log deletes the message from Discord.
-- An all-day event doesn't block the evening: those days are suggested last, and the card tells you.
+- In private, a friend only talks to your Poks about your questions. In your server's channels, they talk to
+  them like anyone else.
 
 **Message not delivered?** Discord only lets a bot write to someone who shares a server with it, or who
 added it to their account, and anyone can close their private messages. The reason shows on the card and

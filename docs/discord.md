@@ -85,8 +85,8 @@ in the logs).
   other agent answers.
 - **In direct messages**: it always answers you, and people on a server it is on. Having added the bot
   to their account is not enough.
-- **Friends you added on the Team page** don't chat with it: they answer your questions with buttons, and
-  that's all ([details](team.md#friends-through-discord)).
+- **Friends you added on the Team page**, in private, only answer your questions; an AI set apart, with no
+  access to anything, talks with them ([details](team.md#friends-through-discord)).
 - It replies to the message, shows “typing…” while it thinks and splits
   long answers. The exchange also appears in its conversation in the app.
 

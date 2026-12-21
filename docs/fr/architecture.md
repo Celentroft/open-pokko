@@ -59,6 +59,7 @@ web/
 │       ├── discord-ui.ts  encarts, boutons, menus, formulaires
 │       ├── friends.ts     dates entre amis : qui on peut contacter, questions, réponses, refus
 │       ├── friend-messages.ts  le texte exact des messages aux amis, pour la carte et pour Discord
+│       ├── friend-talks.ts  discuter avec des amis : l'IA à part, ses limites, le compte rendu
 │       └── free-time.ts   moments libres d'après les agendas, à l'heure de l'instance
 └── Dockerfile
 ```

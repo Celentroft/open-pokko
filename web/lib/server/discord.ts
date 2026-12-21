@@ -6,6 +6,7 @@ import { startConversation } from "./conversation";
 import { discord, discordGateway, sharedMember } from "./discord-api";
 import { approvalMessage, createBag, describeInteraction, findModal, modalPayload } from "./discord-ui";
 import { db, getSetting, setSetting } from "./db";
+import { friendWrote } from "./friend-talks";
 import { claimCode, deafReply, friendClick, friendFor, onceADay } from "./friends";
 import { strangerMessage } from "./friend-messages";
 import { decrypt } from "./secret";
@@ -20,8 +21,8 @@ import { publicApproval } from "./tools";
 //    Plusieurs agents peuvent partager un salon : seul celui qui est mentionné répond (le premier cité s'ils sont plusieurs).
 // 3. les agents se consultent entre eux (outil ask_agent) ; sur Discord, l'échange est publié dans le salon.
 // 4. les actions à valider arrivent avec des boutons, réservés au propriétaire de l'application Discord.
-// 5. les amis du propriétaire (friends.ts) répondent à ses questions avec des boutons, et rien d'autre : ils ne
-//    parlent à aucun de ses Poks.
+// 5. en privé, les amis du propriétaire (friends.ts) ne font que répondre à ses questions : avec des boutons pour une date,
+//    ou en discutant avec une IA à part, qui n'a accès à rien (friend-talks.ts).
 
 const INTENTS = (1 << 0) | (1 << 9) | (1 << 12); // GUILDS, GUILD_MESSAGES, DIRECT_MESSAGES (le contenu des mentions est inclus sans intent privilégié)
 // MESSAGE_CONTENT (privilégié) : demandé s'il est activé dans le portail, pour lire les réponses sans ping.
@@ -375,7 +376,7 @@ export async function isOwner(bot, userId) {
 // En salon, tout le monde. En privé, le propriétaire et les personnes d'un serveur où se trouve le bot : l'avoir ajouté à
 // son compte, par une invitation d'ami, n'ouvre pas de conversation. Un ami du propriétaire, nulle part.
 async function maySpeak(bot, person, guildId) {
-  // Dans les salons du serveur, un ami parle au Pok comme tout le monde. En message privé, non : il ne fait que répondre aux créneaux.
+  // Dans les salons du serveur, un ami parle au Pok comme tout le monde. En message privé, non : il ne répond qu'aux questions du propriétaire (friend-talks.ts).
   if (guildId) return true;
   if (friendFor(bot.agentId, person)) return false;
   return (await isOwner(bot, person).catch(() => false)) || !!(await sharedMember(bot.token, person).catch(() => null));
@@ -388,6 +389,8 @@ async function admit(bot, message) {
   if (!message.guild_id) {
     const claimed = claimCode(bot, message.author, message.content, await isOwner(bot, person).catch(() => false));
     if (claimed) return void (await reply(claimed));
+    // Une réponse à une question de l'utilisateur : une IA à part la lit, jamais ce Pok.
+    if (friendWrote(bot, message)) return false;
   }
   if (await maySpeak(bot, person, message.guild_id)) return true;
   if (message.guild_id || !onceADay(bot, person)) return false;

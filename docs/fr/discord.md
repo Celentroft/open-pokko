@@ -85,8 +85,8 @@ dans les journaux).
   autre agent qui répond.
 - **En message privé** : il te répond toujours, ainsi qu'aux personnes d'un serveur où il se trouve. Avoir
   ajouté le bot à son compte ne suffit pas.
-- **Tes amis ajoutés page Équipe** ne discutent pas avec lui : ils répondent à tes questions avec des
-  boutons, et c'est tout ([détail](team.md#les-amis-par-discord)).
+- **Tes amis ajoutés page Équipe**, en privé, ne font que répondre à tes questions ; une IA à part, qui n'a accès
+  à rien, discute avec eux ([détail](team.md#les-amis-par-discord)).
 - Il répond au message, affiche « en train d'écrire… » pendant qu'il réfléchit et découpe les
   réponses longues. L'échange apparaît aussi dans sa conversation dans l'app.
 

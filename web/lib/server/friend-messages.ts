@@ -32,7 +32,7 @@ export function askText(ask: Ask, show: Show) {
   return {
     head: `${bold(say("{0} te propose : {1}", ask.owner, ask.what))} (${duration(ask.minutes)})\n${say("Quand peux-tu ? Coche tout ce qui te va dans le menu, puis « Envoyer ma réponse ».")}`,
     slots: ask.slots.map((s, i) => `${i + 1}. ${show(s.start, "full")}`).join("\n"),
-    tail: `${say("Réponse possible jusqu’au {0}. {1} verra seulement les moments cochés.", show(ask.until, "full"), ask.owner)}\n${show === onDiscord ? "-# " : ""}${say("Message de {0}, l’assistant automatique de {1}. Je ne lis pas ce qu’on m’écrit ici.", ask.pok, ask.owner)}`,
+    tail: `${say("Réponse possible jusqu’au {0}. {1} verra seulement les moments cochés.", show(ask.until, "full"), ask.owner)}\n${show === onDiscord ? "-# " : ""}${say("Message de {0}, l’assistant IA de {1}. Réponds avec les boutons.", ask.pok, ask.owner)}`,
   };
 }
 export const buttons = (lang: string) => ["Envoyer ma réponse", "Aucun ne me va", "Ne plus me contacter"].map((b) => inLang(lang, b));
@@ -75,6 +75,15 @@ export function askMessage(ask: Ask, key: string, draft: number[] = [], now = Da
   };
 }
 
+// Le premier message d'une conversation. L'ami sait dès le début qu'il parle à une IA, et à qui va ce qu'il écrit.
+export function talkText({ lang, owner, pok, message, hello }: { lang: string; owner: string; pok: string; message: string; hello: boolean }) {
+  return {
+    body: hello ? `${words(lang, "Salut ! C’est {0}, l’assistant IA de {1}.", pok, owner)}\n${message}` : message,
+    foot: words(lang, "Une IA lit tes réponses ici et les transmet à {0}.", owner),
+  };
+}
+export const stopLabel = (lang: string) => buttons(lang)[2];
+
 export const answeredMessage = (ask: Ask, answer: number[]) =>
   note(
     ask.lang,
@@ -85,7 +94,7 @@ export const answeredMessage = (ask: Ask, answer: number[]) =>
 export const closedMessage = (lang: string) => note(lang, inLang(lang, "Cette question n’est plus ouverte. Aucune réponse n’a été envoyée."));
 export const stoppedMessage = (lang: string) => note(lang, inLang(lang, "C’est noté : je ne t’écrirai plus. Si tu changes d’avis un jour, il faudra m’envoyer un nouveau code ici."), false);
 export const welcomeMessage = (lang: string, owner: string) =>
-  note(lang, words(lang, "C’est fait. {0} pourra te demander ici quand tu peux, et tu répondras avec des boutons. Je ne lis pas ce qu’on m’écrit, et tu peux tout arrêter quand tu veux.", owner));
-export const deafMessage = (lang: string, owner: string) => note(lang, words(lang, "Je ne lis pas ce que tu écris ici : je transmets seulement les questions de {0}. Pour y répondre, sers-toi de leurs boutons.", owner));
+  note(lang, words(lang, "C’est fait. {0} pourra te poser des questions ici par mon intermédiaire. Je suis une IA : je lis tes réponses et je les lui transmets. Écris « stop » pour tout arrêter.", owner));
+export const deafMessage = (lang: string, owner: string) => note(lang, words(lang, "Je n’ai pas de question de {0} en ce moment, donc je n’ai pas lu ton message. Pour une date proposée plus haut, sers-toi des boutons.", owner));
 export const strangerMessage = (lang: string) => note(lang, inLang(lang, "Je ne discute qu’avec les personnes de mon serveur. Si on t’a donné un code, envoie-le-moi ici, seul dans ton message."), false);
 export const wrongCodeMessage = (lang: string) => note(lang, inLang(lang, "Ce code ne marche pas, ou plus. Demandes-en un autre à la personne qui te l’a donné."), false);

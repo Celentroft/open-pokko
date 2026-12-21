@@ -7,6 +7,7 @@ import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { Journal } from "@/components/agents/deeds";
 import { Today } from "@/components/app/today";
 import { needsMe, Plans } from "@/components/team/plans";
+import { type Talk, Talks } from "@/components/team/talks";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tip";
@@ -43,7 +44,7 @@ export function pickPok(text, agents) {
 
 // L'accueil : « Confie le travail, reviens à une réponse. » Un champ avec le choix du Pok, puis les fils
 // rangés par état : ce qui t'attend, ce qui tourne, ce qui vient d'arriver.
-export function Place({ user, agents, agenda, activity, pendingFor, ready, messages = [], approvals = [], plans = [], onChange, onAsk, onOpen, onDecide, onNewAgent, onAgenda, onProviders }: { user: any; agents: any[]; agenda: any; activity: any; pendingFor: (id: string) => number; ready: boolean; messages?: any[]; approvals?: any[]; plans?: any[]; onChange: () => Promise<void>; onAsk: (agent: any, text: string) => void; onOpen: (id: string) => void; onDecide: (id: string, approve: boolean, args?: any) => Promise<void>; onNewAgent: () => void; onAgenda: () => void; onProviders: (() => void) | null }) {
+export function Place({ user, agents, agenda, activity, pendingFor, ready, messages = [], approvals = [], plans = [], talks = [], onChange, onAsk, onOpen, onDecide, onNewAgent, onAgenda, onProviders }: { user: any; agents: any[]; agenda: any; activity: any; pendingFor: (id: string) => number; ready: boolean; messages?: any[]; approvals?: any[]; plans?: any[]; talks?: Talk[]; onChange: () => Promise<void>; onAsk: (agent: any, text: string) => void; onOpen: (id: string) => void; onDecide: (id: string, approve: boolean, args?: any) => Promise<void>; onNewAgent: () => void; onAgenda: () => void; onProviders: (() => void) | null }) {
   const [text, setText] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -216,6 +217,7 @@ export function Place({ user, agents, agenda, activity, pendingFor, ready, messa
                 </p>
               )}
             </section>
+            <Talks talks={talks} className="mt-10" onChange={onChange} />
             <Plans plans={plans.filter((p) => !needsMe(p))} className="mt-10" onChange={onChange} />
             <Today agents={agents} agenda={agenda} onOpen={onOpen} onAgenda={onAgenda} onChange={onChange} />
           </>

@@ -67,7 +67,7 @@ export async function fakeDiscord({ port = 0 } = {}) {
     guilds: new Map(), // id → Set d'identifiants (bots compris)
     installed: new Set(), // « bot:personne » : l'app ajoutée au compte
     closed: new Set(), // ceux qui refusent les messages privés (ou ont bloqué le bot)
-    down: 0, // nombre d'appels à faire échouer
+    down: 0, // nombre d'effacements à faire échouer (pas les autres appels : un Pok qui se reconnecte consommerait la panne)
     late: false, // le message part, mais la réponse se perd
     channels: new Map(), // « bot:personne » → salon privé
     messages: new Map(), // id → message
@@ -105,7 +105,7 @@ export async function fakeDiscord({ port = 0 } = {}) {
       return reply(204);
     }
     if (!bot) return reply(401, { message: "401: Unauthorized", code: 0 });
-    if (d.down > 0) return d.down--, reply(503, { message: "Service Unavailable", code: 0 });
+    if (d.down > 0 && route.startsWith("DELETE ")) return d.down--, reply(503, { message: "Service Unavailable", code: 0 });
     if (route === "GET /users/@me") return reply(200, { id: bot.id, username: bot.name, bot: true });
     if (route === "GET /oauth2/applications/@me") return reply(200, { id: bot.app, owner: { id: bot.ownerId } });
     if (route === "GET /applications/@me") return reply(200, { id: bot.app, bot_public: bot.public !== false, integration_types_config: bot.types ?? { 0: {} } });

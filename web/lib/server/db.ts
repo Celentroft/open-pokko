@@ -326,6 +326,44 @@ function open() {
     );
     -- Ceux qui ne veulent plus jamais être contactés, par personne sur cette instance.
     CREATE TABLE IF NOT EXISTS friend_refusals (discord_id TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
+    -- Demander quelque chose à des amis (voir friend-talks.ts) : la demande, une conversation par personne, ses messages.
+    CREATE TABLE IF NOT EXISTS friend_talks (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      agent_id TEXT REFERENCES agents(id) ON DELETE SET NULL,
+      message TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT '',
+      expects INTEGER NOT NULL DEFAULT 1,
+      closed INTEGER NOT NULL DEFAULT 0,
+      told_at INTEGER NOT NULL DEFAULT 0,
+      expires_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS friend_threads (
+      key TEXT PRIMARY KEY,
+      talk_id TEXT NOT NULL REFERENCES friend_talks(id) ON DELETE CASCADE,
+      friend_id TEXT NOT NULL REFERENCES friends(id) ON DELETE CASCADE,
+      discord_id TEXT NOT NULL,
+      agent_id TEXT NOT NULL,
+      channel_id TEXT,
+      message_id TEXT,
+      status TEXT NOT NULL,
+      answer TEXT,
+      answered_at INTEGER,
+      turns INTEGER NOT NULL DEFAULT 0,
+      tries INTEGER NOT NULL DEFAULT 0,
+      problem TEXT
+    );
+    CREATE INDEX IF NOT EXISTS friend_threads_talk ON friend_threads(talk_id);
+    CREATE INDEX IF NOT EXISTS friend_threads_person ON friend_threads(discord_id);
+    CREATE TABLE IF NOT EXISTS friend_lines (
+      id INTEGER PRIMARY KEY,
+      thread_key TEXT NOT NULL REFERENCES friend_threads(key) ON DELETE CASCADE,
+      who TEXT NOT NULL,
+      text TEXT NOT NULL,
+      at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS friend_lines_thread ON friend_lines(thread_key);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS providers (
       id TEXT PRIMARY KEY,

@@ -10,6 +10,7 @@ import { runInitiative } from "./initiative";
 import { dailyBackup } from "./backup";
 import { copyDue, copyNow } from "./backup-copy";
 import { sendReminders } from "./pok-tools";
+import { sweepTalks } from "./friend-talks";
 import { sweepPlans } from "./friends";
 import { say } from "./lang";
 
@@ -235,6 +236,7 @@ export async function runRoutines(now = new Date()) {
   dailyBackup();
   pruneDeeds(now.getTime());
   if (copyDue()) void copyNow();
+  void sweepTalks(now.getTime()).catch((e) => console.warn("[pokko] amis :", e.message));
   void sweepPlans(now.getTime()).catch((e) => console.warn("[pokko] amis :", e.message));
   // Une mission peut durer plusieurs minutes : le reste n'attend pas.
   void runMissions(now.getTime()).catch((e) => console.warn("[pokko] missions :", e.message));

@@ -4,7 +4,7 @@ import { COMPUTER_TOOLS, computersOf, DESKTOP_TOOLS, supports, WEB_TOOLS } from 
 import { CONNECTOR_TOOLS } from "./connector-tools";
 import { SCREEN_TOOLS, WEB_PLUS_TOOLS } from "./desk-tools";
 import { MAIL_TOOLS } from "./mailbox";
-import { friendTools } from "./friends";
+import { allFriendTools } from "./friend-talks";
 import { connectorTools } from "./mcp";
 import { recipeTools } from "./recipes";
 import { SIGNIN_TOOLS } from "./signin";
@@ -25,7 +25,7 @@ export function extraTools(userId: number, row: any): Record<string, any> {
   const able = (tools: Record<string, any>) => Object.fromEntries(Object.entries(tools).filter(([, t]) => !t.feature || computers.some((c) => supports(c, t.feature))));
   return {
     ...connectorTools(userId, row.id),
-    ...friendTools(userId),
+    ...allFriendTools(userId),
     // Un seul navigateur à la fois : celui de l'ordinateur (avec ses sessions) passe avant celui du serveur.
     ...(config.browser && !browsing ? BROWSER_TOOLS : {}),
     ...(computers.length ? COMPUTER_TOOLS : {}),

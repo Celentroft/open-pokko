@@ -1,5 +1,6 @@
 import { authed, fail } from "@/lib/server/api";
 import { isOwner } from "@/lib/server/discord";
+import { dropTalk } from "@/lib/server/friend-talks";
 import { addFriend, cancelInvite, cancelPlan, choosePlan, inviteFriend, removeFriend, searchPeople } from "@/lib/server/friends";
 
 const ACTIONS = {
@@ -12,6 +13,8 @@ const ACTIONS = {
   // Les dates : choisir le moment, annuler.
   choose: (userId, body) => choosePlan(userId, body.id, body.slot),
   drop: (userId, body) => cancelPlan(userId, body.id),
+  // Les conversations : arrêter, ou ranger.
+  endTalk: (userId, body) => dropTalk(userId, body.id),
 };
 
 export const POST = authed(async ({ user, body }) => {

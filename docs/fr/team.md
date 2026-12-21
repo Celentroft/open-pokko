@@ -26,7 +26,8 @@ Ses questions utilisent le fournisseur IA de l'instance.
 
 ## Les amis, par Discord
 
-Pour trouver une date avec quelqu'un qui n'a pas d'Open-Pokko : « trouve une soirée ciné avec Léa ».
+« Demande à mes potes si resto ce soir » : ton Pok leur écrit en privé, discute avec chacun et te rapporte
+les réponses. Ils n'ont pas besoin d'Open-Pokko.
 Il faut un Pok [relié à Discord](discord.md).
 
 **Ajouter un ami** (page **Équipe**) :
@@ -37,25 +38,40 @@ Il faut un Pok [relié à Discord](discord.md).
   Ton bot doit être public (portail Discord → Bot → **Public Bot**). Open-Pokko active pour toi
   l'installation sur un compte (**User Install**).
 
-Ensuite :
+### Leur demander quelque chose
 
-1. Ton Pok lit ton agenda, si tu en as branché un, et te montre le message exact. Rien ne part avant
-   que tu cliques sur **Envoyer**.
+1. Dis à un Pok : « demande à Léa et Max si resto ce soir, vers 20 h ». Une carte montre à qui part le message,
+   son texte exact, et ce que ton Pok pourra ajouter si on le lui demande. Rien ne part avant **Envoyer**.
+2. Chacun répond avec ses mots. Ton Pok peut demander une précision qui manque, puis il remercie.
+3. Il te fait son compte rendu dans votre conversation : quand tout le monde a répondu, ou dix minutes après une
+   réponse si quelqu'un tarde. Sur l'accueil, tu peux lire chaque conversation et l'arrêter.
+4. « Ok, dis-leur que c'est à 20 h 30 » envoie la suite, avec une nouvelle carte.
+
+**Ce qu'écrit un ami n'atteint pas tes données.** Une IA à part lit ses messages. Elle n'a aucun outil et ne connaît
+que ce que montrait la carte : ni ta mémoire, ni ton agenda, ni qui d'autre a reçu la question. Ton Pok, lui, ne
+reçoit que son résumé, sans lien. Un ami peut quand même mentir, ou lui faire dire une bêtise en privé.
+
+Une conversation reste ouverte 24 heures, et ton Pok y répond douze fois au plus. Elle est effacée 7 jours après.
+
+### Trouver une date
+
+Pour une date sur plusieurs jours : « trouve une soirée ciné avec Léa ».
+
+1. Ton Pok lit ton agenda, si tu en as branché un, et propose des moments dans un seul message, après ton accord.
 2. Ton ami coche ce qui lui va dans un menu, puis envoie. Les heures s'affichent à la sienne.
 3. Tu choisis la date sur l'accueil. Ton ami reçoit la confirmation, que tu as vue avant.
 
-| Ton ami peut | Ton ami ne peut pas |
-|---|---|
-| Cocher des moments proposés, ou dire qu'aucun ne va | Parler à tes Poks, même sur ton serveur |
-| Demander à ne plus jamais être contacté | Voir ton agenda, pourquoi un soir est pris, ou qui d'autre est invité |
+Aucune IA ne lit ces clics. La question se ferme au bout de 7 jours. Un événement sur la journée entière ne bloque
+pas le soir : ces jours-là sont proposés en dernier, et la carte te le dit.
 
-- Aucun modèle d'IA ne lit ce qu'un ami écrit ou choisit.
-- Une question à la fois par personne, trois par semaine au plus. Elle se ferme au bout de 7 jours.
-- **Ne plus me contacter** vaut pour toute l'instance, même si tu retires cette personne et la remets.
-  Elle seule peut revenir dessus, en envoyant un nouveau code.
+### Les limites
+
+- Dix messages par semaine et par personne, sans compter les réponses à ce qu'elle écrit.
+- **Ne plus me contacter**, ou écrire « stop », vaut pour toute l'instance, même si tu retires cette personne et la
+  remets. Elle seule peut revenir dessus, en envoyant un nouveau code.
 - Tant que personne n'a répondu, **Défaire** dans le journal efface le message de Discord.
-- Un événement sur la journée entière ne bloque pas le soir : ces jours-là sont proposés en dernier, et
-  la carte te le dit.
+- En privé, un ami ne parle à tes Poks que pour tes questions. Dans les salons de ton serveur, il leur parle comme
+  tout le monde.
 
 **Message non remis ?** Discord ne laisse un bot écrire qu'à quelqu'un qui partage un serveur avec lui,
 ou qui l'a ajouté à son compte, et chacun peut fermer ses messages privés. La raison s'affiche sur la

@@ -41,7 +41,7 @@ export function Friends({ state, onBots, onChange }: { state: any; onBots: () =>
     <section className="mt-10">
       <SectionTitle>{t("Amis sur Discord")}</SectionTitle>
       <p className="mb-3 text-ui text-muted-foreground">
-        {t("Dis à un Pok « trouve une soirée ciné avec Léa ». Ton ami reçoit un message privé, coche ce qui lui va, et tu choisis la date. Pas besoin d’Open-Pokko de son côté : il ne voit pas ton agenda, et rien ne part sans ton accord.")}
+        {t("Dis à un Pok « demande à mes potes si resto ce soir » : il leur écrit en privé, discute avec eux et te rapporte les réponses. Ou « trouve une soirée ciné avec Léa », pour une date. Ils n’ont pas besoin d’Open-Pokko, et rien ne part sans ton accord.")}
       </p>
       {state.bots.length ? (
         <Button variant={state.list.length ? undefined : "primary"} onClick={() => setAdding(true)}><UserPlus size={16} /> {t("Ajouter un ami")}</Button>
@@ -119,7 +119,7 @@ function AddFriend({ bots, onClose, onChange }: { bots: any[]; onClose: () => vo
     act(person.id, async () => {
       const added = await friends("add", { agentId: person.agentId, discordId: person.id, name });
       await onChange();
-      toast(t("{0} est dans tes amis", added.name), { detail: t("Demande à un Pok : « trouve une date avec {0} ».", added.name) });
+      toast(t("{0} est dans tes amis", added.name), { detail: t("Demande à un Pok : « demande à {0} si resto ce soir ».", added.name) });
       onClose();
     });
   const create = () =>
@@ -127,7 +127,7 @@ function AddFriend({ bots, onClose, onChange }: { bots: any[]; onClose: () => vo
       setInvite(await friends("invite", { agentId: bot, name }));
       await onChange();
     });
-  const message = invite && `${t("Salut ! Pour que je puisse te proposer des dates sur Discord :")}\n1. ${t("Ouvre ce lien et choisis « Ajouter à mes applications » :")}\n${invite.link}\n2. ${t("Envoie ce code en message privé à {0} :", invite.pok)}\n${invite.code}`;
+  const message = invite && `${t("Salut ! Pour que mon Pok puisse t’écrire sur Discord :")}\n1. ${t("Ouvre ce lien et choisis « Ajouter à mes applications » :")}\n${invite.link}\n2. ${t("Envoie ce code en message privé à {0} :", invite.pok)}\n${invite.code}`;
 
   return (
     <Modal label={t("Ajouter un ami")} onClose={onClose} className="max-w-[520px]">
@@ -185,7 +185,7 @@ function AddFriend({ bots, onClose, onChange }: { bots: any[]; onClose: () => vo
               </div>
             )}
             {error && <p role="alert" className="text-caption text-destructive">{error}</p>}
-            <p className="border-t border-border pt-4 text-caption text-ink-3">{t("Une personne ajoutée ici ne peut que répondre à tes questions : tes Poks ne discutent plus avec elle sur Discord, même sur ton serveur.")}</p>
+            <p className="border-t border-border pt-4 text-caption text-ink-3">{t("En privé, tes Poks ne parlent à cette personne que pour tes questions. Dans les salons de ton serveur, rien ne change.")}</p>
           </>
         )}
       </div>
