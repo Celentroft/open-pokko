@@ -4,7 +4,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { type Connector, CATALOG } from "@/lib/connectors";
 import { db } from "./db";
-import { callGoogle, fillDefaults, GOOGLE, googleToken } from "./google";
+import { askAccount, callGoogle, fillDefaults, GOOGLE, googleToken } from "./google";
 import { LoginNeeded, REFUSED, type OAuthState, oauthProvider, tidyOAuthError } from "./mcp-oauth";
 import { callApi, compile, fetchSpec } from "./openapi";
 import { decrypt, encrypt } from "./secret";
@@ -236,12 +236,20 @@ export const toolId = (row: any, name: string) => `${clean(row.name).slice(0, 14
 // La carte à valider d'une commande se lit sans connaître les noms des paramètres.
 const SERVER_LABELS: Record<string, string> = { server: "Serveur", command: "Commande", seconds: "Durée maximale (s)" };
 
+const SEEN = "L'utilisateur voit déjà ces événements sur une frise (trous et conflits compris) : ne recopie JAMAIS la liste. Réponds en une phrase au plus, seulement si on t'a demandé autre chose que de les voir.";
+
 // Les outils des connecteurs d'un Pok, sous la même forme que les outils intégrés (voir tools.ts).
 export function connectorTools(userId: number, agentId: string): Record<string, any> {
   const tools: Record<string, any> = {};
-  for (const row of rowsOf(userId)) {
-    const agents = row.agents ? JSON.parse(row.agents) : null; // null : tous les Poks
-    if (agents && !agents.includes(agentId)) continue;
+  // null : tous les Poks.
+  const mine = rowsOf(userId).filter((row) => !row.agents || JSON.parse(row.agents).includes(agentId));
+  for (const row of mine) {
+    // Plusieurs comptes Google pour ce service : un seul jeu d'outils, avec le compte en paramètre.
+    const same = Object.hasOwn(GOOGLE, row.catalog ?? "") ? mine.filter((r) => r.catalog === row.catalog) : [];
+    if (same.length > 1) {
+      if (same[0] === row) Object.assign(tools, accountTools(same));
+      continue;
+    }
     const modes = JSON.parse(row.modes);
     for (const t of JSON.parse(row.tools)) {
       const mode = modes[t.name] ?? "ask";
@@ -258,7 +266,7 @@ export function connectorTools(userId: number, agentId: string): Record<string, 
           const excerpt = text.replace(/\s+/g, " ");
           const view = context?.via === "web" ? agendaView(t.name, text) : null;
           return {
-            data: { result: text, ...(view ? { note: "L'utilisateur voit déjà ces événements sur une frise (trous et conflits compris) : ne recopie JAMAIS la liste. Réponds en une phrase au plus, seulement si on t'a demandé autre chose que de les voir." } : {}) },
+            data: { result: text, ...(view ? { note: SEEN } : {}) },
             ...(view ? { view, last: true } : {}),
             lines: [excerpt.length > 220 ? `${excerpt.slice(0, 220)}…` : excerpt],
           };
@@ -277,6 +285,106 @@ export function connectorTools(userId: number, agentId: string): Record<string, 
     }
   }
   return tools;
+}
+
+const accountOf = (row: any): string => JSON.parse(decrypt(row.config)).email ?? "";
+// Le compte tel qu'on le montre. Un compte branché avant qu'on retienne l'adresse n'en a pas toujours.
+const accountName = (row: any) => accountOf(row) || `compte ${row.id.slice(0, 4)}`;
+
+// Les outils d'un service Google branché sur plusieurs comptes. Lire sans dire lequel lit tout ; écrire demande le compte.
+function accountTools(rows: any[]) {
+  const tools: Record<string, any> = {};
+  const list = rows.map((row) => ({ row, name: accountName(row), modes: JSON.parse(row.modes), tools: JSON.parse(row.tools) as any[] }));
+  for (const t of new Map(list.flatMap((a) => a.tools.map((x) => [x.name, x] as const))).values()) {
+    const able = list.filter((a) => a.tools.some((x) => x.name === t.name) && (a.modes[t.name] ?? "ask") !== "off");
+    if (!able.length) continue;
+    const names = able.map((a) => a.name);
+    const service = rows[0].name;
+    // Le réglage le plus prudent l'emporte.
+    const ask = able.some((a) => (a.modes[t.name] ?? "ask") === "ask");
+    const chosen = (args: any) => {
+      const { google_account: said, ...rest } = args ?? {};
+      const wanted = String(said ?? "").trim().toLowerCase();
+      const exact = able.filter((a) => a.name === wanted);
+      const found = exact.length || !wanted ? exact : able.filter((a) => a.name.includes(wanted));
+      if (wanted && found.length !== 1) throw new Error(`Compte Google inconnu : « ${wanted.slice(0, 60)} ». Choisis parmi : ${names.join(", ")}.`);
+      if (!wanted && !t.readOnly && able.length > 1) throw new Error(`Dis avec quel compte (google_account) : ${names.join(", ")}. Demande à l'utilisateur si tu ne sais pas.`);
+      return { accounts: wanted ? found : able, rest };
+    };
+    const read = async (args: any) => {
+      const { accounts, rest } = chosen(args);
+      if (accounts.length === 1) return call(accounts[0].row, t.name, rest);
+      const room = Math.floor(MAX_RESULT / accounts.length) - 100;
+      const answers = await Promise.all(accounts.map((a) => call(a.row, t.name, rest).then((text) => ({ name: a.name, text, ok: true }), (error) => ({ name: a.name, text: String(error.message).slice(0, 300), ok: false }))));
+      if (!answers.some((a) => a.ok)) throw new Error(answers.map((a) => `${a.name} : ${a.text}`).join("\n"));
+      return mergeAnswers(answers, room);
+    };
+    tools[toolId(rows[0], t.name)] = {
+      label: `${service} · ${t.title}`,
+      icon: ask ? "run" : "read",
+      approval: ask,
+      description: `[${service}] ${t.description}\n(${able.length} comptes : ${names.join(", ")}. ${t.readOnly ? "Sans google_account : tous les comptes d'un coup. Pour ouvrir un résultat par son id, donne le compte d'où il vient." : "google_account obligatoire."})`,
+      parameters: {
+        ...t.schema,
+        properties: { ...t.schema?.properties, google_account: { type: "string", enum: names, description: "Le compte Google à utiliser" } },
+        ...(t.readOnly ? {} : { required: [...(t.schema?.required ?? []), "google_account"] }),
+      },
+      chip: (args: any) => String(args?.google_account || Object.values(args ?? {}).find((v) => typeof v === "string") || "").slice(0, 60),
+      async run(args: any, context: any) {
+        const text = await read(args);
+        const excerpt = text.replace(/\s+/g, " ");
+        const view = context?.via === "web" ? agendaView(t.name, text) : null;
+        return {
+          data: { result: text, ...(view ? { note: SEEN } : {}) },
+          ...(view ? { view, last: true } : {}),
+          lines: [excerpt.length > 220 ? `${excerpt.slice(0, 220)}…` : excerpt],
+        };
+      },
+      prepare(args: any) {
+        const { accounts, rest } = chosen(args);
+        // L'adresse exacte est figée dans la carte : c'est ce compte-là qui servira, pas un autre.
+        const account = accounts.length === 1 ? accounts[0].name : "";
+        return {
+          args: { ...rest, ...(account ? { google_account: account } : {}) },
+          title: `${service} : ${t.title}`,
+          action: "Autoriser",
+          details: [["Compte", account || names.join(", ")], ...Object.entries(rest).slice(0, 8).map(([k, v]) => [k, (typeof v === "string" ? v : JSON.stringify(v)).slice(0, 600)])],
+        };
+      },
+      execute: async (args: any) => {
+        const result = await read(args);
+        return { text: result.slice(0, 1500), data: { result } };
+      },
+    };
+  }
+  return tools;
+}
+
+// Des listes : une seule, chaque élément avec son compte. Sinon, un paragraphe par compte.
+export function mergeAnswers(answers: { name: string; text: string; ok: boolean }[], room: number) {
+  const lists = answers.map((a) => {
+    try {
+      const list = a.ok ? JSON.parse(a.text) : null;
+      return Array.isArray(list) ? list : null;
+    } catch {
+      return null;
+    }
+  });
+  if (lists.every(Boolean)) {
+    // Coupé à un élément entier, et à parts égales : un compte bavard ne cache pas les autres.
+    const parts = lists.map((list, i) => {
+      const kept: any[] = [];
+      let size = 0;
+      for (const item of list!) {
+        const one = item && typeof item === "object" ? { google_account: answers[i].name, ...item } : { google_account: answers[i].name, value: item };
+        if ((size += JSON.stringify(one).length + 1) > room) break;
+        kept.push(one);
+      }
+      return kept;
+    });
+    return JSON.stringify(parts.flat());
+  }
+  return answers.map((a) => `── ${a.name}${a.ok ? "" : " (échec)"} ──\n${a.text.slice(0, room)}`).join("\n\n");
 }
 
 // D'où vient un connecteur : l'adresse sans ses paramètres (ils peuvent contenir une clé), ou le seul nom du programme.
@@ -302,6 +410,8 @@ function publicConnector(row: any) {
     catalog: row.catalog,
     name: row.name,
     source: sourceOf(config),
+    // Pour distinguer plusieurs comptes Google.
+    ...(config.transport === "oauth" && config.email ? { account: config.email as string } : {}),
     // Droits Google élargis depuis, ou client trop ancien pour le serveur MCP de Google : il faut rebrancher.
     outdated: config.transport === "oauth" && (config.scope !== GOOGLE[config.service]?.scope || (config.via === "api" && !config.agent && !!config.mcpError)),
     // Connexion refusée ou périmée : il faut se reconnecter.
@@ -326,8 +436,52 @@ export const addressOf = (row: any): { url: string; headers: Record<string, stri
   return { url, headers };
 };
 
-// Google Agenda, pour l'afficher à son propriétaire (quels que soient les Poks autorisés).
-export const googleCalendar = (userId: number) => rowsOf(userId).find((r) => r.catalog === "google-calendar");
+// Les Google Agenda, pour les afficher à leur propriétaire (quels que soient les Poks autorisés).
+export const googleCalendars = (userId: number) => rowsOf(userId).filter((r) => r.catalog === "google-calendar");
+
+const googleRows = (userId: number) => rowsOf(userId).filter((r) => Object.hasOwn(GOOGLE, r.catalog ?? ""));
+export const googleAccounts = (userId: number) => googleRows(userId).map((row) => ({ service: row.catalog as string, email: accountOf(row) }));
+
+// Les connexions d'avant n'ont pas retenu leur adresse : on la demande à Google, une fois par compte.
+export async function learnGoogleAccounts(userId: number) {
+  const groups = Map.groupBy(googleRows(userId).filter((row) => !accountOf(row)), (row) => JSON.parse(decrypt(row.config)).refreshToken);
+  for (const rows of groups.values()) {
+    for (const row of rows) {
+      const email = await askAccount(row).catch(() => "");
+      if (!email) continue;
+      for (const r of rows) patchConfig(r.id, { email });
+      break;
+    }
+  }
+}
+
+// Branche ces services sur le compte qui vient d'autoriser. Rend le nom de ceux qui le sont.
+export function attachGoogle(userId: number, ids: string[], token: any, account: { email: string; project: string; clientId: string; clientSecret: string }) {
+  if (!token.refresh_token) throw new Error("Google n’a pas donné d’accès durable. Recommence.");
+  // Google laisse décocher des droits : un service sans aucun de ses droits n'est pas branché, un service
+  // à qui il en manque l'est, mais reste « à mettre à jour ».
+  const granted = new Set(String(token.scope ?? "").split(" ").filter(Boolean));
+  const done: string[] = [];
+  for (const id of ids) {
+    const service = GOOGLE[id];
+    const asked = service.scope.split(" ");
+    const got = asked.filter((s) => granted.has(s));
+    if (granted.size && !got.length) continue;
+    addOAuthConnector(userId, id, service, {
+      transport: "oauth",
+      service: id,
+      scope: !granted.size || got.length === asked.length ? service.scope : got.join(" "),
+      agent: true,
+      ...account,
+      refreshToken: token.refresh_token,
+      accessToken: token.access_token,
+      expires: Date.now() + token.expires_in * 1000,
+    });
+    done.push(service.name);
+  }
+  if (!done.length) throw new Error("Tu n’as donné aucun droit à Google. Recommence et laisse les cases cochées.");
+  return done;
+}
 
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
 const fillAll = (object: Record<string, string> = {}, values: Record<string, string>) =>
@@ -548,9 +702,10 @@ export async function addApi(userId: number, { name, spec, base, headers }: { na
 export function addOAuthConnector(userId: number, catalog: string, service: { name: string; tools: any[] }, config: any) {
   const tools = service.tools.map(({ run, ...t }) => t);
   // Rebranché (mise à niveau) : on garde le connecteur, ses Poks et les modes de ses outils.
-  const old: any = db().prepare("SELECT * FROM connectors WHERE user_id = ? AND catalog = ?").get(userId, catalog);
+  // Le même compte seulement : un autre s'ajoute à côté. Une connexion dont Google ne veut plus dire l'adresse est remplacée.
+  const all = rowsOf(userId).filter((r) => r.catalog === catalog);
+  const old: any = all.find((r) => accountOf(r) === (config.email ?? "")) ?? all.find((r) => !accountOf(r));
   if (old) {
-    db().prepare("DELETE FROM connectors WHERE user_id = ? AND catalog = ? AND id != ?").run(userId, catalog, old.id);
     googleClients().get(old.id)?.client.then((c) => c.close()).catch(() => {});
     googleClients().delete(old.id);
     replaceTools(old, config, tools);

@@ -107,6 +107,23 @@ export function wantedService(text: string) {
   return null;
 }
 
+// « Branche jo@gmail.com et pro@gmail.com à Gmail », « ajoute ces comptes en test users » : les adresses Google à
+// brancher. Une seule ne suffit pas à le savoir, sauf si on parle d'un compte de plus.
+export function wantedGoogleAccounts(text: string): string[] {
+  const said = String(text ?? "");
+  const emails = [...new Set((said.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? []).map((e) => e.toLowerCase()))];
+  const rest = said.replace(/\S+@\S+/g, " ").toLowerCase();
+  if (!emails.length || emails.length > 10) return [];
+  const word = (list: string) => new RegExp(`(?<![\\p{L}])(?:${list})(?![\\p{L}])`, "u").test(rest);
+  const google = word("google|g ?mail|agendas?|drive") || emails.every((e) => /@(gmail|googlemail)\.com$/.test(e));
+  const plug = word("connecte[rz]?|connect|branche[rz]?|relie[rz]?|configure[rz]?|link|set up|suis|suivre|track(?:e[rz]?)?|surveille[rz]?");
+  const add = word("ajoute[rz]?|add");
+  if (word("test ?users?|utilisateurs? (?:de )?tests?|testeurs?")) return google || plug || add ? emails : [];
+  const more = emails.length > 1 || word("aussi|autre|deuxième|second|another|also|too");
+  // « Ajoute jo@gmail.com à la réunion » : des invités, pas des comptes.
+  return google && more && (plug || (add && word("comptes?|accounts?"))) ? emails : [];
+}
+
 // Ouvre le service, attend ce qu'il faut, et renvoie la clé. Elle ne passe jamais par le modèle.
 export async function fetchKey(userId: number, config: any, service: Service, progress?: (view: any) => void) {
   const computer = pick(userId, config, undefined, "web");

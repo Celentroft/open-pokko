@@ -5,9 +5,9 @@ import { FORBIDDEN, nextGesture } from "./autopilot";
 import { googleSignIn, needsGoogleSignIn, pick } from "./computer";
 import { getSetting, setSetting } from "./db";
 import { send } from "./devices";
-import { AUTH_URL, exchange, GOOGLE, GOOGLE_SUITE } from "./google";
+import { APP_SCOPES, AUTH_URL, emailOf, exchange, GOOGLE, GOOGLE_SUITE } from "./google";
 import { say } from "./lang";
-import { addOAuthConnector, listConnectors } from "./mcp";
+import { attachGoogle, googleAccounts, learnGoogleAccounts, listConnectors } from "./mcp";
 import { dataDir, decrypt, encrypt } from "./secret";
 import { ELEMENT } from "./web-memory";
 
@@ -19,16 +19,20 @@ import { ELEMENT } from "./web-memory";
 
 const CONSOLE = "https://console.cloud.google.com";
 // Personne n'écoute là : on lit le code directement dans la barre d'adresse du navigateur.
-const REDIRECT = "http://127.0.0.1:53682/pokko";
+export const LOOPBACK = "http://127.0.0.1:53682/pokko";
 const TOTAL_MS = 13 * 60_000;
+// Entre deux lectures d’une page. Les tests l’accélèrent, et la patience de chaque étape avec.
+const lookMs = () => Number(process.env.POKKO_SETUP_PAUSE_MS ?? 2000);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // agent : client créé avec la case « Use this client for an AI-powered agent », que les serveurs MCP de
 // Google demandent (elle ne se coche plus après coup : les anciens clients sont remplacés).
-type App = { clientId: string; clientSecret: string; project: string; agent?: boolean };
+// open : publiée, donc ouverte à tout compte Google. testers : sinon, les seules adresses qui peuvent entrer.
+// web : un second client, dont Google renvoie les gens vers Open-Pokko (les liens de google-accounts.ts).
+export type GoogleApp = { clientId: string; clientSecret: string; project: string; agent?: boolean; open?: boolean; testers?: string[]; web?: { clientId: string; clientSecret: string; redirect: string } };
 // Un geste connu : cliquer ou remplir l'élément d'une sorte donnée, désigné par son nom.
 // when : le geste n'est fait que si la page le demande (sinon il est sauté).
-type Move = { kind: string; name: RegExp; type?: "app" | "email"; text?: string; enter?: boolean; when?: (page: any) => boolean };
+type Move = { kind: string; name: RegExp; type?: "app" | "email"; text?: string; enter?: boolean; last?: boolean; when?: (page: any) => boolean };
 type Step = {
   id: string;
   url: (project: string) => string;
@@ -112,13 +116,22 @@ const PUBLISH: Step = {
   patience: 45_000,
 };
 // Plan B quand Google ne veut pas publier : l'utilisateur devient testeur de sa propre appli.
-const TESTER: Step = {
+const tester = (emails: string[]): Step => ({
   id: "tester",
   url: (project) => `${CONSOLE}/auth/audience?hl=en&project=${project}`,
-  goal: "Ajouter l'adresse e-mail de l'utilisateur dans « Test users » (bouton « Add users », saisir l'adresse, « Save »).",
-  moves: [click("bouton", /^add users$/i), { ...write(/text field for emails|email/i, "email"), enter: true }, click("bouton", /^save$/i)],
-  done: (page, email) => page.address.includes("/auth/audience") && !!email && page.text.includes(email) && !has(page, "Save"),
-};
+  goal: `Ajouter ${emails.length ? emails.join(", ") : "l'adresse e-mail de l'utilisateur"} dans « Test users » (bouton « Add users », saisir chaque adresse, « Save »).`,
+  moves: [
+    click("bouton", /^add users$/i),
+    ...(emails.length ? emails.map((e) => ({ ...fill(/text field for emails|email/i, e), enter: true })) : [{ ...write(/text field for emails|email/i, "email"), enter: true }]),
+    click("bouton", /^save$/i),
+  ],
+  // Seulement une fois enregistré : dans le panneau ouvert, les adresses sont déjà à l'écran.
+  done: (page, email) => {
+    const wanted = emails.length ? emails : email ? [email] : [];
+    return page.address.includes("/auth/audience") && wanted.length > 0 && wanted.every((e) => page.text.toLowerCase().includes(e.toLowerCase())) && !has(page, "Save");
+  },
+  patience: 90_000 + emails.length * 15_000,
+});
 const CLIENT: Step = {
   id: "client",
   url: (project) => `${CONSOLE}/auth/clients/create?hl=en&project=${project}`,
@@ -126,6 +139,25 @@ const CLIENT: Step = {
   moves: [click("liste", /application type/i), click("choix", /^desktop app$/i), write(/^name/i), click("case", /ai-powered agent/i), click("bouton", /^create$/i)],
   done: () => false,
 };
+
+// Le client des liens : Google renvoie la personne sur Open-Pokko, d'où qu'elle ouvre son lien. Sans lui, elle
+// recopie une adresse : l'étape a une patience.
+const webClient = (redirect: string): Step => ({
+  id: "web-client",
+  url: (project) => `${CONSOLE}/auth/clients/create?hl=en&project=${project}`,
+  goal: `Créer un client OAuth de type « Web application » nommé « Open-Pokko liens ». Dans « Authorized redirect URIs » (pas « JavaScript origins »), « Add URI », écrire ${redirect}, puis « Create ». Laisser affichés son Client ID et son Client secret.`,
+  moves: [
+    click("liste", /application type/i),
+    click("choix", /^web application$/i),
+    fill(/^name/i, "Open-Pokko liens"),
+    // Deux boutons « Add URI » : les origines d'abord, les adresses de retour ensuite.
+    { ...click("bouton", /add uri/i), last: true },
+    { ...fill(/^uris?\b/i, redirect), last: true },
+    click("bouton", /^create$/i),
+  ],
+  done: () => false,
+  patience: 2 * 60_000,
+});
 
 // Google Chat n'accepte d'écrire qu'au nom d'une « Chat app » configurée dans le projet. Sans elle, la
 // lecture marche quand même : l'étape a une patience.
@@ -160,10 +192,12 @@ const BILLING: Step = {
 const CLIENT_ID = /\b\d+-[a-z0-9]+\.apps\.googleusercontent\.com\b/;
 const CLIENT_SECRET = /\bGOCSPX-[\w-]{20,}/;
 
-const saved = (userId: number): App | null => {
+export const googleApp = (userId: number): GoogleApp | null => {
   const value = getSetting(`google_app_${userId}`, null);
   return value ? JSON.parse(decrypt(value)) : null;
 };
+
+const saveApp = (userId: number, app: GoogleApp) => setSetting(`google_app_${userId}`, encrypt(JSON.stringify(app)));
 
 // Les services à brancher : un seul, ou « google » pour toute la suite (plus ceux déjà branchés, mis à niveau).
 export function googleServices(userId: number, wanted: string) {
@@ -172,9 +206,17 @@ export function googleServices(userId: number, wanted: string) {
   return [...new Set([...GOOGLE_SUITE, ...connected])];
 }
 
-export async function connectGoogle(userId: number, config: any, wanted: string, address = "", progress?: (view: any) => void, password = "") {
-  const ids = googleServices(userId, wanted);
+// `links` : préparer seulement l'application pour ces adresses. L'autorisation se fera par un lien, ailleurs (google-accounts.ts).
+export async function connectGoogle(userId: number, config: any, wanted: string | string[], address = "", progress?: (view: any) => void, password = "", links?: { emails: string[]; redirect: string }) {
+  let app = googleApp(userId);
+  // Pour des liens, une API déjà utilisée par un autre compte est déjà activée.
+  const used = new Set(links && app ? googleAccounts(userId).map((a) => a.service) : []);
+  const ids = (Array.isArray(wanted) ? wanted : googleServices(userId, wanted)).filter((id) => !used.has(id));
   const services = ids.map((id) => GOOGLE[id]);
+  const enter = !links || !app || (!app.open && links.emails.some((e) => !app!.testers?.includes(e)));
+  const web = !!links?.redirect && app?.web?.redirect !== links.redirect;
+  // Tout est prêt depuis la dernière fois : aucun navigateur à ouvrir.
+  if (links && app && !ids.length && !enter && !web) return "";
   const computer = pick(userId, config, undefined, "web");
   // Une minute et demie de plus par service à activer.
   const end = Date.now() + TOTAL_MS + ids.length * 90_000;
@@ -210,7 +252,6 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
   // Une fenêtre de connexion restée ouverte d'un essai précédent bloquerait le navigateur des Poks.
   if (computer.burrow) await job("web_signin_wait", { close: true }, 30_000).catch(() => {});
 
-  let app = saved(userId);
   // Le projet d'un essai précédent qui s'est arrêté en route : on reprend dedans au lieu d'en recréer un.
   const started = getSetting(`google_project_${userId}`, "");
   let project = app?.project ?? started;
@@ -246,19 +287,20 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
     let asked = 0;
     let dumped = "";
     while (Date.now() < end) {
-      if (step.patience && Date.now() - started > step.patience) {
+      if (step.patience && Date.now() - started > (step.patience * lookMs()) / 2000) {
         note("  pas réussi, on passe au plan B");
         return false;
       }
-      await sleep(2000);
+      await sleep(lookMs());
       const page = await read();
       if (!page) continue;
       page.address ||= page.url;
       project = page.address.match(/[?&]project=([a-z0-9-]+)/i)?.[1] ?? project;
-      if (step.id === "client") {
-        const all = (page.values ?? []).join(" ");
-        found.id = all.match(CLIENT_ID)?.[0] ?? found.id;
-        found.secret = all.match(CLIENT_SECRET)?.[0] ?? found.secret;
+      if (step.id === "client" || step.id === "web-client") {
+        // Pas ceux du client précédent, dont la fenêtre peut être encore ouverte.
+        const fresh = (pattern: RegExp, old: (string | undefined)[]) => (page.values ?? []).map((v: string) => String(v).match(pattern)?.[0]).find((v: string | undefined) => v && !old.includes(v));
+        found.id = fresh(CLIENT_ID, [app?.clientId, app?.web?.clientId]) ?? found.id;
+        found.secret = fresh(CLIENT_SECRET, [app?.clientSecret, app?.web?.clientSecret]) ?? found.secret;
         if (found.id && found.secret) return finished("identifiants récupérés");
       }
       if (needsGoogleSignIn(page)) {
@@ -284,7 +326,8 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
       let acted = false;
       // Le premier geste connu dont l'élément est à l'écran.
       for (const [i, move] of todo.entries()) {
-        const element = elements.find((m: RegExpMatchArray) => m[2] === move.kind && move.name.test(m[3]));
+        const matching = (m: RegExpMatchArray) => m[2] === move.kind && move.name.test(m[3]);
+        const element = move.last ? elements.findLast(matching) : elements.find(matching);
         const text = move.text ?? (move.type === "app" ? "Open-Pokko" : move.type === "email" ? email : undefined);
         if (!element || text === "") continue;
         email ||= element[3].match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] ?? "";
@@ -321,8 +364,11 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
   }
 
   // L'appli doit nous laisser entrer : publiée, ou sinon avec l'utilisateur parmi ses testeurs.
+  const access: Pick<GoogleApp, "open" | "testers"> = { open: app?.open, testers: app?.testers };
   const openAccess = async (number: string) => {
-    if (!(await walk(PUBLISH, number))) await walk(TESTER, number);
+    if (await walk(PUBLISH, number)) return void (access.open = true);
+    const emails = (links?.emails ?? []).filter((e) => !access.testers?.includes(e));
+    if (await walk(tester(emails), number)) access.testers = [...new Set([...(access.testers ?? []), ...emails])];
   };
   // Le serveur MCP officiel de Google est un service à part. S'il refuse de s'activer, tant pis :
   // le Pok passera par l'API.
@@ -330,17 +376,26 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
   const mcps = [...new Set(services.map((s) => s.mcpApi))].filter((api) => !apis.includes(api));
   const enables = [...(services.some((s) => s.billing) ? [BILLING] : []), ...apis.map((api) => enable(api)), ...mcps.map((api) => enable(api, 60_000)), ...(ids.includes("google-chat") ? [CHAT_APP] : [])];
   // Un ancien client, créé avant les serveurs MCP : on en crée un nouveau dans le même projet.
-  const steps = !app ? [...(started ? [] : [PROJECT]), ...enables, CONSENT, BRANDING, PUBLISH, CLIENT] : app.agent ? enables : [...enables, CLIENT];
+  const steps = !app ? [...(started ? [] : [PROJECT]), ...enables, CONSENT, BRANDING, PUBLISH, CLIENT] : [...enables, ...(links && enter ? [PUBLISH] : []), ...(app.agent ? [] : [CLIENT])];
+  const WEB = web ? webClient(links!.redirect) : null;
   for (const [i, step] of steps.entries()) {
-    const number = `${i + 1} sur ${steps.length + 1}`;
+    const number = `${i + 1} sur ${steps.length + (links ? (WEB ? 1 : 0) : 1)}`;
     if (step === PUBLISH) await openAccess(number);
     else await walk(step, number);
     if (step === PROJECT && project) setSetting(`google_project_${userId}`, project);
   }
   if (!app?.agent) {
-    app = { clientId: found.id, clientSecret: found.secret, project, agent: true };
-    // Gardée pour les prochains services Google : plus qu'à activer l'API et autoriser.
-    setSetting(`google_app_${userId}`, encrypt(JSON.stringify(app)));
+    app = { ...app, clientId: found.id!, clientSecret: found.secret!, project, agent: true };
+  }
+  // Gardée pour les prochains services et les prochains comptes : plus qu'à activer l'API et autoriser.
+  app = { ...app, ...access };
+  saveApp(userId, app);
+  if (links) {
+    if (WEB) {
+      found.id = found.secret = undefined;
+      if (await walk(WEB, `${steps.length + 1} sur ${steps.length + 1}`)) saveApp(userId, { ...app, web: { clientId: found.id!, clientSecret: found.secret!, redirect: links.redirect } });
+    }
+    return "";
   }
 
   // L'autorisation, que seul l'utilisateur peut donner.
@@ -348,9 +403,9 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
   const verifier = randomBytes(32).toString("base64url");
   const query = new URLSearchParams({
     client_id: app.clientId,
-    redirect_uri: REDIRECT,
+    redirect_uri: LOOPBACK,
     response_type: "code",
-    scope: [...new Set(services.flatMap((s) => s.scope.split(" ")))].join(" "),
+    scope: [...new Set([...APP_SCOPES, ...services.flatMap((s) => s.scope.split(" "))])].join(" "),
     access_type: "offline",
     prompt: "consent",
     state,
@@ -366,35 +421,12 @@ export async function connectGoogle(userId: number, config: any, wanted: string,
     const page = await read();
     if (!page) continue;
     const address = new URL(page.address || page.url);
-    if (address.href.startsWith(REDIRECT) && address.searchParams.get("state") === state) {
+    if (address.href.startsWith(LOOPBACK) && address.searchParams.get("state") === state) {
       const code = address.searchParams.get("code");
       if (!code) throw new Error("Autorisation refusée.");
-      const token = await exchange({ grant_type: "authorization_code", code, client_id: app.clientId, client_secret: app.clientSecret, redirect_uri: REDIRECT, code_verifier: verifier });
-      if (!token.refresh_token) throw new Error("Google n’a pas donné d’accès durable. Recommence.");
-      // Google laisse décocher des droits : un service sans aucun de ses droits n'est pas branché, un service
-      // à qui il en manque l'est, mais reste « à mettre à jour ».
-      const granted = new Set(String(token.scope ?? "").split(" "));
-      const done: string[] = [];
-      for (const id of ids) {
-        const service = GOOGLE[id];
-        const asked = service.scope.split(" ");
-        const got = asked.filter((s) => granted.has(s));
-        if (granted.size && !got.length) continue;
-        addOAuthConnector(userId, id, service, {
-          transport: "oauth",
-          service: id,
-          scope: !granted.size || got.length === asked.length ? service.scope : got.join(" "),
-          agent: true,
-          project: app.project,
-          clientId: app.clientId,
-          clientSecret: app.clientSecret,
-          refreshToken: token.refresh_token,
-          accessToken: token.access_token,
-          expires: Date.now() + token.expires_in * 1000,
-        });
-        done.push(service.name);
-      }
-      if (!done.length) throw new Error("Tu n’as donné aucun droit à Google. Recommence et laisse les cases cochées.");
+      const token = await exchange({ grant_type: "authorization_code", code, client_id: app.clientId, client_secret: app.clientSecret, redirect_uri: LOOPBACK, code_verifier: verifier });
+      await learnGoogleAccounts(userId);
+      const done = attachGoogle(userId, ids, token, { email: emailOf(token), project: app.project, clientId: app.clientId, clientSecret: app.clientSecret });
       return done.length === 1 ? `${done[0]} est branché. Ses outils sont disponibles à partir du prochain message.` : `Branchés : ${done.join(", ")}. Leurs outils sont disponibles à partir du prochain message.`;
     }
     // « Accès bloqué » : l'appli est restée en test sans l'utilisateur. On répare et on revient.

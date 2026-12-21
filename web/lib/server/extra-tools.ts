@@ -6,6 +6,8 @@ import { SCREEN_TOOLS, WEB_PLUS_TOOLS } from "./desk-tools";
 import { MAIL_TOOLS } from "./mailbox";
 import { allFriendTools } from "./friend-talks";
 import { connectorTools } from "./mcp";
+import { ACCOUNT_TOOLS } from "./google-accounts";
+import { googleApp } from "./google-setup";
 import { recipeTools } from "./recipes";
 import { SIGNIN_TOOLS } from "./signin";
 
@@ -26,6 +28,8 @@ export function extraTools(userId: number, row: any): Record<string, any> {
   return {
     ...connectorTools(userId, row.id),
     ...allFriendTools(userId),
+    // Le navigateur ne sert qu'à configurer Google la première fois : ensuite, un lien suffit.
+    ...(browsing || googleApp(userId) ? ACCOUNT_TOOLS : {}),
     // Un seul navigateur à la fois : celui de l'ordinateur (avec ses sessions) passe avant celui du serveur.
     ...(config.browser && !browsing ? BROWSER_TOOLS : {}),
     ...(computers.length ? COMPUTER_TOOLS : {}),

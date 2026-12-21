@@ -101,6 +101,7 @@ const TOOL_LABELS = {
   connector_list: t("Voir les connecteurs"),
   connector_add: t("Brancher un connecteur"),
   connector_connect: t("Connecter un service"),
+  google_accounts: t("Ajouter des comptes Google"),
   read_file: t("Lire un fichier"),
   search_documents: t("Chercher dans les documents"),
   read_document: t("Lire un document"),
@@ -420,9 +421,10 @@ export const AgentMessage = memo(function AgentMessage({ agent, agents = [], mes
   const thinking = streaming && !message.text && !!message.reasoning && !tools.length;
   const waited = !message.reasoning && message.waitMs >= 2000 ? Math.round(message.waitMs / 1000) : 0;
   // Une demande déjà tranchée et rattachée à une étape se lit dans cette étape : seules les demandes en attente restent sous la réponse.
+  // Les liens Google, eux, sont à ouvrir : ils restent sous la réponse.
   const cards = message.approvals
     ?.map((id) => approvals.find((a) => a.id === id))
-    .filter((a) => a && (a.status === "pending" || !tools.some((t) => t.approvalId === a.id)))
+    .filter((a) => a && (a.status === "pending" || (a.tool === "google_accounts" && a.status === "approved") || !tools.some((t) => t.approvalId === a.id)))
     .map((approval) => <div key={approval.id} className="mt-1.5 w-full"><ApprovalCard approval={approval} agent={agent} onDecide={onDecide} /></div>);
   const asking = streaming && message.approvals?.some((id) => approvals.find((a) => a.id === id)?.status === "pending");
   const stopped = message.error === "Réponse arrêtée.";

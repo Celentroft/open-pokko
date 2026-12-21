@@ -10,7 +10,7 @@ Une soixantaine de services, à chercher par leur nom ou par catégorie. Trois f
 
 - **Se connecter** : tu te connectes chez le service, avec ton compte, et tu reviens. Aucune clé à copier (Notion, Todoist, Canva, Linear, Jira, GitLab, Stripe, Zapier…). L'accès se renouvelle tout seul ; s'il expire, la page propose de se reconnecter.
 - **Brancher** : avec une clé ou une adresse, en suivant les étapes affichées (boîte mail, Slack, Trello, Home Assistant, Jellyfin, Steam…), ou sans rien du tout (data.gouv.fr, Kiwi.com, trivago…).
-- **Google** : demande à un Pok qui a un ordinateur « Branche Gmail ».
+- **Google** : demande à un Pok qui a un ordinateur « Branche Gmail ». Pour plusieurs comptes, donne toutes les adresses : il répond avec un lien par compte ([détails](computer.md#plusieurs-comptes-google)).
 
 Open-Pokko vérifie que tout marche avant d'enregistrer.
 

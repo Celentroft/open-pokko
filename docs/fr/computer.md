@@ -100,6 +100,16 @@ Demande « branche-moi GitHub » et clique **C'est parti** : le navigateur s'ouv
 
 Si Google refuse de publier l'application, le Pok t'ajoute comme testeur de ta propre appli. Ça marche pareil, mais Google coupe alors l'accès au bout de 7 jours : il faudra rebrancher le service. La première fois prend quelques minutes ; les services Google suivants, quelques secondes.
 
+#### Plusieurs comptes Google
+
+Donne les adresses d'un coup : « Branche jo@gmail.com et jo.pro@gmail.com, je veux suivre les deux ». Ton Pok configure tout, testeurs compris quand Google en demande, puis te donne **un lien par compte**. Ouvre chaque lien sur l'appareil que tu veux, choisis ce compte et clique « Autoriser ». Tu reçois une notification à chaque compte branché.
+
+- Un lien marche 24 heures, une seule fois, et seulement pour son adresse : un autre compte est refusé.
+- Si ton Open-Pokko a une adresse en `https://`, Google te ramène tout seul. Sinon, le lien ouvre une petite page : à la fin, tu copies une adresse et tu l'y colles.
+- Tes Poks lisent ensuite tous les comptes d'un coup (« j'ai des nouveaux mails ? ») et précisent toujours lequel avant d'écrire ou d'envoyer.
+- La première fois demande un ordinateur avec « Navigateur » activé, pour configurer Google Cloud. Google n'a pas d'API pour cette partie.
+- Un compte professionnel ou d'école peut être bloqué par son administrateur.
+
 Google refuse la connexion dans un navigateur piloté. Pour cette étape, Pokko Nest ouvre donc une fenêtre ordinaire : connecte-toi, ferme-la, et le Pok reprend. La session est gardée, tu n'as à le faire qu'une fois.
 
 L'agenda peut être lu et modifié (chaque modification te demande ton accord). Gmail et Drive sont en lecture seule.

@@ -100,6 +100,16 @@ Ask “connect GitHub for me” and click **Let's go**: the browser opens, you s
 
 If Google refuses to publish the application, the Pok adds you as a tester of your own app. It works just the same, but Google then cuts access after 7 days: you'll have to connect the service again. The first time takes a few minutes; the next Google services, a few seconds.
 
+#### Several Google accounts
+
+Give the addresses in one go: “Connect jo@gmail.com and jo.pro@gmail.com, I want to follow both”. Your Pok sets everything up, including the testers when Google asks for them, then gives you **one link per account**. Open each link on any device, pick that account and click “Allow”. You get a notification each time one is connected.
+
+- A link works for 24 hours, once, and only for its own address: picking another account is refused.
+- If your Open-Pokko has an `https://` address, Google brings you straight back. Otherwise the link opens a small page: at the end you copy an address and paste it there.
+- Your Poks then read all the accounts at once (“any new mail?”) and always ask which one before writing or sending.
+- The first time needs a computer with “Browser” on, to set up Google Cloud. Google has no API for that part.
+- A work or school account may be blocked by its administrator.
+
 Google refuses sign-ins in a driven browser. For that step, Pokko Nest therefore opens an ordinary window: sign in, close it, and the Pok carries on. The session is kept, so you only do it once.
 
 The calendar can be read and changed (every change asks for your approval). For Gmail and Drive, see [Google: writing](connectors.md#google-writing).

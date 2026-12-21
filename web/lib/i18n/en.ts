@@ -2816,6 +2816,11 @@ const en: Record<string, string> = {
   "Comme {0}.": "Like {0}.",
   "Envoie seulement": "Only sends",
   "L’installer depuis La maison": "Install it from The house",
+  "Ajouter des comptes Google": "Add Google accounts",
+  "Comptes Google à autoriser": "Google accounts to authorize",
+  "Ouvre chaque lien et choisis le compte indiqué. Ils marchent 24 heures, une seule fois.": "Open each link and pick the account shown. They work for 24 hours, once.",
+  "Copier le lien de {0}": "Copy the link for {0}",
+  "Autoriser {0}": "Allow {0}",
 };
 
 export default en;

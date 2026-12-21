@@ -57,7 +57,7 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
       const connected = listConnectors(user.id);
       return {
         data: {
-          connected: connected.map((c) => c.name),
+          connected: connected.map((c) => (c.account ? `${c.name} (${c.account})` : c.name)),
           available: CATALOG.filter((c) => !connected.some((x) => x.catalog === c.id) && !BY_HAND.has(c.id)).map((c) => ({
             id: c.id,
             name: c.name,
@@ -74,7 +74,7 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
     label: "Connecter un service",
     icon: "run",
     description:
-      "Branche GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail, Google Drive, Docs, Sheets, Slides, Tasks, Contacts, Chat, Classroom, Maps ou BigQuery de bout en bout : ouvre les pages dans le navigateur, fait la configuration (y compris OAuth chez Google), attend que l'utilisateur se connecte et autorise. C'est l'outil à utiliser dès qu'on te demande de connecter un de ces services. connector « google » : toute la suite Google en une seule autorisation, et la mise à jour des services Google déjà branchés.",
+      "Branche GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail, Google Drive, Docs, Sheets, Slides, Tasks, Contacts, Chat, Classroom, Maps ou BigQuery de bout en bout : ouvre les pages dans le navigateur, fait la configuration (y compris OAuth chez Google), attend que l'utilisateur se connecte et autorise. C'est l'outil à utiliser dès qu'on te demande de connecter un de ces services. connector « google » : toute la suite Google en une seule autorisation, et la mise à jour des services Google déjà branchés. Pour PLUSIEURS comptes Google ou un compte de plus : google_accounts, pas cet outil.",
     parameters: { type: "object", properties: { connector: { type: "string", enum: [...Object.keys(SERVICES), "google", ...Object.keys(GOOGLE)] }, email: { type: "string", description: "Pour Google : l'adresse Gmail de l'utilisateur, si tu la connais (elle est tapée pour lui à la connexion)" } }, required: ["connector"], additionalProperties: false },
     chip: (a: any) => CATALOG.find((c) => c.id === a.connector)?.name ?? String(a.connector ?? ""),
     logo: (a: any) => a.connector,
@@ -94,7 +94,7 @@ export const CONNECTOR_TOOLS: Record<string, any> = {
           : null;
       const entry = CATALOG.find((c) => c.id === args.connector);
       if (!service || !entry) throw new Error("Je ne sais pas encore brancher ce service tout seul.");
-      if (entry.id !== "google" && listConnectors(user.id).some((c) => c.catalog === entry.id && !c.outdated)) throw new Error(`${entry.name} est déjà branché.`);
+      if (entry.id !== "google" && listConnectors(user.id).some((c) => c.catalog === entry.id && !c.outdated)) throw new Error(`${entry.name} est déjà branché.${Object.hasOwn(GOOGLE, entry.id) ? " Pour ajouter un autre compte Google, utilise google_accounts avec son adresse." : ""}`);
       return {
         args: { connector: entry.id },
         title: `Connecter ${entry.name}`,

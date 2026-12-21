@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState } from "react";
-import { Check, MessageCircle, Pencil, X } from "lucide-react";
+import { Check, Copy, MessageCircle, Pencil, X } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { tint } from "@/components/agents/result-cards";
 import { SiteMark } from "@/components/agents/web-cards";
@@ -199,6 +199,36 @@ function FriendLetter({ friend }: { friend: any }) {
 // La place laissée au-dessus de la carte, la même pour tous : celle du Pok aux yeux les plus bas.
 const PEEK = 37;
 
+// Un lien d'autorisation par compte Google, à ouvrir ou à copier pour un autre appareil.
+function GoogleLinks({ result }: { result: string }) {
+  const [copied, setCopied] = useState("");
+  const lines = result.split("\n").map((line) => ({ line, found: line.match(/^(\S+@\S+) : (https?:\/\/[^\s/]+\/api\/google\/link\?t=[\w-]+)$/) }));
+  return (
+    <section aria-label={t("Comptes Google à autoriser")} className="bui w-full max-w-md rounded-[20px] border border-border bg-surface p-2" style={{ animation: "fade-up 320ms var(--ease-out) both" }}>
+      <div className="px-3 pb-3 pt-2.5">
+        <p className="text-ui font-semibold">{t("Comptes Google à autoriser")}</p>
+        <p className="text-caption text-ink-2">{t("Ouvre chaque lien et choisis le compte indiqué. Ils marchent 24 heures, une seule fois.")}</p>
+      </div>
+      <ul className="divide-y divide-border overflow-hidden rounded-[14px] bg-muted">
+        {lines.map(({ line, found }) =>
+          found ? (
+            <li key={line} className="flex items-center gap-1.5 py-2 pl-3.5 pr-2">
+              <span className="min-w-0 flex-1 text-ui font-medium [overflow-wrap:anywhere]">{found[1]}</span>
+              <button type="button" aria-label={t("Copier le lien de {0}", found[1])} onClick={() => void navigator.clipboard?.writeText(found[2]).then(() => setCopied(found[1]))} className="grid size-10 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-accent hover:text-foreground">
+                {copied === found[1] ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+              </button>
+              <a href={found[2]} target="_blank" rel="noreferrer" aria-label={t("Autoriser {0}", found[1])} className="inline-flex h-10 shrink-0 items-center rounded-full bg-foreground px-4 text-caption font-semibold text-background hover:opacity-90">{t("Autoriser")}</a>
+            </li>
+          ) : (
+            <li key={line} className="px-3.5 py-2.5 text-caption text-warning [overflow-wrap:anywhere]">{line}</li>
+          ),
+        )}
+      </ul>
+      <span role="status" className="sr-only">{copied ? t("Lien copié") : ""}</span>
+    </section>
+  );
+}
+
 // Demande de validation : le Pok passe la tête au-dessus de la carte et montre ce qu'il veut faire.
 // `onOpen` : hors de la conversation (sur l'accueil), la carte se resserre et un bouton y mène.
 export function ApprovalCard({ approval: raw, agent, onDecide, onOpen }: { approval?: any; agent?: any; onOpen?: () => void; onDecide?: (...args: any[]) => any }) {
@@ -231,6 +261,8 @@ export function ApprovalCard({ approval: raw, agent, onDecide, onOpen }: { appro
   const peek = agent ? Math.round((bodyOf(agent.shape).eye[1] + 7) * 1.15) : 0;
 
   const done = RESULT[approval.status];
+  // Les liens viennent du serveur, pas du modèle, qui pourrait mal les recopier.
+  if (done && approval.tool === "google_accounts" && approval.status === "approved" && approval.result) return <GoogleLinks result={approval.result} />;
   if (done) {
     const Icon = done.icon;
     return (

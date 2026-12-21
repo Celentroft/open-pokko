@@ -561,6 +561,8 @@ export const fillDefaults = (value: unknown, config: any) =>
 
 // Les services branchés par « Tout Google » quand rien d'autre n'est demandé. Chat n'y est pas : il faut
 // un compte Google Workspace.
+// En plus des droits d'un service : savoir de quel compte il s'agit.
+export const APP_SCOPES = ["openid", "email"];
 export const GOOGLE_SUITE = ["google-calendar", "gmail", "google-drive", "google-docs", "google-sheets", "google-slides", "google-tasks", "google-contacts"];
 
 // Échange un code ou un jeton de renouvellement contre un jeton d'accès.
@@ -585,6 +587,29 @@ export async function googleToken(row: any, force = false) {
     db().prepare("UPDATE connectors SET config = ? WHERE id = ?").run(row.config, row.id);
   }
   return config.accessToken as string;
+}
+
+// L'adresse du compte, dans le jeton d'identité reçu directement de Google (donc sans signature à vérifier).
+export function emailOf(token: any) {
+  try {
+    const claims = JSON.parse(Buffer.from(String(token.id_token).split(".")[1], "base64url").toString());
+    return claims.email_verified === false ? "" : String(claims.email ?? "").toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+// L'adresse du compte derrière un connecteur, quand ses droits permettent de la lire.
+export async function askAccount(row: any): Promise<string> {
+  const [url, read]: [string, (json: any) => unknown] | [] = ({
+    "google-calendar": [`${API}/calendar/v3/users/me/calendarList/primary`, (j: any) => j.id],
+    gmail: [`${GMAIL}/gmail/v1/users/me/profile`, (j: any) => j.emailAddress],
+    "google-drive": [`${API}/drive/v3/about?fields=user(emailAddress)`, (j: any) => j.user?.emailAddress],
+  } as Record<string, any>)[row.catalog] ?? [];
+  if (!url) return "";
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${await googleToken(row)}` }, signal: AbortSignal.timeout(15_000) });
+  const email = response.ok ? String(read!(await response.json()) ?? "") : "";
+  return email.includes("@") ? email.toLowerCase() : "";
 }
 
 // Un appel d'outil sur un connecteur Google, par son API : renouvelle le jeton s'il a expiré.

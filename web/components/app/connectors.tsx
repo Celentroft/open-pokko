@@ -205,7 +205,7 @@ export function Connectors({ agents, computers, email, onAsk, onAllow, market }:
                 <li key={c.id} className="flex items-center gap-3 px-3.5 py-3">
                   <ConnectorLogo id={c.catalog} size={32} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-ui font-medium">{t(c.name)}</span>
+                    <span className="block truncate text-ui font-medium">{t(c.name)}{c.account && <span className="font-normal text-ink-3"> · {c.account}</span>}</span>
                     {c.expired ? (
                       <span className="block truncate text-caption text-warning">{t("Accès expiré : reconnecte-toi.")}</span>
                     ) : c.outdated ? (

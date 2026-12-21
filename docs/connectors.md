@@ -10,7 +10,7 @@ About sixty services, to search by name or by category. There are three ways to 
 
 - **Sign in**: you sign in on the service's side, with your account, and you come back. No key to copy (Notion, Todoist, Canva, Linear, Jira, GitLab, Stripe, Zapier…). Access renews itself; if it expires, the page offers to sign in again.
 - **Plug in**: with a key or an address, following the steps shown (mailbox, Slack, Trello, Home Assistant, Jellyfin, Steam…), or with nothing at all (data.gouv.fr, Kiwi.com, trivago…).
-- **Google**: ask a Pok that has a computer “Connect Gmail”.
+- **Google**: ask a Pok that has a computer “Connect Gmail”. For several accounts, give all the addresses: it answers with one link per account ([details](computer.md#several-google-accounts)).
 
 Open-Pokko checks that everything works before saving.
 

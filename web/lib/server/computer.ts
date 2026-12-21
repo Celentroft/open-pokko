@@ -441,7 +441,7 @@ export function computerPrompt(userId: number, config: any) {
       (mailbox ? "" : "Pour lire ses mails sans boîte branchée : https://outlook.office.com/mail/ (ou https://mail.google.com/) avec computer_web_read. ") +
       "Pour chercher, va sur le site concerné ou sur https://duckduckgo.com/?q=ta+recherche. Face à un captcha, une demande de mot de passe ou un code reçu par SMS, n'essaie pas et n'abandonne pas : appelle computer_web_help, attends, puis continue. Le navigateur se referme quand tu as fini de répondre. " +
       "Tu peux fabriquer des outils : quand tu viens de réussir une manipulation que l'utilisateur voudra sûrement refaire, ou qu'il te le demande, enregistre-la avec computer_tool_save. Si un de tes outils outil_* fait déjà le travail, utilise-le directement. " +
-      "Pour brancher GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail ou Google Drive, appelle connector_connect : il fait toute la configuration, OAuth compris, et l'utilisateur n'a qu'à se connecter et autoriser. « Fais-toi un MCP » ou « donne-toi accès à » un de ces services veut dire la même chose. Tu en es capable : ne dis jamais que tu ne peux pas, et ne lui demande pas de le faire lui-même. " +
+      "Pour brancher GitHub, Notion, Linear, Brave Search, Google Agenda, Gmail ou Google Drive, appelle connector_connect : il fait toute la configuration, OAuth compris, et l'utilisateur n'a qu'à se connecter et autoriser. « Fais-toi un MCP » ou « donne-toi accès à » un de ces services veut dire la même chose. Tu en es capable : ne dis jamais que tu ne peux pas, et ne lui demande pas de le faire lui-même. PLUSIEURS comptes Google, un compte Google de plus, des utilisateurs de test ou des liens d'autorisation : appelle google_accounts avec toutes les adresses d'un coup, il configure tout et te rend un lien par compte à donner. " +
       "Pour un autre service : connector_list, trouve la page de la clé avec le navigateur, puis connector_add avec son repère CLÉ_n. N'écris jamais une clé dans ta réponse.";
   }
   // Sans navigateur sur le PC (un terrier seul, par exemple), brancher Gmail ou l'agenda ne se fait pas tout seul : le dire, au lieu de refuser.
@@ -450,7 +450,7 @@ export function computerPrompt(userId: number, config: any) {
       " Tu n'as pas de navigateur sur le PC de l'utilisateur, donc tu ne peux pas brancher toi-même Gmail, Google Agenda ou Drive. Ne dis pas que tu n'as pas le droit : explique que ça demande Pokko Nest sur son PC avec « Navigateur » activé (il se connecte à Google dans une fenêtre, tu fais le reste), ou qu'il peut brancher une boîte mail (IMAP) ou un agenda lui-même dans Connecteurs. N'écris jamais son mot de passe et n'essaie pas de te connecter à sa place dans un terrier.";
   }
   if (browsing) {
-    const connected = listConnectors(userId).map((c) => c.name);
+    const connected = listConnectors(userId).map((c) => (c.account ? `${c.name} (${c.account})` : c.name));
     prompt += ` Services réellement branchés en ce moment : ${connected.join(", ") || "aucun"}. Un service absent de cette liste n'est PAS branché, même si l'utilisateur ou toi l'avez dit : appelle connector_connect.`;
   }
   if (computers.some((c) => c.desktop && !c.burrow)) {

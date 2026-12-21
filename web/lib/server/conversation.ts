@@ -7,7 +7,7 @@ import { db, logActivity } from "./db";
 import { closeBrowsers, computerPrompt, computersOf } from "./computer";
 import { extraTools } from "./extra-tools";
 import { newTask } from "./web-memory";
-import { resumeAfterLogin, wantedService } from "./web-flows";
+import { resumeAfterLogin, wantedGoogleAccounts, wantedService } from "./web-flows";
 import { listConnectors } from "./mcp";
 import { hasDocuments, messageWithFiles } from "./files";
 import { forgetFrom, topicStart } from "./history";
@@ -265,7 +265,9 @@ export async function startConversation({ user, row, text: order, received = "",
   messages[0].content += `\nNous sommes le ${new Date().toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}.`;
   // Demande de brancher un service : on lance le parcours sans attendre que le modèle y pense.
   const wanted = interactive && !group && from === "user" && tools?.some((t) => t.function.name === "connector_connect") && user.role === "admin" ? wantedService(text) : null;
-  const shortcut = wanted && !listConnectors(user.id).some((c) => c.catalog === wanted && !c.outdated) ? { id: "auto_connect", name: "connector_connect", arguments: JSON.stringify({ connector: wanted }) } : undo ? { id: "auto_undo", name: "undo_last", arguments: "{}" } : null;
+  // Plusieurs comptes Google dans la phrase : leurs liens, sans passer par le parcours d'un seul compte.
+  const accounts = interactive && !group && from === "user" && tools?.some((t) => t.function.name === "google_accounts") && user.role === "admin" ? wantedGoogleAccounts(text) : [];
+  const shortcut = accounts.length ? { id: "auto_accounts", name: "google_accounts", arguments: JSON.stringify({ emails: accounts }) } : wanted && !listConnectors(user.id).some((c) => c.catalog === wanted && !c.outdated) ? { id: "auto_connect", name: "connector_connect", arguments: JSON.stringify({ connector: wanted }) } : undo ? { id: "auto_undo", name: "undo_last", arguments: "{}" } : null;
   // Les attentes du contrôle de débit sont signalées au chat (« nouvel essai dans 8 s »).
   let notify: (wait: any) => void = () => {};
   const onWait = (wait: any) => notify(wait);
