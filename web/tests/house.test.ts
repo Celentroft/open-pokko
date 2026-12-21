@@ -29,7 +29,7 @@ const read = async (request: any) => {
 
 // ── Le faux Docker : garde tout ce qu'on lui demande ──
 type Box = { Id: string; name: string; Image: string; Labels: any; State: string; Command: string; spec?: any };
-const docker = { calls: [] as string[], boxes: [] as Box[], volumes: {} as Record<string, any>, images: new Set<string>(), networks: [] as string[], self: "pokko", pull: "ok" as "ok" | "cut" | "slow" | "denied", create: "ok" };
+const docker = { calls: [] as string[], boxes: [] as Box[], volumes: {} as Record<string, any>, images: new Set<string>(), networks: [] as string[], self: "pokko", pull: "ok" as "ok" | "cut" | "slow" | "denied", create: "ok", seen: () => {} };
 let count = 0;
 const dockerPort = await listen(
   http.createServer(async (request, response) => {
@@ -46,7 +46,8 @@ const dockerPort = await listen(
       if (docker.pull === "denied") return json({ message: "Head https://ghcr.io/v2/: denied" }, 500);
       const line = (event: any) => response.write(`${JSON.stringify(event)}\n`);
       line({ id: "c1", status: "Downloading", progressDetail: { current: 50, total: 200 } });
-      await new Promise((done) => setTimeout(done, 30));
+      // La coupure attend que le test ait vu l'avancement : sur une machine chargée, il le manquerait.
+      await new Promise<void>((done) => (docker.pull === "cut" ? (docker.seen = done) : setTimeout(done, 30)));
       if (docker.pull === "cut") return response.end(JSON.stringify({ error: "read tcp: connection reset by peer" }));
       if (docker.pull === "slow") return; // ne finit jamais
       line({ id: "c1", status: "Download complete" });
@@ -332,6 +333,7 @@ test("maison : on voit l'avancement, et une coupure se reprend", async () => {
   docker.pull = "cut";
   await ACTIONS.install("notes", ana);
   assert.deepEqual(await until(async () => ((await state("notes")).job?.percent === 25 ? (await state("notes")).job : null)), { step: "download", percent: 25 });
+  docker.seen();
   const cut = await settled("notes");
   assert.match(cut.error, /coupé.*déjà arrivé est gardé/);
   assert.equal(docker.boxes.length, 0);
