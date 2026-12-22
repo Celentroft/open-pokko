@@ -157,8 +157,8 @@ export async function startConversation({ user, row, text: order, received = "",
   const config = JSON.parse(row.config);
   if (config.paused) throw new Error("Ce Pok est en pause.");
   if (AGENT_TYPES[config.type].offline) throw new Error(AGENT_TYPES[config.type].offline);
-  // Le principal, ou un secours s'il est en panne. Change en cours de route au besoin.
-  const line = relay();
+  // Le fournisseur du Pok s'il en a un, sinon le principal ; un secours s'il est en panne. Change en cours de route au besoin.
+  const line = relay(config.provider);
   if (!line.provider) throw new Error("Aucun fournisseur IA n'est configuré (Réglages → Fournisseurs IA).");
 
   // Salon Discord d'où vient la conversation. `outsider` : la personne n'est pas le propriétaire du bot.

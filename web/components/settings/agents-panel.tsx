@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { fromServer, t } from "@/lib/i18n";
 
 // Champs de configuration qu'on compare pour savoir s'il reste des changements non enregistrés.
-const FIELDS = ["name", "color", "shape", "eyes", "mouth", "pattern", "banner", "accessory", "type", "prompt", "model", "voice", "untrusted", "wake"];
+const FIELDS = ["name", "color", "shape", "eyes", "mouth", "pattern", "banner", "accessory", "type", "prompt", "model", "provider", "voice", "untrusted", "wake"];
 const pick = (a) => JSON.stringify(FIELDS.map((k) => a[k]));
 
 // État du bot. Vers un groupe Telegram, il ne fait qu'envoyer : « ok ».
@@ -135,7 +135,7 @@ export function Channel({ agent, platform, onChange }: { agent?: any; platform?:
   );
 }
 
-function Editor({ agent, ai, onChange, onDirty }: { agent?: any; ai?: any; onChange?: (...args: any[]) => any; onDirty?: (...args: any[]) => any }) {
+function Editor({ agent, ai, onChange, onDirty, onArena }: { agent?: any; ai?: any; onChange?: (...args: any[]) => any; onDirty?: (...args: any[]) => any; onArena?: () => void }) {
   const [config, setConfig] = useState(agent);
   const [busy, setBusy] = useState(false);
   const [pausing, setPausing] = useState(false);
@@ -199,7 +199,7 @@ function Editor({ agent, ai, onChange, onDirty }: { agent?: any; ai?: any; onCha
       </section>
       <section>
         <SectionTitle>{t("Comportement")}</SectionTitle>
-        <BehaviourFields config={config} onChange={setConfig} ai={ai} />
+        <BehaviourFields config={config} onChange={setConfig} ai={ai} onArena={onArena} />
       </section>
       <section>
         <SectionTitle>{t("Bots")}</SectionTitle>
@@ -243,7 +243,7 @@ function Editor({ agent, ai, onChange, onDirty }: { agent?: any; ai?: any; onCha
   );
 }
 
-export function AgentsPanel({ data, onChange, initialId, onNewAgent, onDirty = () => {} }: { data?: any; onChange?: (...args: any[]) => any; initialId?: any; onNewAgent?: (...args: any[]) => any; onDirty?: (...args: any[]) => any }) {
+export function AgentsPanel({ data, onChange, initialId, onNewAgent, onArena, onDirty = () => {} }: { data?: any; onChange?: (...args: any[]) => any; initialId?: any; onNewAgent?: (...args: any[]) => any; onArena?: () => void; onDirty?: (...args: any[]) => any }) {
   const [selected, setSelected] = useState(initialId);
   const [dirty, setDirty] = useState(false);
   const confirm = useConfirm();
@@ -286,7 +286,7 @@ export function AgentsPanel({ data, onChange, initialId, onNewAgent, onDirty = (
                 </span>
                 <ChevronDown size={16} className={cn("shrink-0 text-ink-3 transition-transform duration-200", open && "rotate-180")} />
               </button>
-              {open && <div className="px-4 pt-4"><Editor key={a.id} agent={a} ai={data.ai} onChange={onChange} onDirty={setDirty} /></div>}
+              {open && <div className="px-4 pt-4"><Editor key={a.id} agent={a} ai={data.ai} onChange={onChange} onDirty={setDirty} onArena={onArena} /></div>}
             </li>
           );
         })}

@@ -1317,9 +1317,43 @@ test("la marque d'un modèle se lit dans son nom, quel que soit le relais", () =
 
 test("une nouvelle page entre une fois dans une barre personnalisée, et n'y revient pas", () => {
   assert.deepEqual(withNewPages(null, FIRST_SEEN), DEFAULT_PINS);
-  assert.deepEqual(withNewPages(["agenda", "team"], FIRST_SEEN), ["agenda", "team", "house"]);
+  assert.deepEqual(withNewPages(["agenda", "team"], FIRST_SEEN), ["agenda", "team", "house", "arena"]);
   // Déjà épinglée à la main : pas deux fois.
-  assert.deepEqual(withNewPages(["house"], FIRST_SEEN), ["house"]);
+  assert.deepEqual(withNewPages(["house", "arena"], FIRST_SEEN), ["house", "arena"]);
   // Retirée depuis.
   assert.deepEqual(withNewPages(["agenda"], DEFAULT_PINS), ["agenda"]);
+});
+
+test("relais : le fournisseur choisi pour un Pok passe devant, le principal prend le relais", () => {
+  const add = (name: string, backup = false) => insertProvider({ name, baseUrl: "http://x", models: ["m"], defaultModel: "m", backup });
+  const [main, , local] = [add("Principal"), add("Secours", true), add("Local")];
+  activate(main);
+  const names = (first?: string) => {
+    const line = relay(first);
+    const out = [line.provider.name];
+    while (line.fail(Object.assign(new Error("non"), { status: 400 }))) out.push(line.provider.name);
+    return out;
+  };
+  assert.deepEqual(names(), ["Principal", "Secours"]);
+  assert.deepEqual(names(local), ["Local", "Principal", "Secours"]);
+  // Déjà dans la file : pas deux fois.
+  assert.deepEqual(names(main), ["Principal", "Secours"]);
+  // Supprimé depuis : comme s'il n'y en avait pas.
+  assert.deepEqual(names("00000000-0000-0000-0000-000000000000"), ["Principal", "Secours"]);
+  assert.equal(sanitizeConfig({ name: "Pip", provider: local }).provider, local);
+  assert.equal(sanitizeConfig({ name: "Pip", provider: "../etc" }).provider, "");
+  db().exec("DELETE FROM providers");
+});
+
+test("l'arène : Elo à somme nulle, l'outsider gagne plus que le favori", async () => {
+  const { eloAfter } = await import("@/lib/server/arena");
+  assert.deepEqual(eloAfter(1000, 1000, "a"), [1016, 984]);
+  assert.deepEqual(eloAfter(1000, 1000, "tie"), [1000, 1000]);
+  const [underdog] = eloAfter(900, 1100, "a");
+  const [favourite] = eloAfter(1100, 900, "a");
+  assert.ok(underdog - 900 > favourite - 1100);
+  for (const winner of ["a", "b", "tie"] as const) {
+    const [a, b] = eloAfter(1234, 987, winner);
+    assert.equal(a + b, 1234 + 987);
+  }
 });

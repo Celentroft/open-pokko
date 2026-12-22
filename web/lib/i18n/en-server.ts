@@ -1139,6 +1139,13 @@ const server: Record<string, string> = {
   "Ce conteneur n’a pas été installé d’ici : Open-Pokko n’y touche pas.": "This container wasn't installed from here: Open-Pokko doesn't touch it.",
   "Docker ne répond pas : rien n’a été retiré.": "Docker isn't answering: nothing was removed.",
   "L’installation s’est arrêtée plusieurs fois de suite. Réessaie quand tu veux.": "The installation stopped several times in a row. Try again whenever you like.",
+  // Arène
+  "Ce modèle n'est plus disponible.": "This model is no longer available.",
+  "Choisis deux modèles différents.": "Pick two different models.",
+  "Vote inconnu.": "Unknown vote.",
+  "Ce fournisseur n'existe plus.": "This provider no longer exists.",
+  "Écris une question.": "Write a question.",
+  "La question est trop longue ({0} caractères au plus).": "The question is too long ({0} characters at most).",
 };
 
 // « Tous les jours sauf le lundi à 08:00 », « Chaque lundi, jeudi à 08:00 » (describe, lib/server/missions.ts).

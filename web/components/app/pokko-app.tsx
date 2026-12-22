@@ -48,6 +48,7 @@ const Onboarding = later(() => import("@/components/onboarding/onboarding").then
 const ScreenPage = later(() => import("@/components/app/screen-page").then((m) => m.ScreenPage));
 const SettingsDialog = later(() => import("@/components/settings/settings-dialog").then((m) => m.SettingsDialog));
 const Usage = later(() => import("@/components/app/usage").then((m) => m.Usage));
+const Arena = later(() => import("@/components/app/arena").then((m) => m.Arena));
 const Workflows = later(() => import("@/components/app/workflows").then((m) => m.Workflows));
 
 const NAV: { id: string; label: string; icon: any; admin?: boolean }[] = [
@@ -100,7 +101,7 @@ function Boot({ error, onRetry }: { error?: any; onRetry?: (...args: any[]) => a
 }
 
 // Ces pages ont leur propre colonne : sur grand écran, la liste des conversations s'efface.
-const FULL_PAGES = ["documents", "mini-apps", "usage", "workflows", "shop", "app-shop", "connectors"];
+const FULL_PAGES = ["documents", "mini-apps", "usage", "arena", "workflows", "shop", "app-shop", "connectors"];
 
 // Charge les données du compte, puis affiche la connexion, l'onboarding ou l'app.
 export default function PokkoApp() {
@@ -562,6 +563,8 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
                 <MiniApps apps={data.miniApps} agents={data.agents} onOpen={(id) => go(appView(id))} onAsk={ask} onChange={reload} onNewAgent={() => setCreating(true)} onShop={() => go("app-shop")} />
               ) : view === "usage" ? (
                 <Usage data={data} />
+              ) : view === "arena" ? (
+                <Arena admin={isAdmin} agents={data.agents} stamp={`${data.ai?.name}|${data.ai?.models?.join()}|${(data.providers ?? []).map((p) => `${p.id}:${p.models.join()}`).join("|")}`} onAssign={(agent, c) => patchAgent(agent, { provider: c.provider, model: c.model }, t("{0} répond maintenant avec {1}", agent.name, String(c.model).split("/").pop()))} />
               ) : view === "workflows" ? (
                 <Workflows workflows={data.workflows ?? []} agents={data.agents} approvals={data.approvals ?? []} onChange={reload} />
               ) : view === "house" && isAdmin ? (
@@ -613,6 +616,10 @@ function Workspace({ data, setData, lost, reload, onTheme, onRestartSetup, onLog
             initialId={settings.agentId}
             onClose={() => setSettings(null)}
             onLogout={logout}
+            onArena={() => {
+              setSettings(null);
+              go("arena");
+            }}
             onNewAgent={() => {
               setSettings(null);
               setCreating(true);

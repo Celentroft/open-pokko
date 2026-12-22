@@ -122,6 +122,7 @@ export const DEFAULT_CONFIG = {
   accessory: "none",
   prompt: BASE_PROMPT,
   model: "", // vide : modèle par défaut du fournisseur actif
+  provider: "", // vide : le fournisseur actif ; sinon celui-là d'abord (choisi depuis l'Arène), le relais ensuite
   voice: "", // vide : une voix choisie d'après son nom
   wake: "", // phrase de réveil (« Hey Akali ») ; vide : pas de réveil à la voix
   // Mode prudent : ni connecteurs, ni Internet, ni collègues. Les Poks venus du Shop commencent ainsi.
@@ -169,6 +170,7 @@ export function sanitizeConfig(input = {}) {
     accessory: ACCESSORIES.includes(c.accessory) ? c.accessory : "none",
     prompt: String(c.prompt).slice(0, 2000),
     model: String(c.model ?? "").slice(0, 200),
+    provider: /^[0-9a-f-]{36}$/.test(c.provider ?? "") ? String(c.provider) : "",
     voice: String(c.voice ?? "").replace(/[^\w:.-]/g, "").slice(0, 60),
     untrusted: Boolean(c.untrusted),
     wake: String(c.wake ?? "").replace(/\s+/g, " ").trimStart().slice(0, 40),
