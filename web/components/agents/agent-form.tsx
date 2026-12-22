@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, Dices, ExternalLink, Pipette, Shuffle } from "lucide-react";
+import { Check, ChevronDown, Dices, ExternalLink, Pipette, Shuffle, Swords } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { SoulIcon } from "@/components/agents/soul-icon";
 import { useVoiceStatus } from "@/components/agents/voice";
@@ -219,10 +219,23 @@ export function IdentityFields({ config, onChange, error, nameRef, taken = [] }:
 }
 
 // `compact` : les réglages avancés (instructions, modèle) sont repliés.
-export function BehaviourFields({ config, onChange, ai, compact }: { config?: any; onChange?: (...args: any[]) => any; ai?: any; compact?: any }) {
+// `onArena` : ouvre l'Arène, pour comparer les modèles avant d'en choisir un.
+export function BehaviourFields({ config, onChange, ai, compact, onArena }: { config?: any; onChange?: (...args: any[]) => any; ai?: any; compact?: any; onArena?: () => void }) {
   const set = (patch) => onChange({ ...config, ...patch });
   const [advanced, setAdvanced] = useState(!compact);
-  const models = [{ value: "", label: t("Par défaut"), hint: ai.defaultModel, lead: <ModelIcon model={ai.defaultModel} provider={ai} /> }, ...ai.models.map((m) => ({ value: m, label: m, lead: <ModelIcon model={m} provider={ai} /> }))];
+  // Les modèles du fournisseur actif, puis ceux des autres : choisir l'un de ceux-là fait passer son fournisseur devant pour ce Pok.
+  const others = (ai.others ?? []) as { id: string; name: string; models: string[] }[];
+  const models = [
+    { value: "", label: t("Par défaut"), hint: ai.defaultModel, lead: <ModelIcon model={ai.defaultModel} provider={ai} /> },
+    ...ai.models.map((m) => ({ value: m, label: m, hint: others.length ? ai.name : undefined, lead: <ModelIcon model={m} provider={ai} /> })),
+    ...others.flatMap((p) => p.models.map((m) => ({ value: `${p.id}::${m}`, label: m, hint: p.name, lead: <ModelIcon model={m} provider={p} /> }))),
+  ];
+  const pinned = config.provider && config.provider !== ai.id ? others.find((p) => p.id === config.provider) : null;
+  const current = pinned ? `${pinned.id}::${config.model}` : ai.models.includes(config.model) ? config.model : "";
+  const choose = (value: string) => {
+    const [provider, model] = value.includes("::") ? value.split("::") : ["", value];
+    set({ provider, model });
+  };
 
   const advancedFields = (
     <>
@@ -236,16 +249,24 @@ export function BehaviourFields({ config, onChange, ai, compact }: { config?: an
         onChange={(untrusted) => set({ untrusted })}
       />
       <VoiceField config={config} set={set} />
-      <Field label={t("Modèle")} hint={ai.ready ? t("Fournisseur actif : {0}", ai.name) : t("Configure un fournisseur IA pour choisir un modèle.")}>
+      <Field
+        label={t("Modèle")}
+        hint={
+          !ai.ready ? t("Configure un fournisseur IA pour choisir un modèle.")
+          : pinned ? t("Ce Pok répond avec {0}. S’il ne répond pas, {1} prend le relais.", pinned.name, ai.name)
+          : others.length ? t("Chaque Pok peut avoir son modèle, chez n’importe quel fournisseur branché.")
+          : t("Fournisseur actif : {0}", ai.name)
+        }
+      >
         {(p) => (
-          <Combobox
-            id={p.id}
-            disabled={!ai.ready}
-            value={ai.models.includes(config.model) ? config.model : ""}
-            onChange={(model) => set({ model })}
-            options={models}
-            searchLabel={t("Chercher un modèle…")}
-          />
+          <div className="flex flex-col gap-2">
+            <Combobox id={p.id} disabled={!ai.ready} value={current} onChange={choose} options={models} searchLabel={t("Chercher un modèle…")} />
+            {onArena && ai.ready && ai.models.length + others.reduce((n, o) => n + o.models.length, 0) >= 2 && (
+              <button type="button" onClick={onArena} className="flex items-center gap-1.5 self-start text-caption font-medium text-ink-2 hover:text-foreground">
+                <Swords size={13} /> {t("Lequel choisir ? Compare-les dans l’Arène")}
+              </button>
+            )}
+          </div>
         )}
       </Field>
     </>

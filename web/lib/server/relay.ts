@@ -66,14 +66,17 @@ export function swapBackup(next: string, previous?: string) {
   setSetting("backups", order);
 }
 
-function lineup(): any[] {
+// `first` : le fournisseur choisi pour un Pok. Il passe devant ; s'il tombe, le principal et ses secours prennent le relais.
+function lineup(first?: string): any[] {
   const main = activeProvider();
-  return main ? [main, ...backups().filter((id) => id !== main.id).map(getProvider).filter(Boolean)] : [];
+  const line = main ? [main, ...backups().filter((id) => id !== main.id).map(getProvider).filter(Boolean)] : [];
+  const pinned = first && getProvider(first);
+  return pinned ? [pinned, ...line.filter((p) => p.id !== pinned.id)] : line;
 }
 
 // Le relais d'une réponse : `provider` répond, `fail(error)` passe au suivant (faux s'il n'y en a plus).
-export function relay() {
-  const line = lineup();
+export function relay(first?: string) {
+  const line = lineup(first);
   const failed = new Map<string, any>();
   // Tous ont échoué, mais l'un n'est que saturé : on finit par l'attendre, comme s'il était seul.
   let waiting = false;

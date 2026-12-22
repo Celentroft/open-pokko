@@ -101,6 +101,7 @@ Web search needs a [SearXNG](https://docs.searxng.org) instance. Docker Compose 
 | 📅 **Set up Google Calendar** | One click in the Agenda, and a Pok does the configuration in front of you |
 | 📎 **Read your files** | Drop a PDF, a Word document, code or a picture into the chat |
 | 📚 **Know your documents** | Hand over a folder of PDFs, courses or contracts: answers quote the page, and one click opens it |
+| 🥊 **Pick the right model** | The Arena asks two models the same question side by side, blind if you like: vote for the better answer and an Elo leaderboard tells you which model suits your own questions, with its speed |
 | 🛟 **Keep going** | Line up several AI providers: if one fails or hits its limit, the next finishes the answer |
 | 🌐 **Read the web** | Search, open pages and cite sources |
 | 🖥️ **Use a real browser** | Switch it on and watch the Pok's screen right in the chat. It asks before submitting, buying or signing in |

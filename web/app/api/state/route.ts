@@ -49,7 +49,15 @@ export const GET = authed(({ user, request }) => {
         : [],
     },
     ai: provider
-      ? { ready: true, name: provider.name, defaultModel: provider.default_model, models: JSON.parse(provider.models) }
+      ? {
+          ready: true,
+          id: provider.id,
+          name: provider.name,
+          defaultModel: provider.default_model,
+          models: JSON.parse(provider.models),
+          // Les autres fournisseurs : un Pok peut répondre avec l'un de leurs modèles (choisi ici ou dans l'Arène).
+          others: listProviders().filter((p) => !p.active).map((p) => ({ id: p.id, name: p.name, models: JSON.parse(p.models) })),
+        }
       : { ready: false, models: [] },
     providers: isAdmin ? listProviders().map(publicProvider) : [],
     agents: agents.map((a) => publicAgent(a, !!provider)),
