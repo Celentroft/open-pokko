@@ -1,0 +1,22 @@
+# main only takes what has been through dev: contributions go to dev, then dev goes to main.
+name: From dev
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  from-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          HEAD: ${{ github.head_ref }}
+          FROM: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$FROM" = "$REPO" ] && [ "$HEAD" = "dev" ]; then echo "From dev: fine."; exit 0; fi
+          echo "::error::main only takes pull requests from dev. Open yours against dev instead: Edit, next to the title, then change the base branch."
+          exit 1
