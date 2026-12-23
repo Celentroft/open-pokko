@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Copy, MoreHorizontal, Search, ShieldCheck, ShieldOff, Users } from "lucide-react";
+import { Copy, Dices, KeyRound, MoreHorizontal, Search, ShieldCheck, ShieldOff, Users } from "lucide-react";
 import { BadgeIcon, UserBadges } from "@/components/settings/user-badges";
 import { UserAvatar } from "@/components/settings/user-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { copyText, useConfirm, useToast } from "@/components/ui/feedback";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { ContextMenu, type MenuItem } from "@/components/ui/menu";
+import { Modal, ModalHeader } from "@/components/ui/modal";
 import { SectionTitle } from "@/components/ui/page";
 import { api } from "@/lib/client";
 import { BADGES, MANUAL_BADGES } from "@/lib/badges";
@@ -15,10 +17,72 @@ import { ago, longDate, plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 
-// Réglages → Utilisateurs (admin) : comptes de l'instance, rôle et badges au clic droit.
+// Un mot de passe facile à dicter : ni « l » ni « o », qu'on prend pour 1 et 0. 32 signes, donc aucun n'est favorisé.
+const LETTERS = "abcdefghijkmnpqrstuvwxyz23456789";
+const makePassword = () => [...crypto.getRandomValues(new Uint8Array(12))].map((n) => LETTERS[n % 32]).join("").replace(/(.{4})(?=.)/g, "$1-");
+
+// Un nouveau mot de passe pour quelqu'un d'autre, écrit à la main ou tiré au sort. Affiché en clair : il faut le lui donner.
+function ResetPassword({ user, onClose }: { user: any; onClose: () => void }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const toast = useToast();
+
+  async function submit(e) {
+    e.preventDefault();
+    if (password.length < 8) return setError(t("8 caractères minimum."));
+    setBusy(true);
+    setError("");
+    try {
+      await api(`users/${user.id}`, "PATCH", { password });
+      setDone(true);
+    } catch (failure) {
+      setError(failure.message);
+    }
+    setBusy(false);
+  }
+
+  const copy = async () => ((await copyText(password)) ? toast(t("Mot de passe copié")) : toast(t("Copie impossible"), { tone: "error" }));
+
+  return (
+    <Modal label={t("Mot de passe de {0}", user.name)} onClose={onClose} dismissable={!busy && !done} className="max-w-[440px]">
+      <ModalHeader title={t("Mot de passe de {0}", user.name)} onClose={onClose} />
+      {done ? (
+        <div className="flex flex-col gap-4 px-6 pb-6 pt-2 max-sm:px-4">
+          <p role="status" className="text-ui text-muted-foreground">{t("C’est changé. Donne-lui ce mot de passe : il ne sera plus affiché. Ensuite, le changer se fait dans Réglages → Profil.")}</p>
+          <div className="flex items-center gap-2">
+            <code className="field flex min-w-0 flex-1 select-all items-center overflow-x-auto whitespace-pre font-mono">{password}</code>
+            <Button onClick={copy}><Copy size={14} /> {t("Copier")}</Button>
+          </div>
+          <Button variant="primary" className="self-end" onClick={onClose}>{t("Terminé")}</Button>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="flex flex-col gap-4 px-6 pb-6 pt-2 max-sm:px-4">
+          <p className="text-ui text-muted-foreground">{t("L’ancien ne marchera plus, et tous les appareils de {0} seront déconnectés.", user.name)}</p>
+          <Field label={t("Nouveau mot de passe")} hint={t("8 caractères minimum.")} error={error}>
+            {(p) => (
+              <div className="flex gap-2">
+                <input {...p} data-autofocus className="field min-w-0 flex-1 font-mono" autoComplete="off" autoCapitalize="none" spellCheck={false} required value={password} onChange={(e) => setPassword(e.target.value)} />
+                <Button onClick={() => { setPassword(makePassword()); setError(""); }}><Dices size={14} /> {t("Générer")}</Button>
+              </div>
+            )}
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button onClick={onClose}>{t("Annuler")}</Button>
+            <Button type="submit" variant="primary" busy={busy}>{t("Changer le mot de passe")}</Button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+// Réglages → Utilisateurs (admin) : comptes de l'instance, rôle, mot de passe et badges au clic droit.
 export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args: any[]) => any }) {
   const [query, setQuery] = useState("");
   const [menu, setMenu] = useState(null);
+  const [reset, setReset] = useState(null);
   const [users, setUsers] = useState(data.instance.users);
   const confirm = useConfirm();
   const toast = useToast();
@@ -71,6 +135,7 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
             onSelect: () => setRole(user, "user"),
           }
         : { label: t("Nommer admin"), icon: ShieldCheck, onSelect: () => setRole(user, "admin") },
+      { label: t("Changer le mot de passe"), icon: KeyRound, disabled: self, hint: self ? t("Dans Profil") : undefined, onSelect: () => setReset(user) },
       "separator",
       { heading: t("Badges décernés") },
       ...MANUAL_BADGES.map((id) => ({
@@ -95,7 +160,7 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
   return (
     <div className="flex flex-col gap-4">
       <p className="text-ui text-muted-foreground">
-        {t("Fais un clic droit sur un compte (ou utilise")} <MoreHorizontal size={14} className="inline align-[-2px]" />{t(") pour le nommer admin ou lui décerner un badge.")}
+        {t("Fais un clic droit sur un compte (ou utilise")} <MoreHorizontal size={14} className="inline align-[-2px]" />{t(") pour changer son mot de passe, le nommer admin ou lui décerner un badge.")}
       </p>
       <label className="relative block">
         <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
@@ -162,6 +227,7 @@ export function UsersPanel({ data, onChange }: { data?: any; onChange?: (...args
         )}
       </section>
       <ContextMenu point={menu} label={menu ? t("Actions pour {0}", menu.user.name) : undefined} items={menu ? menuItems(menu.user) : []} onClose={() => setMenu(null)} />
+      {reset && <ResetPassword user={reset} onClose={() => setReset(null)} />}
     </div>
   );
 }

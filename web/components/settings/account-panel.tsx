@@ -245,8 +245,6 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
         </div>
       </div>
 
-      {log && <ProfileStats data={data} log={log} />}
-
       <SettingsGroup title={t("Compte")} className="mt-8">
         <SettingRow title={t("E-mail")} description={t("Celui qui sert à te connecter.")}>
           <span className="text-ui font-medium">{user.email}</span>
@@ -261,6 +259,9 @@ export function AccountPanel({ data, onChange }: { data?: any; onChange?: (...ar
         {/* Changer de mot de passe ferme les autres sessions : on recompte ensuite. */}
         <OtherSessions key={String(password)} />
       </SettingsGroup>
+
+      {log && <ProfileStats data={data} log={log} />}
+
       <BadgeCollection owned={user.badges ?? []} />
     </div>
   );

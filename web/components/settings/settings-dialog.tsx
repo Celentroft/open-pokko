@@ -38,7 +38,7 @@ const SECTIONS = [
   { id: "applications", group: t("Tes Poks"), label: t("Services"), icon: Plug, words: t("discord telegram whatsapp"), panels: [{ id: "applications", Panel: ApplicationsPanel }] },
   { id: "providers", group: t("Instance"), label: t("Fournisseurs IA"), icon: Sparkles, adminOnly: true, words: t("clé api modèle nvidia openai"), panels: [{ id: "providers", Panel: ProvidersPanel }] },
   { id: "voice", group: t("Instance"), label: t("Voix"), icon: AudioLines, adminOnly: true, words: t("dictée micro lecture voix"), panels: [{ id: "voice", Panel: VoicePanel }] },
-  { id: "users", group: t("Instance"), label: t("Utilisateurs"), icon: Users, adminOnly: true, words: t("comptes membres inscription"), panels: [{ id: "users", Panel: UsersPanel }] },
+  { id: "users", group: t("Instance"), label: t("Utilisateurs"), icon: Users, adminOnly: true, words: t("comptes membres inscription mot de passe"), panels: [{ id: "users", Panel: UsersPanel }] },
   { id: "instance", group: t("Instance"), label: t("Instance"), icon: Server, adminOnly: true, words: t("nom serveur"), panels: [{ id: "instance", Panel: InstancePanel }] },
   { id: "updates", group: t("Instance"), label: t("Mises à jour"), icon: CircleArrowDown, adminOnly: true, words: t("version"), panels: [{ id: "updates", Panel: UpdatePanel }] },
 ];

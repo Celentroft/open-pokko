@@ -414,6 +414,36 @@ test("changer de mot de passe ferme les autres appareils", async () => {
   assert.equal((await call("api/state", "GET", undefined, { cookie: there })).status, 401);
 });
 
+test("un admin donne un nouveau mot de passe à un membre, qui le change ensuite lui-même", async () => {
+  const admin = cookie;
+  const login = (password) => call("api/auth", "POST", { mode: "login", email: "zoe@example.com", password });
+  await json("api/instance", "PATCH", { registrationOpen: true });
+  await json("api/auth", "POST", { mode: "register", name: "Zoé", email: "zoe@example.com", password: "motdepasse" });
+  const zoe = cookie;
+  // Un membre ne touche au mot de passe de personne par cette route, même pas au sien.
+  for (const id of [1, 2]) assert.equal((await call(`api/users/${id}`, "PATCH", { password: "piratage1" })).status, 403);
+
+  cookie = admin;
+  await json("api/instance", "PATCH", { registrationOpen: false });
+  const { user, instance } = await json("api/state");
+  const { id } = instance.users.find((u) => u.email === "zoe@example.com");
+  assert.equal((await call(`api/users/${user.id}`, "PATCH", { password: "sansancien" })).status, 400);
+  assert.equal((await call(`api/users/${id}`, "PATCH", { password: "court", role: "admin" })).status, 400);
+  assert.equal((await call("api/state", "GET", undefined, { cookie: zoe })).status, 200);
+  const changed = await json(`api/users/${id}`, "PATCH", { password: "donneparladmin" });
+  assert.equal(changed.user.role, "user");
+  assert.doesNotMatch(JSON.stringify(changed), /salt|hash|donneparladmin/);
+  assert.equal((await call("api/state", "GET", undefined, { cookie: zoe })).status, 401);
+  assert.equal((await call("api/state")).status, 200);
+
+  assert.equal((await login("motdepasse")).status, 401);
+  assert.equal((await login("donneparladmin")).status, 200);
+  assert.equal((await call("api/account", "PATCH", { currentPassword: "faux", password: "choisiparzoe" })).status, 403);
+  await json("api/account", "PATCH", { currentPassword: "donneparladmin", password: "choisiparzoe" });
+  assert.equal((await login("choisiparzoe")).status, 200);
+  cookie = admin;
+});
+
 test("sauvegardes : téléchargées par leur nom, et rien d'autre", async () => {
   const { backups, servers, copy } = await json("api/backups", "POST");
   assert.deepEqual([servers, copy], [[], null]);

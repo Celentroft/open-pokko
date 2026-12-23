@@ -70,6 +70,12 @@ export async function closeOtherSessions(userId, endpoint?) {
   db().prepare("DELETE FROM push_devices WHERE user_id = ? AND endpoint != ?").run(userId, String(endpoint ?? ""));
 }
 
+// Ferme un compte partout, notifications comprises : un admin vient de changer son mot de passe.
+export function closeAllSessions(userId: number) {
+  db().prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+  db().prepare("DELETE FROM push_devices WHERE user_id = ?").run(userId);
+}
+
 const attempts = new Map<string, number[]>();
 
 // Au plus 8 essais de mot de passe par minute et par compte.

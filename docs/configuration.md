@@ -59,6 +59,8 @@ The first account created is admin. In **Settings → Users**, an admin sees eve
 (Poks, last activity); a right click on an account (or the ⋯ button, or the Menu key) opens:
 
 - **Make admin / Remove admin**: you can't remove your own role, nor the last admin;
+- **Change the password**: type one or generate it, then pass it on; the account is signed out
+  everywhere. Your own is changed in **Settings → Profile**, like any member's;
 - **Badges awarded**: VIP, Beta tester, Bug hunter, Supporter, OG, Artist, Legend, Sage;
 - **Copy the email**.
 

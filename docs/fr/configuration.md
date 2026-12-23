@@ -59,6 +59,8 @@ Le premier compte créé est admin. Dans **Réglages → Utilisateurs**, un admi
 (Poks, dernière activité) ; un clic droit sur un compte (ou le bouton ⋯, ou la touche Menu) ouvre :
 
 - **Nommer admin / Retirer l'admin** : on ne peut pas retirer son propre rôle, ni le dernier admin ;
+- **Changer le mot de passe** : écris-en un ou génère-le, puis donne-le à la personne ; son compte
+  est déconnecté partout. Le tien se change dans **Réglages → Profil**, comme pour tout membre ;
 - **Badges décernés** : VIP, Bêta-testeur, Chasseur de bugs, Soutien, OG, Artiste, Légende, Sage ;
 - **Copier l'e-mail**.
 
