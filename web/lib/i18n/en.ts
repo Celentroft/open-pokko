@@ -2883,6 +2883,24 @@ const en: Record<string, string> = {
   "Ce Pok répond avec {0}. S’il ne répond pas, {1} prend le relais.": "This Pok answers with {0}. If it doesn’t answer, {1} takes over.",
   "Chaque Pok peut avoir son modèle, chez n’importe quel fournisseur branché.": "Each Pok can have its own model, from any connected provider.",
   "Lequel choisir ? Compare-les dans l’Arène": "Which one? Compare them in the Arena",
+  // Partager une mini-app par lien
+  "Ce lien ne marche plus. Demande-en un nouveau à la personne qui te l’a envoyé.": "This link no longer works. Ask the person who sent it for a new one.",
+  "La sienne": "Theirs",
+  "La mienne": "Mine",
+  "Quelqu’un d’autre a changé la même chose en même temps. On garde quelle version ?": "Someone else changed the same thing at the same time. Which version do we keep?",
+  "Quelqu’un d’autre a changé les données.": "Someone else changed the data.",
+  "Couper le lien ?": "Turn off the link?",
+  "Il ne mènera plus nulle part, tout de suite. Tes données restent là.": "It stops working right away. Your data stays here.",
+  "Le lien est coupé": "The link is off",
+  "Partager {0}": "Share {0}",
+  "Partager par lien": "Share with a link",
+  "Lien de partage": "Share link",
+  "Qui a le lien utilise cette app avec toi, depuis son navigateur, sans compte. Vous voyez les mêmes données.": "Whoever has the link uses this app with you, from their browser, without an account. You both see the same data.",
+  "L’adresse publique est fermée pour l’instant : le lien ne marche pas. Vérifie que Tailscale tourne.": "The public address is closed for now: the link doesn't work. Check that Tailscale is running.",
+  "Ce lien ne montre rien d’autre de ton Open-Pokko : ni tes Poks, ni tes conversations, ni tes autres apps. Mais toute personne qui l’a peut modifier l’app : ne l’envoie qu’à qui tu veux.": "This link shows nothing else of your Open-Pokko: not your Poks, your conversations or your other apps. But anyone who has it can change the app: only send it to people you choose.",
+  "Couper le lien": "Turn off the link",
+  "Le lien passe par Internet, avec Tailscale Funnel. Seules les apps partagées y sont visibles : le reste de ton Open-Pokko reste privé.": "The link goes through the Internet, with Tailscale Funnel. Only shared apps can be seen there: the rest of your Open-Pokko stays private.",
+  "Créer le lien": "Create the link",
 };
 
 export default en;

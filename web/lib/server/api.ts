@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db } from "./db";
 
 const COOKIE = "pokko_session";
@@ -29,7 +29,12 @@ export async function checkPassword(password, user) {
   return timingSafeEqual(Buffer.from(hash, "hex"), Buffer.from(user.hash, "hex"));
 }
 
+// Arrivée par l'adresse publique des liens de partage (Funnel, voir lib/server/tailnet.ts) : Tailscale ajoute cet en-tête,
+// et personne ne peut l'enlever. Là-bas, aucun compte n'existe, même si le navigateur envoie un cookie de session.
+export const fromInternet = async () => (await headers()).has("tailscale-funnel-request");
+
 export async function startSession(userId) {
+  if (await fromInternet()) throw new Error("Connexion impossible depuis un lien de partage.");
   const token = randomBytes(32).toString("hex");
   db().prepare("INSERT INTO sessions VALUES (?, ?, ?)").run(sha(token), userId, Date.now() + MAX_AGE * 1000);
   (await cookies()).set(COOKIE, token, {
@@ -48,6 +53,7 @@ export async function endSession() {
 }
 
 export async function currentUser() {
+  if (await fromInternet()) return null;
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   return (

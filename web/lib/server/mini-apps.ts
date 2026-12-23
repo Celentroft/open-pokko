@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import vm from "node:vm";
 import { isIcon, MAX_DATA, MAX_KEY, MAX_KEYS, readChanges, type Values } from "@/lib/mini-apps";
 import { MAX_HTML, type Words } from "@/lib/pokapp";
@@ -41,14 +41,14 @@ export const version = (appId: string, n?: number): any =>
 export const listMiniApps = (userId: number) =>
   db()
     .prepare(
-      `SELECT id, agent_id AS agentId, maker, name, icon, file_name AS fileName, origin, rev, created_at AS createdAt, updated_at AS updatedAt,
+      `SELECT id, agent_id AS agentId, maker, name, icon, file_name AS fileName, origin, rev, share_hash IS NOT NULL AS shared, created_at AS createdAt, updated_at AS updatedAt,
         (SELECT MAX(n) FROM mini_app_versions WHERE app_id = mini_apps.id) AS version,
         (SELECT release FROM mini_app_versions WHERE app_id = mini_apps.id ORDER BY n DESC LIMIT 1) AS release,
         (SELECT json_group_array(file_id) FROM mini_app_versions WHERE app_id = mini_apps.id AND file_id IS NOT NULL) AS files
        FROM mini_apps WHERE user_id = ? ORDER BY created_at, rowid`,
     )
     .all(userId)
-    .map((a: any) => ({ ...a, maker: JSON.parse(a.maker), origin: JSON.parse(a.origin) as Origin | null, files: JSON.parse(a.files) as string[] }));
+    .map((a: any) => ({ ...a, maker: JSON.parse(a.maker), origin: JSON.parse(a.origin) as Origin | null, shared: !!a.shared, files: JSON.parse(a.files) as string[] }));
 
 export function openMiniApp(userId: number, id: string) {
   const app = mine(userId, id);
@@ -182,7 +182,11 @@ const saves = (): Map<string, number[]> => ((globalThis as any).__pokkoMiniAppSa
 // Un autre a écrit depuis : rien n'est enregistré, et on lui rend les données d'aujourd'hui (`data`).
 export function saveData(userId: number, id: string, base: unknown, input: unknown): { rev: number; data?: Values } | null {
   const app = mine(userId, id);
-  if (!app) return null;
+  return app ? write(app, base, input) : null;
+}
+
+function write(app: any, base: unknown, input: unknown): { rev: number; data?: Values } {
+  const id = app.id;
   const recent = (saves().get(id) ?? []).filter((at) => Date.now() - at < 60_000);
   if (recent.length >= SAVES_PER_MINUTE) throw new MiniAppError("Cette app enregistre trop souvent : réessaie dans un instant.", 429);
   saves().set(id, [...recent, Date.now()]);
@@ -196,6 +200,42 @@ export function saveData(userId: number, id: string, base: unknown, input: unkno
   if (size > MAX_DATA || data.size > MAX_KEYS) throw new MiniAppError("Cette app est pleine (1 Mo au plus) : efface des données dans l’app.", 413);
   db().prepare("UPDATE mini_apps SET data = ?, rev = rev + 1 WHERE id = ?").run(JSON.stringify(Object.fromEntries(data)), id);
   return { rev: app.rev + 1 };
+}
+
+// ── Le lien de partage : une seule app, ouverte sans compte par qui a le lien (lib/server/tailnet.ts, openPublic) ──
+// Le secret est dans l'adresse. On le garde pour le redonner à la personne, et on retrouve l'app par son empreinte.
+// Qui a le lien voit cette app et ses données, et peut y écrire. Rien d'autre : ni le compte, ni les Poks, ni les versions.
+
+const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+
+export function shareMiniApp(userId: number, id: string): string | null {
+  const app = mine(userId, id);
+  if (!app) return null;
+  if (app.share) return app.share;
+  const token = randomBytes(24).toString("base64url");
+  db().prepare("UPDATE mini_apps SET share = ?, share_hash = ? WHERE id = ?").run(token, sha(token), app.id);
+  return token;
+}
+
+export const unshareMiniApp = (userId: number, id: string) => db().prepare("UPDATE mini_apps SET share = NULL, share_hash = NULL WHERE id = ? AND user_id = ?").run(String(id), userId).changes > 0;
+export const sharedToken = (userId: number, id: string): string | null => mine(userId, id)?.share ?? null;
+export const anyShared = () => !!db().prepare("SELECT 1 FROM mini_apps WHERE share_hash IS NOT NULL LIMIT 1").get();
+
+const TOKEN = /^[\w-]{32}$/;
+const byToken = (token: unknown): any => (typeof token === "string" && TOKEN.test(token) ? db().prepare("SELECT * FROM mini_apps WHERE share_hash = ?").get(sha(token)) : undefined);
+
+// Ce que voit qui a le lien. `peek` : seulement de quoi savoir s'il faut tout relire.
+export function openShared(token: unknown, peek = false) {
+  const app = byToken(token);
+  if (!app) return null;
+  const html = version(app.id);
+  if (peek) return { version: html.n, rev: app.rev };
+  return { name: app.name, icon: app.icon, color: JSON.parse(app.maker).color ?? "", html: html.html, version: html.n, rev: app.rev, data: JSON.parse(app.data) as Values };
+}
+
+export function saveShared(token: unknown, base: unknown, input: unknown) {
+  const app = byToken(token);
+  return app ? write(app, base, input) : null;
 }
 
 // ── Changer une app en parlant ──

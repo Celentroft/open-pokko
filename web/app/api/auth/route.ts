@@ -1,8 +1,10 @@
-import { checkPassword, endSession, fail, hashPassword, sameOrigin, startSession, throttled } from "@/lib/server/api";
+import { checkPassword, endSession, fail, fromInternet, hashPassword, sameOrigin, startSession, throttled } from "@/lib/server/api";
 import { db, getSetting, logActivity } from "@/lib/server/db";
 
 export async function POST(request) {
   if (!sameOrigin(request)) return fail("Origine refusée.", 403);
+  // L'adresse publique des liens de partage n'a pas de comptes : ni connexion, ni inscription.
+  if (await fromInternet()) return fail("Connexion impossible depuis un lien de partage.", 403);
   const body = await request.json().catch(() => ({}));
   const email = String(body.email ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");

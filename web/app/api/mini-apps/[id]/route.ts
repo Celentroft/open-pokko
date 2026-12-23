@@ -1,5 +1,6 @@
 import { authed, fail } from "@/lib/server/api";
-import { editMiniApp, openMiniApp, removeMiniApp, restoreMiniApp, updateFromFile } from "@/lib/server/mini-apps";
+import { anyShared, editMiniApp, mine, openMiniApp, removeMiniApp, restoreMiniApp, updateFromFile } from "@/lib/server/mini-apps";
+import { closePublic } from "@/lib/server/tailnet";
 
 const missing = () => fail("Cette mini-app n’existe plus.", 404);
 
@@ -19,4 +20,10 @@ export const PATCH = authed(({ user, params, body }) => {
   }
 });
 
-export const DELETE = authed(({ user, params }) => (removeMiniApp(user.id, params.id) ? Response.json({ ok: true }) : missing()));
+// Partagée, son lien meurt avec elle ; la dernière partagée referme l'adresse publique.
+export const DELETE = authed(async ({ user, params }) => {
+  const shared = !!mine(user.id, params.id)?.share_hash;
+  if (!removeMiniApp(user.id, params.id)) return missing();
+  if (shared && !anyShared()) await closePublic().catch((e) => console.warn("[pokko] adresse publique :", e.message));
+  return Response.json({ ok: true });
+});

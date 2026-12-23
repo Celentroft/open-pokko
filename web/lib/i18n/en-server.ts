@@ -1146,6 +1146,11 @@ const server: Record<string, string> = {
   "Ce fournisseur n'existe plus.": "This provider no longer exists.",
   "Écris une question.": "Write a question.",
   "La question est trop longue ({0} caractères au plus).": "The question is too long ({0} characters at most).",
+  // Partager une mini-app par lien
+  "Connexion impossible depuis un lien de partage.": "You can't sign in from a share link.",
+  "Pour partager par lien, relie Open-Pokko à Tailscale : Connecteurs → Serveurs → Se connecter.": "To share with a link, connect Open-Pokko to Tailscale: Connectors → Servers → Connect.",
+  "Funnel n’est pas permis dans ton Tailscale. Ajoute l’attribut « funnel » à cet appareil, puis réessaie : https://tailscale.com/kb/1223/funnel": "Funnel isn't allowed in your Tailscale. Add the \"funnel\" attribute to this device, then try again: https://tailscale.com/kb/1223/funnel",
+  "Ce lien ne marche plus. Demande-en un nouveau à la personne qui te l’a envoyé.": "This link no longer works. Ask the person who sent it for a new one.",
 };
 
 // « Tous les jours sauf le lundi à 08:00 », « Chaque lundi, jeudi à 08:00 » (describe, lib/server/missions.ts).

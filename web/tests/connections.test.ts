@@ -17,7 +17,7 @@ import { authorizeCommand, KeyNeeded, readHost, readOs, sshKey, validKey } from 
 import { SERVICES } from "@/lib/server/services";
 import { readCalendar } from "@/lib/server/services/ical";
 import { guessServers } from "@/lib/server/services/mail";
-import { closeSecure, dial, joinTailnet, openSecure, readStatus, secureAddress } from "@/lib/server/tailnet";
+import { closePublic, closeSecure, dial, joinTailnet, openPublic, openSecure, publicAddress, readStatus, secureAddress } from "@/lib/server/tailnet";
 import { parts, toHtml } from "@/lib/server/telegram";
 
 const account = (name: string) => Number(db().prepare("INSERT INTO users (email, name, salt, hash, created_at, role) VALUES (?, ?, '', '', 0, 'admin')").run(`${name}@example.com`, name).lastInsertRowid);
@@ -330,6 +330,68 @@ test("Tailscale : l'adresse sécurisée ferme les autres ports avant d'ouvrir, e
   } finally {
     delete process.env.POKKO_TAILSCALE_SOCKET;
     delete process.env.POKKO_TAILSCALE_PROXY;
+  }
+});
+
+test("Tailscale : l'adresse publique des liens de partage ne laisse passer que leurs chemins, à côté de l'adresse sécurisée", async () => {
+  const state = { prefs: { ShieldsUp: true } as any, serve: null as any, caps: {} as any };
+  const daemon = http.createServer(async (request, response) => {
+    const route = `${request.method} ${request.url!.replace("/localapi/v0/", "")}`;
+    const sent = JSON.parse((await body(request)) || "null");
+    const json = (value: any, code = 200) => void response.writeHead(code).end(JSON.stringify(value));
+    if (route === "GET status") return json({ BackendState: "Running", Self: { DNSName: "pokko.reseau.ts.net.", CapMap: state.caps }, CertDomains: ["pokko.reseau.ts.net"], Peer: {} });
+    if (route === "GET serve-config") return json(state.serve);
+    if (route === "POST serve-config") return json((state.serve = sent) && null);
+    if (route === "GET prefs") return json(state.prefs);
+    if (route === "PATCH prefs") return json(Object.assign(state.prefs, sent));
+    return json(null);
+  });
+  const file = `${process.env.POKKO_DATA_DIR}/ts3.sock`;
+  await new Promise<void>((done) => daemon.listen(file, () => (opened.push(daemon), done())));
+  process.env.POKKO_TAILSCALE_SOCKET = file;
+  const host = "pokko.reseau.ts.net";
+  try {
+    await assert.rejects(openPublic, /relie Open-Pokko à Tailscale/);
+    process.env.POKKO_TAILSCALE_PROXY = "http://tailscale:1055";
+    // Funnel pas permis : rien ne s'ouvre.
+    await assert.rejects(openPublic, /Funnel n’est pas permis/);
+    assert.equal(state.serve, null);
+    state.caps = { funnel: null, "https://tailscale.com/cap/funnel-ports?ports=443,8443,10000": null };
+
+    await openSecure();
+    assert.equal(await openPublic(), `https://${host}:8443`);
+    assert.equal(await publicAddress(), `https://${host}:8443`);
+    assert.deepEqual(state.serve.AllowFunnel, { [`${host}:8443`]: true });
+    const handlers = state.serve.Web[`${host}:8443`].Handlers;
+    assert.deepEqual(Object.keys(handlers).sort(), ["/_next/static/", "/api/shared/", "/mini-app.html", "/s/"]);
+    assert.equal(handlers["/s/"].Proxy, "http://pokko:3000/s");
+    assert.equal(handlers["/mini-app.html"].Proxy, "http://pokko:3000/mini-app.html");
+    // L'adresse sécurisée reste privée, et le port du proxy reste bouché.
+    assert.equal(state.serve.Web[`${host}:443`].Handlers["/"].Proxy, "http://pokko:3000");
+    assert.equal(state.serve.AllowFunnel[`${host}:443`], undefined);
+    assert.equal(state.serve.TCP["1055"].TCPForward, "127.0.0.1:9");
+
+    // Fermer l'adresse sécurisée garde les liens, et l'inverse.
+    await closeSecure();
+    assert.equal(await secureAddress(), "");
+    assert.equal(await publicAddress(), `https://${host}:8443`);
+    await openSecure();
+    await closePublic();
+    assert.equal(await publicAddress(), "");
+    assert.equal(await secureAddress(), `https://${host}`);
+    assert.equal(state.serve.AllowFunnel, undefined);
+    await closeSecure();
+    assert.equal(state.prefs.ShieldsUp, true);
+    assert.deepEqual(state.serve, {});
+
+    // Une instance déjà sur Internet garde son adresse, sans toucher à Tailscale.
+    process.env.POKKO_SHARE_URL = "https://pokko.example.org/";
+    assert.equal(await openPublic(), "https://pokko.example.org");
+    assert.deepEqual(state.serve, {});
+  } finally {
+    delete process.env.POKKO_TAILSCALE_SOCKET;
+    delete process.env.POKKO_TAILSCALE_PROXY;
+    delete process.env.POKKO_SHARE_URL;
   }
 });
 

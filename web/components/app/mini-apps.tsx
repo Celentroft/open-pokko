@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useContext, useMemo, useState, useSyncExternalStore } from "react";
-import { CloudOff, Ellipsis, FileUp, Pencil, Play, Plus, Share, ShieldAlert, Store, Trash2, Upload } from "lucide-react";
+import { CloudOff, Ellipsis, FileUp, Link2, Pencil, Play, Plus, Share, ShieldAlert, Store, Trash2, Upload } from "lucide-react";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { MiniAppIcon, MiniAppsContext } from "@/components/agents/mini-app-cards";
 import { WhichPok, canWork } from "@/components/app/agenda-editors";
 import { pickPok } from "@/components/app/place";
 import { ExportApp, ProposeApp, useImport } from "@/components/app/pokapp";
+import { ShareApp } from "@/components/app/share-app";
 import { Button } from "@/components/ui/button";
 import { useConfirm, useToast } from "@/components/ui/feedback";
 import { Field } from "@/components/ui/field";
@@ -58,7 +59,7 @@ export function AskApp({ app, start = "", agents, onAsk, onClose }: { app?: any;
 
 // Renommer, changer d'icône, exporter, proposer, supprimer : les mêmes gestes sur la tuile et dans l'app.
 export function useManage(onChange: () => Promise<void>, onGone: () => void = () => {}) {
-  const [doing, setDoing] = useState<{ what: "edit" | "export" | "propose"; app: any } | null>(null);
+  const [doing, setDoing] = useState<{ what: "edit" | "export" | "propose" | "share"; app: any } | null>(null);
   const me = useContext(MiniAppsContext)?.me ?? "";
   const toast = useToast();
   const confirm = useConfirm();
@@ -76,6 +77,7 @@ export function useManage(onChange: () => Promise<void>, onGone: () => void = ()
   };
   const items = (app: any): MenuItem[] => [
     { label: t("Nom et icône"), icon: Pencil, onSelect: () => setDoing({ what: "edit", app }) },
+    { label: app.shared ? t("Lien de partage") : t("Partager par lien"), icon: Link2, onSelect: () => setDoing({ what: "share", app }) },
     { label: t("Exporter"), icon: Share, onSelect: () => setDoing({ what: "export", app }) },
     // Une app du catalogue y est déjà, sauf si on l'a changée.
     ...(app.origin && app.release ? [] : [{ label: t("Proposer au catalogue"), icon: FileUp, onSelect: () => setDoing({ what: "propose", app }) }]),
@@ -83,7 +85,7 @@ export function useManage(onChange: () => Promise<void>, onGone: () => void = ()
     { label: t("Supprimer"), icon: Trash2, danger: true, onSelect: () => void remove(app) },
   ];
   const close = () => setDoing(null);
-  return { items, remove, dialog: doing && (doing.what === "edit" ? <EditApp app={doing.app} onClose={close} onChange={onChange} /> : doing.what === "export" ? <ExportApp app={doing.app} author={me} onClose={close} /> : <ProposeApp app={doing.app} onClose={close} />) };
+  return { items, remove, dialog: doing && (doing.what === "share" ? <ShareApp app={doing.app} onClose={close} onChange={onChange} /> : doing.what === "edit" ? <EditApp app={doing.app} onClose={close} onChange={onChange} /> : doing.what === "export" ? <ExportApp app={doing.app} author={me} onClose={close} /> : <ProposeApp app={doing.app} onClose={close} />) };
 }
 
 function EditApp({ app, onClose, onChange }: { app: any; onClose: () => void; onChange: () => Promise<void> }) {

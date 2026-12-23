@@ -14,6 +14,7 @@ deployment. With Docker, put them in `.env` at the root (template: `.env.example
 | `POKKO_SECRET` | Encryption key for bot tokens and API keys | generated in `secret.key` |
 | `POKKO_DATA_DIR` | Folder of the SQLite database and the key | `/data` (Docker), `./data` otherwise |
 | `POKKO_PUBLIC_URL` | Public address, for the preview of shared links (Discord, Telegram, X…) | address of the request (`Host`, `X-Forwarded-Host/Proto`) |
+| `POKKO_SHARE_URL` | Public address of your instance, for [mini-app share links](mini-apps.md#share-one-with-a-link), if it is already on the Internet | Tailscale Funnel, port 8443 |
 | `COMPOSE_PROFILES` | `tailscale`: starts the [Tailscale](connectors.md#tailscale) container. `burrows`: allows one-click install of [desktops](computer.md), voice and notes. Several: separated by commas (Docker) | empty |
 | `POKKO_TAILSCALE_SOCKET` | Tailscale socket | `/var/run/tailscale/tailscaled.sock` |
 | `POKKO_TAILSCALE_PROXY` | Tailscale HTTP proxy; when given, the app can also sign in to it and leave it | set by Docker |

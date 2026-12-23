@@ -44,6 +44,16 @@ To add one, drop it on the **Mini-apps** page, or use **⋯ → Import a .pokapp
 
 For a team or a school, `POKKO_APPS_URL` changes the address of the catalog, and `POKKO_APPS_KEY` gives its public key. The page then says that it isn't Open-Pokko's. Without a key, it also says that nothing proves who published it.
 
+## Share one with a link
+
+Someone without Open-Pokko can use one of your apps with you: a shopping list, a shared budget. In the app's **⋯** menu, choose **Share with a link**, then **Create the link**, and send it.
+
+- They open it in their browser, with no account, and can add it to their home screen. You both see the same data, and what one writes reaches the other within a few seconds.
+- The link shows this app and nothing else: not your Poks, your conversations, your other apps or the app's versions.
+- Anyone who has the link can change the app: only send it to people you choose. **Turn off the link** in the same menu, and it stops working right away.
+
+The link goes through the Internet with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel), on port 8443 of your Tailscale address: Open-Pokko must be [connected to Tailscale](phone.md), and Funnel allowed for this device. Only the shared apps' paths are open there: no account works there, not even yours. The address closes again when you turn off the last link. If your instance is already on the Internet, `POKKO_SHARE_URL` gives the address to use instead.
+
 ## On your phone
 
 [Install Open-Pokko](phone.md), then open **Mini-apps**. The app takes the whole screen, and the arrow at the top left brings you back.

@@ -78,51 +78,120 @@ export async function joinTailnet(): Promise<Tailnet> {
 }
 
 export async function leaveTailnet() {
-  await closeSecure();
+  ours();
+  await local("PATCH", "prefs", { ShieldsUp: true, ShieldsUpSet: true });
+  await local("POST", "serve-config", {});
   await local("POST", "logout");
 }
 
-// ── L'adresse sécurisée : https://pokko.<réseau>.ts.net, pour ouvrir Open-Pokko depuis un téléphone ──
-// Elle n'existe que dans le réseau privé de l'utilisateur : jamais sur Internet (pas de Funnel).
+// ── Les adresses que Tailscale ouvre ──
+// L'adresse sécurisée, https://pokko.<réseau>.ts.net, pour ouvrir Open-Pokko depuis un téléphone : seulement dans le réseau privé.
+// L'adresse publique, sur le port 8443, par Funnel : seulement les liens de partage des mini-apps, pour quelqu'un qui n'a ni compte
+// ni Tailscale. Tailscale n'y laisse passer que les chemins de SHARED (il refuse lui-même les « .. ») ; le reste n'existe pas.
+// Les deux vivent dans la même configuration : on la réécrit en entier, en gardant ce qui était déjà ouvert.
 
 // Le service « pokko » de docker-compose.yml, vu du conteneur Tailscale.
 const APP = "http://pokko:3000";
+const PUBLIC_PORT = 8443;
+// La page d'un lien, ses données, la cage où l'app tourne, et le code de la page.
+const SHARED = ["/s/", "/api/shared/", "/mini-app.html", "/_next/static/"];
 const dnsName = (status: any) => String(status?.Self?.DNSName ?? "").replace(/\.$/, "");
+
+async function current() {
+  const [status, config, prefs] = await Promise.all([local("GET", "status"), local("GET", "serve-config"), local("GET", "prefs")]);
+  const name = dnsName(status);
+  const running = status.BackendState === "Running" && !!name;
+  return {
+    status,
+    name,
+    secure: running && !prefs.ShieldsUp && !!config?.Web?.[`${name}:443`],
+    shared: running && !prefs.ShieldsUp && !!config?.AllowFunnel?.[`${name}:${PUBLIC_PORT}`],
+  };
+}
 
 export async function secureAddress(): Promise<string> {
   if (!proxy()) return "";
   try {
-    const [status, config, prefs] = await Promise.all([local("GET", "status"), local("GET", "serve-config"), local("GET", "prefs")]);
-    const name = dnsName(status);
-    return status.BackendState === "Running" && !prefs.ShieldsUp && config?.Web?.[`${name}:443`] ? `https://${name}` : "";
+    const now = await current();
+    return now.secure ? `https://${now.name}` : "";
   } catch {
     return "";
   }
 }
 
-export async function openSecure(): Promise<string> {
-  ours();
-  const status = await local("GET", "status");
-  const name = dnsName(status);
-  if (status.BackendState !== "Running" || !name) throw new Error("Relie d’abord Open-Pokko à Tailscale.");
+// L'adresse des liens de partage : POKKO_SHARE_URL si l'instance est déjà sur Internet, sinon celle de Funnel si elle est ouverte.
+// Pas POKKO_PUBLIC_URL : elle sert aux aperçus des liens, et c'est souvent l'adresse privée de Tailscale.
+const shareUrl = () => (process.env.POKKO_SHARE_URL ?? "").replace(/\/+$/, "");
+
+export async function publicAddress(): Promise<string> {
+  if (shareUrl()) return shareUrl();
+  if (!proxy()) return "";
+  try {
+    const now = await current();
+    return now.shared ? `https://${now.name}:${PUBLIC_PORT}` : "";
+  } catch {
+    return "";
+  }
+}
+
+// Écrit la configuration voulue. Le certificat d'abord (la première fois, jusqu'à une minute) : s'il échoue, rien ne s'est ouvert.
+async function write(name: string, status: any, want: { secure: boolean; shared: boolean }) {
+  if (!want.secure && !want.shared) {
+    // On referme d'abord, on range ensuite.
+    await local("PATCH", "prefs", { ShieldsUp: true, ShieldsUpSet: true });
+    await local("POST", "serve-config", {});
+    return;
+  }
   if (!status.CertDomains?.includes(name)) throw new Error("Le HTTPS est coupé dans ton Tailscale. Active « HTTPS Certificates » ici, puis réessaie : https://login.tailscale.com/admin/dns");
-  // Le certificat d'abord (la première fois, jusqu'à une minute) : s'il échoue, rien ne s'est ouvert.
   await local("GET", `cert/${name}?type=crt`, undefined, 120_000);
   // Ouvrir l'appareil ouvre tous ses ports : celui de notre proxy mènerait au réseau interne. On le bouche avant.
   const inside = new URL(proxy()).port || "80";
-  await local("POST", "serve-config", {
-    TCP: { 443: { HTTPS: true }, [inside]: { TCPForward: "127.0.0.1:9" } },
-    Web: { [`${name}:443`]: { Handlers: { "/": { Proxy: APP } } } },
-  });
+  const TCP: any = { [inside]: { TCPForward: "127.0.0.1:9" } };
+  const Web: any = {};
+  if (want.secure) {
+    TCP[443] = { HTTPS: true };
+    Web[`${name}:443`] = { Handlers: { "/": { Proxy: APP } } };
+  }
+  if (want.shared) {
+    TCP[PUBLIC_PORT] = { HTTPS: true };
+    // Tailscale retire le chemin de montage avant de transmettre : on le remet dans l'adresse de destination.
+    Web[`${name}:${PUBLIC_PORT}`] = { Handlers: Object.fromEntries(SHARED.map((path) => [path, { Proxy: APP + path.replace(/\/$/, "") }])) };
+  }
+  await local("POST", "serve-config", { TCP, Web, ...(want.shared ? { AllowFunnel: { [`${name}:${PUBLIC_PORT}`]: true } } : {}) });
   await local("PATCH", "prefs", { ShieldsUp: false, ShieldsUpSet: true });
-  return `https://${name}`;
+}
+
+export async function openSecure(): Promise<string> {
+  ours();
+  const now = await current();
+  if (now.status.BackendState !== "Running" || !now.name) throw new Error("Relie d’abord Open-Pokko à Tailscale.");
+  await write(now.name, now.status, { secure: true, shared: now.shared });
+  return `https://${now.name}`;
 }
 
 export async function closeSecure() {
   ours();
-  // On referme d'abord, on range ensuite.
-  await local("PATCH", "prefs", { ShieldsUp: true, ShieldsUpSet: true });
-  await local("POST", "serve-config", {});
+  const now = await current();
+  await write(now.name, now.status, { secure: false, shared: now.shared });
+}
+
+// Ouvre l'adresse publique, pour un premier lien de partage. Funnel doit être permis dans Tailscale.
+export async function openPublic(): Promise<string> {
+  if (shareUrl()) return shareUrl();
+  if (!proxy()) throw new Error("Pour partager par lien, relie Open-Pokko à Tailscale : Connecteurs → Serveurs → Se connecter.");
+  const now = await current();
+  if (now.status.BackendState !== "Running" || !now.name) throw new Error("Pour partager par lien, relie Open-Pokko à Tailscale : Connecteurs → Serveurs → Se connecter.");
+  const allowed = Object.keys(now.status.Self?.CapMap ?? {}).some((cap) => cap === "funnel" || (cap.includes("/cap/funnel-ports") && new RegExp(`[=,]${PUBLIC_PORT}(,|$)`).test(cap)));
+  if (!allowed) throw new Error("Funnel n’est pas permis dans ton Tailscale. Ajoute l’attribut « funnel » à cet appareil, puis réessaie : https://tailscale.com/kb/1223/funnel");
+  if (!now.shared) await write(now.name, now.status, { secure: now.secure, shared: true });
+  return `https://${now.name}:${PUBLIC_PORT}`;
+}
+
+// Plus aucun lien : l'adresse publique se referme.
+export async function closePublic() {
+  if (shareUrl() || !proxy()) return;
+  const now = await current();
+  if (now.shared) await write(now.name, now.status, { secure: now.secure, shared: false });
 }
 
 const tailscaleIp = (host: string) => {

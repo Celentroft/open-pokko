@@ -9,7 +9,7 @@ import { insertAgent } from "@/lib/server/agents";
 import { backup, listBackups } from "@/lib/server/backup";
 import { db } from "@/lib/server/db";
 import { HANDY_TOOLS } from "@/lib/server/handy-tools";
-import { applyAnswer, editMiniApp, findMiniApp, hasMiniApps, keepMiniApp, listMiniApps, miniAppsPrompt, nameOf, openMiniApp, pageFault, removeMiniApp, restoreMiniApp, rewrite, saveData, updateFromFile } from "@/lib/server/mini-apps";
+import { anyShared, applyAnswer, editMiniApp, openShared, saveShared, shareMiniApp, unshareMiniApp, findMiniApp, hasMiniApps, keepMiniApp, listMiniApps, miniAppsPrompt, nameOf, openMiniApp, pageFault, removeMiniApp, restoreMiniApp, rewrite, saveData, updateFromFile } from "@/lib/server/mini-apps";
 import { exportPok, importPok } from "@/lib/server/pok-file";
 import { toolDefinitions } from "@/lib/server/tools";
 
@@ -88,6 +88,41 @@ test("mini-apps : une app qui enregistre sans arrêt est freinée, sans gêner l
   for (let i = 0; i < 60; i++) saveData(user, id, i, { n: String(i) });
   assert.throws(() => saveData(user, id, 60, { n: "61" }), refused(429));
   assert.deepEqual(saveData(user, calm, 0, { n: "1" }), { rev: 1 });
+});
+
+test("mini-apps : un lien de partage ouvre cette app et rien d'autre, et se coupe", async () => {
+  const { user, id } = await kept("lien");
+  const other = account("lien-autre");
+  assert.equal(shareMiniApp(other, id), null);
+  const token = shareMiniApp(user, id)!;
+  assert.match(token, /^[\w-]{32}$/);
+  // Redonné, pas remplacé : le lien déjà envoyé marche toujours.
+  assert.equal(shareMiniApp(user, id), token);
+  assert.equal(listMiniApps(user)[0].shared, true);
+  assert.ok(!JSON.stringify(listMiniApps(user)).includes(token));
+  // Ni versions, ni Pok, ni compte : l'app et ses données.
+  const seen = openShared(token)!;
+  assert.deepEqual(Object.keys(seen).sort(), ["color", "data", "html", "icon", "name", "rev", "version"]);
+  assert.deepEqual(openShared(token, true), { version: seen.version, rev: 0 });
+  // Les deux écrivent au même endroit, avec la même règle : un retard n'écrase rien.
+  assert.deepEqual(saveShared(token, 0, { liste: '["lait"]' }), { rev: 1 });
+  assert.deepEqual(openMiniApp(user, id)!.data, { liste: '["lait"]' });
+  assert.deepEqual(saveData(user, id, 1, { liste: '["lait","pain"]' }), { rev: 2 });
+  assert.deepEqual(saveShared(token, 1, { liste: "[]" }), { rev: 2, data: { liste: '["lait","pain"]' } });
+  const close = token.slice(0, -1) + (token.endsWith("A") ? "B" : "A");
+  for (const wrong of ["", "x", close, token.slice(1), `../${token.slice(3)}`, { token }, null]) {
+    assert.equal(openShared(wrong), null);
+    assert.equal(saveShared(wrong, 2, { a: "1" }), null);
+  }
+  assert.ok(unshareMiniApp(user, id));
+  assert.equal(openShared(token), null);
+  assert.equal(listMiniApps(user)[0].shared, false);
+  // Un nouveau lien, jamais l'ancien.
+  assert.notEqual(shareMiniApp(user, id), token);
+  assert.equal(anyShared(), true);
+  assert.equal(unshareMiniApp(other, id), false);
+  removeMiniApp(user, id);
+  assert.equal(anyShared(), false);
 });
 
 test("mini-apps : une nouvelle version garde les données, et on revient en arrière", async () => {

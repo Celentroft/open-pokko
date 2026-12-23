@@ -44,6 +44,16 @@ Pour en ajouter une, lâche-la sur la page **Mini-apps**, ou passe par **⋯ →
 
 Pour une équipe ou une école, `POKKO_APPS_URL` change l’adresse du catalogue, et `POKKO_APPS_KEY` donne sa clé publique. La page dit alors que ce n’est pas celui d’Open-Pokko. Sans clé, elle dit aussi que rien ne prouve qui l’a publié.
 
+## La partager par lien
+
+Quelqu’un qui n’a pas Open-Pokko peut utiliser une de tes apps avec toi : une liste de courses, un budget commun. Dans le menu **⋯** de l’app, choisis **Partager par lien**, puis **Créer le lien**, et envoie-le.
+
+- La personne l’ouvre dans son navigateur, sans compte, et peut l’ajouter à son écran d’accueil. Vous voyez les mêmes données, et ce que l’un écrit arrive chez l’autre en quelques secondes.
+- Le lien montre cette app et rien d’autre : ni tes Poks, ni tes conversations, ni tes autres apps, ni les versions de l’app.
+- Toute personne qui a le lien peut modifier l’app : ne l’envoie qu’à qui tu veux. **Couper le lien**, dans le même menu, et il ne mène plus nulle part, tout de suite.
+
+Le lien passe par Internet avec [Tailscale Funnel](https://tailscale.com/kb/1223/funnel), sur le port 8443 de ton adresse Tailscale : Open-Pokko doit être [relié à Tailscale](phone.md), et Funnel permis pour cet appareil. Seuls les chemins des apps partagées y sont ouverts : aucun compte n’y marche, pas même le tien. L’adresse se referme quand tu coupes le dernier lien. Si ton instance est déjà sur Internet, `POKKO_SHARE_URL` donne l’adresse à utiliser à la place.
+
 ## Sur ton téléphone
 
 [Installe Open-Pokko](phone.md), puis ouvre **Mini-apps**. L’app prend tout l’écran, et la flèche en haut à gauche te ramène.
