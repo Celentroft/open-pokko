@@ -1,4 +1,5 @@
 import { Geist, Geist_Mono } from "next/font/google";
+import { REST_SCRIPT } from "@/lib/rest";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -28,6 +29,8 @@ export default function RootLayout({ children }: { children?: React.ReactNode })
       <head>
         {/* Applique le thème enregistré avant le premier rendu : pas de flash de couleur. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Au repos, les mouvements sans fin s'arrêtent (lib/rest.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: REST_SCRIPT }} />
       </head>
       <body className="h-full">{children}</body>
     </html>

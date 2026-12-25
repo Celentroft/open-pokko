@@ -3,6 +3,8 @@
 // huit Poks à l'écran, 15 % d'un processeur. Ici chaque Pok garde ses gestes à lui (les mêmes que `pok-gaze-idle` et
 // `pok-eye-blink` dans globals.css), mais ils tombent tous sur un même battement : entre deux, la page se repose.
 
+import { resting } from "@/lib/rest";
+
 const BEAT = 1500;
 const MOVE = 360;
 // Le geste de chaque battement, puis on recommence.
@@ -16,13 +18,15 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let beat = 0;
 
 function next() {
+  timer = setTimeout(next, BEAT);
+  // Page au repos (lib/rest.ts) : les yeux restent où ils sont.
+  if (resting()) return;
   beat++;
   for (const { svg, eyes, seed } of faces) {
     const look = LOOKS[(beat + seed) % LOOKS.length];
     if (look) eyes.style.transform = look;
     if ((beat + (seed >> 3)) % BLINK_EVERY === 0) for (const eye of svg.querySelectorAll(".pok-eye")) eye.animate(CLOSED, MOVE);
   }
-  timer = setTimeout(next, BEAT);
 }
 
 export function lookAround(svg: SVGSVGElement, seed: number) {
